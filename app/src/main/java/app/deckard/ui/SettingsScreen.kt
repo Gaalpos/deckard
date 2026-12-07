@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Refresh
@@ -136,7 +137,7 @@ fun SettingsScreen(vm: AppViewModel) {
                 }
                 OptionCard(
                     title = "New collection",
-                    subtitle = "Then press Select on games to add them",
+                    subtitle = "Then press Start on games to add them",
                     icon = Icons.Rounded.Add, showCheck = false,
                     onClick = { go(Screen.NewCollection()) },
                     requester = req(Screen.NewCollection()),
@@ -177,7 +178,7 @@ fun SettingsScreen(vm: AppViewModel) {
                     subtitle = when (vm.homeLayout) {
                         HomeLayout.Carousel -> "Systems side by side, like ES-DE"
                         HomeLayout.Grid -> "A grid of systems, like Onion OS"
-                        HomeLayout.Shelf -> "Your games in a row, like SteamOS. Start opens the library"
+                        HomeLayout.Shelf -> "Your games in a row, like SteamOS. The menu button opens the library"
                     },
                     icon = when (vm.homeLayout) {
                         HomeLayout.Carousel -> Icons.Rounded.ViewCarousel
@@ -190,6 +191,16 @@ fun SettingsScreen(vm: AppViewModel) {
                         vm.chooseHomeLayout(all[(vm.homeLayout.ordinal + 1) % all.size])
                     },
                     trailing = { Tag(vm.homeLayout.label) },
+                )
+                OptionCard(
+                    title = "Side menu",
+                    subtitle = run {
+                        val hidden = vm.menuHidden.size
+                        "The shelf's menu: order and what shows" + if (hidden > 0) " · $hidden hidden" else ""
+                    },
+                    icon = Icons.Rounded.Menu, showCheck = false,
+                    onClick = { go(Screen.MenuOptions) },
+                    requester = req(Screen.MenuOptions),
                 )
                 OptionCard(
                     title = "Start on",
@@ -342,14 +353,10 @@ fun SettingsScreen(vm: AppViewModel) {
                     icon = Icons.Rounded.RestartAlt, showCheck = false,
                     onClick = { vm.restartSetup() },
                 )
-                OptionCard(
-                    title = "Deckard $version",
-                    subtitle = "Free software under the GNU GPL-3.0",
-                    icon = Icons.Rounded.Info, showCheck = false,
-                    onClick = {},
-                    requester = last,
-                    modifier = Modifier.wrapFocus(down = first),
-                )
+                UpdateSection(vm, version, open = { go(Screen.Update) }, requester = req(Screen.Update))
+
+                Section("About")
+                AboutSection(last = last, first = first)
                 Spacer(Modifier.height(12.dp))
             }
         }

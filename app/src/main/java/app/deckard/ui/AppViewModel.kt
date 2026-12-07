@@ -49,6 +49,8 @@ import kotlinx.coroutines.delay
 import app.deckard.data.ScanProgress
 import app.deckard.data.Storage
 import app.deckard.data.SystemGames
+import app.deckard.data.Release
+import app.deckard.data.Updates
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -80,6 +82,10 @@ sealed interface Screen {
     data object Search : Screen
     /** Settings → Player → Screen: filter and scaling per system. */
     data object ScreenOptions : Screen
+    /** Settings → Look → Side menu: the shelf menu's order and what shows. */
+    data object MenuOptions : Screen
+    /** A new Deckard: its release notes, download and install. */
+    data object Update : Screen
     /** Pick which version of a save to keep: one game's ([path]) before playing, or all (null). */
     data class Conflicts(val path: String?) : Screen
     /** Pick the emulator for a system. */
@@ -118,6 +124,18 @@ const val ALL = "all"
 
 /** Tile colors for custom collections, in turn. */
 private val collectionColors = listOf(0xFF8E5BD6, 0xFF2BA59A, 0xFFD2563E, 0xFF4E7BD9, 0xFFC0438A, 0xFF6C9A2F)
+
+/** The shelf's side menu items, in their default order. */
+enum class MenuItem(val label: String) {
+    Home("Home"),
+    Search("Search"),
+    Library("Library"),
+    Favorites("Favorites"),
+    Recent("Recently played"),
+    Achievements("Achievements"),
+    PlayTime("Play time"),
+    Settings("Settings"),
+}
 
 /** At most this many search results: past that, more letters narrow it down. */
 const val SEARCH_LIMIT = 200
@@ -199,6 +217,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             // First start after setup with an empty cache (e.g. app data cleared): scan again.
             if (systems.isEmpty() && prefs.setupDone && romRoot != null) rescan()
         }
+        // Each start asks once, so a new version shows even when today's check already ran.
+        if (prefs.updateAuto) checkUpdate(quiet = true)
     }
 
     fun onResume() {
@@ -208,6 +228,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         autoBackup()
         resumeTick++
         sendQueuedUnlocks(quiet = true)
+        if (prefs.updateAuto && System.currentTimeMillis() - prefs.updateChecked > 20 * 60 * 60_000L) checkUpdate(quiet = true)
+        // Back from Android's "Install unknown apps" page: carry on with the install.
+        if (update is UpdateState.NeedsPermission && screen == Screen.Update && Updates.canInstall(getApplication())) installUpdate()
         val app = getApplication<Application>()
         syncInstalled = SyncthingApp.version(app)
         if (prefs.syncAroundPlay) SyncAround.onShown(app)
@@ -692,7 +715,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         coverFor(game)
     }
 
-    /** The game focused in the open list: X favorites it, Select opens its menu. */
+    /** The game focused in the open list: X favorites it, Start opens its menu. */
     var focusedGame: Game? = null
 
     // ---- artwork ----
@@ -1358,15 +1381,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val shelfTarget: Game?
         get() = shelfGame.takeIf { screen == Screen.Home && homeLayout == HomeLayout.Shelf && !homeMenu }
 
+    /** Select: Search, from anywhere. */
     fun onSelect() {
-        when (val s = screen) {
-            Screen.Search -> if (!searchOnKeys) focusedGame?.let { open(Screen.GameMenu(it.path)) }
-            is Screen.Games -> focusedGame?.let { open(Screen.GameMenu(it.path)) }
-            Screen.Home -> shelfTarget?.let { open(Screen.GameMenu(it.path)) }
-            is Screen.Details -> open(Screen.GameMenu(s.path))
-            else -> Unit
-        }
+        if (screen == Screen.Setup || screen == Screen.Search) return
+        homeMenu = false
+        open(Screen.Search)
     }
+
+    /** The game Start acts on: the focused one in a list, on the shelf, in Search's results or on its details page. */
+    private val startTarget: String?
+        get() = when (val s = screen) {
+            Screen.Search -> if (!searchOnKeys) focusedGame?.path else null
+            is Screen.Games -> focusedGame?.path
+            Screen.Home -> shelfTarget?.path
+            is Screen.Details -> s.path
+            else -> null
+        }
 
     fun onX() {
         when (val s = screen) {
@@ -1376,8 +1406,122 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             Screen.Controls -> shortcutFocus?.let { clearShortcut(it) } ?: hotkeyFocus?.let { clearHotkey(it) }
             Screen.ScreenOptions -> screenFocus?.let { cycleSystemScaling(it) }
             Screen.Search -> if (searchOnKeys) searchDelete() else focusedGame?.let { toggleFavorite(it.path) }
+            Screen.Update -> cancelUpdate()
             else -> Unit
         }
+    }
+
+    // ---- updates ----
+
+    /** What the updater is doing; [newRelease] is the newer release found, if any. */
+    var update by mutableStateOf<UpdateState>(UpdateState.Idle)
+        private set
+    var newRelease by mutableStateOf<Release?>(null)
+        private set
+    var updateAuto by mutableStateOf(prefs.updateAuto)
+        private set
+    var updateChecked by mutableLongStateOf(prefs.updateChecked)
+        private set
+    private var updateJob: Job? = null
+
+    fun toggleUpdateAuto() { updateAuto = !updateAuto; prefs.updateAuto = updateAuto }
+
+    /** Asks GitHub for the newest release. [quiet]: in the background, errors not shown. */
+    fun checkUpdate(quiet: Boolean = false) {
+        if (updateJob?.isActive == true) return
+        val app = getApplication<Application>()
+        updateJob = viewModelScope.launch {
+            if (!quiet) update = UpdateState.Checking
+            val r = runCatching { Updates.latest() }
+            r.onSuccess { rel ->
+                prefs.updateChecked = System.currentTimeMillis(); updateChecked = prefs.updateChecked
+                if (Updates.newer(rel.version, Updates.currentVersion(app))) {
+                    newRelease = rel
+                    update = Updates.downloaded(app, rel)?.let { UpdateState.Ready(it) } ?: UpdateState.Idle
+                } else {
+                    newRelease = null
+                    update = UpdateState.Idle
+                    withContext(Dispatchers.IO) { Updates.clean(app) }
+                }
+            }.onFailure { e ->
+                if (!quiet) update = UpdateState.Failed(e.message ?: "Couldn't reach GitHub")
+            }
+        }
+    }
+
+    /** A: download the new version, then open Android's installer. */
+    fun installUpdate() {
+        val rel = newRelease ?: return
+        if (updateJob?.isActive == true) return
+        val app = getApplication<Application>()
+        val have = (update as? UpdateState.Ready)?.file ?: (update as? UpdateState.NeedsPermission)?.file
+        have?.takeIf { it.isFile }?.let { return openInstaller(it) }
+        updateJob = viewModelScope.launch {
+            update = UpdateState.Downloading(0f)
+            runCatching { Updates.download(app, rel) { f -> viewModelScope.launch { if (update is UpdateState.Downloading) update = UpdateState.Downloading(f) } } }
+                // Only while the update page is showing: never over a game or another screen.
+                .onSuccess { if (screen == Screen.Update) openInstaller(it) else update = UpdateState.Ready(it) }
+                .onFailure { update = UpdateState.Failed(it.message ?: "The download failed") }
+        }
+    }
+
+    /** B while downloading: stop. */
+    fun cancelUpdate() {
+        if (update !is UpdateState.Downloading) return
+        updateJob?.cancel()
+        update = UpdateState.Idle
+    }
+
+    private fun openInstaller(apk: java.io.File) {
+        val app = getApplication<Application>()
+        update = UpdateState.Ready(apk)
+        if (!Updates.canInstall(app)) {
+            update = UpdateState.NeedsPermission(apk)
+            return
+        }
+        runCatching { app.startActivity(Updates.installIntent(app, apk)) }
+            .onFailure { update = UpdateState.Failed("Android's installer didn't open: ${it.message}") }
+    }
+
+    /** Opens Android's "Install unknown apps" page for Deckard. */
+    fun openInstallPermission() {
+        val app = getApplication<Application>()
+        runCatching { app.startActivity(Updates.permissionIntent(app)) }
+    }
+
+    // ---- side menu ----
+
+    /** The shelf menu's items in the chosen order; items added in later versions go at the end. */
+    var menuOrder by mutableStateOf(
+        prefs.menuOrder?.split(',')?.mapNotNull { id -> MenuItem.entries.firstOrNull { it.name == id } }
+            ?.let { saved -> saved + MenuItem.entries.filter { it !in saved } }
+            ?: MenuItem.entries.toList(),
+    )
+        private set
+    var menuHidden by mutableStateOf(prefs.menuHidden.mapNotNull { id -> MenuItem.entries.firstOrNull { it.name == id } }.toSet())
+        private set
+    /** Settings → Side menu: the focused row, and the one picked up to move. */
+    var menuFocus: MenuItem? = null
+    var menuMoving by mutableStateOf<MenuItem?>(null)
+
+    /** Settings can't be hidden: it's the way back to this page. */
+    fun toggleMenuItem(item: MenuItem) {
+        if (item == MenuItem.Settings) return
+        menuHidden = if (item in menuHidden) menuHidden - item else menuHidden + item
+        prefs.menuHidden = menuHidden.map { it.name }.toSet()
+    }
+
+    fun moveMenuItem(item: MenuItem, by: Int) {
+        val i = menuOrder.indexOf(item)
+        val j = (i + by).coerceIn(0, menuOrder.lastIndex)
+        if (i < 0 || i == j) return
+        menuOrder = menuOrder.toMutableList().apply { removeAt(i); add(j, item) }
+        prefs.menuOrder = menuOrder.joinToString(",") { it.name }
+    }
+
+    fun resetMenu() {
+        menuOrder = MenuItem.entries.toList(); menuHidden = emptySet(); menuMoving = null
+        prefs.menuOrder = null; prefs.menuHidden = emptySet()
     }
 
     /** Play time as a grid of covers (else a list); Y switches. */
@@ -1445,6 +1589,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             Screen.Search -> if (searchOnKeys) searchType(" ") else focusedGame?.let { openDetails(it) }
             Screen.Library -> open(Screen.Search)
             Screen.PlayTime -> togglePlayTimeView()
+            Screen.MenuOptions -> menuFocus?.let { menuMoving = if (menuMoving == it) null else it }
             is Screen.Games -> focusedGame?.let { openDetails(it) }
             Screen.Home -> shelfTarget?.let { openDetails(it) }
             is Screen.Details -> details[s.path]?.let { st ->
@@ -1467,11 +1612,31 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun systemOf(game: Game): GameSystem? = systems.firstOrNull { it.system.id == game.systemId }?.system
 
-    /** Start: Settings; on the shelf, its menu (which has Settings in it). */
+    /** Start: the focused game's options; with no game focused, Settings. */
     fun onStart() {
+        startTarget?.let { open(Screen.GameMenu(it)); return }
+        if (screen == Screen.Setup || screen == Screen.Settings) return
+        homeMenu = false
+        open(Screen.Settings)
+    }
+
+    /** The round menu button under a Retroid Classic's screen: the shelf's menu, or Settings. */
+    fun onMenuButton() {
         when {
             screen == Screen.Home && homeLayout == HomeLayout.Shelf -> homeMenu = !homeMenu
             screen != Screen.Setup && screen != Screen.Settings -> open(Screen.Settings)
         }
     }
+}
+
+/** The updater's progress. */
+sealed interface UpdateState {
+    data object Idle : UpdateState
+    data object Checking : UpdateState
+    data class Downloading(val fraction: Float) : UpdateState
+    /** Downloaded; Android's installer was opened (or can be again). */
+    data class Ready(val file: java.io.File) : UpdateState
+    /** Downloaded, but Deckard isn't allowed to open the installer yet. */
+    data class NeedsPermission(val file: java.io.File) : UpdateState
+    data class Failed(val message: String) : UpdateState
 }

@@ -37,6 +37,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -83,8 +84,8 @@ fun HomeScreen(vm: AppViewModel) {
                     else -> SystemGrid(vm, vm.homeItems)
                 }
             }
-            if (shelf) HintBar("A" to "Play", "Y" to "Details", "X" to "Favorite", "Start" to "Menu")
-            else HintBar("DPad" to "Move", "A" to "Open", "Start" to "Settings")
+            if (shelf) HintBar("A" to "Play", "Y" to "Details", "X" to "Favorite", "Start" to "Options", "Select" to "Search", "Menu" to "Menu")
+            else HintBar("DPad" to "Move", "A" to "Open", "Select" to "Search", "Start" to "Settings")
         }
         if (shelf) ShelfMenu(vm)
     }
@@ -128,12 +129,18 @@ private fun TopBar(vm: AppViewModel) {
             }
         }
         Text(time, style = Type.label, color = Palette.Dim)
-        Icon(
-            Icons.Rounded.Settings, contentDescription = "Settings", tint = Palette.Dim,
-            // Touch only: on the D-pad it would take focus with nothing showing it (Start opens Settings).
-            modifier = Modifier.size(34.dp).clip(Shape.chip).focusProperties { canFocus = false }
-                .clickable { vm.open(Screen.Settings) }.padding(6.dp),
-        )
+        Box {
+            Icon(
+                Icons.Rounded.Settings, contentDescription = "Settings", tint = Palette.Dim,
+                // Touch only: on the D-pad it would take focus with nothing showing it (Start opens Settings).
+                modifier = Modifier.size(34.dp).clip(Shape.chip).focusProperties { canFocus = false }
+                    .clickable { vm.open(Screen.Settings) }.padding(6.dp),
+            )
+            // A new Deckard is out: a dot on the gear, the details in Settings.
+            if (vm.newRelease != null) {
+                Box(Modifier.align(Alignment.TopEnd).padding(3.dp).size(9.dp).clip(CircleShape).background(Palette.Accent))
+            }
+        }
     }
 }
 

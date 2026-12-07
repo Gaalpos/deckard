@@ -153,8 +153,8 @@ fun DetailsScreen(vm: AppViewModel, s: Screen.Details) {
         val x = "X" to if (favorite) "Unfavorite" else "Favorite"
         when {
             st.tab == DetailTab.Achievements && ok -> HintBar("A" to "Open", x, "Y" to "Filter", "L1/R1" to "Tabs", "B" to "Back")
-            tabs.size > 1 -> HintBar("A" to "Select", x, "Select" to "Options", "L1/R1" to "Tabs", "B" to "Back")
-            else -> HintBar("A" to "Select", x, "Select" to "Options", "B" to "Back")
+            tabs.size > 1 -> HintBar("A" to "Select", x, "Start" to "Options", "L1/R1" to "Tabs", "B" to "Back")
+            else -> HintBar("A" to "Select", x, "Start" to "Options", "B" to "Back")
         }
     }
 }

@@ -120,55 +120,58 @@ fun ShelfHome(vm: AppViewModel) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            // Everything fits on one screen, so the game's title never scrolls away: the rows share what's left.
-            val info = 104.dp
-            val label = if (second != null) 36.dp else 0.dp
-            val rowPad = 20.dp * (if (second != null) 2 else 1)
-            val left = (maxHeight - info - label - rowPad - 8.dp).coerceAtLeast(120.dp)
-            val big = (if (second != null) left * 0.6f else left).coerceAtMost(320.dp)
-            val small = (left - big).coerceAtMost(200.dp)
-            // Both rows' cards are made at the big size once; the swap only scales them.
-            val shrunk = if (big > 0.dp) small / big else 1f
-            val mainScale = remember(shrunk) { { 1f + (shrunk - 1f) * grow.value } }
-            val secondScale = remember(shrunk) { { shrunk + (1f - shrunk) * grow.value } }
-            val cardH = big
-            val cardW = big * 0.75f
-            Column(Modifier.fillMaxSize()) {
-                GameInfo(vm, vm.shelfGame, if (onSecond && second != null) second.title else main.title)
-                if (mainGames.isEmpty()) {
-                    Text(
-                        if (main.key == RECENT) "Games you play show up here." else "Nothing in ${main.title} yet.",
-                        style = Type.body, color = Palette.Dim, modifier = Modifier.padding(start = 28.dp, bottom = 8.dp),
-                    )
-                }
-                ShelfRow(mainState) {
-                    itemsIndexed(mainGames, key = { _, g -> g.path }) { i, g ->
-                        GameCard(
-                            vm, g, cardW, cardH, mainScale, mainReq[i], enabled = true,
-                            onFocus = { if (!vm.homeMenu) { vm.shelfGame = g; vm.shelfFocus = 0 to i; onSecond = false } },
-                            onClick = { vm.play(g) }, first = i == 0,
+        Column(Modifier.fillMaxSize()) {
+            GameInfo(vm, vm.shelfGame, if (onSecond && second != null) second.title else main.title)
+            // Measured below the game's info: everything fits on one screen, so the title never
+            // scrolls away, and the rows share all the height that's left (no empty band at the bottom).
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val label = if (second != null) 36.dp else 0.dp
+                val rowPad = 20.dp * (if (second != null) 2 else 1)
+                val empty = if (mainGames.isEmpty()) 28.dp else 0.dp
+                val left = (maxHeight - label - rowPad - empty - 2.dp).coerceAtLeast(120.dp)
+                val big = (if (second != null) left * 0.6f else left).coerceAtMost(320.dp)
+                val small = (left - big).coerceAtMost(200.dp)
+                // Both rows' cards are made at the big size once; the swap only scales them.
+                val shrunk = if (big > 0.dp) small / big else 1f
+                val mainScale = remember(shrunk) { { 1f + (shrunk - 1f) * grow.value } }
+                val secondScale = remember(shrunk) { { shrunk + (1f - shrunk) * grow.value } }
+                val cardH = big
+                val cardW = big * 0.75f
+                Column(Modifier.fillMaxSize()) {
+                    if (mainGames.isEmpty()) {
+                        Text(
+                            if (main.key == RECENT) "Games you play show up here." else "Nothing in ${main.title} yet.",
+                            style = Type.body, color = Palette.Dim, modifier = Modifier.padding(start = 28.dp, bottom = 8.dp),
                         )
                     }
-                    item(key = "library") {
-                        LibraryCard(
-                            vm, cardW, cardH, mainScale, mainReq[mainGames.size], enabled = true,
-                            onFocus = { if (!vm.homeMenu) { vm.shelfGame = null; vm.shelfFocus = 0 to mainGames.size; onSecond = false } },
-                        )
-                    }
-                }
-                if (second != null) {
-                    Text(
-                        second.title.uppercase(), style = Type.label, color = Palette.Accent,
-                        modifier = Modifier.height(label).padding(start = 28.dp, top = 14.dp),
-                    )
-                    ShelfRow(secondState) {
-                        itemsIndexed(secondGames, key = { _, g -> g.path }) { i, g ->
+                    ShelfRow(mainState) {
+                        itemsIndexed(mainGames, key = { _, g -> g.path }) { i, g ->
                             GameCard(
-                                vm, g, cardW, cardH, secondScale, secondReq[i], enabled = true,
-                                onFocus = { if (!vm.homeMenu) { vm.shelfGame = g; vm.shelfFocus = 1 to i; onSecond = true } },
-                                onClick = { vm.play(g) }, first = i == 0, last = i == secondGames.size - 1,
+                                vm, g, cardW, cardH, mainScale, mainReq[i], enabled = true,
+                                onFocus = { if (!vm.homeMenu) { vm.shelfGame = g; vm.shelfFocus = 0 to i; onSecond = false } },
+                                onClick = { vm.play(g) }, first = i == 0,
                             )
+                        }
+                        item(key = "library") {
+                            LibraryCard(
+                                vm, cardW, cardH, mainScale, mainReq[mainGames.size], enabled = true,
+                                onFocus = { if (!vm.homeMenu) { vm.shelfGame = null; vm.shelfFocus = 0 to mainGames.size; onSecond = false } },
+                            )
+                        }
+                    }
+                    if (second != null) {
+                        Text(
+                            second.title.uppercase(), style = Type.label, color = Palette.Accent,
+                            modifier = Modifier.height(label).padding(start = 28.dp, top = 14.dp),
+                        )
+                        ShelfRow(secondState) {
+                            itemsIndexed(secondGames, key = { _, g -> g.path }) { i, g ->
+                                GameCard(
+                                    vm, g, cardW, cardH, secondScale, secondReq[i], enabled = true,
+                                    onFocus = { if (!vm.homeMenu) { vm.shelfGame = g; vm.shelfFocus = 1 to i; onSecond = true } },
+                                    onClick = { vm.play(g) }, first = i == 0, last = i == secondGames.size - 1,
+                                )
+                            }
                         }
                     }
                 }
@@ -350,39 +353,53 @@ fun ShelfMenu(vm: AppViewModel) {
             vm.open(s)
         }
         Column(
-            Modifier.fillMaxHeight().width(300.dp).background(Palette.Bg).padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            Modifier.fillMaxHeight().width(300.dp).background(Palette.Bg).padding(start = 12.dp, end = 12.dp, top = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text("Deckard", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 8.dp, top = 6.dp, bottom = 8.dp))
             Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                OptionCard(
-                    "Home", { vm.homeMenu = false }, icon = Icons.Rounded.Home, showCheck = false, requester = first,
-                    modifier = stay.wrapFocus(up = last),
-                )
-                OptionCard("Search", { go(Screen.Search) }, stay, icon = Icons.Rounded.Search, showCheck = false)
-                OptionCard("Library", { go(Screen.Library) }, stay, subtitle = gameCount(vm.totalGames), icon = Icons.Rounded.Apps, showCheck = false)
-                if (vm.shelf.key != FAVORITES) {
-                    OptionCard("Favorites", { go(Screen.Games(FAVORITES)) }, stay, icon = Icons.Rounded.Star, showCheck = false)
+                // The chosen order, without hidden items, and without the collection that's already the shelf's row.
+                val items = vm.menuOrder.filter { item ->
+                    item !in vm.menuHidden &&
+                        !(item == MenuItem.Favorites && vm.shelf.key == FAVORITES) &&
+                        !(item == MenuItem.Recent && vm.shelf.key == RECENT)
                 }
-                if (vm.shelf.key != RECENT) {
-                    OptionCard("Recently played", { go(Screen.Games(RECENT)) }, stay, icon = Icons.Rounded.History, showCheck = false)
+                items.forEachIndexed { i, item ->
+                    val subtitle = when (item) {
+                        MenuItem.Library -> gameCount(vm.totalGames)
+                        MenuItem.Achievements -> vm.raUser ?: "Sign in to RetroAchievements"
+                        MenuItem.PlayTime -> if (vm.totalPlaySeconds > 0) playtime(vm.totalPlaySeconds) + " in all" else null
+                        MenuItem.Settings -> vm.newRelease?.let { "Deckard ${it.version} is out" }
+                        else -> null
+                    }
+                    OptionCard(
+                        item.label,
+                        {
+                            when (item) {
+                                MenuItem.Home -> vm.homeMenu = false
+                                MenuItem.Search -> go(Screen.Search)
+                                MenuItem.Library -> go(Screen.Library)
+                                MenuItem.Favorites -> go(Screen.Games(FAVORITES))
+                                MenuItem.Recent -> go(Screen.Games(RECENT))
+                                MenuItem.Achievements -> { vm.homeMenu = false; vm.openAchievements() }
+                                MenuItem.PlayTime -> go(Screen.PlayTime)
+                                MenuItem.Settings -> go(Screen.Settings)
+                            }
+                        },
+                        stay.then(
+                            when {
+                                items.size == 1 -> Modifier
+                                i == 0 -> Modifier.wrapFocus(up = last)
+                                i == items.lastIndex -> Modifier.wrapFocus(down = first)
+                                else -> Modifier
+                            },
+                        ),
+                        subtitle = subtitle, icon = menuIcon(item), showCheck = false, compact = true,
+                        requester = when (i) { 0 -> first; items.lastIndex -> last; else -> null },
+                    )
                 }
-                OptionCard(
-                    "Achievements", { vm.homeMenu = false; vm.openAchievements() }, stay,
-                    subtitle = vm.raUser ?: "Sign in to RetroAchievements", icon = Icons.Rounded.EmojiEvents, showCheck = false,
-                )
-                OptionCard(
-                    "Play time", { go(Screen.PlayTime) }, stay,
-                    subtitle = if (vm.totalPlaySeconds > 0) playtime(vm.totalPlaySeconds) + " in all" else null,
-                    icon = Icons.Rounded.Timer, showCheck = false,
-                )
-                OptionCard(
-                    "Settings", { go(Screen.Settings) }, icon = Icons.Rounded.Settings, showCheck = false, requester = last,
-                    modifier = stay.wrapFocus(down = first),
-                )
             }
             HintBar("A" to "Open", "B" to "Close")
         }

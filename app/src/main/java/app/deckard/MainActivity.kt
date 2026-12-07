@@ -36,6 +36,8 @@ import app.deckard.ui.AppViewModel
 import app.deckard.data.isMenuButton
 import app.deckard.ui.ControlsScreen
 import app.deckard.ui.ScreenOptionsScreen
+import app.deckard.ui.UpdateScreen
+import app.deckard.ui.MenuOptionsScreen
 import app.deckard.ui.SearchScreen
 import app.deckard.ui.LibraryScreen
 import app.deckard.ui.DetailsScreen
@@ -123,13 +125,13 @@ class MainActivity : ComponentActivity() {
      * (the pad shows up as two devices) is dropped.
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        // The round menu button sends Android's Back: here it's Start (the shelf's menu, or Settings), not B.
+        // The round menu button sends Android's Back: here it opens the shelf's menu (or Settings), not B.
         if (isMenuButton(event)) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
                 val duplicate = event.keyCode == lastKey && event.eventTime - lastKeyTime < 150
                 lastKey = event.keyCode
                 lastKeyTime = event.eventTime
-                if (!duplicate) vm.onStart()
+                if (!duplicate) vm.onMenuButton()
             }
             return true
         }
@@ -225,6 +227,8 @@ private fun App(vm: AppViewModel) {
                 Screen.SyncKey -> SyncKeyScreen(vm)
                 Screen.Controls -> ControlsScreen(vm)
                 Screen.ScreenOptions -> ScreenOptionsScreen(vm)
+                Screen.Update -> UpdateScreen(vm)
+                Screen.MenuOptions -> MenuOptionsScreen(vm)
                 Screen.Search -> SearchScreen(vm)
                 is Screen.Conflicts -> ConflictsScreen(vm, s)
                 is Screen.Emulator -> EmulatorScreen(vm, s)

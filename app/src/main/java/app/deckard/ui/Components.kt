@@ -204,17 +204,22 @@ fun OptionCard(
     showCheck: Boolean = true,
     enabled: Boolean = true,
     requester: FocusRequester? = null,
+    /** Tighter, for lists that should show more at once (the shelf's menu). */
+    compact: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
-    FocusCard(onClick, modifier.fillMaxWidth(), requester = requester, enabled = enabled, selected = selected) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    FocusCard(
+        onClick, modifier.fillMaxWidth(), requester = requester, enabled = enabled, selected = selected,
+        padding = if (compact) PaddingValues(horizontal = 14.dp, vertical = 9.dp) else PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 14.dp)) {
             if (icon != null) {
                 Box(
-                    Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
+                    Modifier.size(if (compact) 34.dp else 40.dp).clip(RoundedCornerShape(if (compact) 10.dp else 12.dp))
                         .background(if (selected) Palette.Accent else Palette.Track),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(icon, contentDescription = null, tint = if (selected) Palette.OnAccent else Palette.Accent, modifier = Modifier.size(22.dp))
+                    Icon(icon, contentDescription = null, tint = if (selected) Palette.OnAccent else Palette.Accent, modifier = Modifier.size(if (compact) 19.dp else 22.dp))
                 }
             }
             Column(Modifier.weight(1f)) {
@@ -337,7 +342,7 @@ fun EmptyView(message: String) {
 
 private val BadgeFill = Color(0xFF2A2A33)
 private val BadgeEdge = Color(0xFF55555F)
-private val BadgeSize = 20.dp
+private val BadgeSize = 16.dp
 
 /** Face-button letters: A green, B red, X blue, Y yellow. */
 private val faceLetter = mapOf(
@@ -360,7 +365,7 @@ fun ButtonBadge(key: String) {
     val circle = Modifier.size(BadgeSize).clip(CircleShape).background(BadgeFill).border(1.dp, BadgeEdge, CircleShape)
     when (key) {
         "A", "B", "X", "Y" -> Box(circle, contentAlignment = Alignment.Center) {
-            Text(key, color = faceLetter.getValue(key), fontSize = 12.sp, lineHeight = 12.sp, style = badgeText, maxLines = 1)
+            Text(key, color = faceLetter.getValue(key), fontSize = 10.sp, lineHeight = 10.sp, style = badgeText, maxLines = 1)
         }
         "Start" -> Box(
             circle.drawBehind {
@@ -416,7 +421,7 @@ fun HintBar(vararg hints: Pair<String, String>) {
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
             .background(Palette.Bg)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 3.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {

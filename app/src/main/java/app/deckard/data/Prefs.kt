@@ -136,4 +136,24 @@ class Prefs(context: Context) {
     var sessionStart: Long
         get() = sp.getLong("sessionStart", 0L)
         set(v) = sp.edit().putLong("sessionStart", v).apply()
+
+    /** Looks for a new Deckard on GitHub about once a day. */
+    var updateAuto: Boolean
+        get() = sp.getBoolean("updateAuto", true)
+        set(v) = sp.edit().putBoolean("updateAuto", v).apply()
+
+    /** When Deckard last asked GitHub for a new version (ms). */
+    var updateChecked: Long
+        get() = sp.getLong("updateChecked", 0L)
+        set(v) = sp.edit().putLong("updateChecked", v).apply()
+
+    /** The shelf menu's items in order (ids, comma-separated); null: the default order. */
+    var menuOrder: String?
+        get() = sp.getString("menuOrder", null)
+        set(v) = sp.edit().putString("menuOrder", v).apply()
+
+    /** The shelf menu's hidden items (ids). */
+    var menuHidden: Set<String>
+        get() = sp.getStringSet("menuHidden", emptySet())!!.toSet()
+        set(v) = sp.edit().putStringSet("menuHidden", v).apply()
 }

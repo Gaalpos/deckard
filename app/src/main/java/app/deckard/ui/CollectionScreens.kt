@@ -190,7 +190,7 @@ fun NewCollectionScreen(vm: AppViewModel, s: Screen.NewCollection) {
     }
     FormFrame(
         title = "New collection",
-        body = if (s.addPath != null) "Name it; the game goes in right away." else "Name it, then press Select on games to add them.",
+        body = if (s.addPath != null) "Name it; the game goes in right away." else "Name it, then press Start on games to add them.",
     ) {
         NameField(name, { name = it }, create, field)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

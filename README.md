@@ -42,11 +42,12 @@ for every game, an Achievements overview, and backups to a folder that
 also share play time between devices, and Search. Emulator choices and favorites
 made in ES-DE are picked up automatically.
 
-In a game list: A plays, Y opens the game's details, X favorites, Select
+In a game list: A plays, Y opens the game's details, X favorites, Start
 opens the game's options (Favorites, collections, Remove from Recently
-played, the system's emulator), B goes back. Start opens Settings anywhere
-(on the shelf, its menu). On a Retroid Pocket Classic the round button
-under the screen does what Start does.
+played, the system's emulator), B goes back. With no game focused, Start
+opens Settings. Select opens Search from anywhere. On a Retroid Pocket
+Classic the round button under the screen opens the shelf's menu (on the
+other home screens and elsewhere, Settings).
 
 A game taken off Recently played comes back the next time it's played.
 
@@ -67,16 +68,18 @@ any custom collection or All games.
   there is one, otherwise the cover. Favorites (or Recently played, when
   Favorites is the main row) is the row underneath; moving down to it makes
   it the big row and the top one small, and moving up swaps them back. A plays, Y opens
-  details, X favorites and Select opens the game's options. The row's
-  last card, or Start → Library, opens every collection and system, with
-  All games first. The Start menu also has Achievements (your points, the
+  details, X favorites and Start opens the game's options. The row's
+  last card, or the menu's Library, opens every collection and system, with
+  All games first. The menu (the round button) also has Achievements (your points, the
   last 30 days' unlocks and every game you've earned in, A for its
   details), Play time and Search. Menus wrap around: up from the top
-  item goes to the bottom one.
+  item goes to the bottom one. Settings → Look → Side menu reorders the
+  menu (Y picks an item up, up and down move it) and hides items (A);
+  Settings always stays.
 
 ## Search
 
-Y in the Library, or Search in the shelf's menu, searches every game on
+Select anywhere, Y in the Library, or Search in the shelf's menu, searches every game on
 every system. Every word you type has to match, in any order, ignoring
 case, accents and punctuation; the system's name counts too ("zelda gba").
 Games whose name starts with what you typed come first, then names with a
@@ -86,14 +89,14 @@ The system keyboard is used by default: A on the search field opens it,
 Down goes to the results. Settings → Library → D-pad keyboard on Search
 adds an on-screen keyboard you type on with the D-pad and A (Y adds a
 space, X deletes). A physical keyboard types straight into the field. In
-the results A plays, Y opens details, X favorites and Select opens the
+the results A plays, Y opens details, X favorites and Start opens the
 game's options.
 
 ## Play time and backups
 
 Deckard times every game it starts, from the start until Deckard is back
 on screen (12 hours at most per session). It shows in the shelf header,
-game lists, the details page and Start menu → Play time (Settings → Your
+game lists, the details page and the shelf's menu → Play time (Settings → Your
 data → Play time on the other home screens). Y switches Play time
 between a list and a grid of covers; the choice is remembered.
 
@@ -244,6 +247,16 @@ Syncthing-Fork (Settings → Sync shows which aren't shared yet):
   folder's state. With the key, Deckard also asks Syncthing to look for
   changed saves as soon as you come back from a game.
 
+## Updates
+
+Deckard checks this repository's releases each time it starts and about
+once a day (Settings → Deckard → Check for updates automatically). When a
+newer version is out, the gear on the home screen gets a dot and the
+Deckard row in Settings shows it; A opens its release notes, then
+downloads the APK, checks it's Deckard and newer, and opens Android's
+installer, which asks before installing. The first time, Android asks you
+to allow Deckard to install apps.
+
 ## Artwork
 
 Covers come from ES-DE's `downloaded_media` folder when ES-DE has scraped
@@ -282,16 +295,17 @@ app/src/main/java/app/deckard/
   data/SyncAround.kt     Sync around play (start on show, hand back later)
   data/SaveConflicts.kt  finds .sync-conflict saves, keeps the chosen one
   data/PlayerSettings.kt player speed, rewind, controls, shortcuts, filter and scaling per system
+  data/Updates.kt        GitHub releases: newest version, APK download and checks
   data/Backup.kt         backup files: write, list, restore, other devices' play time
   ui/Theme.kt            palette, motion, shapes, type
   ui/Components.kt       focus cards, pill buttons, wavy progress, loading, hint bar
   ui/Art.kt              cover image with a system-colored placeholder
   ui/SetupScreen.kt      first-run wizard
   ui/HomeScreen.kt       system carousel and grid, Library screen
-  ui/ShelfScreen.kt      shelf home: game rows, backdrop, Start menu
+  ui/ShelfScreen.kt      shelf home: game rows, backdrop, side menu
   ui/GamesScreen.kt      a system's games with the focused game's cover
   ui/EmulatorScreen.kt   Settings → Emulators (every system), pick a system's emulator
-  ui/CollectionScreens.kt game options (Select), new and edit collection
+  ui/CollectionScreens.kt game options (Start), new and edit collection
   ui/DetailsState.kt     details page state, tabs and filters
   ui/DetailsScreen.kt    details page (Y), achievement page, hidden page reader
   ui/SettingsScreen.kt   settings, emulators per system, RetroAchievements sign-in
@@ -299,6 +313,8 @@ app/src/main/java/app/deckard/
   ui/PlayerScreens.kt    Settings → Player, Controls (remapping, menu-button shortcuts), Screen
   ui/AchievementsScreen.kt your RetroAchievements: points, recent unlocks, every game
   ui/PlayTimeScreen.kt   time played per game, as a list or a grid
+  ui/UpdateScreen.kt     new version page, Settings' update row and About links
+  ui/MenuOptionsScreen.kt Settings → Side menu: order and hidden items
   ui/SearchScreen.kt     Search: query field, optional D-pad keyboard, results
   ui/BackupScreen.kt     Settings → Backups: folder, automatic backups, restore
   player/PlayerActivity.kt built-in player: controls, pause menu, saves (own process)

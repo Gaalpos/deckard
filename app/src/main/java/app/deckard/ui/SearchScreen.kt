@@ -247,7 +247,7 @@ fun SearchScreen(vm: AppViewModel) {
         when {
             fieldFocused -> HintBar("A" to "Keyboard", "DPad" to "Down: games", "B" to "Close the keyboard")
             vm.searchOnKeys && showKeys -> HintBar("A" to "Type", "Y" to "Space", "X" to "Delete", "B" to "Back")
-            else -> HintBar("A" to "Play", "Y" to "Details", "X" to "Favorite", "Select" to "Options", "B" to "Back")
+            else -> HintBar("A" to "Play", "Y" to "Details", "X" to "Favorite", "Start" to "Options", "B" to "Back")
         }
     }
 }

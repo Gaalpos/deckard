@@ -74,7 +74,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
                 Text(list?.title ?: "Games", style = Type.headline, color = Palette.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(gameCount(games.size), style = Type.label, color = Palette.Dim)
             }
-            // A system's emulator; a tap changes it (Select opens the game menu, which can too).
+            // A system's emulator; a tap changes it (Start opens the game menu, which can too).
             if (sg != null) Row(
                 Modifier.clip(Shape.chip).background(Palette.Surface)
                     .clickable { vm.open(Screen.Emulator(s.systemId)) }
@@ -188,7 +188,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
                 }
             }
         }
-        HintBar("A" to "Play", "Y" to "Details", "X" to "Favorite", "Select" to "Options", "B" to "Back")
+        HintBar("A" to "Play", "Y" to "Details", "X" to "Favorite", "Start" to "Options", "B" to "Back")
     }
 }
 
