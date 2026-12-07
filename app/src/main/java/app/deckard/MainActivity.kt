@@ -38,6 +38,7 @@ import app.deckard.ui.ControlsScreen
 import app.deckard.ui.ScreenOptionsScreen
 import app.deckard.ui.UpdateScreen
 import app.deckard.ui.MenuOptionsScreen
+import app.deckard.ui.PinOptionsScreen
 import app.deckard.ui.SearchScreen
 import app.deckard.ui.LibraryScreen
 import app.deckard.ui.DetailsScreen
@@ -229,6 +230,7 @@ private fun App(vm: AppViewModel) {
                 Screen.ScreenOptions -> ScreenOptionsScreen(vm)
                 Screen.Update -> UpdateScreen(vm)
                 Screen.MenuOptions -> MenuOptionsScreen(vm)
+                Screen.PinOptions -> PinOptionsScreen(vm)
                 Screen.Search -> SearchScreen(vm)
                 is Screen.Conflicts -> ConflictsScreen(vm, s)
                 is Screen.Emulator -> EmulatorScreen(vm, s)

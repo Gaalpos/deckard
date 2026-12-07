@@ -24,7 +24,7 @@ Download the APK from [Releases](https://github.com/Gaalpos/deckard/releases).
 | Play time as a list… | …or a grid (Y switches) |
 | ![Achievements overview](screenshots/achievements.webp) | ![Player settings](screenshots/settings-player.webp) |
 | Your RetroAchievements | Built-in player settings |
-| ![Screen settings per system](screenshots/settings-screen.webp) | |
+| ![Screen settings per system](screenshots/settings-screen.webp) | ![Pinned row settings](screenshots/pinned.webp) |
 | Filter and scaling for each system | |
 
 ## Status
@@ -76,6 +76,11 @@ any custom collection or All games.
   item goes to the bottom one. Settings → Look → Side menu reorders the
   menu (Y picks an item up, up and down move it) and hides items (A);
   Settings always stays.
+- **Pinned** is the shelf's bottom row: collections, systems and parts of
+  Deckard (Achievements, Play time, Search, Library, Settings) a press
+  away. Its tiles keep one size; the game rows share the rest of the
+  screen. Settings → Look → Pinned, or Start on the row, picks what's
+  pinned (A) and the order (Y picks a pin up, up and down move it).
 
 ## Search
 
@@ -315,6 +320,7 @@ app/src/main/java/app/deckard/
   ui/PlayTimeScreen.kt   time played per game, as a list or a grid
   ui/UpdateScreen.kt     new version page, Settings' update row and About links
   ui/MenuOptionsScreen.kt Settings → Side menu: order and hidden items
+  ui/PinOptionsScreen.kt Settings → Pinned: what the shelf's Pinned row shows
   ui/SearchScreen.kt     Search: query field, optional D-pad keyboard, results
   ui/BackupScreen.kt     Settings → Backups: folder, automatic backups, restore
   player/PlayerActivity.kt built-in player: controls, pause menu, saves (own process)

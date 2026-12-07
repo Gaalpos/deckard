@@ -1,5 +1,24 @@
 package app.deckard.ui
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.platform.LocalContext
+import coil3.request.ImageRequest
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.CollectionsBookmark
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.foundation.layout.widthIn
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -103,6 +122,8 @@ fun ShelfHome(vm: AppViewModel) {
     val (startRow, startCol) = vm.shelfFocus
     val mainReq = remember(main.key, mainGames.size) { List(mainGames.size + 1) { FocusRequester() } }
     val secondReq = remember(second?.key, secondGames.size) { List(secondGames.size) { FocusRequester() } }
+    val pins = vm.pins
+    val pinReq = remember(pins.size) { List(pins.size) { FocusRequester() } }
     val mainState = rememberLazyListState(initialFirstVisibleItemIndex = if (startRow == 0) startCol.coerceIn(0, mainGames.size) else 0)
     val secondState = rememberLazyListState(initialFirstVisibleItemIndex = if (startRow == 1) startCol.coerceIn(0, (secondGames.size - 1).coerceAtLeast(0)) else 0)
     // The row with focus is the big one: down to Favorites and it grows while the top row shrinks.
@@ -114,22 +135,47 @@ fun ShelfHome(vm: AppViewModel) {
     // Focus comes back to where it was: on arrival, and when the menu closes.
     LaunchedEffect(main.key, mainGames.size, vm.homeMenu) {
         if (vm.homeMenu) return@LaunchedEffect
-        val target = if (startRow == 1 && secondReq.isNotEmpty()) secondReq[startCol.coerceIn(0, secondReq.size - 1)]
-        else mainReq[startCol.coerceIn(0, mainReq.size - 1)]
+        val target = when {
+            startRow == 2 && pinReq.isNotEmpty() -> pinReq[startCol.coerceIn(0, pinReq.size - 1)]
+            startRow == 1 && secondReq.isNotEmpty() -> secondReq[startCol.coerceIn(0, secondReq.size - 1)]
+            else -> mainReq[startCol.coerceIn(0, mainReq.size - 1)]
+        }
+        if (startRow != 2) vm.onPins = false
         requestFocusWhenReady(target)
     }
 
-    Box(Modifier.fillMaxSize()) {
+    val focusManager = LocalFocusManager.current
+    Box(
+        Modifier.fillMaxSize().onPreviewKeyEvent { e ->
+            // The menu just opened and focus hasn't reached it yet: the D-pad goes to the menu, not the shelf behind.
+            if (!vm.homeMenu) return@onPreviewKeyEvent false
+            val dir = when (e.key) {
+                Key.DirectionDown -> FocusDirection.Down
+                Key.DirectionUp -> FocusDirection.Up
+                Key.DirectionLeft, Key.DirectionRight -> null
+                else -> return@onPreviewKeyEvent false
+            }
+            if (e.type == KeyEventType.KeyDown && dir != null) {
+                val first = vm.menuFirst
+                if (first != null && runCatching { first.requestFocus() }.isSuccess) focusManager.moveFocus(dir)
+                // Not built yet: the menu applies it once it has focus.
+                else vm.menuPending += if (dir == FocusDirection.Down) 1 else -1
+            }
+            true
+        },
+    ) {
         Column(Modifier.fillMaxSize()) {
-            GameInfo(vm, vm.shelfGame, if (onSecond && second != null) second.title else main.title)
+            GameInfo(vm, main.title)
             // Measured below the game's info: everything fits on one screen, so the title never
             // scrolls away, and the rows share all the height that's left (no empty band at the bottom).
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                val label = if (second != null) 36.dp else 0.dp
+                val label = if (second != null) RowLabel else 0.dp
                 val rowPad = 20.dp * (if (second != null) 2 else 1)
                 val empty = if (mainGames.isEmpty()) 28.dp else 0.dp
-                val left = (maxHeight - label - rowPad - empty - 2.dp).coerceAtLeast(120.dp)
-                val big = (if (second != null) left * 0.6f else left).coerceAtMost(320.dp)
+                // The Pinned row keeps one size; the game rows share the rest.
+                val pinBlock = if (pins.isNotEmpty()) RowLabel + PinHeight + 12.dp else 0.dp
+                val left = (maxHeight - label - rowPad - empty - pinBlock - 2.dp).coerceAtLeast(120.dp)
+                val big = (if (second != null) left * 0.64f else left).coerceAtMost(360.dp)
                 val small = (left - big).coerceAtMost(200.dp)
                 // Both rows' cards are made at the big size once; the swap only scales them.
                 val shrunk = if (big > 0.dp) small / big else 1f
@@ -148,28 +194,48 @@ fun ShelfHome(vm: AppViewModel) {
                         itemsIndexed(mainGames, key = { _, g -> g.path }) { i, g ->
                             GameCard(
                                 vm, g, cardW, cardH, mainScale, mainReq[i], enabled = true,
-                                onFocus = { if (!vm.homeMenu) { vm.shelfGame = g; vm.shelfFocus = 0 to i; onSecond = false } },
+                                onFocus = { if (!vm.homeMenu) { vm.shelfGame = g; vm.shelfFocus = 0 to i; onSecond = false; vm.onPins = false } },
                                 onClick = { vm.play(g) }, first = i == 0,
                             )
                         }
                         item(key = "library") {
                             LibraryCard(
                                 vm, cardW, cardH, mainScale, mainReq[mainGames.size], enabled = true,
-                                onFocus = { if (!vm.homeMenu) { vm.shelfGame = null; vm.shelfFocus = 0 to mainGames.size; onSecond = false } },
+                                onFocus = { if (!vm.homeMenu) { vm.shelfGame = null; vm.shelfFocus = 0 to mainGames.size; onSecond = false; vm.onPins = false } },
                             )
                         }
                     }
                     if (second != null) {
                         Text(
                             second.title.uppercase(), style = Type.label, color = Palette.Accent,
-                            modifier = Modifier.height(label).padding(start = 28.dp, top = 14.dp),
+                            modifier = Modifier.height(label).padding(start = 28.dp, top = 8.dp),
                         )
                         ShelfRow(secondState) {
                             itemsIndexed(secondGames, key = { _, g -> g.path }) { i, g ->
                                 GameCard(
                                     vm, g, cardW, cardH, secondScale, secondReq[i], enabled = true,
-                                    onFocus = { if (!vm.homeMenu) { vm.shelfGame = g; vm.shelfFocus = 1 to i; onSecond = true } },
+                                    onFocus = { if (!vm.homeMenu) { vm.shelfGame = g; vm.shelfFocus = 1 to i; onSecond = true; vm.onPins = false } },
                                     onClick = { vm.play(g) }, first = i == 0, last = i == secondGames.size - 1,
+                                )
+                            }
+                        }
+                    }
+                    if (pins.isNotEmpty()) {
+                        Text(
+                            "PINNED", style = Type.label, color = Palette.Accent,
+                            modifier = Modifier.height(RowLabel).padding(start = 28.dp, top = 8.dp),
+                        )
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 28.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            itemsIndexed(pins, key = { _, p -> p.key }) { i, pin ->
+                                PinTile(
+                                    vm, pin, pinReq[i],
+                                    // Focus here leaves the game rows as they were: their sizes and the game shown above.
+                                    onFocus = { if (!vm.homeMenu) { vm.shelfFocus = 2 to i; vm.onPins = true } },
+                                    first = i == 0, last = i == pins.lastIndex,
                                 )
                             }
                         }
@@ -178,6 +244,79 @@ fun ShelfHome(vm: AppViewModel) {
             }
         }
     }
+}
+
+/** The Pinned row's tiles are this tall. */
+private val PinHeight = 50.dp
+
+/** A row's name above it (Favorites, Pinned). */
+private val RowLabel = 26.dp
+
+/** A pin: a collection or system (its color and a cover), or a shortcut (an icon on the accent). */
+@Composable
+private fun PinTile(vm: AppViewModel, pin: Pin, requester: FocusRequester, onFocus: () -> Unit, first: Boolean, last: Boolean) {
+    var focused by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(if (focused) 1.05f else 1f, Motion.bouncy(0.001f), label = "pinScale")
+    val outline by animateColorAsState(if (focused) Palette.Accent else Color.Transparent, label = "pinOutline")
+    val shape = RoundedCornerShape(16.dp)
+    val item = pin.item
+    val cover = remember(item?.key, vm.covers) { item?.let { vm.tileCovers(it, 1).firstOrNull() } }
+    val bg = pin.color?.let { tileColor(it) }
+    Row(
+        Modifier
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .focusRequester(requester)
+            .focusProperties {
+                // The row's ends don't let focus slip sideways into nothing.
+                if (first) left = FocusRequester.Cancel
+                if (last) right = FocusRequester.Cancel
+            }
+            .onFocusChanged {
+                if (it.isFocused != focused) {
+                    focused = it.isFocused
+                    if (it.isFocused) onFocus()
+                }
+            }
+            .height(PinHeight)
+            .widthIn(min = 170.dp, max = 260.dp)
+            .clip(shape)
+            .background(
+                if (bg != null) Brush.linearGradient(listOf(lerp(bg, Color.White, 0.10f), lerp(bg, Color.Black, 0.30f)))
+                else Brush.linearGradient(listOf(Palette.SurfaceHi, Palette.Surface)),
+            )
+            .border(2.dp, outline, shape)
+            .clickable { vm.openPin(pin) }
+            .padding(start = 9.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            Modifier.size(36.dp).clip(RoundedCornerShape(9.dp))
+                .background(if (bg != null) Color.Black.copy(alpha = 0.25f) else Palette.Track),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (cover != null) Cover(cover, item?.system?.system, Modifier.fillMaxSize(), radius = 0.dp, fit = false)
+            else Icon(pinIcon(pin), contentDescription = null, tint = if (bg != null) Color.White else Palette.Accent, modifier = Modifier.size(22.dp))
+        }
+        Column {
+            Text(pin.title, style = Type.title, color = if (bg != null) Color.White else Palette.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(pin.detail, style = Type.label, color = if (bg != null) Color.White.copy(alpha = 0.75f) else Palette.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** A pin's icon when it has no cover. */
+fun pinIcon(pin: Pin): ImageVector = when {
+    pin.key == PIN_ACHIEVEMENTS -> Icons.Rounded.EmojiEvents
+    pin.key == PIN_PLAYTIME -> Icons.Rounded.Timer
+    pin.key == PIN_SEARCH -> Icons.Rounded.Search
+    pin.key == PIN_LIBRARY -> Icons.Rounded.Apps
+    pin.key == PIN_SETTINGS -> Icons.Rounded.Settings
+    pin.key == FAVORITES -> Icons.Rounded.Star
+    pin.key == RECENT -> Icons.Rounded.History
+    pin.key == ALL -> Icons.Rounded.Apps
+    pin.item?.system != null -> Icons.Rounded.SportsEsports
+    else -> Icons.Rounded.CollectionsBookmark
 }
 
 @Composable
@@ -194,12 +333,17 @@ private fun ShelfRow(state: LazyListState, content: androidx.compose.foundation.
 
 /** The focused game's picture, blurred and darkened, fading into the background toward the bottom. */
 @Composable
-fun Backdrop(vm: AppViewModel, game: Game?) {
+fun Backdrop(vm: AppViewModel) {
+    // Read here so a focus move only redraws the backdrop, not the screen around it.
+    val game = vm.shelfGame
     val hero by produceState<File?>(null, game) { value = game?.let { vm.heroFor(it) } }
     Crossfade(hero, animationSpec = tween(450), label = "backdrop") { f ->
         if (f != null) {
+            // Blurred anyway, so a small decode is enough: far less memory and decode time than full size.
+            val context = LocalContext.current
+            val request = remember(f) { ImageRequest.Builder(context).data(f).size(480, 270).build() }
             AsyncImage(
-                model = f, contentDescription = null, contentScale = ContentScale.Crop,
+                model = request, contentDescription = null, contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize().blur(28.dp).graphicsLayer { alpha = 0.6f },
             )
         }
@@ -213,12 +357,20 @@ fun Backdrop(vm: AppViewModel, game: Game?) {
 
 /** Above the row: the row's name, then the focused game's title, system and when it was last played. */
 @Composable
-private fun GameInfo(vm: AppViewModel, game: Game?, rowTitle: String) {
-    Column(Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = 8.dp, bottom = 4.dp)) {
-        Text(rowTitle.uppercase(), style = Type.label, color = Palette.Accent)
+private fun GameInfo(vm: AppViewModel, rowTitle: String) {
+    // Read here, not in the shelf: moving along a row then redraws only this header, not every row.
+    val game = vm.shelfGame
+    Column(Modifier.fillMaxWidth().padding(start = 28.dp, end = 16.dp, top = 8.dp, bottom = 2.dp)) {
+        // The top row's name (the rows below have their own) shares its line with the status items:
+        // no separate top bar on the shelf.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(rowTitle.uppercase(), style = Type.label, color = Palette.Accent, modifier = Modifier.weight(1f))
+            StatusCluster(vm)
+        }
         Text(
             game?.title ?: "Library",
             style = Type.display, color = Palette.Text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(end = 12.dp),
         )
         val detail = if (game == null) "Every collection and system · ${gameCount(vm.totalGames)}"
         else listOfNotNull(
@@ -253,14 +405,18 @@ private fun ShelfFocusBox(
             reveal.bringIntoView(Rect(-margin, 0f, box.width + margin, box.height))
         }
     }
-    val radius by animateDpAsState(if (focused) 22.dp else 14.dp, Motion.bouncy(Dp.VisibilityThreshold), label = "cardRadius")
-    val outline by animateColorAsState(if (focused) Palette.Accent else Color.Transparent, label = "cardOutline")
-    val shape = RoundedCornerShape(radius)
+    // The corners and outline animate while drawing only: a focus move doesn't recompose the cards.
+    val radius = animateDpAsState(if (focused) 22.dp else 14.dp, Motion.bouncy(Dp.VisibilityThreshold), label = "cardRadius")
+    val outline = animateColorAsState(if (focused) Palette.Accent else Color.Transparent, label = "cardOutline")
     Box(
         Modifier.scaledBy(size)
             .size(width, height)
             .bringIntoViewRequester(reveal)
-            .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
+            .graphicsLayer {
+                scaleX = scale.value; scaleY = scale.value
+                shape = RoundedCornerShape(radius.value)
+                clip = true
+            }
             .focusRequester(requester)
             .focusProperties {
                 canFocus = enabled
@@ -277,10 +433,20 @@ private fun ShelfFocusBox(
                     }
                 }
             }
-            .clip(shape)
             .background(Palette.Surface)
-            .border(3.dp, outline, shape)
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick)
+            .drawWithContent {
+                drawContent()
+                val c = outline.value
+                if (c.alpha > 0f) {
+                    val w = 3.dp.toPx()
+                    val r = (radius.value.toPx() - w / 2).coerceAtLeast(0f)
+                    drawRoundRect(
+                        c, topLeft = Offset(w / 2, w / 2), size = Size(this.size.width - w, this.size.height - w),
+                        cornerRadius = CornerRadius(r), style = Stroke(w),
+                    )
+                }
+            },
     ) { content(focused) }
 }
 
@@ -344,7 +510,20 @@ fun ShelfMenu(vm: AppViewModel) {
     ) {
         val first = remember { FocusRequester() }
         val last = remember { FocusRequester() }
-        LaunchedEffect(Unit) { requestFocusWhenReady(first) }
+        val focusManager = LocalFocusManager.current
+        // Asking for focus stops once the menu has it, so it never pulls focus back from a press that moved it.
+        var menuHasFocus by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            requestFocusWhenReady(first) { menuHasFocus }
+            // A press that arrived while the menu was still coming in.
+            val pending = vm.menuPending
+            vm.menuPending = 0
+            repeat(kotlin.math.abs(pending)) { focusManager.moveFocus(if (pending > 0) FocusDirection.Down else FocusDirection.Up) }
+        }
+        DisposableEffect(first) {
+            vm.menuFirst = first
+            onDispose { if (vm.menuFirst === first) vm.menuFirst = null }
+        }
         // Focus stays in the menu: the shelf's cards keep being focusable behind it (taking that
         // away made focus pass over them, swapping and scrolling the rows), so left and right go nowhere.
         val stay = Modifier.focusProperties { left = FocusRequester.Cancel; right = FocusRequester.Cancel }
@@ -357,7 +536,8 @@ fun ShelfMenu(vm: AppViewModel) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 6.dp),
+                Modifier.weight(1f).fillMaxWidth().onFocusChanged { menuHasFocus = it.hasFocus }
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 // The chosen order, without hidden items, and without the collection that's already the shelf's row.

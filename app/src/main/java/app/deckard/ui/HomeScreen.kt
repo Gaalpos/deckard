@@ -72,9 +72,10 @@ import java.time.format.FormatStyle
 fun HomeScreen(vm: AppViewModel) {
     val shelf = vm.homeLayout == HomeLayout.Shelf && vm.systems.isNotEmpty()
     Box(Modifier.fillMaxSize().background(Palette.Bg)) {
-        if (shelf) Backdrop(vm, vm.shelfGame)
+        if (shelf) Backdrop(vm)
         Column(Modifier.fillMaxSize()) {
-            TopBar(vm)
+            // The shelf puts the status items on its own header line instead, leaving the covers more room.
+            if (!shelf) TopBar(vm)
             Box(Modifier.weight(1f)) {
                 when {
                     vm.systems.isEmpty() && vm.scanning -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ExpressiveLoading() }
@@ -84,7 +85,8 @@ fun HomeScreen(vm: AppViewModel) {
                     else -> SystemGrid(vm, vm.homeItems)
                 }
             }
-            if (shelf) HintBar("A" to "Play", "Y" to "Details", "X" to "Favorite", "Start" to "Options", "Select" to "Search", "Menu" to "Menu")
+            if (shelf && vm.onPins) HintBar("A" to "Open", "Start" to "Edit pins", "Select" to "Search", "Menu" to "Menu")
+            else if (shelf) HintBar("A" to "Play", "Y" to "Details", "X" to "Favorite", "Start" to "Options", "Select" to "Search", "Menu" to "Menu")
             else HintBar("DPad" to "Move", "A" to "Open", "Select" to "Search", "Start" to "Settings")
         }
         if (shelf) ShelfMenu(vm)
@@ -110,7 +112,6 @@ fun LibraryScreen(vm: AppViewModel) {
 
 @Composable
 private fun TopBar(vm: AppViewModel) {
-    val time = remember(vm.resumeTick) { LocalTime.now().format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)) }
     Row(
         Modifier.fillMaxWidth().padding(start = 24.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -118,6 +119,15 @@ private fun TopBar(vm: AppViewModel) {
     ) {
         Text("Deckard", style = Type.headline, color = Palette.Text)
         Text(gameCount(vm.totalGames), style = Type.label, color = Palette.Dim, modifier = Modifier.weight(1f))
+        StatusCluster(vm)
+    }
+}
+
+/** Top right of home: the RetroAchievements user, the time and the Settings gear (with a dot when an update is out). */
+@Composable
+fun StatusCluster(vm: AppViewModel) {
+    val time = remember(vm.resumeTick) { LocalTime.now().format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         vm.raUser?.let { user ->
             Row(
                 Modifier.clip(Shape.chip).background(Palette.Surface).padding(horizontal = 10.dp, vertical = 5.dp),
@@ -145,7 +155,7 @@ private fun TopBar(vm: AppViewModel) {
 }
 
 /** A system's color, pulled slightly toward the accent so tiles sit in the theme. */
-private fun tileColor(color: Long): Color = lerp(Color(color), Palette.Surface, 0.35f)
+fun tileColor(color: Long): Color = lerp(Color(color), Palette.Surface, 0.35f)
 
 /**
  * ES-DE-style home: systems side by side, the focused one big and centered,

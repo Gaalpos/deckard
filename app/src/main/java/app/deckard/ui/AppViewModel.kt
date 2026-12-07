@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -84,6 +85,8 @@ sealed interface Screen {
     data object ScreenOptions : Screen
     /** Settings → Look → Side menu: the shelf menu's order and what shows. */
     data object MenuOptions : Screen
+    /** Settings → Look → Pinned: what the shelf's Pinned row shows, in order. */
+    data object PinOptions : Screen
     /** A new Deckard: its release notes, download and install. */
     data object Update : Screen
     /** Pick which version of a save to keep: one game's ([path]) before playing, or all (null). */
@@ -136,6 +139,23 @@ enum class MenuItem(val label: String) {
     PlayTime("Play time"),
     Settings("Settings"),
 }
+
+/** Pins that open a part of Deckard rather than a list of games. */
+const val PIN_ACHIEVEMENTS = "go:achievements"
+const val PIN_PLAYTIME = "go:playtime"
+const val PIN_SEARCH = "go:search"
+const val PIN_LIBRARY = "go:library"
+const val PIN_SETTINGS = "go:settings"
+private val shortcutPins = listOf(PIN_ACHIEVEMENTS, PIN_PLAYTIME, PIN_SEARCH, PIN_LIBRARY, PIN_SETTINGS)
+
+/** Pinned until the user changes them. */
+private val defaultPins = listOf(PIN_ACHIEVEMENTS, PIN_PLAYTIME, ALL)
+
+/**
+ * A pin on the shelf: a collection or system ([item]), or a shortcut to a
+ * part of Deckard ([item] null). [color] tints its tile; null is the accent.
+ */
+data class Pin(val key: String, val title: String, val detail: String, val color: Long?, val item: AppViewModel.HomeItem?)
 
 /** At most this many search results: past that, more letters narrow it down. */
 const val SEARCH_LIMIT = 200
@@ -210,6 +230,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         prefs.accent?.let { name -> AccentColor.entries.firstOrNull { it.name == name }?.let { Palette.accent = it } }
         viewModelScope.launch {
             systems = withContext(Dispatchers.IO) { library.load() }.orEmpty()
+            warmSearch()
             reindexArt()
             importEsDeOnce()
             esDeChoices = withContext(Dispatchers.IO) { esDeEmulatorChoices(Storage.findEsDe()?.gamelistsDir) }
@@ -419,7 +440,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Total time played, every game together. */
-    val totalPlaySeconds get() = played.values.sumOf { it.seconds }
+    val totalPlaySeconds: Long get() = totalPlayState.value
+    private val totalPlayState = derivedStateOf { played.values.sumOf { it.seconds } }
 
     /** Takes a game off Recently played; playing it (here or on another device) puts it back. */
     fun hideFromRecent(path: String) {
@@ -503,6 +525,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val result = runCatching { library.scan(root) { p -> scan = p } }
             systems = result.getOrDefault(systems)
+            warmSearch()
             scan = null
             reindexArt()
             if (mediaSource == MediaSource.Scrape) downloadArtwork()
@@ -623,9 +646,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val system: SystemGames?,
     )
 
-    /** Collections first (Favorites and Recently played when they have games, then custom ones), then systems. */
-    val homeItems: List<HomeItem>
-        get() {
+    /**
+     * Collections first (Favorites and Recently played when they have games, then custom ones), then systems.
+     * Worked out again only when the library, collections or play history change (not on every redraw).
+     */
+    val homeItems: List<HomeItem> get() = homeItemsState.value
+    private val homeItemsState = derivedStateOf { buildHomeItems() }
+    private fun buildHomeItems(): List<HomeItem> {
+        run {
             val out = mutableListOf<HomeItem>()
             listFor(FAVORITES)?.takeIf { it.games.isNotEmpty() }?.let {
                 out += HomeItem(it.key, "Collection", "Favorites", "Favorites", gameCount(it.games.size), 0xFFD9A21B, it.games, null)
@@ -643,6 +671,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             return out
         }
+    }
 
     private var allCache: Pair<List<SystemGames>, List<Game>>? = null
 
@@ -655,10 +684,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** The Library screen: All games, then everything home shows. */
-    val libraryItems: List<HomeItem>
-        get() = listOf(
-            HomeItem(ALL, "Library", "All games", "All games", gameCount(totalGames), 0xFF5B6B7F, allGames(), null),
-        ) + homeItems
+    val libraryItems: List<HomeItem> get() = libraryItemsState.value
+    private val libraryItemsState = derivedStateOf {
+        listOf(HomeItem(ALL, "Library", "All games", "All games", gameCount(totalGames), 0xFF5B6B7F, allGames(), null)) + homeItems
+    }
 
     // ---- the shelf home and the collection the app starts on ----
 
@@ -681,18 +710,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** The shelf's main row: the chosen collection (Recently played when it's gone). */
-    val shelf: GameList
-        get() = listFor(homeCollection) ?: listFor(RECENT)!!
+    val shelf: GameList get() = shelfState.value
+    private val shelfState = derivedStateOf { listFor(homeCollection) ?: listFor(RECENT)!! }
 
     /** The row under it: Favorites, or Recently played when Favorites is already the main row. */
-    val secondShelf: GameList?
-        get() = listFor(if (shelf.key == FAVORITES) RECENT else FAVORITES)?.takeIf { it.games.isNotEmpty() }
+    val secondShelf: GameList? get() = secondShelfState.value
+    private val secondShelfState = derivedStateOf {
+        listFor(if (shelf.key == FAVORITES) RECENT else FAVORITES)?.takeIf { it.games.isNotEmpty() }
+    }
 
     /** The shelf's focused game: its picture fills the background. */
     var shelfGame by mutableStateOf<Game?>(null)
 
     /** The shelf's side menu (Start). */
     var homeMenu by mutableStateOf(false)
+    /** The side menu's first item, so a press that reaches the shelf while the menu opens can go there. */
+    var menuFirst: androidx.compose.ui.focus.FocusRequester? = null
+    /** Presses that came before the menu could take them: up (-1) or down (+1), applied once it has focus. */
+    var menuPending = 0
 
     /** Where the shelf's focus was: row and position, kept when coming back. */
     var shelfFocus: Pair<Int, Int> = 0 to 0
@@ -1379,7 +1414,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The shelf's focused game, when the shelf is home and its menu is closed. */
     private val shelfTarget: Game?
-        get() = shelfGame.takeIf { screen == Screen.Home && homeLayout == HomeLayout.Shelf && !homeMenu }
+        get() = shelfGame.takeIf { screen == Screen.Home && homeLayout == HomeLayout.Shelf && !homeMenu && !onPins }
 
     /** Select: Search, from anywhere. */
     fun onSelect() {
@@ -1489,6 +1524,71 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         runCatching { app.startActivity(Updates.permissionIntent(app)) }
     }
 
+    // ---- pins on the shelf ----
+
+    /** Pinned keys in order (some may point at a collection that's gone; [pins] skips those). */
+    var pinKeys by mutableStateOf(prefs.pins?.split(',')?.filter { it.isNotEmpty() } ?: defaultPins)
+        private set
+
+    private fun savePins() { prefs.pins = pinKeys.joinToString(",") }
+
+    /** Everything that can be pinned: shortcuts first, then All games, collections and systems. */
+    val pinnable: List<Pin> get() = pinnableState.value
+    private val pinnableState = derivedStateOf {
+        run {
+            val shortcuts = shortcutPins.map { key ->
+                when (key) {
+                    PIN_ACHIEVEMENTS -> Pin(key, "Achievements", raUser ?: "Sign in to RetroAchievements", null, null)
+                    PIN_PLAYTIME -> Pin(key, "Play time", if (totalPlaySeconds > 0) playtime(totalPlaySeconds) + " in all" else "Time per game", null, null)
+                    PIN_SEARCH -> Pin(key, "Search", "Every game, every system", null, null)
+                    PIN_LIBRARY -> Pin(key, "Library", "Collections and systems", null, null)
+                    else -> Pin(key, "Settings", newRelease?.let { "Deckard ${it.version} is out" } ?: "Deckard's options", null, null)
+                }
+            }
+            shortcuts + libraryItems.map { Pin(it.key, it.name, it.detail.substringAfterLast(" · "), it.color, it) }
+        }
+    }
+
+    /** The Pinned row, in order. */
+    val pins: List<Pin> get() = pinsState.value
+    private val pinsState = derivedStateOf {
+        val all = pinnable.associateBy { it.key }
+        pinKeys.mapNotNull { all[it] }
+    }
+
+    fun togglePin(key: String) {
+        pinKeys = if (key in pinKeys) pinKeys - key else pinKeys + key
+        savePins()
+    }
+
+    fun movePin(key: String, by: Int) {
+        val i = pinKeys.indexOf(key)
+        val j = (i + by).coerceIn(0, pinKeys.lastIndex)
+        if (i < 0 || i == j) return
+        pinKeys = pinKeys.toMutableList().apply { removeAt(i); add(j, key) }
+        savePins()
+    }
+
+    fun resetPins() { pinKeys = defaultPins; pinMoving = null; prefs.pins = null }
+
+    /** A on a pin. */
+    fun openPin(pin: Pin) {
+        when (pin.key) {
+            PIN_ACHIEVEMENTS -> openAchievements()
+            PIN_PLAYTIME -> open(Screen.PlayTime)
+            PIN_SEARCH -> open(Screen.Search)
+            PIN_LIBRARY -> open(Screen.Library)
+            PIN_SETTINGS -> open(Screen.Settings)
+            else -> open(Screen.Games(pin.key))
+        }
+    }
+
+    /** Focus is on the shelf's Pinned row: game buttons (X, Y, Start) don't apply to the last game. */
+    var onPins by mutableStateOf(false)
+    /** Settings → Pinned: the focused row and the pin picked up to move. */
+    var pinFocus: String? = null
+    var pinMoving by mutableStateOf<String?>(null)
+
     // ---- side menu ----
 
     /** The shelf menu's items in the chosen order; items added in later versions go at the end. */
@@ -1550,7 +1650,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun searchClear() { searchQuery = ""; searchResultIndex = 0 }
 
     /** Every game with its name (and its system's names) made plain for matching; built once per library. */
-    private var searchIndex: Pair<List<SystemGames>, List<Pair<Game, String>>>? = null
+    @Volatile private var searchIndex: Pair<List<SystemGames>, List<Pair<Game, String>>>? = null
+
+    private fun searchIndexFor(lib: List<SystemGames>): List<Pair<Game, String>> =
+        searchIndex?.takeIf { it.first === lib }?.second ?: lib.flatMap { sg ->
+            val sys = searchNormal("${sg.system.name} ${sg.system.short} ${sg.system.id}")
+            sg.games.map { g -> g to "${searchNormal(g.title)}\u0000$sys" }
+        }.also { searchIndex = lib to it }
+
+    /** Builds the search index in the background after the library loads, so the first search doesn't stall. */
+    private fun warmSearch() {
+        val lib = systems
+        viewModelScope.launch(Dispatchers.Default) { searchIndexFor(lib) }
+    }
 
     /**
      * Games matching every word of [query], in the name or the system ("gba",
@@ -1560,10 +1672,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun search(query: String): List<Game> {
         val words = searchNormal(query).split(' ').filter { it.isNotEmpty() }
         if (words.isEmpty()) return emptyList()
-        val index = searchIndex?.takeIf { it.first === systems }?.second ?: systems.flatMap { sg ->
-            val sys = searchNormal("${sg.system.name} ${sg.system.short} ${sg.system.id}")
-            sg.games.map { g -> g to "${searchNormal(g.title)}\u0000$sys" }
-        }.also { searchIndex = systems to it }
+        val index = searchIndexFor(systems)
         val whole = words.joinToString(" ")
         return index.asSequence()
             .filter { (_, text) -> words.all { it in text } }
@@ -1590,6 +1699,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             Screen.Library -> open(Screen.Search)
             Screen.PlayTime -> togglePlayTimeView()
             Screen.MenuOptions -> menuFocus?.let { menuMoving = if (menuMoving == it) null else it }
+            Screen.PinOptions -> pinFocus?.takeIf { it in pinKeys }?.let { pinMoving = if (pinMoving == it) null else it }
             is Screen.Games -> focusedGame?.let { openDetails(it) }
             Screen.Home -> shelfTarget?.let { openDetails(it) }
             is Screen.Details -> details[s.path]?.let { st ->
@@ -1614,6 +1724,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Start: the focused game's options; with no game focused, Settings. */
     fun onStart() {
+        // On the shelf's Pinned row: what's pinned.
+        if (screen == Screen.Home && homeLayout == HomeLayout.Shelf && !homeMenu && onPins) { open(Screen.PinOptions); return }
         startTarget?.let { open(Screen.GameMenu(it)); return }
         if (screen == Screen.Setup || screen == Screen.Settings) return
         homeMenu = false
@@ -1623,7 +1735,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The round menu button under a Retroid Classic's screen: the shelf's menu, or Settings. */
     fun onMenuButton() {
         when {
-            screen == Screen.Home && homeLayout == HomeLayout.Shelf -> homeMenu = !homeMenu
+            screen == Screen.Home && homeLayout == HomeLayout.Shelf -> { menuPending = 0; homeMenu = !homeMenu }
             screen != Screen.Setup && screen != Screen.Settings -> open(Screen.Settings)
         }
     }

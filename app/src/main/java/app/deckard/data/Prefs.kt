@@ -156,4 +156,9 @@ class Prefs(context: Context) {
     var menuHidden: Set<String>
         get() = sp.getStringSet("menuHidden", emptySet())!!.toSet()
         set(v) = sp.edit().putStringSet("menuHidden", v).apply()
+
+    /** What's pinned on the shelf, in order (comma-separated keys); null: the default pins. */
+    var pins: String?
+        get() = sp.getString("pins", null)
+        set(v) = sp.edit().putString("pins", v).apply()
 }

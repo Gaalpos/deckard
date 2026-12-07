@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Refresh
@@ -191,6 +192,14 @@ fun SettingsScreen(vm: AppViewModel) {
                         vm.chooseHomeLayout(all[(vm.homeLayout.ordinal + 1) % all.size])
                     },
                     trailing = { Tag(vm.homeLayout.label) },
+                )
+                OptionCard(
+                    title = "Pinned",
+                    subtitle = if (vm.pins.isEmpty()) "Nothing pinned: the shelf has no Pinned row"
+                    else "The shelf's bottom row: " + vm.pins.joinToString(", ") { it.title },
+                    icon = Icons.Rounded.PushPin, showCheck = false,
+                    onClick = { go(Screen.PinOptions) },
+                    requester = req(Screen.PinOptions),
                 )
                 OptionCard(
                     title = "Side menu",
