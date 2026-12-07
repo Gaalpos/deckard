@@ -46,6 +46,7 @@ import app.deckard.data.RaApi
 import app.deckard.data.RaMatcher
 import app.deckard.data.RaProfile
 import app.deckard.data.RaWeb
+import app.deckard.data.RaWant
 import kotlinx.coroutines.delay
 import app.deckard.data.ScanProgress
 import app.deckard.data.Storage
@@ -59,6 +60,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 sealed interface Screen {
+    /** retroachievements.org's own sign-in page, once, so Deckard can edit Want to Play. */
+    data object RaWebSignIn : Screen
     data object Setup : Screen
     data object Home : Screen
     /** A list of games: a system id, or a collection key from [AppViewModel.listFor]. */
@@ -124,6 +127,8 @@ const val FAVORITES = "fav"
 const val RECENT = "recent"
 /** Every game in the library, A to Z. */
 const val ALL = "all"
+/** The signed-in user's RetroAchievements Want to Play list (the games of it that are in the library). */
+const val WANT = "want"
 
 /** Tile colors for custom collections, in turn. */
 private val collectionColors = listOf(0xFF8E5BD6, 0xFF2BA59A, 0xFFD2563E, 0xFF4E7BD9, 0xFFC0438A, 0xFF6C9A2F)
@@ -185,6 +190,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun open(s: Screen) {
         if (s is Screen.Games) launchError = null
+        if (s == Screen.Games(WANT)) loadWant()
         if (s == Screen.Settings) settingsReturn = null
         // Search opened anew starts ready to type; only coming back (from a game's details) returns to a result.
         if (s == Screen.Search) { searchOnKeys = true; searchResultIndex = 0 }
@@ -231,6 +237,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             systems = withContext(Dispatchers.IO) { library.load() }.orEmpty()
             warmSearch()
+            loadWant()
             reindexArt()
             importEsDeOnce()
             esDeChoices = withContext(Dispatchers.IO) { esDeEmulatorChoices(Storage.findEsDe()?.gamelistsDir) }
@@ -249,6 +256,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         autoBackup()
         resumeTick++
         sendQueuedUnlocks(quiet = true)
+        if (System.currentTimeMillis() - wantLoaded > 30 * 60_000L) loadWant()
         if (prefs.updateAuto && System.currentTimeMillis() - prefs.updateChecked > 20 * 60 * 60_000L) checkUpdate(quiet = true)
         // Back from Android's "Install unknown apps" page: carry on with the install.
         if (update is UpdateState.NeedsPermission && screen == Screen.Update && Updates.canInstall(getApplication())) installUpdate()
@@ -628,6 +636,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             played.entries.filter { !it.value.hidden }.sortedByDescending { it.value.last }.mapNotNull { gameAt(it.key) }.take(50), null,
         )
         key == ALL -> GameList(key, "All games", allGames(), null)
+        key == WANT -> raWant?.let { GameList(key, "Want to Play", wantGames, null) }
         key.startsWith("c:") -> collections.custom.firstOrNull { it.id == key.removePrefix("c:") }?.let { c ->
             GameList(key, c.name, c.games.mapNotNull(::gameAt).sortedBy { it.title.lowercase() }, null, c.id)
         }
@@ -660,6 +669,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             listFor(RECENT)?.takeIf { it.games.isNotEmpty() }?.let {
                 out += HomeItem(it.key, "Collection", "Recent", "Recently played", gameCount(it.games.size), 0xFF2F7FD0, it.games, null)
+            }
+            raWant?.takeIf { raUser != null && it.isNotEmpty() }?.let { list ->
+                out += HomeItem(WANT, "Collection", "Want to Play", "Want to Play",
+                    "${wantGames.size} of ${list.size} in your library", 0xFF3F9E6B, wantGames, null)
             }
             collections.custom.forEachIndexed { i, c ->
                 val games = c.games.mapNotNull(::gameAt)
@@ -850,6 +863,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 .onSuccess {
                     prefs.saveRa(it.user, key.trim())
                     raUser = it.user
+                    loadWant()
                     raProfile = it
                     raApi = null
                     // Pages opened while signed out load their achievements now.
@@ -867,6 +881,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         raProfile = null
         raApi = null
         details.clear()
+        raWant = null
+        wantFile.delete()
+        webSignOut()
     }
 
     fun clearRaError() { raError = null }
@@ -913,6 +930,180 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val named = matched ?: consoles[g.consoleId]?.firstNotNullOfOrNull { sys -> bySystemTitle[sys to RaMatcher.norm(g.title)]?.firstOrNull() }
             named?.let { g.id to it }
         }.toMap()
+    }
+
+    // ---- Want to Play ----
+
+    private val wantFile = File(app.filesDir, "want_to_play.json")
+
+    /** The Want to Play list, in the site's order; null until first loaded (kept on the device for offline). */
+    var raWant by mutableStateOf(readWant())
+        private set
+    private var wantLoaded = 0L
+    private var wantLoading = false
+
+    private fun readWant(): List<RaWant>? = runCatching {
+        val a = org.json.JSONArray(wantFile.readText())
+        (0 until a.length()).map { i ->
+            val j = a.getJSONObject(i)
+            RaWant(j.getInt("id"), j.optString("title"), j.optString("console"), j.optInt("consoleId"),
+                j.optString("icon").ifEmpty { null }, j.optInt("achievements"), j.optInt("points"))
+        }
+    }.getOrNull()
+
+    private fun writeWant(list: List<RaWant>) = runCatching {
+        val a = org.json.JSONArray()
+        list.forEach {
+            a.put(org.json.JSONObject().put("id", it.id).put("title", it.title).put("console", it.console).put("consoleId", it.consoleId)
+                .put("icon", it.iconUrl.orEmpty()).put("achievements", it.achievements).put("points", it.points))
+        }
+        wantFile.writeText(a.toString())
+    }
+
+    /** Reloads Want to Play from RetroAchievements (signed in only); the saved list stays up meanwhile. */
+    fun loadWant() {
+        val a = api ?: return
+        if (wantLoading) return
+        wantLoading = true
+        viewModelScope.launch {
+            runCatching { a.wantToPlay() }.onSuccess {
+                raWant = it
+                wantLoaded = System.currentTimeMillis()
+                withContext(Dispatchers.IO) { writeWant(it) }
+            }
+            wantLoading = false
+        }
+    }
+
+    /** RA game id → its game in the library: a file already matched to it, else the same title on that console. */
+    val wantLocal: Map<Int, Game> get() = wantLocalState.value
+    private val wantLocalState = derivedStateOf {
+        val list = raWant.orEmpty()
+        if (list.isEmpty() || systems.isEmpty()) return@derivedStateOf emptyMap()
+        val bySystemTitle = allGames().groupBy { it.systemId to RaMatcher.norm(it.title) }
+        val consoles = systems.map { it.system }.groupBy({ it.raConsole }, { it.id })
+        list.mapNotNull { w ->
+            val game = raMatcher.pathFor(w.id)?.let(::gameAt)
+                ?: consoles[w.consoleId]?.firstNotNullOfOrNull { sys -> bySystemTitle[sys to RaMatcher.norm(w.title)]?.firstOrNull() }
+            game?.let { w.id to it }
+        }.toMap()
+    }
+
+    /** The list's games you have, in the list's order: what the collection plays. */
+    val wantGames: List<Game> get() = wantGamesState.value
+    private val wantGamesState = derivedStateOf { raWant.orEmpty().mapNotNull { wantLocal[it.id] }.distinctBy { it.path } }
+
+    /** The list's games that aren't in the library. */
+    val wantMissing: List<RaWant> get() = wantMissingState.value
+    private val wantMissingState = derivedStateOf { raWant.orEmpty().filter { it.id !in wantLocal } }
+
+    /** A library game's RetroAchievements id: from Want to Play, or matched now (hash, then title). Null: no match. */
+    suspend fun raIdFor(game: Game): Int? {
+        wantLocal.entries.firstOrNull { it.value.path == game.path }?.let { return it.key }
+        val a = api ?: return null
+        val system = systemOf(game)?.takeIf { it.raConsole != 0 } ?: return null
+        return runCatching { raMatcher.match(a, game, system) }.getOrNull()?.gameId
+    }
+
+    fun isWanted(id: Int): Boolean = raWant.orEmpty().any { it.id == id }
+
+    /** A game being added or removed (its RA id), while the website answers. */
+    var wantBusy by mutableStateOf<Int?>(null)
+        private set
+    /** What went wrong with the last change, for the options page. */
+    var wantError by mutableStateOf<String?>(null)
+    var webSignedIn by mutableStateOf(prefs.raWebSignedIn)
+        private set
+
+    private data class WantJob(val id: Int, val add: Boolean, val game: Game?)
+    private var afterSignIn: WantJob? = null
+
+    /** Adds the game to Want to Play, or takes it off. The first time, the website's sign-in comes first. */
+    fun toggleWant(id: Int, game: Game?) {
+        if (wantBusy != null) return
+        wantError = null
+        val job = WantJob(id, add = !isWanted(id), game)
+        if (!webSignedIn) {
+            afterSignIn = job
+            open(Screen.RaWebSignIn)
+            return
+        }
+        runWant(job)
+    }
+
+    private fun runWant(job: WantJob) {
+        wantBusy = job.id
+        pageJob?.let { onPageData(it.nonce, null) }
+        val nonce = System.nanoTime().toString()
+        pageCallbacks[nonce] = { json ->
+            val status = json?.let { runCatching { org.json.JSONObject(it).optInt("status", -1) }.getOrNull() } ?: -2
+            wantBusy = null
+            when {
+                status in 200..299 -> applyWant(job)
+                status == 401 || status == 419 -> {
+                    // The website session ended: sign in again, then carry on.
+                    saveWebSignedIn(false)
+                    afterSignIn = job
+                    if (screen != Screen.RaWebSignIn) open(Screen.RaWebSignIn)
+                }
+                status == -2 -> wantError = "retroachievements.org didn't answer. Try again."
+                status < 0 -> wantError = "Couldn't reach retroachievements.org."
+                else -> wantError = "Couldn't change Want to Play (error $status)."
+            }
+        }
+        // A tiny page on the site, so the script's requests carry its cookies.
+        pageJob = PageJob("${RaWeb.ORIGIN}/robots.txt", nonce, RaWeb.wantToPlayScript(job.id, job.add, nonce))
+        viewModelScope.launch {
+            delay(25_000)
+            if (pageCallbacks.containsKey(nonce)) onPageData(nonce, null)
+        }
+    }
+
+    /** Shows the change right away, then checks with RetroAchievements (keeping it if the reload lags behind). */
+    private fun applyWant(job: WantJob) {
+        val list = raWant.orEmpty()
+        val known = job.game?.let { g ->
+            val sys = systemOf(g)
+            RaWant(job.id, g.title, sys?.name.orEmpty(), sys?.raConsole ?: 0, null, 0, 0)
+        } ?: RaWant(job.id, "Game ${job.id}", "", 0, null, 0, 0)
+        val changed = if (job.add) (if (list.any { it.id == job.id }) list else listOf(known) + list) else list.filterNot { it.id == job.id }
+        raWant = changed
+        val a = api ?: return
+        viewModelScope.launch {
+            val fresh = runCatching { a.wantToPlay() }.getOrNull() ?: return@launch
+            val inFresh = fresh.any { it.id == job.id }
+            val merged = when {
+                job.add && !inFresh -> listOf(known) + fresh
+                !job.add && inFresh -> fresh.filterNot { it.id == job.id }
+                else -> fresh
+            }
+            raWant = merged
+            wantLoaded = System.currentTimeMillis()
+            withContext(Dispatchers.IO) { writeWant(merged) }
+        }
+    }
+
+    /** The sign-in page reached a signed-in page. */
+    fun onWebSignedIn() {
+        saveWebSignedIn(true)
+        if (screen == Screen.RaWebSignIn) back()
+        afterSignIn?.let { runWant(it) }
+        afterSignIn = null
+    }
+
+    /** Left the sign-in page without signing in: a press waiting for it is dropped, not run later. */
+    fun leftWebSignIn() { if (!webSignedIn) afterSignIn = null }
+
+    fun openWebSignIn() { if (screen != Screen.RaWebSignIn) open(Screen.RaWebSignIn) }
+
+    fun webSignOut() {
+        RaWeb.signOut()
+        saveWebSignedIn(false)
+    }
+
+    private fun saveWebSignedIn(v: Boolean) {
+        webSignedIn = v
+        prefs.raWebSignedIn = v
     }
 
     // ---- Syncthing ----

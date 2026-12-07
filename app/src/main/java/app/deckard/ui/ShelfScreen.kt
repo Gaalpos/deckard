@@ -1,5 +1,6 @@
 package app.deckard.ui
 
+import androidx.compose.material.icons.rounded.BookmarkAdded
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -314,6 +315,7 @@ fun pinIcon(pin: Pin): ImageVector = when {
     pin.key == PIN_SETTINGS -> Icons.Rounded.Settings
     pin.key == FAVORITES -> Icons.Rounded.Star
     pin.key == RECENT -> Icons.Rounded.History
+    pin.key == WANT -> Icons.Rounded.BookmarkAdded
     pin.key == ALL -> Icons.Rounded.Apps
     pin.item?.system != null -> Icons.Rounded.SportsEsports
     else -> Icons.Rounded.CollectionsBookmark

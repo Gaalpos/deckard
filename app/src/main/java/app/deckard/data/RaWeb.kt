@@ -17,6 +17,64 @@ object RaWeb {
     const val WAIT = "__wait"
 
     /**
+     * Adds ([add] = true) or removes a game from Want to Play with the
+     * website session (the same requests the site sends: POST or DELETE
+     * /internal-api/user-game-list/{id} {"userGameListType":"play"}). The
+     * Web API can only read the list. Reports {"status":N} through
+     * DeckardBridge.data(nonce, json): 2xx done, 401/419 signed out, -1 no
+     * connection; [WAIT] while the site's browser check shows.
+     */
+    fun wantToPlayScript(gameId: Int, add: Boolean, nonce: String): String = """
+        (async function () {
+          var report = function (s) { DeckardBridge.data('$nonce', JSON.stringify({ status: s })); };
+          if (document.title.indexOf('Just a moment') >= 0) { DeckardBridge.data('$nonce', '$WAIT'); return; }
+          try {
+            var json = { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' };
+            // A first signed-in request refreshes the session and its XSRF cookie.
+            var check = await fetch('/internal-api/user-game-list/random', { credentials: 'same-origin', headers: json });
+            if (check.status === 401 || check.url.indexOf('/login') >= 0) { report(401); return; }
+            var m = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]+)/);
+            var token = m ? decodeURIComponent(m[1]) : '';
+            var r = await fetch('/internal-api/user-game-list/$gameId', {
+              method: '${if (add) "POST" else "DELETE"}',
+              credentials: 'same-origin',
+              headers: Object.assign({ 'Content-Type': 'application/json', 'X-XSRF-TOKEN': token }, json),
+              body: JSON.stringify({ userGameListType: 'play' })
+            });
+            report(r.status);
+          } catch (e) {
+            report(-1);
+          }
+        })();
+    """
+
+    /** Pages that are part of signing in (anything else on the site means signed in). */
+    private val authPaths = listOf("/login", "/register", "/forgot-password", "/reset-password", "/password", "/two-factor", "/email")
+
+    fun isAuthPage(url: String?): Boolean {
+        val path = url?.let { android.net.Uri.parse(it).path }.orEmpty()
+        return authPaths.any { path.startsWith(it) }
+    }
+
+    fun isRaUrl(url: String?): Boolean {
+        val host = url?.let { android.net.Uri.parse(it).host } ?: return false
+        return host == "retroachievements.org" || host.endsWith(".retroachievements.org")
+    }
+
+    /** Ticks "Remember me" on the login form so the session lasts. */
+    const val REMEMBER_ME_JS = """
+        (function () {
+          var box = document.querySelector('input[name="remember"]');
+          if (box && !box.checked) { box.click(); }
+        })();
+    """
+
+    /** Forgets the website session (its cookies) on this device. */
+    fun signOut() {
+        android.webkit.CookieManager.getInstance().apply { removeAllCookies(null); flush() }
+    }
+
+    /**
      * Reads a game page's embedded data (the website's Inertia page props:
      * GameShowPagePropsData): series hub, other hubs, similar games and time
      * to beat. Then, from the same page, fetches the series' games from the

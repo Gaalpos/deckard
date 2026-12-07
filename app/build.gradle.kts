@@ -14,8 +14,8 @@ android {
         applicationId = "app.deckard"
         minSdk = 30          // "All files access" (MANAGE_EXTERNAL_STORAGE) is Android 11+
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.5"
+        versionCode = 6
+        versionName = "0.6"
         // The built-in player and its cores are 64-bit ARM only (handhelds).
         ndk { abiFilters += "arm64-v8a" }
     }

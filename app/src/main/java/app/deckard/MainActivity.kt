@@ -43,6 +43,7 @@ import app.deckard.ui.SearchScreen
 import app.deckard.ui.LibraryScreen
 import app.deckard.ui.DetailsScreen
 import app.deckard.ui.RaCheckScreen
+import app.deckard.ui.RaWebSignInScreen
 import app.deckard.ui.RaPageWorker
 import app.deckard.ui.DeckardTheme
 import app.deckard.ui.EditCollectionScreen
@@ -244,6 +245,7 @@ private fun App(vm: AppViewModel) {
                 is Screen.Details -> DetailsScreen(vm, s)
                 is Screen.AchievementPage -> AchievementScreen(vm, s)
                 is Screen.RaCheck -> RaCheckScreen(vm, s)
+                Screen.RaWebSignIn -> RaWebSignInScreen(vm)
             }
         }
     }

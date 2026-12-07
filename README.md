@@ -119,6 +119,23 @@ ROM folder are stored relative to it, so devices with their games in
 different places still match.
 
 
+## Want to Play
+
+With a RetroAchievements sign-in, your RetroAchievements Want to Play list
+is a collection like any other: in the Library, on the shelf, in Pinned
+and as the "Start on" collection. Its games that are in your library come
+first and play with A; below them, **Not in your library** lists the rest
+with their achievements and points (add the ROM to play one). A list game is
+found in the library by the file already matched to it, or by its title on
+that console. The list is kept on the device, so it shows offline too.
+
+Start on a game → **Add to Want to Play** (or A again to take it off) edits
+the list on retroachievements.org. The Web API can only read the list, so
+Deckard sends the website's own request from a hidden WebView with your
+website session: the first time, retroachievements.org's sign-in page opens
+in Deckard and your password goes to the site, never to Deckard. Settings →
+RetroAchievements → Want to Play signs in or out of the website.
+
 ## Details page (Y)
 
 Play and Favorite on top, then tabs switched with L1/R1: Achievements
@@ -284,6 +301,7 @@ The APK lands in `app/build/outputs/deckard/` as `deckard-<version>[-debug].apk`
 ```
 app/src/main/java/app/deckard/
   MainActivity.kt        entry point, controller buttons, screen switching
+  ui/WantScreens.kt      retroachievements.org sign-in for Want to Play
   data/Systems.kt        system catalog (ES-DE folder names, extensions, RA console ids)
   data/Library.kt        ROM scanner and library cache
   data/Storage.kt        all-files access, folder picker paths, ES-DE detection
@@ -294,7 +312,7 @@ app/src/main/java/app/deckard/
   data/Collections.kt    favorites and custom collections, ES-DE import
   data/RaApi.kt          RetroAchievements Web API (game, leaderboards, friends, unlocks)
   data/RaMatch.kt        ROM → RetroAchievements game: RA hash, then title
-  data/RaWeb.kt          script that reads a game's page on retroachievements.org
+  data/RaWeb.kt          retroachievements.org scripts: a game's page, Want to Play changes
   data/RaConnect.kt      player's RetroAchievements connection, offline cache and unlock queue
   data/Syncthing.kt      Syncthing-Fork: start/follow broadcasts, local REST API
   data/SyncAround.kt     Sync around play (start on show, hand back later)

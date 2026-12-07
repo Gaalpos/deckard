@@ -1,5 +1,7 @@
 package app.deckard.ui
 
+import androidx.compose.material.icons.rounded.BookmarkAdded
+import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -127,6 +129,31 @@ fun GameMenuScreen(vm: AppViewModel, s: Screen.GameMenu) {
                             icon = Icons.Rounded.HistoryToggleOff, showCheck = false,
                             onClick = { vm.hideFromRecent(game.path); vm.back() },
                         )
+                    }
+                    if (vm.raUser != null) {
+                        // The game's RetroAchievements id: known at once when it's on Want to Play, else looked up.
+                        var raId by remember(game.path) { mutableStateOf<Int?>(null) }
+                        var looked by remember(game.path) { mutableStateOf(false) }
+                        LaunchedEffect(game.path) { vm.wantError = null; raId = vm.raIdFor(game); looked = true }
+                        val id = raId
+                        if (!looked || id != null) {
+                            MenuSection("RetroAchievements")
+                            val wanted = id != null && vm.isWanted(id)
+                            OptionCard(
+                                title = if (wanted) "On Want to Play" else "Add to Want to Play",
+                                subtitle = when {
+                                    id == null -> "Looking the game up on RetroAchievements…"
+                                    vm.wantBusy == id -> "Saving on retroachievements.org…"
+                                    vm.wantError != null -> vm.wantError!!
+                                    wanted -> "On retroachievements.org · A takes it off"
+                                    !vm.webSignedIn -> "On retroachievements.org · signs you in there once"
+                                    else -> "Your list on retroachievements.org"
+                                },
+                                icon = if (wanted) Icons.Rounded.BookmarkAdded else Icons.Rounded.BookmarkAdd,
+                                selected = wanted,
+                                onClick = { if (id != null) vm.toggleWant(id, game) },
+                            )
+                        }
                     }
                     MenuSection("Emulator")
                     OptionCard(

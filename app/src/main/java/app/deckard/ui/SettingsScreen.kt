@@ -1,5 +1,6 @@
 package app.deckard.ui
 
+import androidx.compose.material.icons.rounded.BookmarkAdded
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -289,6 +290,23 @@ fun SettingsScreen(vm: AppViewModel) {
                             else -> confirmOut = "web"
                         }
                     },
+                )
+                if (vm.raUser != null) OptionCard(
+                    title = "Want to Play",
+                    subtitle = when {
+                        confirmOut == "site" -> "Press A again to sign out of retroachievements.org"
+                        vm.webSignedIn -> "Signed in on retroachievements.org · games can be added from their options (Start)"
+                        else -> "To add games from their options, sign in on retroachievements.org once"
+                    },
+                    icon = Icons.Rounded.BookmarkAdded, showCheck = false,
+                    onClick = {
+                        when {
+                            !vm.webSignedIn -> vm.openWebSignIn()
+                            confirmOut == "site" -> { confirmOut = null; vm.webSignOut() }
+                            else -> confirmOut = "site"
+                        }
+                    },
+                    trailing = { Tag(if (vm.webSignedIn) "Signed in" else "Sign in", if (vm.webSignedIn) Palette.Accent else Palette.Dim) },
                 )
                 LaunchedEffect(Unit) { vm.sendQueuedUnlocks(quiet = true) }
                 OptionCard(

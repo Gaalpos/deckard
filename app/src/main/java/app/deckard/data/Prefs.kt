@@ -161,4 +161,9 @@ class Prefs(context: Context) {
     var pins: String?
         get() = sp.getString("pins", null)
         set(v) = sp.edit().putString("pins", v).apply()
+
+    /** Signed in on retroachievements.org's website (its cookies), for editing Want to Play. */
+    var raWebSignedIn: Boolean
+        get() = sp.getBoolean("raWebSignedIn", false)
+        set(v) = sp.edit().putBoolean("raWebSignedIn", v).apply()
 }

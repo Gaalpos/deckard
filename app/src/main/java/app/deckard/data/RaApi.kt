@@ -147,6 +147,12 @@ data class RaProgress(
     val fraction get() = if (total <= 0) 0f else maxOf(earned, earnedHardcore).toFloat() / total
 }
 
+/** A game on the user's RetroAchievements Want to Play list. */
+data class RaWant(
+    val id: Int, val title: String, val console: String, val consoleId: Int, val iconUrl: String?,
+    val achievements: Int, val points: Int,
+)
+
 data class RaUnlock(
     val id: Int, val title: String, val description: String, val points: Int, val badgeUrl: String?,
     val hardcore: Boolean, val date: String?, val gameId: Int, val gameTitle: String,
@@ -337,6 +343,30 @@ class RaApi(val user: String, private val key: String, private val cacheDir: Fil
                 )
             }.sortedByDescending { it.date },
         )
+    }
+
+    /** The user's Want to Play list (paged, 500 per call), in the site's order. */
+    suspend fun wantToPlay(): List<RaWant> {
+        val out = mutableListOf<RaWant>()
+        var offset = 0
+        while (offset < 5000) {
+            val page = obj("API_GetUserWantToPlayList.php", "u" to user, "c" to "500", "o" to "$offset")
+            val results = page.optJSONArray("Results")?.objects().orEmpty()
+            results.mapTo(out) { j ->
+                RaWant(
+                    id = j.optInt("ID"),
+                    title = j.str("Title").orEmpty(),
+                    console = j.str("ConsoleName").orEmpty(),
+                    consoleId = j.optInt("ConsoleID"),
+                    iconUrl = media(j.str("ImageIcon")),
+                    achievements = j.optInt("AchievementsPublished"),
+                    points = j.optInt("PointsTotal"),
+                )
+            }
+            offset += results.size
+            if (results.size < 500 || offset >= page.optInt("Total")) break
+        }
+        return out.distinctBy { it.id }
     }
 
     // ---- plumbing ----

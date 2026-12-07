@@ -1,5 +1,11 @@
 package app.deckard.ui
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import app.deckard.data.RaWant
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -62,6 +68,10 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
     // mistaken press can be undone and focus never jumps.
     val opened = remember(s.systemId) { list?.games.orEmpty() }
     val games = if (s.systemId == FAVORITES) opened else list?.games.orEmpty()
+    // Want to Play also lists the games that aren't in the library: shown, but they can't start.
+    val want = s.systemId == WANT
+    val missing = if (want) vm.wantMissing else emptyList()
+    var focusedMissing by remember(s.systemId) { mutableStateOf<RaWant?>(null) }
     val option = if (sg == null) null else remember(s.systemId, vm.emulatorTick, vm.resumeTick) { vm.launchOption(s.systemId) }
     val showArt = vm.mediaSource != MediaSource.None
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
@@ -72,7 +82,10 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
         ) {
             Column(Modifier.weight(1f)) {
                 Text(list?.title ?: "Games", style = Type.headline, color = Palette.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(gameCount(games.size), style = Type.label, color = Palette.Dim)
+                Text(
+                    if (want) "${games.size} of ${games.size + missing.size} in your library · from RetroAchievements" else gameCount(games.size),
+                    style = Type.label, color = Palette.Dim,
+                )
             }
             // A system's emulator; a tap changes it (Start opens the game menu, which can too).
             if (sg != null) Row(
@@ -92,19 +105,21 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
             )
         }
-        if (games.isEmpty()) {
+        if (games.isEmpty() && missing.isEmpty()) {
             vm.focusedGame = null
             Column(Modifier.weight(1f)) {
                 EmptyView(
                     when {
                         s.systemId == FAVORITES -> "No favorites yet.\nPress X on any game to add it here."
+                        want && vm.raUser == null -> "Sign in to RetroAchievements in Settings to see your Want to Play list."
+                        want -> "Your Want to Play list is empty.\nAdd a game from its options: Start on the game."
                         list?.collectionId != null -> "This collection is empty.\nPress Select on any game to add it."
                         else -> "No games here."
                     },
                 )
             }
         } else {
-            val start = (vm.gameIndex[s.systemId] ?: 0).coerceIn(0, games.lastIndex)
+            val start = (vm.gameIndex[s.systemId] ?: 0).coerceIn(0, maxOf(0, games.lastIndex))
             var focusedIndex by remember(s.systemId) { mutableIntStateOf(start) }
             val focus = remember(s.systemId) { FocusRequester() }
             val state = rememberLazyListState(initialFirstVisibleItemIndex = (start - 2).coerceAtLeast(0))
@@ -129,7 +144,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
                                     .then(if (i == start) Modifier.focusRequester(focus) else Modifier),
                                 lift = 1.015f,
                                 padding = PaddingValues(horizontal = if (showArt) 10.dp else 16.dp, vertical = if (showArt) 8.dp else 12.dp),
-                                onFocus = { vm.gameIndex[s.systemId] = i; focusedIndex = i; vm.focusedGame = g },
+                                onFocus = { vm.gameIndex[s.systemId] = i; focusedIndex = i; vm.focusedGame = g; focusedMissing = null },
                             ) { focused ->
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                     if (showArt) Cover(vm.coverFor(g), system, Modifier.size(44.dp), radius = 8.dp, placeholderText = 10.sp)
@@ -145,8 +160,48 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
                                 }
                             }
                         }
+                        if (missing.isNotEmpty()) {
+                            item(key = "missing") {
+                                Text(
+                                    "NOT IN YOUR LIBRARY · ${missing.size}", style = Type.label, color = Palette.Accent,
+                                    modifier = Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(start = 6.dp, top = 10.dp),
+                                )
+                            }
+                            itemsIndexed(missing, key = { _, w -> "ra:${w.id}" }) { i, w ->
+                                FocusCard(
+                                    onClick = {},
+                                    modifier = Modifier.widthIn(max = 760.dp).fillMaxWidth()
+                                        .then(if (games.isEmpty() && i == 0) Modifier.focusRequester(focus) else Modifier),
+                                    lift = 1.015f,
+                                    padding = PaddingValues(horizontal = if (showArt) 10.dp else 16.dp, vertical = if (showArt) 8.dp else 12.dp),
+                                    onFocus = { focusedMissing = w; vm.focusedGame = null },
+                                ) { _ ->
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        if (showArt) RaIcon(w.iconUrl, Modifier.size(44.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(w.title, style = Type.title, color = Palette.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(wantLine(w), style = Type.label, color = Palette.Faint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
-                    if (showArt) {
+                    if (showArt && focusedMissing != null) {
+                        val w = focusedMissing!!
+                        Column(
+                            Modifier.width(panel).fillMaxHeight().padding(start = 8.dp, end = 20.dp, top = 8.dp, bottom = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                        ) {
+                            RaIcon(w.iconUrl, Modifier.fillMaxWidth(0.7f).aspectRatio(1f), radius = 14.dp)
+                            Text(w.title, style = Type.title, color = Palette.Text, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                "Not in your library: add its ROM to play it here.",
+                                style = Type.label, color = Palette.Dim, textAlign = TextAlign.Center, maxLines = 3,
+                            )
+                        }
+                    } else if (showArt) {
                         val game = games.getOrNull(focusedIndex)
                         AnimatedContent(
                             targetState = game,
@@ -188,8 +243,24 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
                 }
             }
         }
-        HintBar("A" to "Play", "Y" to "Details", "X" to "Favorite", "Start" to "Options", "B" to "Back")
+        if (focusedMissing != null) HintBar("DPad" to "Move", "B" to "Back")
+        else HintBar("A" to "Play", "Y" to "Details", "X" to "Favorite", "Start" to "Options", "B" to "Back")
     }
+}
+
+/** "Game Boy Advance · 42 achievements · 400 points" */
+private fun wantLine(w: RaWant): String = listOfNotNull(
+    w.console.ifEmpty { null },
+    w.achievements.takeIf { it > 0 }?.let { "$it achievements" },
+    w.points.takeIf { it > 0 }?.let { "$it points" },
+).joinToString(" · ")
+
+/** A RetroAchievements game icon, or a plain tile while there's none. */
+@Composable
+private fun RaIcon(url: String?, modifier: Modifier, radius: Dp = 8.dp) {
+    val shape = RoundedCornerShape(radius)
+    if (url == null) Box(modifier.clip(shape).background(Palette.Track))
+    else AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier.clip(shape).background(Palette.Track))
 }
 
 /** "1 game", "12 games". */
