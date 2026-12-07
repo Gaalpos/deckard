@@ -4,6 +4,29 @@ A retro game launcher for Android handhelds, built for the Retroid Pocket
 Classic first. Material 3 Expressive, controller-first, free software
 (GPL-3.0).
 
+Download the APK from [Releases](https://github.com/Gaalpos/deckard/releases).
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Shelf home](screenshots/home.webp) | ![Favorites row on the shelf](screenshots/home-favorites.webp) |
+| Shelf home: your games, the focused one's art behind | Move down and Favorites becomes the big row |
+| ![Shelf menu](screenshots/menu.webp) | ![Search](screenshots/search.webp) |
+| The shelf's menu | Search across every system |
+| ![Search with the system keyboard](screenshots/search-system-keyboard.webp) | ![Search with the D-pad keyboard](screenshots/search-dpad-keyboard.webp) |
+| Type with the system keyboard… | …or the optional D-pad keyboard |
+| ![Details page, Achievements tab](screenshots/details-achievements.webp) | ![Details page, Similar tab](screenshots/details-similar.webp) |
+| Details page (Y): achievements | Similar games |
+| ![Library](screenshots/library.webp) | ![A game list](screenshots/favorites.webp) |
+| Library: collections and systems | A game list with the focused game's cover |
+| ![Play time as a list](screenshots/play-time-list.webp) | ![Play time as a grid](screenshots/play-time-grid.webp) |
+| Play time as a list… | …or a grid (Y switches) |
+| ![Achievements overview](screenshots/achievements.webp) | ![Player settings](screenshots/settings-player.webp) |
+| Your RetroAchievements | Built-in player settings |
+| ![Screen settings per system](screenshots/settings-screen.webp) | |
+| Filter and scaling for each system | |
+
 ## Status
 
 Phases 1–10: setup wizard, ROM folder scan, three home screens (system
@@ -16,7 +39,7 @@ consoles and handhelds that earns achievements, offline too, with
 fast-forward, rewind, screen filters, remappable buttons and menu-button
 shortcuts, saves synced between devices with Syncthing-Fork, play time
 for every game, an Achievements overview, and backups to a folder that
-also share play time between devices. Emulator choices and favorites
+also share play time between devices, and Search. Emulator choices and favorites
 made in ES-DE are picked up automatically.
 
 In a game list: A plays, Y opens the game's details, X favorites, Select
@@ -48,14 +71,31 @@ any custom collection or All games.
   last card, or Start → Library, opens every collection and system, with
   All games first. The Start menu also has Achievements (your points, the
   last 30 days' unlocks and every game you've earned in, A for its
-  details) and Play time.
+  details), Play time and Search. Menus wrap around: up from the top
+  item goes to the bottom one.
+
+## Search
+
+Y in the Library, or Search in the shelf's menu, searches every game on
+every system. Every word you type has to match, in any order, ignoring
+case, accents and punctuation; the system's name counts too ("zelda gba").
+Games whose name starts with what you typed come first, then names with a
+word that starts with it, then the rest.
+
+The system keyboard is used by default: A on the search field opens it,
+Down goes to the results. Settings → Library → D-pad keyboard on Search
+adds an on-screen keyboard you type on with the D-pad and A (Y adds a
+space, X deletes). A physical keyboard types straight into the field. In
+the results A plays, Y opens details, X favorites and Select opens the
+game's options.
 
 ## Play time and backups
 
 Deckard times every game it starts, from the start until Deckard is back
 on screen (12 hours at most per session). It shows in the shelf header,
 game lists, the details page and Start menu → Play time (Settings → Your
-data → Play time on the other home screens).
+data → Play time on the other home screens). Y switches Play time
+between a list and a grid of covers; the choice is remembered.
 
 Settings → Your data → Backups writes one JSON file
 (`deckard-<device>-<id>-<date>.json`) with the settings, collections,
@@ -113,10 +153,16 @@ the device's storage. BIOS files (e.g. `disksys.rom` for the FDS, or the
 optional `gba_bios.bin`) are read from `Bios/` when that folder exists,
 otherwise from RetroArch's `system` folder.
 
+**Resume where you left off** (on by default, Settings → Player):
+closing a game, or leaving it with the Home button, keeps its exact place
+in `<game>.resume.state`, and starting the game again picks up from there.
+Not in hardcore, where save states aren't allowed.
+
 ### Speed, screen and controls
 
 - **Fast-forward:** hold R2 for 2×, 3× or 4× speed (Settings → Player).
-  It can also switch on and off with one press instead.
+  It can also switch on and off with one press instead, or be turned Off,
+  so its button and shortcut do nothing.
 - **Rewind:** hold L2 to go back up to about 20 seconds. The player keeps
   recent save states in up to 48 MB of memory: every frame on small
   consoles, less often for the GBA. Rewind is off in hardcore, as
@@ -126,6 +172,11 @@ otherwise from RetroArch's `system` folder.
   LCD (a pixel grid).
 - **Scaling**, also for each system: Fit (as big as the screen allows, in
   the game's shape), Integer (whole multiples only) or Stretch.
+- **Settings → Player → Screen** lists every built-in system: A changes
+  its filter, X its scaling, without starting a game.
+- **Super Game Boy borders** are off by default, so Game Boy games that
+  support the Super Game Boy fill the screen instead of sitting inside a
+  decorative frame. Turn them on in Settings → Player → Screen.
 - **Controls** (Settings → Player → Controls): press A on a game button or
   hotkey, then the button you want. A button already in use swaps over.
   The D-pad isn't remappable.
@@ -133,7 +184,8 @@ otherwise from RetroArch's `system` folder.
   button: R1 save state, L1 load state, R2 fast-forward on/off, L2 rewind
   (while held), X next screen filter; Reset and Quit can be given a
   button too. Change them in Settings → Player → Controls and shortcuts
-  (A to set, X to clear). The game never sees the second button.
+  (A to set, X to turn a shortcut off). The game never sees the second
+  button.
 
 These settings live in `files/player.json`. The player runs in its own
 process and both processes write to the file, so it's read fresh each time.
@@ -244,9 +296,10 @@ app/src/main/java/app/deckard/
   ui/DetailsScreen.kt    details page (Y), achievement page, hidden page reader
   ui/SettingsScreen.kt   settings, emulators per system, RetroAchievements sign-in
   ui/SyncScreens.kt      Settings → Sync, API key, save conflict picker
-  ui/PlayerScreens.kt    Settings → Player, Controls (remapping, menu-button shortcuts)
+  ui/PlayerScreens.kt    Settings → Player, Controls (remapping, menu-button shortcuts), Screen
   ui/AchievementsScreen.kt your RetroAchievements: points, recent unlocks, every game
-  ui/PlayTimeScreen.kt   time played per game
+  ui/PlayTimeScreen.kt   time played per game, as a list or a grid
+  ui/SearchScreen.kt     Search: query field, optional D-pad keyboard, results
   ui/BackupScreen.kt     Settings → Backups: folder, automatic backups, restore
   player/PlayerActivity.kt built-in player: controls, pause menu, saves (own process)
   player/Native.kt       bridge to the native player

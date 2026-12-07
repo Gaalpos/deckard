@@ -12,6 +12,9 @@ import app.deckard.data.Artwork
 import app.deckard.data.Collections
 import app.deckard.data.CollectionsData
 import app.deckard.data.Emulators
+import app.deckard.data.Systems
+import app.deckard.data.ScreenFilter
+import app.deckard.data.Scaling
 import app.deckard.data.GameCollection
 import app.deckard.data.GameSystem
 import app.deckard.data.esDeEmulatorChoices
@@ -73,6 +76,10 @@ sealed interface Screen {
     data object SyncKey : Screen
     /** Settings → Player → Controls: remap the built-in player's buttons. */
     data object Controls : Screen
+    /** Find a game by name. */
+    data object Search : Screen
+    /** Settings → Player → Screen: filter and scaling per system. */
+    data object ScreenOptions : Screen
     /** Pick which version of a save to keep: one game's ([path]) before playing, or all (null). */
     data class Conflicts(val path: String?) : Screen
     /** Pick the emulator for a system. */
@@ -112,6 +119,19 @@ const val ALL = "all"
 /** Tile colors for custom collections, in turn. */
 private val collectionColors = listOf(0xFF8E5BD6, 0xFF2BA59A, 0xFFD2563E, 0xFF4E7BD9, 0xFFC0438A, 0xFF6C9A2F)
 
+/** At most this many search results: past that, more letters narrow it down. */
+const val SEARCH_LIMIT = 200
+
+/** Lowercase, accents gone ("Pokémon" → "pokemon"), anything but letters and digits a space. */
+fun searchNormal(s: String): String =
+    java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD)
+        .replace(accents, "")
+        .replace(nonWord, " ")
+        .trim()
+
+private val accents = Regex("\\p{Mn}+")
+private val nonWord = Regex("[^a-z0-9]+")
+
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     val prefs = Prefs(app)
     private val library = Library(app)
@@ -128,6 +148,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun open(s: Screen) {
         if (s is Screen.Games) launchError = null
         if (s == Screen.Settings) settingsReturn = null
+        // Search opened anew starts ready to type; only coming back (from a game's details) returns to a result.
+        if (s == Screen.Search) { searchOnKeys = true; searchResultIndex = 0 }
         stack = stack + s
     }
     fun back() { if (stack.size > 1) stack = stack.dropLast(1) }
@@ -1002,9 +1024,36 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         player = PlayerSettings.update(getApplication(), change)
     }
 
-    fun cycleFastForwardSpeed() = updatePlayer { it.copy(fastForwardSpeed = if (it.fastForwardSpeed >= 4) 2 else it.fastForwardSpeed + 1) }
+    /** 2× → 3× → 4× → off → 2×. */
+    fun cycleFastForwardSpeed() = updatePlayer {
+        when {
+            !it.fastForward -> it.copy(fastForward = true, fastForwardSpeed = 2)
+            it.fastForwardSpeed >= 4 -> it.copy(fastForward = false)
+            else -> it.copy(fastForwardSpeed = it.fastForwardSpeed + 1)
+        }
+    }
     fun toggleFastForwardMode() = updatePlayer { it.copy(fastForwardToggle = !it.fastForwardToggle) }
     fun toggleRewind() = updatePlayer { it.copy(rewind = !it.rewind) }
+    fun toggleResume() = updatePlayer { it.copy(resume = !it.resume) }
+    fun toggleSgbBorders() = updatePlayer { it.copy(sgbBorders = !it.sgbBorders) }
+    fun cycleSystemFilter(id: String) = updatePlayer {
+        val f = it.filter(id)
+        it.copy(filters = it.filters + (id to ScreenFilter.entries[(f.ordinal + 1) % ScreenFilter.entries.size]))
+    }
+    fun cycleSystemScaling(id: String) = updatePlayer {
+        val s = it.scaling(id)
+        it.copy(scalings = it.scalings + (id to Scaling.entries[(s.ordinal + 1) % Scaling.entries.size]))
+    }
+
+    /** The system focused on Settings → Player → Screen (X changes its scaling). */
+    var screenFocus: String? = null
+
+    /** Systems the built-in player can run: the library's, or all of them before a scan. */
+    fun screenSystems(): List<GameSystem> {
+        val all = Systems.all.filter { s -> Emulators.options(s.id).any { it.builtIn != null } }
+        val mine = all.filter { s -> systems.any { it.system.id == s.id } }
+        return mine.ifEmpty { all }
+    }
     fun resetControls() = updatePlayer { it.copy(keys = emptyMap(), shortcuts = emptyMap()) }
 
     /** The menu-button shortcut waiting for its button, if any. */
@@ -1020,6 +1069,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The shortcut row with focus on the Controls screen, for X. */
     var shortcutFocus by mutableStateOf<Shortcut?>(null)
+
+    /** The hotkey row (fast-forward, rewind) with focus on the Controls screen, for X. */
+    var hotkeyFocus by mutableStateOf<PlayerAction?>(null)
+
+    /** Takes a hotkey off its button, so it's off until one is set again. */
+    fun clearHotkey(a: PlayerAction) = updatePlayer { it.copy(keys = PlayerAction.entries.associateWith { x -> it.key(x) } + (a to null)) }
 
     /** Takes a shortcut off its button. */
     fun clearShortcut(s: Shortcut) = updatePlayer { it.copy(shortcuts = Shortcut.entries.associateWith { x -> it.shortcutKey(x) } + (s to null)) }
@@ -1305,6 +1360,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun onSelect() {
         when (val s = screen) {
+            Screen.Search -> if (!searchOnKeys) focusedGame?.let { open(Screen.GameMenu(it.path)) }
             is Screen.Games -> focusedGame?.let { open(Screen.GameMenu(it.path)) }
             Screen.Home -> shelfTarget?.let { open(Screen.GameMenu(it.path)) }
             is Screen.Details -> open(Screen.GameMenu(s.path))
@@ -1317,14 +1373,78 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             is Screen.Games -> focusedGame?.let { toggleFavorite(it.path) }
             Screen.Home -> shelfTarget?.let { toggleFavorite(it.path) }
             is Screen.Details -> toggleFavorite(s.path)
-            Screen.Controls -> shortcutFocus?.let { clearShortcut(it) }
+            Screen.Controls -> shortcutFocus?.let { clearShortcut(it) } ?: hotkeyFocus?.let { clearHotkey(it) }
+            Screen.ScreenOptions -> screenFocus?.let { cycleSystemScaling(it) }
+            Screen.Search -> if (searchOnKeys) searchDelete() else focusedGame?.let { toggleFavorite(it.path) }
             else -> Unit
         }
+    }
+
+    /** Play time as a grid of covers (else a list); Y switches. */
+    var playTimeGrid by mutableStateOf(prefs.playTimeGrid)
+        private set
+    fun togglePlayTimeView() { playTimeGrid = !playTimeGrid; prefs.playTimeGrid = playTimeGrid }
+
+    // Search: what's typed, and where focus was (on the keyboard or a result), kept while Deckard runs.
+    var searchQuery by mutableStateOf("")
+        private set
+    var searchOnKeys by mutableStateOf(true)
+    /** On-screen keys for the D-pad on Search (Android's keyboard is always there). */
+    var searchKeys by mutableStateOf(prefs.searchKeys)
+        private set
+    fun toggleSearchKeys() { searchKeys = !searchKeys; prefs.searchKeys = searchKeys }
+    var searchKeyIndex = 0
+    var searchResultIndex = 0
+
+    fun searchType(s: String) {
+        if (s == " " && (searchQuery.isEmpty() || searchQuery.endsWith(" "))) return
+        if (searchQuery.length < 40) { searchQuery += s; searchResultIndex = 0 }
+    }
+    /** From the system keyboard: the whole text at once. */
+    fun searchSet(s: String) { val t = s.trimStart().take(40); if (t != searchQuery) { searchQuery = t; searchResultIndex = 0 } }
+    fun searchDelete() { searchQuery = searchQuery.dropLast(1); searchResultIndex = 0 }
+    fun searchClear() { searchQuery = ""; searchResultIndex = 0 }
+
+    /** Every game with its name (and its system's names) made plain for matching; built once per library. */
+    private var searchIndex: Pair<List<SystemGames>, List<Pair<Game, String>>>? = null
+
+    /**
+     * Games matching every word of [query], in the name or the system ("gba",
+     * "game boy"). Names that start with the query come first, then a word in
+     * the name that does, then the rest; alphabetical within each.
+     */
+    fun search(query: String): List<Game> {
+        val words = searchNormal(query).split(' ').filter { it.isNotEmpty() }
+        if (words.isEmpty()) return emptyList()
+        val index = searchIndex?.takeIf { it.first === systems }?.second ?: systems.flatMap { sg ->
+            val sys = searchNormal("${sg.system.name} ${sg.system.short} ${sg.system.id}")
+            sg.games.map { g -> g to "${searchNormal(g.title)}\u0000$sys" }
+        }.also { searchIndex = systems to it }
+        val whole = words.joinToString(" ")
+        return index.asSequence()
+            .filter { (_, text) -> words.all { it in text } }
+            .map { (g, text) ->
+                val name = text.substringBefore('\u0000')
+                val rank = when {
+                    name.startsWith(whole) -> 0
+                    name.split(' ').any { it.startsWith(words[0]) } -> 1
+                    words.any { it in name } -> 2
+                    else -> 3
+                }
+                Triple(g, rank, name)
+            }
+            .sortedWith(compareBy({ it.second }, { it.third }))
+            .take(SEARCH_LIMIT)
+            .map { it.first }
+            .toList()
     }
 
     /** Y: a game's details from a list; on the achievements tab, the next filter. */
     fun onY() {
         when (val s = screen) {
+            Screen.Search -> if (searchOnKeys) searchType(" ") else focusedGame?.let { openDetails(it) }
+            Screen.Library -> open(Screen.Search)
+            Screen.PlayTime -> togglePlayTimeView()
             is Screen.Games -> focusedGame?.let { openDetails(it) }
             Screen.Home -> shelfTarget?.let { openDetails(it) }
             is Screen.Details -> details[s.path]?.let { st ->

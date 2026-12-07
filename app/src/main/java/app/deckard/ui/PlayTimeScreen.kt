@@ -13,6 +13,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,16 +31,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** Every game's time played from Deckard, most first, with a bar against the most played. */
+/** Every game's time played from Deckard, most first: a list, or a grid of covers (Y switches). */
 @Composable
 fun PlayTimeScreen(vm: AppViewModel) {
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { requestFocusWhenReady(first) }
+    // On arrival, and on the first game after switching between list and grid.
+    LaunchedEffect(vm.playTimeGrid) { requestFocusWhenReady(first) }
     val rows = remember(vm.played, vm.totalGames) {
         vm.played.entries.filter { it.value.seconds > 0 }.sortedByDescending { it.value.seconds }
             .mapNotNull { (path, r) -> vm.gameByPath(path)?.let { it to r } }
     }
-    val top = rows.firstOrNull()?.second?.seconds ?: 1L
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
         Row(
             Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 8.dp),
@@ -59,37 +64,71 @@ fun PlayTimeScreen(vm: AppViewModel) {
                     "Play something and its time shows up here.", style = Type.body, color = Palette.Dim,
                     modifier = Modifier.padding(24.dp).focusRequester(first),
                 )
-            }
-            LazyColumn(
-                Modifier.widthIn(max = 820.dp).fillMaxSize(),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                itemsIndexed(rows, key = { _, it -> it.first.path }) { i, (game, r) ->
-                    FocusCard(
-                        onClick = { vm.openDetails(game) },
-                        modifier = Modifier.fillMaxWidth().then(if (i == 0) Modifier.focusRequester(first) else Modifier),
-                        lift = 1.012f,
-                        padding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("${i + 1}", style = Type.label, color = Palette.Faint, modifier = Modifier.widthIn(min = 22.dp))
+            } else if (vm.playTimeGrid) {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(132.dp),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    itemsIndexed(rows, key = { _, it -> it.first.path }) { i, (game, r) ->
+                        FocusCard(
+                            onClick = { vm.openDetails(game) },
+                            modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
+                            padding = PaddingValues(8.dp),
+                        ) {
                             val system = vm.systemOf(game)
-                            Cover(vm.coverFor(game), system, Modifier.size(44.dp), radius = 8.dp, placeholderText = 9.sp)
-                            Column(Modifier.weight(1f)) {
-                                Text(game.title, color = Palette.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Box {
+                                Cover(vm.coverFor(game), system, Modifier.fillMaxWidth().aspectRatio(0.75f), radius = 10.dp)
                                 Text(
-                                    listOfNotNull(system?.name, playedAgo(r.last), "${r.count}×").joinToString(" · "),
-                                    style = Type.label, color = Palette.Dim, maxLines = 1,
+                                    "${i + 1}", style = Type.label, color = Palette.Text,
+                                    modifier = Modifier.padding(6.dp).clip(Shape.chip).background(Palette.Bg.copy(alpha = 0.8f))
+                                        .padding(horizontal = 8.dp, vertical = 2.dp),
                                 )
-                                WavyProgress(r.seconds.toFloat() / top, Modifier.fillMaxWidth().padding(top = 4.dp))
                             }
-                            Text(playtime(r.seconds), color = Palette.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                game.title, color = Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp),
+                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(if (r.seconds < 60) "< 1m" else playtime(r.seconds), color = Palette.Accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Text(" · ${r.count}×", style = Type.label, color = Palette.Dim, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+            } else {
+                LazyColumn(
+                    Modifier.widthIn(max = 820.dp).fillMaxSize(),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    itemsIndexed(rows, key = { _, it -> it.first.path }) { i, (game, r) ->
+                        FocusCard(
+                            onClick = { vm.openDetails(game) },
+                            modifier = Modifier.fillMaxWidth().then(if (i == 0) Modifier.focusRequester(first) else Modifier),
+                            lift = 1.012f,
+                            padding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text("${i + 1}", style = Type.label, color = Palette.Faint, modifier = Modifier.widthIn(min = 22.dp))
+                                val system = vm.systemOf(game)
+                                Cover(vm.coverFor(game), system, Modifier.size(44.dp), radius = 8.dp, placeholderText = 9.sp)
+                                Column(Modifier.weight(1f)) {
+                                    Text(game.title, color = Palette.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        listOfNotNull(system?.name, playedAgo(r.last), "${r.count}×").joinToString(" · "),
+                                        style = Type.label, color = Palette.Dim, maxLines = 1,
+                                    )
+                                }
+                                Text(playtime(r.seconds), color = Palette.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 }
             }
         }
-        HintBar("A" to "Details", "B" to "Back")
+        HintBar("A" to "Details", "Y" to if (vm.playTimeGrid) "List" else "Grid", "B" to "Back")
     }
 }

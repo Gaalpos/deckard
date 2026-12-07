@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" font-family="sans-serif">
+  <rect width="960" height="300" fill="#0b0a08"/>
+  <!-- 1. D cartridge: a "D" shaped like a game cartridge with a label notch -->
+  <g transform="translate(30,30)">
+    <rect width="200" height="200" rx="46" fill="#14110C"/>
+    <path d="M58 44 H104 A56 56 0 0 1 104 156 H58 Z" fill="#FFB454"/>
+    <rect x="72" y="62" width="34" height="76" rx="8" fill="#14110C"/>
+    <rect x="58" y="150" width="18" height="12" fill="#14110C"/>
+    <rect x="84" y="150" width="18" height="12" fill="#14110C"/>
+    <text x="100" y="250" fill="#ccc" font-size="16" text-anchor="middle">1 · D cartridge</text>
+  </g>
+  <!-- 2. D-pad deck: a D whose counter is a D-pad -->
+  <g transform="translate(270,30)">
+    <rect width="200" height="200" rx="46" fill="#14110C"/>
+    <path d="M50 40 H100 A60 60 0 0 1 100 160 H50 Z" fill="#FFB454"/>
+    <path d="M90 70 h20 v20 h20 v20 h-20 v20 h-20 v-20 h-20 v-20 h20 Z" fill="#14110C"/>
+    <text x="100" y="250" fill="#ccc" font-size="16" text-anchor="middle">2 · D-pad D</text>
+  </g>
+  <!-- 3. Shelf: stacked covers on a deck, the Shelf home in miniature -->
+  <g transform="translate(510,30)">
+    <rect width="200" height="200" rx="46" fill="#14110C"/>
+    <rect x="40" y="58" width="44" height="64" rx="8" fill="#FFB454" opacity="0.45"/>
+    <rect x="116" y="58" width="44" height="64" rx="8" fill="#FFB454" opacity="0.45"/>
+    <rect x="70" y="46" width="60" height="86" rx="10" fill="#FFB454"/>
+    <rect x="40" y="146" width="120" height="10" rx="5" fill="#FFB454"/>
+    <text x="100" y="250" fill="#ccc" font-size="16" text-anchor="middle">3 · Shelf</text>
+  </g>
+  <!-- 4. Handheld: a pocket console silhouette with a round menu button, screen as a D -->
+  <g transform="translate(750,30)">
+    <rect width="200" height="200" rx="46" fill="#14110C"/>
+    <rect x="52" y="30" width="96" height="140" rx="18" fill="#FFB454"/>
+    <path d="M70 48 H96 A22 22 0 0 1 96 92 H70 Z" fill="#14110C"/>
+    <circle cx="100" cy="106" r="5" fill="#14110C"/>
+    <path d="M70 124 h8 v8 h8 v8 h-8 v8 h-8 v-8 h-8 v-8 h8 Z" fill="#14110C"/>
+    <circle cx="124" cy="132" r="6" fill="#14110C"/>
+    <circle cx="136" cy="144" r="6" fill="#14110C"/>
+    <text x="100" y="250" fill="#ccc" font-size="16" text-anchor="middle">4 · Handheld</text>
+  </g>
+</svg>

@@ -64,6 +64,7 @@ fun GameMenuScreen(vm: AppViewModel, s: Screen.GameMenu) {
     }
     val system = vm.systemOf(game)
     val first = remember { FocusRequester() }
+    val last = remember { FocusRequester() }
     LaunchedEffect(s.path) { requestFocusWhenReady(first) }
     val option = remember(game.systemId, vm.emulatorTick, vm.resumeTick) { vm.launchOption(game.systemId) }
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
@@ -99,6 +100,7 @@ fun GameMenuScreen(vm: AppViewModel, s: Screen.GameMenu) {
                         selected = favorite,
                         onClick = { vm.toggleFavorite(game.path) },
                         requester = first,
+                        modifier = Modifier.wrapFocus(up = last),
                     )
                     MenuSection("Collections")
                     vm.collections.custom.forEach { c ->
@@ -132,6 +134,8 @@ fun GameMenuScreen(vm: AppViewModel, s: Screen.GameMenu) {
                         subtitle = option?.label ?: "No emulator installed",
                         icon = Icons.Rounded.Memory, showCheck = false,
                         onClick = { vm.open(Screen.Emulator(game.systemId)) },
+                        requester = last,
+                        modifier = Modifier.wrapFocus(down = first),
                     )
                     Spacer(Modifier.height(12.dp))
                 }

@@ -35,6 +35,8 @@ import app.deckard.ui.AchievementScreen
 import app.deckard.ui.AppViewModel
 import app.deckard.data.isMenuButton
 import app.deckard.ui.ControlsScreen
+import app.deckard.ui.ScreenOptionsScreen
+import app.deckard.ui.SearchScreen
 import app.deckard.ui.LibraryScreen
 import app.deckard.ui.DetailsScreen
 import app.deckard.ui.RaCheckScreen
@@ -131,6 +133,15 @@ class MainActivity : ComponentActivity() {
             }
             return true
         }
+        // A real keyboard on Search types (letters, digits, space, Delete); the D-pad and buttons don't.
+        if (vm.screen == Screen.Search && event.action == KeyEvent.ACTION_DOWN) {
+            val ch = event.unicodeChar.toChar()
+            when {
+                event.keyCode == KeyEvent.KEYCODE_DEL -> { vm.searchDelete(); return true }
+                event.keyCode == KeyEvent.KEYCODE_SPACE -> { vm.searchType(" "); return true }
+                ch.isLetterOrDigit() && !KeyEvent.isGamepadButton(event.keyCode) -> { vm.searchType(ch.lowercase()); return true }
+            }
+        }
         // Settings → Player → Controls waiting for a button: the next one pressed is it.
         val code = event.keyCode
         if (event.action == KeyEvent.ACTION_DOWN && KeyEvent.isGamepadButton(code) && vm.captureKey(code)) {
@@ -213,6 +224,8 @@ private fun App(vm: AppViewModel) {
                 Screen.RaPlaySignIn -> RaPlaySignInScreen(vm)
                 Screen.SyncKey -> SyncKeyScreen(vm)
                 Screen.Controls -> ControlsScreen(vm)
+                Screen.ScreenOptions -> ScreenOptionsScreen(vm)
+                Screen.Search -> SearchScreen(vm)
                 is Screen.Conflicts -> ConflictsScreen(vm, s)
                 is Screen.Emulator -> EmulatorScreen(vm, s)
                 Screen.Emulators -> EmulatorsScreen(vm)

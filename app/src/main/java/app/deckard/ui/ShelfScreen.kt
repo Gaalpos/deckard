@@ -55,6 +55,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
@@ -105,6 +106,7 @@ fun ShelfHome(vm: AppViewModel) {
     val mainState = rememberLazyListState(initialFirstVisibleItemIndex = if (startRow == 0) startCol.coerceIn(0, mainGames.size) else 0)
     val secondState = rememberLazyListState(initialFirstVisibleItemIndex = if (startRow == 1) startCol.coerceIn(0, (secondGames.size - 1).coerceAtLeast(0)) else 0)
     // The row with focus is the big one: down to Favorites and it grows while the top row shrinks.
+    // Focus passing over the cards while the menu opens or closes doesn't count.
     var onSecond by remember { mutableStateOf(startRow == 1 && second != null) }
     // Read only while laying out and drawing (in the lambdas below), so the swap never recomposes the shelf.
     val grow = animateFloatAsState(if (onSecond && second != null) 1f else 0f, Motion.settle(), label = "shelfRows")
@@ -143,15 +145,15 @@ fun ShelfHome(vm: AppViewModel) {
                 ShelfRow(mainState) {
                     itemsIndexed(mainGames, key = { _, g -> g.path }) { i, g ->
                         GameCard(
-                            vm, g, cardW, cardH, mainScale, mainReq[i], enabled = !vm.homeMenu,
-                            onFocus = { vm.shelfGame = g; vm.shelfFocus = 0 to i; onSecond = false },
+                            vm, g, cardW, cardH, mainScale, mainReq[i], enabled = true,
+                            onFocus = { if (!vm.homeMenu) { vm.shelfGame = g; vm.shelfFocus = 0 to i; onSecond = false } },
                             onClick = { vm.play(g) }, first = i == 0,
                         )
                     }
                     item(key = "library") {
                         LibraryCard(
-                            vm, cardW, cardH, mainScale, mainReq[mainGames.size], enabled = !vm.homeMenu,
-                            onFocus = { vm.shelfGame = null; vm.shelfFocus = 0 to mainGames.size; onSecond = false },
+                            vm, cardW, cardH, mainScale, mainReq[mainGames.size], enabled = true,
+                            onFocus = { if (!vm.homeMenu) { vm.shelfGame = null; vm.shelfFocus = 0 to mainGames.size; onSecond = false } },
                         )
                     }
                 }
@@ -163,8 +165,8 @@ fun ShelfHome(vm: AppViewModel) {
                     ShelfRow(secondState) {
                         itemsIndexed(secondGames, key = { _, g -> g.path }) { i, g ->
                             GameCard(
-                                vm, g, cardW, cardH, secondScale, secondReq[i], enabled = !vm.homeMenu,
-                                onFocus = { vm.shelfGame = g; vm.shelfFocus = 1 to i; onSecond = true },
+                                vm, g, cardW, cardH, secondScale, secondReq[i], enabled = true,
+                                onFocus = { if (!vm.homeMenu) { vm.shelfGame = g; vm.shelfFocus = 1 to i; onSecond = true } },
                                 onClick = { vm.play(g) }, first = i == 0, last = i == secondGames.size - 1,
                             )
                         }
@@ -230,6 +232,8 @@ private fun GameInfo(vm: AppViewModel, game: Game?, rowTitle: String) {
 private fun ShelfFocusBox(
     width: Dp, height: Dp, size: () -> Float, requester: FocusRequester, enabled: Boolean,
     onFocus: () -> Unit, onClick: () -> Unit, first: Boolean = false, last: Boolean = false,
+    /** True while the side menu is open: focus passing over the card then doesn't scroll the row. */
+    menuOpen: () -> Boolean = { false },
     content: @Composable androidx.compose.foundation.layout.BoxScope.(focused: Boolean) -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -242,7 +246,7 @@ private fun ShelfFocusBox(
     val box = with(LocalDensity.current) { Size(width.toPx(), height.toPx()) }
     // While its row grows (after a move between rows), keep following the focused card so it isn't pushed off screen.
     LaunchedEffect(focused) {
-        if (focused) snapshotFlow { size() }.drop(1).collect {
+        if (focused && !menuOpen()) snapshotFlow { size() }.drop(1).collect {
             reveal.bringIntoView(Rect(-margin, 0f, box.width + margin, box.height))
         }
     }
@@ -264,7 +268,7 @@ private fun ShelfFocusBox(
             .onFocusChanged {
                 if (it.isFocused != focused) {
                     focused = it.isFocused
-                    if (it.isFocused) {
+                    if (it.isFocused && !menuOpen()) {
                         onFocus()
                         scope.launch { reveal.bringIntoView(Rect(-margin, 0f, box.width + margin, box.height)) }
                     }
@@ -286,7 +290,7 @@ private fun GameCard(
     // The card takes the cover's own shape (same height for all), so the whole cover shows, uncropped.
     val ratio = coverRatio(cover)
     val w = if (cover != null && ratio > 0f) height * ratio.coerceIn(0.45f, 1.8f) else width
-    ShelfFocusBox(w, height, size, requester, enabled, onFocus, onClick, first, last) {
+    ShelfFocusBox(w, height, size, requester, enabled, onFocus, onClick, first, last, menuOpen = { vm.homeMenu }) {
         Cover(cover, vm.systemOf(game), Modifier.fillMaxSize(), radius = 0.dp, fit = true, placeholderText = 16.sp)
         if (cover == null) {
             // Without a cover the placeholder only shows the system: the title goes underneath.
@@ -309,7 +313,7 @@ private fun GameCard(
 /** The row's last card: the whole library. */
 @Composable
 private fun LibraryCard(vm: AppViewModel, width: Dp, height: Dp, size: () -> Float, requester: FocusRequester, enabled: Boolean, onFocus: () -> Unit) {
-    ShelfFocusBox(width, height, size, requester, enabled, onFocus, onClick = { vm.open(Screen.Library) }, last = true) {
+    ShelfFocusBox(width, height, size, requester, enabled, onFocus, onClick = { vm.open(Screen.Library) }, last = true, menuOpen = { vm.homeMenu }) {
         Column(
             Modifier.fillMaxSize().background(Palette.SurfaceHi).padding(16.dp),
             verticalArrangement = Arrangement.Center,
@@ -336,7 +340,11 @@ fun ShelfMenu(vm: AppViewModel) {
         exit = slideOutHorizontally { -it } + fadeOut(),
     ) {
         val first = remember { FocusRequester() }
+        val last = remember { FocusRequester() }
         LaunchedEffect(Unit) { requestFocusWhenReady(first) }
+        // Focus stays in the menu: the shelf's cards keep being focusable behind it (taking that
+        // away made focus pass over them, swapping and scrolling the rows), so left and right go nowhere.
+        val stay = Modifier.focusProperties { left = FocusRequester.Cancel; right = FocusRequester.Cancel }
         fun go(s: Screen) {
             vm.homeMenu = false
             vm.open(s)
@@ -350,24 +358,31 @@ fun ShelfMenu(vm: AppViewModel) {
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                OptionCard("Home", { vm.homeMenu = false }, icon = Icons.Rounded.Home, showCheck = false, requester = first)
-                OptionCard("Library", { go(Screen.Library) }, subtitle = gameCount(vm.totalGames), icon = Icons.Rounded.Apps, showCheck = false)
+                OptionCard(
+                    "Home", { vm.homeMenu = false }, icon = Icons.Rounded.Home, showCheck = false, requester = first,
+                    modifier = stay.wrapFocus(up = last),
+                )
+                OptionCard("Search", { go(Screen.Search) }, stay, icon = Icons.Rounded.Search, showCheck = false)
+                OptionCard("Library", { go(Screen.Library) }, stay, subtitle = gameCount(vm.totalGames), icon = Icons.Rounded.Apps, showCheck = false)
                 if (vm.shelf.key != FAVORITES) {
-                    OptionCard("Favorites", { go(Screen.Games(FAVORITES)) }, icon = Icons.Rounded.Star, showCheck = false)
+                    OptionCard("Favorites", { go(Screen.Games(FAVORITES)) }, stay, icon = Icons.Rounded.Star, showCheck = false)
                 }
                 if (vm.shelf.key != RECENT) {
-                    OptionCard("Recently played", { go(Screen.Games(RECENT)) }, icon = Icons.Rounded.History, showCheck = false)
+                    OptionCard("Recently played", { go(Screen.Games(RECENT)) }, stay, icon = Icons.Rounded.History, showCheck = false)
                 }
                 OptionCard(
-                    "Achievements", { vm.homeMenu = false; vm.openAchievements() },
+                    "Achievements", { vm.homeMenu = false; vm.openAchievements() }, stay,
                     subtitle = vm.raUser ?: "Sign in to RetroAchievements", icon = Icons.Rounded.EmojiEvents, showCheck = false,
                 )
                 OptionCard(
-                    "Play time", { go(Screen.PlayTime) },
+                    "Play time", { go(Screen.PlayTime) }, stay,
                     subtitle = if (vm.totalPlaySeconds > 0) playtime(vm.totalPlaySeconds) + " in all" else null,
                     icon = Icons.Rounded.Timer, showCheck = false,
                 )
-                OptionCard("Settings", { go(Screen.Settings) }, icon = Icons.Rounded.Settings, showCheck = false)
+                OptionCard(
+                    "Settings", { go(Screen.Settings) }, icon = Icons.Rounded.Settings, showCheck = false, requester = last,
+                    modifier = stay.wrapFocus(down = first),
+                )
             }
             HintBar("A" to "Open", "B" to "Close")
         }

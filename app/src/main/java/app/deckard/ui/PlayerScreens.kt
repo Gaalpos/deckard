@@ -16,6 +16,7 @@ import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Gamepad
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.TouchApp
@@ -39,20 +40,34 @@ import kotlinx.coroutines.delay
 
 /** Settings → Player: fast-forward, rewind, controls, and where the screen options are. */
 @Composable
-fun PlayerSection(vm: AppViewModel, controlsRequester: FocusRequester? = null, openControls: () -> Unit = { vm.open(Screen.Controls) }) {
+fun PlayerSection(
+    vm: AppViewModel,
+    controlsRequester: FocusRequester? = null,
+    screenRequester: FocusRequester? = null,
+    openScreen: () -> Unit = { vm.open(Screen.ScreenOptions) },
+    openControls: () -> Unit = { vm.open(Screen.Controls) },
+) {
     val p = vm.player
     val ffKey = p.key(PlayerAction.FastForward)
     val rwKey = p.key(PlayerAction.Rewind)
     OptionCard(
+        title = "Resume where you left off",
+        subtitle = if (p.resume) "Closing a game keeps its place · not in hardcore" else "Off: games start from the beginning",
+        icon = Icons.Rounded.History, showCheck = false,
+        onClick = { vm.toggleResume() },
+        trailing = { if (p.resume) Tag("On") else Tag("Off", Palette.Dim) },
+    )
+    OptionCard(
         title = "Fast-forward",
         subtitle = when {
+            !p.fastForward -> "Off: its button and shortcut do nothing · A turns it on"
             ffKey == null -> "No button set · choose one in Controls"
-            p.fastForwardToggle -> "${keyName(ffKey)} switches it on and off · A changes the speed"
-            else -> "Hold ${keyName(ffKey)} · A changes the speed"
+            p.fastForwardToggle -> "${keyName(ffKey)} switches it on and off · A changes the speed or turns it off"
+            else -> "Hold ${keyName(ffKey)} · A changes the speed or turns it off"
         },
         icon = Icons.Rounded.FastForward, showCheck = false,
         onClick = { vm.cycleFastForwardSpeed() },
-        trailing = { Tag("${p.fastForwardSpeed}×") },
+        trailing = { if (p.fastForward) Tag("${p.fastForwardSpeed}×") else Tag("Off", Palette.Dim) },
     )
     OptionCard(
         title = "Fast-forward button",
@@ -70,7 +85,7 @@ fun PlayerSection(vm: AppViewModel, controlsRequester: FocusRequester? = null, o
         },
         icon = Icons.Rounded.FastRewind, showCheck = false,
         onClick = { vm.toggleRewind() },
-        trailing = { Tag(if (p.rewind) "On" else "Off") },
+        trailing = { if (p.rewind) Tag("On") else Tag("Off", Palette.Dim) },
     )
     OptionCard(
         title = "Controls and shortcuts",
@@ -80,11 +95,68 @@ fun PlayerSection(vm: AppViewModel, controlsRequester: FocusRequester? = null, o
         requester = controlsRequester,
     )
     OptionCard(
-        title = "Screen filter and scaling",
-        subtitle = "Set for each system in a game's menu: Select + Start",
+        title = "Screen",
+        subtitle = "Filter and scaling for each system · Super Game Boy borders " + if (p.sgbBorders) "on" else "off",
         icon = Icons.Rounded.AspectRatio, showCheck = false,
-        onClick = {},
+        onClick = openScreen,
+        requester = screenRequester,
     )
+}
+
+/** Settings → Player → Screen: each built-in system's filter and scaling, and the SGB borders. */
+@Composable
+fun ScreenOptionsScreen(vm: AppViewModel) {
+    val p = vm.player
+    val systems = vm.screenSystems()
+    val first = remember { FocusRequester() }
+    val last = remember { FocusRequester() }
+    LaunchedEffect(Unit) { requestFocusWhenReady(first) }
+    Column(Modifier.fillMaxSize().background(Palette.Bg)) {
+        Text("Screen", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
+        Text(
+            "For games in the built-in player. A changes a system's filter, X its scaling. " +
+                "A game's menu changes them too, while you play.",
+            style = Type.body, color = Palette.Dim,
+            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
+        )
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                systems.forEachIndexed { i, sys ->
+                    val f = p.filter(sys.id)
+                    val sc = p.scaling(sys.id)
+                    OptionCard(
+                        title = sys.name,
+                        subtitle = f.about,
+                        icon = Icons.Rounded.AspectRatio, showCheck = false,
+                        requester = if (i == 0) first else null,
+                        modifier = Modifier
+                            .onFocusChanged { if (it.isFocused) vm.screenFocus = sys.id }
+                            .then(if (i == 0) Modifier.wrapFocus(up = last) else Modifier),
+                        onClick = { vm.cycleSystemFilter(sys.id) },
+                        trailing = { Tag("${f.label} · ${sc.label}") },
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                OptionCard(
+                    title = "Super Game Boy borders",
+                    subtitle = if (p.sgbBorders) "The frame some Game Boy games draw around the picture"
+                    else "Off: no frame around Game Boy games",
+                    icon = Icons.Rounded.SportsEsports, showCheck = false,
+                    requester = last,
+                    modifier = Modifier
+                        .onFocusChanged { if (it.isFocused) vm.screenFocus = null }
+                        .wrapFocus(down = if (systems.isEmpty()) null else first),
+                    onClick = { vm.toggleSgbBorders() },
+                    trailing = { if (p.sgbBorders) Tag("On") else Tag("Off", Palette.Dim) },
+                )
+                Spacer(Modifier.height(12.dp))
+            }
+        }
+        HintBar("A" to "Filter", "X" to "Scaling", "B" to "Back")
+    }
 }
 
 /** Settings → Player → Controls: press A on a row, then the button it should be. */
@@ -117,7 +189,7 @@ fun ControlsScreen(vm: AppViewModel) {
                 ControlsLabel("Menu button shortcuts")
                 Text(
                     "A press of the round menu button opens the game's menu. Hold it and press another button for these. " +
-                        "X on a row takes its button away.",
+                        "X on a row turns it off.",
                     style = Type.body, color = Palette.Dim, modifier = Modifier.padding(start = 6.dp, bottom = 2.dp),
                 )
                 Shortcut.entries.forEach { ShortcutRow(vm, it) }
@@ -131,7 +203,7 @@ fun ControlsScreen(vm: AppViewModel) {
                 Spacer(Modifier.height(12.dp))
             }
         }
-        HintBar("A" to "Change", "X" to "Clear shortcut", "B" to "Back")
+        HintBar("A" to "Change", "X" to "Turn off", "B" to "Back")
     }
 }
 
@@ -143,15 +215,17 @@ private fun ControlRow(vm: AppViewModel, a: PlayerAction, requester: FocusReques
         title = a.label,
         subtitle = when {
             waiting -> "Press the button for ${a.label}…"
-            a == PlayerAction.FastForward -> "Hold for faster play"
-            a == PlayerAction.Rewind -> "Hold to go back in time"
+            a.hotkey && key == null -> "Off · A to give it a button"
+            a == PlayerAction.FastForward -> "Hold for faster play · X turns it off"
+            a == PlayerAction.Rewind -> "Hold to go back in time · X turns it off"
             a == PlayerAction.L2 || a == PlayerAction.R2 -> "None of the built-in systems use it"
             else -> null
         },
         icon = if (a.hotkey) Icons.Rounded.Gamepad else Icons.Rounded.SportsEsports, showCheck = false,
         requester = requester,
+        modifier = if (a.hotkey) Modifier.onFocusChanged { if (it.isFocused) vm.hotkeyFocus = a else if (vm.hotkeyFocus == a) vm.hotkeyFocus = null } else Modifier,
         onClick = { vm.startCapture(a) },
-        trailing = { Tag(if (waiting) "…" else keyName(key), if (key == null && !waiting) Palette.Dim else Palette.Accent) },
+        trailing = { Tag(if (waiting) "…" else if (key == null && a.hotkey) "Off" else keyName(key), if (key == null && !waiting) Palette.Dim else Palette.Accent) },
     )
 }
 
@@ -161,11 +235,15 @@ private fun ShortcutRow(vm: AppViewModel, s: Shortcut) {
     val key = vm.player.shortcutKey(s)
     OptionCard(
         title = s.label,
-        subtitle = if (waiting) "Press the button to hold with the menu button…" else s.about,
+        subtitle = when {
+            waiting -> "Press the button to hold with the menu button…"
+            key == null -> "Off · A to give it a button"
+            else -> s.about + " · X turns it off"
+        },
         icon = Icons.Rounded.RadioButtonChecked, showCheck = false,
         modifier = Modifier.onFocusChanged { if (it.isFocused) vm.shortcutFocus = s else if (vm.shortcutFocus == s) vm.shortcutFocus = null },
         onClick = { vm.startShortcutCapture(s) },
-        trailing = { Tag(if (waiting) "…" else if (key == null) "Not set" else "Menu + ${keyName(key)}", if (key == null && !waiting) Palette.Dim else Palette.Accent) },
+        trailing = { Tag(if (waiting) "…" else if (key == null) "Off" else "Menu + ${keyName(key)}", if (key == null && !waiting) Palette.Dim else Palette.Accent) },
     )
 }
 

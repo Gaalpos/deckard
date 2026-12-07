@@ -1,5 +1,6 @@
 package app.deckard.player
 
+import app.deckard.ui.wrapFocus
 import android.opengl.GLSurfaceView
 import android.os.Bundle
 import android.os.Handler
@@ -119,6 +120,8 @@ class PlayerActivity : ComponentActivity() {
 
     private var title = ""
     private var statePath = ""
+    /** Where the game was when it was last closed: written on close, loaded at start. Apart from the save state. */
+    private var resumePath = ""
     private var loadError by mutableStateOf<String?>(null)
     private var menuOpen by mutableStateOf(false)
     private var stateSavedAt by mutableStateOf<Long?>(null)
@@ -182,8 +185,11 @@ class PlayerActivity : ComponentActivity() {
         filter = settings.filter(system)
         scaling = settings.scaling(system)
         Native.setScreen(filter.ordinal, scaling.ordinal)
+        // mGBA draws a Super Game Boy border around SGB games unless told not to.
+        Native.setOption("mgba_sgb_borders", if (settings.sgbBorders) "ON" else "OFF")
         loadError = start()
         Native.setRewindEnabled(loadError == null && settings.rewind)
+        if (loadError == null) resume()
         if (loadError == null) startAchievements()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -208,6 +214,7 @@ class PlayerActivity : ComponentActivity() {
         val states = BuiltInCores.stateDir(system).apply { mkdirs() }
         val base = rom.nameWithoutExtension
         statePath = File(states, "$base.state").path
+        resumePath = File(states, "$base.resume.state").path
         File(statePath).takeIf { it.isFile }?.let { stateSavedAt = it.lastModified() }
         gamePath = content.path
         consoleId = Systems.byId(system)?.raConsole ?: 0
@@ -222,6 +229,30 @@ class PlayerActivity : ComponentActivity() {
      * RetroAchievements knows the system. Hardcore without a connection
      * plays casual this time.
      */
+    /**
+     * Back to where the game was when it was closed. Not in hardcore, which
+     * doesn't allow loading states (decided from the setting: the connection
+     * check comes later).
+     */
+    private fun resume() {
+        val file = File(resumePath)
+        if (!settings.resume || !file.isFile) return
+        val prefs = Prefs(this)
+        val hardcore = prefs.raMode == RaMode.Hardcore && prefs.raPlayUser != null && prefs.raToken != null && consoleId != 0
+        if (hardcore) return
+        if (Native.loadState(resumePath)) {
+            show(Popup(null, "Picked up where you left off", title, "Reset in the menu starts over", short = true))
+        }
+    }
+
+    /** Keeps where the game is now, for [resume] next time; in hardcore there's nothing to keep. */
+    private fun keepResumePoint() {
+        if (!settings.resume) return
+        val path = resumePath
+        if (raHardcore) { io.execute { File(path).delete() }; return }
+        io.execute { Native.saveState(path) }
+    }
+
     private fun startAchievements() {
         val prefs = Prefs(this)
         val user = prefs.raPlayUser
@@ -339,6 +370,7 @@ class PlayerActivity : ComponentActivity() {
         Native.audioStop()
         glView?.onPause()
         io.execute { Native.saveSram() }
+        keepResumePoint()
     }
 
     override fun onDestroy() {
@@ -450,7 +482,7 @@ class PlayerActivity : ComponentActivity() {
         when (s) {
             Shortcut.SaveState -> saveState(fromMenu = false)
             Shortcut.LoadState -> loadState(fromMenu = false)
-            Shortcut.FastForward -> {
+            Shortcut.FastForward -> if (!settings.fastForward) fastForwardIsOff() else {
                 fastForwardOn = !fastForwardOn
                 Native.setFastForward(if (fastForwardOn) settings.fastForwardSpeed else 1)
                 speedNote = if (fastForwardOn) "Fast-forward ${settings.fastForwardSpeed}×" else null
@@ -511,7 +543,7 @@ class PlayerActivity : ComponentActivity() {
     /** Fast-forward (held or switched) and rewind (held). */
     private fun hotkey(bit: Int, down: Boolean) {
         when (bit) {
-            BIT_FAST_FORWARD -> {
+            BIT_FAST_FORWARD -> if (!settings.fastForward) { if (down) fastForwardIsOff() } else {
                 val on = if (settings.fastForwardToggle) (if (down) !fastForwardOn else fastForwardOn) else down
                 if (on == fastForwardOn) return
                 fastForwardOn = on
@@ -532,6 +564,9 @@ class PlayerActivity : ComponentActivity() {
             }
         }
     }
+
+    private fun fastForwardIsOff() =
+        show(Popup(null, "Fast-forward is off", "Settings → Player turns it on", null, short = true))
 
     private fun stopSpeed() {
         fastForwardOn = false
@@ -634,6 +669,7 @@ class PlayerActivity : ComponentActivity() {
     @Composable
     private fun PauseMenu() {
         val first = remember { FocusRequester() }
+        val last = remember { FocusRequester() }
         LaunchedEffect(Unit) { requestFocusWhenReady(first) }
         Column(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f))) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -651,7 +687,10 @@ class PlayerActivity : ComponentActivity() {
                     }
                     // Always takes its line, so the cards don't move when a note shows.
                     Text(note ?: "", style = Type.label, color = Palette.Accent, maxLines = 1)
-                    OptionCard("Resume", { closeMenu() }, icon = Icons.Rounded.PlayArrow, showCheck = false, requester = first)
+                    OptionCard(
+                        "Resume", { closeMenu() }, icon = Icons.Rounded.PlayArrow, showCheck = false, requester = first,
+                        modifier = Modifier.wrapFocus(up = last),
+                    )
                     OptionCard(
                         "Save state", { saveState(fromMenu = true) },
                         subtitle = when {
@@ -680,6 +719,7 @@ class PlayerActivity : ComponentActivity() {
                     OptionCard(
                         "Quit", { quit() }, subtitle = "The game's own save is kept",
                         icon = Icons.AutoMirrored.Rounded.ExitToApp, showCheck = false,
+                        requester = last, modifier = Modifier.wrapFocus(down = first),
                     )
                 }
             }

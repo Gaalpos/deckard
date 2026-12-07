@@ -103,7 +103,7 @@ fun LibraryScreen(vm: AppViewModel) {
             Text(gameCount(vm.totalGames), style = Type.label, color = Palette.Dim)
         }
         Box(Modifier.weight(1f)) { SystemGrid(vm, vm.libraryItems, remember = false) }
-        HintBar("DPad" to "Move", "A" to "Open", "B" to "Back")
+        HintBar("DPad" to "Move", "A" to "Open", "Y" to "Search", "B" to "Back")
     }
 }
 

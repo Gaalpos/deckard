@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
@@ -76,6 +77,7 @@ fun SettingsScreen(vm: AppViewModel) {
         vm.rescan()
     }
     val first = remember { FocusRequester() }
+    val last = remember { FocusRequester() }
     // Back from a screen opened here: focus on its row again, not the top.
     val returning = remember { FocusRequester() }
     val returnTo = remember {
@@ -101,6 +103,7 @@ fun SettingsScreen(vm: AppViewModel) {
                     icon = Icons.Rounded.Folder, showCheck = false,
                     onClick = { runCatching { picker.launch(null) } },
                     requester = first,
+                    modifier = Modifier.wrapFocus(up = last),
                 )
                 val p = vm.scan
                 val spinner: (@Composable () -> Unit)? = if (vm.scanning) { { ExpressiveLoading(30.dp) } } else null
@@ -113,6 +116,13 @@ fun SettingsScreen(vm: AppViewModel) {
                     trailing = spinner,
                 )
                 if (vm.scanning && p != null && p.total > 0) WavyProgress(p.done / p.total.toFloat())
+                OptionCard(
+                    title = "D-pad keyboard on Search",
+                    subtitle = if (vm.searchKeys) "On-screen keys beside Android's keyboard" else "Off: Search types with Android's keyboard",
+                    icon = Icons.Rounded.Keyboard, showCheck = false,
+                    onClick = { vm.toggleSearchKeys() },
+                    trailing = { if (vm.searchKeys) Tag("On") else Tag("Off", Palette.Dim) },
+                )
 
                 Section("Collections")
                 vm.collections.custom.forEach { c ->
@@ -153,7 +163,13 @@ fun SettingsScreen(vm: AppViewModel) {
                 )
 
                 Section("Player")
-                PlayerSection(vm, req(Screen.Controls)) { go(Screen.Controls) }
+                PlayerSection(
+                    vm,
+                    controlsRequester = req(Screen.Controls),
+                    screenRequester = req(Screen.ScreenOptions),
+                    openScreen = { go(Screen.ScreenOptions) },
+                    openControls = { go(Screen.Controls) },
+                )
 
                 Section("Look")
                 OptionCard(
@@ -331,6 +347,8 @@ fun SettingsScreen(vm: AppViewModel) {
                     subtitle = "Free software under the GNU GPL-3.0",
                     icon = Icons.Rounded.Info, showCheck = false,
                     onClick = {},
+                    requester = last,
+                    modifier = Modifier.wrapFocus(down = first),
                 )
                 Spacer(Modifier.height(12.dp))
             }

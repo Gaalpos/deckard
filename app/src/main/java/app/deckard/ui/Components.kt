@@ -1,5 +1,6 @@
 package app.deckard.ui
 
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -78,6 +79,12 @@ suspend fun requestFocusWhenReady(requester: FocusRequester, isFocused: () -> Bo
         withFrameNanos { }
         if (isFocused()) return
     }
+}
+
+/** For a list's ends: up on the first item goes to the last ([up]), down on the last back to the first ([down]). */
+fun Modifier.wrapFocus(up: FocusRequester? = null, down: FocusRequester? = null): Modifier = focusProperties {
+    if (up != null) this.up = up
+    if (down != null) this.down = down
 }
 
 private fun Modifier.optionalFocus(requester: FocusRequester?): Modifier =

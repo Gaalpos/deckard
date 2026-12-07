@@ -30,6 +30,8 @@ object Native {
     @JvmStatic external fun setRewinding(on: Boolean)
     /** Keeps the last ~20 seconds for rewind (up to 48 MB). */
     @JvmStatic external fun setRewindEnabled(on: Boolean)
+    /** A core option (e.g. "mgba_sgb_borders" to "OFF"); set before [load]. */
+    @JvmStatic external fun setOption(key: String, value: String)
     /** ScreenFilter's and Scaling's ordinals. */
     @JvmStatic external fun setScreen(filter: Int, scaling: Int)
 

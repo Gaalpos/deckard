@@ -115,6 +115,16 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putString("backupHash", v).apply()
 
     /** Counts play time from other devices' backups in the backup folder. */
+    /** Search shows on-screen keys for the D-pad, next to Android's keyboard. */
+    var searchKeys: Boolean
+        get() = sp.getBoolean("searchKeys", false)
+        set(v) = sp.edit().putBoolean("searchKeys", v).apply()
+
+    /** Play time as a grid of covers instead of a list. */
+    var playTimeGrid: Boolean
+        get() = sp.getBoolean("playTimeGrid", false)
+        set(v) = sp.edit().putBoolean("playTimeGrid", v).apply()
+
     var backupSyncPlay: Boolean
         get() = sp.getBoolean("backupSyncPlay", true)
         set(v) = sp.edit().putBoolean("backupSyncPlay", v).apply()

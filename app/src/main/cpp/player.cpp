@@ -23,12 +23,16 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
+#include <map>
 #include <mutex>
 #include <string>
 #include <vector>
 
 #include "libretro.h"
 #include "achievements.h"
+
+/** Core options Deckard sets (key → value); any other option keeps the core's default. */
+static std::map<std::string, std::string> coreOptions;
 
 #define TAG "DeckardPlayer"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
@@ -268,10 +272,12 @@ bool environment(unsigned cmd, void *data) {
         case RETRO_ENVIRONMENT_GET_LOG_INTERFACE:
             static_cast<retro_log_callback *>(data)->log = coreLog;
             return true;
-        case RETRO_ENVIRONMENT_GET_VARIABLE:
-            // No core options yet: every core runs on its defaults.
-            static_cast<retro_variable *>(data)->value = nullptr;
-            return false;
+        case RETRO_ENVIRONMENT_GET_VARIABLE: {
+            auto *v = static_cast<retro_variable *>(data);
+            auto it = v->key ? coreOptions.find(v->key) : coreOptions.end();
+            v->value = it == coreOptions.end() ? nullptr : it->second.c_str();
+            return v->value != nullptr;
+        }
         case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
             *static_cast<bool *>(data) = false;
             return true;
@@ -849,6 +855,15 @@ JNIEXPORT void JNICALL Java_app_deckard_player_Native_setRewindEnabled(JNIEnv *,
         std::lock_guard<std::recursive_mutex> lock(coreLock);
         rewindRing.clear();
     }
+}
+
+/** A core option, read by the core when it loads ([load] comes after). */
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_setOption(JNIEnv *env, jclass, jstring key, jstring value) {
+    const char *k = env->GetStringUTFChars(key, nullptr);
+    const char *v = env->GetStringUTFChars(value, nullptr);
+    coreOptions[k] = v;
+    env->ReleaseStringUTFChars(key, k);
+    env->ReleaseStringUTFChars(value, v);
 }
 
 /** [filterIndex]: ScreenFilter's ordinal. [scalingIndex]: Scaling's. */
