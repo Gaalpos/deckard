@@ -1,0 +1,129 @@
+package app.deckard.data
+
+import android.content.Context
+
+/** Where game artwork comes from. Set in setup, changeable per system later. */
+enum class MediaSource(val label: String) {
+    EsDe("ES-DE media"),
+    Scrape("Download artwork"),
+    None("No artwork"),
+}
+
+/** The home screen's look. */
+enum class HomeLayout(val label: String) {
+    Carousel("Carousel"),
+    Grid("Grid"),
+    /** One collection's games in a row (Recently played unless chosen), the library a menu away. */
+    Shelf("Shelf"),
+}
+
+/** RetroAchievements in the built-in player. */
+enum class RaMode(val label: String) {
+    Off("Off"),
+    Casual("Casual"),
+    Hardcore("Hardcore"),
+}
+
+/** Settings kept on the device (app-private, no backup). */
+class Prefs(context: Context) {
+    private val sp = context.getSharedPreferences("deckard", Context.MODE_PRIVATE)
+
+    var setupDone: Boolean
+        get() = sp.getBoolean("setupDone", false)
+        set(v) = sp.edit().putBoolean("setupDone", v).apply()
+
+    var romRoot: String?
+        get() = sp.getString("romRoot", null)
+        set(v) = sp.edit().putString("romRoot", v).apply()
+
+    var mediaSource: MediaSource
+        get() = sp.getString("mediaSource", null)?.let { runCatching { MediaSource.valueOf(it) }.getOrNull() } ?: MediaSource.EsDe
+        set(v) = sp.edit().putString("mediaSource", v.name).apply()
+
+    /** ES-DE's downloaded_media folder, when it was found. */
+    var esdeMedia: String?
+        get() = sp.getString("esdeMedia", null)
+        set(v) = sp.edit().putString("esdeMedia", v).apply()
+
+    var homeLayout: HomeLayout
+        get() = sp.getString("homeLayout", null)?.let { runCatching { HomeLayout.valueOf(it) }.getOrNull() } ?: HomeLayout.Carousel
+        set(v) = sp.edit().putString("homeLayout", v.name).apply()
+
+    /** The collection the app starts on: the shelf's games, or the tile focused first (Favorites, Recent, "c:<id>", "all"). */
+    var homeCollection: String?
+        get() = sp.getString("homeCollection", null)
+        set(v) = sp.edit().putString("homeCollection", v).apply()
+
+    var accent: String?
+        get() = sp.getString("accent", null)
+        set(v) = sp.edit().putString("accent", v).apply()
+
+    // RetroAchievements: username and Web API key (for the game details page).
+    val raUser: String? get() = sp.getString("raUser", null)
+    val raKey: String? get() = sp.getString("raKey", null)
+    fun saveRa(user: String, key: String) = sp.edit().putString("raUser", user).putString("raKey", key).apply()
+    fun clearRa() = sp.edit().remove("raUser").remove("raKey").apply()
+
+    // RetroAchievements in the built-in player: the token from a password sign-in (never the password).
+    val raPlayUser: String? get() = sp.getString("raPlayUser", null)
+    val raToken: String? get() = sp.getString("raToken", null)
+    fun savePlayToken(user: String, token: String) = sp.edit().putString("raPlayUser", user).putString("raToken", token).apply()
+    fun clearPlayToken() = sp.edit().remove("raPlayUser").remove("raToken").apply()
+
+    var raMode: RaMode
+        get() = sp.getString("raMode", null)?.let { runCatching { RaMode.valueOf(it) }.getOrNull() } ?: RaMode.Casual
+        set(v) = sp.edit().putString("raMode", v.name).apply()
+
+    // Syncthing
+    var syncAroundPlay: Boolean
+        get() = sp.getBoolean("syncAroundPlay", true)
+        set(v) = sp.edit().putBoolean("syncAroundPlay", v).apply()
+    var syncKey: String?
+        get() = sp.getString("syncKey", null)
+        set(v) = sp.edit().putString("syncKey", v).apply()
+
+    /** The chosen launch option for a system (an id from Emulators), or null for the default. */
+    fun emulator(systemId: String): String? = sp.getString("emu.$systemId", null)
+    fun setEmulator(systemId: String, optionId: String?) = sp.edit().putString("emu.$systemId", optionId).apply()
+
+    /** Play history: path → last played time and play count, saved as JSON. */
+    var playedJson: String?
+        get() = sp.getString("played", null)
+        set(v) = sp.edit().putString("played", v).apply()
+
+    /** This install's id, for telling its backups (and play time) from other devices'. */
+    val deviceId: String
+        get() = sp.getString("deviceId", null) ?: java.util.UUID.randomUUID().toString().also { sp.edit().putString("deviceId", it).apply() }
+
+    /** The folder backups go to; null until one is chosen. */
+    var backupDir: String?
+        get() = sp.getString("backupDir", null)
+        set(v) = sp.edit().putString("backupDir", v).apply()
+
+    /** A backup after every game (and on leaving Deckard after a settings change). */
+    var backupAuto: Boolean
+        get() = sp.getBoolean("backupAuto", true)
+        set(v) = sp.edit().putBoolean("backupAuto", v).apply()
+
+    var backupLast: Long
+        get() = sp.getLong("backupLast", 0L)
+        set(v) = sp.edit().putLong("backupLast", v).apply()
+
+    /** The last backup's contents, hashed: an automatic backup is only made when they've changed. */
+    var backupHash: String?
+        get() = sp.getString("backupHash", null)
+        set(v) = sp.edit().putString("backupHash", v).apply()
+
+    /** Counts play time from other devices' backups in the backup folder. */
+    var backupSyncPlay: Boolean
+        get() = sp.getBoolean("backupSyncPlay", true)
+        set(v) = sp.edit().putBoolean("backupSyncPlay", v).apply()
+
+    /** The game started last and when, until Deckard is back and counts the time (kept in case Deckard was closed meanwhile). */
+    var sessionPath: String?
+        get() = sp.getString("sessionPath", null)
+        set(v) = sp.edit().putString("sessionPath", v).apply()
+    var sessionStart: Long
+        get() = sp.getLong("sessionStart", 0L)
+        set(v) = sp.edit().putLong("sessionStart", v).apply()
+}

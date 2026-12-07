@@ -1,0 +1,260 @@
+package app.deckard.data
+
+import android.content.Context
+import android.util.JsonReader
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+
+/** Progress of an artwork download. */
+data class ArtProgress(val system: String, val done: Int, val total: Int, val found: Int)
+
+/**
+ * Game artwork. Covers come from two places, laid out the same way
+ * (<media>/<system folder>/covers/<path in the system folder>.png):
+ *  - ES-DE's downloaded_media folder, when ES-DE scraped this library;
+ *  - Deckard's own media folder, filled from the libretro-thumbnails
+ *    collection (no account needed; matched by No-Intro file name).
+ */
+class Artwork(private val context: Context) {
+    /** Deckard's downloaded artwork, removed with the app. */
+    val ownDir: File get() = File(context.getExternalFilesDir(null) ?: context.filesDir, "media")
+
+    /** ES-DE media types that work as a cover, best first. */
+    private val coverTypes = listOf("covers", "3dboxes", "miniatures", "titlescreens", "screenshots")
+
+    /**
+     * Covers for one system: lowercase path in the system folder without its
+     * extension → image file. [preferOwn] puts Deckard's downloads before ES-DE's.
+     */
+    fun index(sg: SystemGames, esdeMedia: String?, preferOwn: Boolean): Map<String, File> {
+        val folder = File(sg.folder).name
+        val es = esdeMedia?.let { dir -> coverTypes.map { File(dir, "$folder/$it") } }.orEmpty()
+        val own = listOf(File(ownDir, "${sg.system.id}/covers"))
+        val dirs = if (preferOwn) own + es else es + own
+        val out = HashMap<String, File>()
+        // Later folders only fill gaps, so walk them from last to first and let earlier ones overwrite.
+        dirs.asReversed().forEach { dir -> collect(dir, "", out) }
+        return out
+    }
+
+    private fun collect(dir: File, prefix: String, out: MutableMap<String, File>) {
+        val files = dir.listFiles() ?: return
+        files.forEach { f ->
+            if (f.isDirectory) collect(f, "$prefix${f.name}/", out)
+            else if (f.extension.lowercase() in imageExts) out["$prefix${f.nameWithoutExtension}".lowercase()] = f
+        }
+    }
+
+    /** The key a game's cover is filed under in [index]. */
+    fun key(game: Game, sg: SystemGames): String =
+        game.path.removePrefix(sg.folder + "/").substringBeforeLast('.').lowercase()
+
+    // ---- downloading ----
+
+    /** Whether Deckard can download artwork for this system. */
+    fun canDownload(systemId: String) = repos.containsKey(systemId)
+
+    /**
+     * Downloads covers for the games in [games] (all of one system) that have
+     * none yet. Returns how many were found.
+     */
+    suspend fun download(
+        sg: SystemGames,
+        games: List<Game>,
+        onProgress: (done: Int, found: Int) -> Unit,
+    ): Int = withContext(Dispatchers.IO) {
+        val repo = repos[sg.system.id] ?: return@withContext 0
+        val names = boxartNames(repo)
+        val matcher = names?.let { Matcher(it) }
+        val gate = Semaphore(6)
+        var done = 0
+        var found = 0
+        coroutineScope {
+            games.map { g ->
+                async {
+                    gate.withPermit {
+                        ensureActive()
+                        val raw = g.file.nameWithoutExtension
+                        // With the collection's file list, pick the best name; without it, try the file's own name.
+                        val name = if (matcher != null) matcher.best(raw, g.title, g.tags) else safeName(raw)
+                        val ok = name != null && fetch(repo, name, ownFile(sg, g))
+                        synchronized(this@Artwork) {
+                            done++
+                            if (ok) found++
+                            onProgress(done, found)
+                        }
+                    }
+                }
+            }.awaitAll()
+        }
+        found
+    }
+
+    private fun ownFile(sg: SystemGames, g: Game): File {
+        val rel = g.path.removePrefix(sg.folder + "/").substringBeforeLast('.')
+        return File(ownDir, "${sg.system.id}/covers/$rel.png")
+    }
+
+    private fun fetch(repo: String, name: String, to: File): Boolean = runCatching {
+        val path = "Named_Boxarts/" + URLEncoder.encode("$name.png", "UTF-8").replace("+", "%20")
+        val c = URL("https://raw.githubusercontent.com/libretro-thumbnails/$repo/master/$path").openConnection() as HttpURLConnection
+        c.connectTimeout = 10_000
+        c.readTimeout = 20_000
+        c.setRequestProperty("User-Agent", "Deckard")
+        try {
+            if (c.responseCode != 200) return false
+            to.parentFile?.mkdirs()
+            val tmp = File(to.path + ".part")
+            c.inputStream.use { input -> tmp.outputStream().use { input.copyTo(it) } }
+            tmp.length() > 0 && tmp.renameTo(to)
+        } finally {
+            c.disconnect()
+        }
+    }.getOrDefault(false)
+
+    /**
+     * The collection's box art names for [repo] (without ".png"), from
+     * GitHub's file list. Kept for a month; null when it can't be loaded.
+     */
+    private fun boxartNames(repo: String): List<String>? {
+        val cache = File(context.cacheDir, "thumbs/$repo.txt")
+        if (cache.isFile && System.currentTimeMillis() - cache.lastModified() < 30L * 24 * 3600 * 1000) {
+            return cache.readLines().filter { it.isNotEmpty() }
+        }
+        val names = runCatching {
+            val c = URL("https://api.github.com/repos/libretro-thumbnails/$repo/git/trees/master?recursive=1").openConnection() as HttpURLConnection
+            c.connectTimeout = 15_000
+            c.readTimeout = 60_000
+            c.setRequestProperty("User-Agent", "Deckard")
+            c.setRequestProperty("Accept", "application/vnd.github+json")
+            try {
+                if (c.responseCode != 200) return@runCatching null
+                val out = mutableListOf<String>()
+                JsonReader(c.inputStream.bufferedReader()).use { r ->
+                    r.beginObject()
+                    while (r.hasNext()) {
+                        if (r.nextName() != "tree") { r.skipValue(); continue }
+                        r.beginArray()
+                        while (r.hasNext()) {
+                            r.beginObject()
+                            while (r.hasNext()) {
+                                if (r.nextName() == "path") {
+                                    val p = r.nextString()
+                                    if (p.startsWith("Named_Boxarts/") && p.endsWith(".png")) {
+                                        out += p.removePrefix("Named_Boxarts/").removeSuffix(".png")
+                                    }
+                                } else r.skipValue()
+                            }
+                            r.endObject()
+                        }
+                        r.endArray()
+                    }
+                    r.endObject()
+                }
+                out
+            } finally {
+                c.disconnect()
+            }
+        }.getOrNull() ?: return cache.takeIf { it.isFile }?.readLines()
+        cache.parentFile?.mkdirs()
+        cache.writeText(names.joinToString("\n"))
+        return names
+    }
+
+    /**
+     * Finds the best box art name for a ROM: its exact No-Intro name, or else
+     * the same title in the ROM's region, the USA, the world, Europe or Japan.
+     */
+    private class Matcher(names: List<String>) {
+        private val exact = names.associateBy { it.lowercase() }
+        private val byTitle: Map<String, List<String>> = names.groupBy { norm(Library.cleanName(it).first) }
+
+        fun best(raw: String, title: String, tags: String): String? {
+            exact[safeName(raw).lowercase()]?.let { return it }
+            val list = byTitle[norm(title)] ?: return null
+            val wanted = regions.filter { tags.contains(it, ignoreCase = true) } + regions
+            for (r in wanted) list.firstOrNull { it.contains("($r", ignoreCase = true) || it.contains(", $r", ignoreCase = true) }?.let { return it }
+            return list.first()
+        }
+
+        companion object {
+            val regions = listOf("USA", "World", "Europe", "Japan")
+
+            /**
+             * "Legend of Zelda, The - A Link…" and "The Legend of Zelda: A Link…" → the same key.
+             * The collection writes "&" as "_", so "&", "_" and the word "and" are all dropped.
+             */
+            fun norm(title: String): String {
+                var t = title.lowercase().replace('&', ' ').replace('_', ' ')
+                Regex("""^(.*?), (the|a|an)\b(.*)$""").find(t)?.let { m -> t = "${m.groupValues[2]} ${m.groupValues[1]}${m.groupValues[3]}" }
+                return t.replace(Regex("""\band\b"""), " ").filter { it.isLetterOrDigit() }
+            }
+        }
+    }
+
+    companion object {
+        private val imageExts = setOf("png", "jpg", "jpeg", "webp")
+
+        /** libretro-thumbnails replaces these characters in file names with "_". */
+        fun safeName(name: String): String = name.replace(Regex("""[&*/:`<>?\\|"]"""), "_")
+
+        /** Deckard system id → libretro-thumbnails repository. */
+        val repos = mapOf(
+            "nes" to "Nintendo_-_Nintendo_Entertainment_System",
+            "fds" to "Nintendo_-_Family_Computer_Disk_System",
+            "snes" to "Nintendo_-_Super_Nintendo_Entertainment_System",
+            "n64" to "Nintendo_-_Nintendo_64",
+            "gc" to "Nintendo_-_GameCube",
+            "wii" to "Nintendo_-_Wii",
+            "gb" to "Nintendo_-_Game_Boy",
+            "gbc" to "Nintendo_-_Game_Boy_Color",
+            "gba" to "Nintendo_-_Game_Boy_Advance",
+            "nds" to "Nintendo_-_Nintendo_DS",
+            "n3ds" to "Nintendo_-_Nintendo_3DS",
+            "virtualboy" to "Nintendo_-_Virtual_Boy",
+            "pokemini" to "Nintendo_-_Pokemon_Mini",
+            "gw" to "Handheld_Electronic_Game",
+            "sg-1000" to "Sega_-_SG-1000",
+            "mastersystem" to "Sega_-_Master_System_-_Mark_III",
+            "genesis" to "Sega_-_Mega_Drive_-_Genesis",
+            "megadrive" to "Sega_-_Mega_Drive_-_Genesis",
+            "gamegear" to "Sega_-_Game_Gear",
+            "segacd" to "Sega_-_Mega-CD_-_Sega_CD",
+            "sega32x" to "Sega_-_32X",
+            "saturn" to "Sega_-_Saturn",
+            "dreamcast" to "Sega_-_Dreamcast",
+            "psx" to "Sony_-_PlayStation",
+            "ps2" to "Sony_-_PlayStation_2",
+            "psp" to "Sony_-_PlayStation_Portable",
+            "pcengine" to "NEC_-_PC_Engine_-_TurboGrafx_16",
+            "pcenginecd" to "NEC_-_PC_Engine_CD_-_TurboGrafx-CD",
+            "ngp" to "SNK_-_Neo_Geo_Pocket",
+            "ngpc" to "SNK_-_Neo_Geo_Pocket_Color",
+            "wonderswan" to "Bandai_-_WonderSwan",
+            "wonderswancolor" to "Bandai_-_WonderSwan_Color",
+            "atari2600" to "Atari_-_2600",
+            "atari5200" to "Atari_-_5200",
+            "atari7800" to "Atari_-_7800",
+            "atarilynx" to "Atari_-_Lynx",
+            "atarijaguar" to "Atari_-_Jaguar",
+            "colecovision" to "Coleco_-_ColecoVision",
+            "intellivision" to "Mattel_-_Intellivision",
+            "vectrex" to "GCE_-_Vectrex",
+            "3do" to "The_3DO_Company_-_3DO",
+            "msx" to "Microsoft_-_MSX",
+            "c64" to "Commodore_-_64",
+            "amiga" to "Commodore_-_Amiga",
+            "dos" to "DOS",
+        )
+    }
+}

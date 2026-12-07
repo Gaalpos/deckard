@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Builds Deckard's built-in libretro cores from source for arm64-v8a and
+# copies them to app/src/main/jniLibs/arm64-v8a/ as libcore_<name>.so.
+#
+#   native/build-cores.sh            clone (if missing) and build all cores
+#   native/build-cores.sh fceumm     build one
+#
+# Needs the Android NDK and the SDK's CMake (for mGBA). Sources go to
+# native/cores/ (not in git). Each core keeps its own license (see README).
+set -euo pipefail
+
+SDK="${ANDROID_HOME:-$HOME/Android/Sdk}"
+NDK="${ANDROID_NDK:-$(ls -d "$SDK"/ndk/* | sort -V | tail -1)}"
+CMAKE="${CMAKE:-$(ls -d "$SDK"/cmake/* | sort -V | tail -1)/bin/cmake}"
+ABI=arm64-v8a
+API=30
+HERE="$(cd "$(dirname "$0")" && pwd)"
+SRC="$HERE/cores"
+OUT="$HERE/../app/src/main/jniLibs/$ABI"
+JOBS="$(nproc)"
+
+# name  repo (github.com/libretro/...)  commit (pinned; "" = latest)
+CORES=(
+  "fceumm  libretro-fceumm  fb919fb"
+  "mgba    mgba             1cf9aba"
+  "mesens  Mesen-S          9e4fdeb"
+)
+
+fetch() {  # repo dir commit
+  local repo=$1 dir=$2 commit=$3
+  if [ ! -d "$dir/.git" ]; then
+    git clone --quiet "https://github.com/libretro/$repo.git" "$dir"
+  fi
+  if [ -n "$commit" ] && ! git -C "$dir" rev-parse --short HEAD | grep -q "^$commit"; then
+    git -C "$dir" fetch --quiet --unshallow 2>/dev/null || git -C "$dir" fetch --quiet
+    git -C "$dir" checkout --quiet "$commit"
+  fi
+}
+
+ndk_build() {  # jni dir -> libretro .so path
+  "$NDK/ndk-build" -s -C "$1" APP_ABI=$ABI APP_PLATFORM=android-$API -j"$JOBS" >&2
+  echo "$1/../libs/$ABI/libretro.so"
+}
+
+build_fceumm() { ndk_build "$SRC/libretro-fceumm/jni"; }
+build_mesens() { ndk_build "$SRC/Mesen-S/Libretro/jni"; }
+
+build_mgba() {
+  local b="$SRC/mgba/build-android"
+  "$CMAKE" -S "$SRC/mgba" -B "$b" -G Ninja -DCMAKE_MAKE_PROGRAM="$(dirname "$CMAKE")/ninja" \
+    -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+    -DANDROID_ABI=$ABI -DANDROID_PLATFORM=$API -DCMAKE_BUILD_TYPE=Release \
+    -DBUILD_LIBRETRO=ON -DBUILD_QT=OFF -DBUILD_SDL=OFF -DBUILD_SHARED=OFF -DBUILD_STATIC=OFF \
+    -DBUILD_GL=OFF -DBUILD_GLES2=OFF -DBUILD_GLES3=OFF -DSKIP_LIBRARY=ON -DUSE_DEBUGGERS=OFF \
+    -DUSE_FFMPEG=OFF -DUSE_ZLIB=OFF -DUSE_MINIZIP=OFF -DUSE_PNG=OFF -DUSE_LIBZIP=OFF \
+    -DUSE_SQLITE3=OFF -DUSE_ELF=OFF -DUSE_LUA=OFF -DUSE_JSON_C=OFF -DUSE_FREETYPE=OFF \
+    -DUSE_LZMA=OFF -DUSE_DISCORD_RPC=OFF -DUSE_EDITLINE=OFF -DUSE_EPOXY=OFF >&2
+  "$CMAKE" --build "$b" --target mgba_libretro -j"$JOBS" >&2
+  echo "$b/mgba_libretro.so"
+}
+
+mkdir -p "$SRC" "$OUT"
+for line in "${CORES[@]}"; do
+  read -r name repo commit <<<"$line"
+  [ $# -gt 0 ] && [[ " $* " != *" $name "* ]] && continue
+  dir="$SRC/$repo"
+  echo "== $name ($repo)"
+  fetch "$repo" "$dir" "$commit"
+  so="$("build_$name")"
+  "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded -o "$OUT/libcore_$name.so" "$so"
+  ls -lh "$OUT/libcore_$name.so" | awk '{print "   " $5 "  " $9}'
+done

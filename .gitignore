@@ -1,0 +1,10 @@
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+native/cores/
+PHASE7-NOTES.md
+app/.cxx/

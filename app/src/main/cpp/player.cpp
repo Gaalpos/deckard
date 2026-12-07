@@ -1,0 +1,863 @@
+// Deckard's built-in player: a small libretro frontend.
+//
+// One core runs at a time, in the player's own process. The GL thread drives
+// it: each displayed frame runs the core (retro_run) as often as its frame
+// rate asks (several times over while fast-forwarding), uploads the picture
+// to a texture and draws it with one of four filters, scaled one of three
+// ways. Rewind keeps the last ~20 seconds as save states. Sound goes through
+// AAudio from a ring buffer, resampled with a little dynamic rate control so
+// the game's clock and the screen's never drift into crackles.
+//
+// Every call into the core holds coreLock, so saving from the UI thread
+// never overlaps a running frame.
+
+#include <jni.h>
+#include <dlfcn.h>
+#include <GLES2/gl2.h>
+#include <aaudio/AAudio.h>
+#include <android/log.h>
+
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstdarg>
+#include <cstdio>
+#include <cstring>
+#include <mutex>
+#include <string>
+#include <vector>
+
+#include "libretro.h"
+#include "achievements.h"
+
+#define TAG "DeckardPlayer"
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
+#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__)
+
+namespace {
+
+// ---- the core ----
+
+struct Core {
+    void *handle = nullptr;
+    void (*init)();
+    void (*deinit)();
+    void (*get_system_info)(retro_system_info *);
+    void (*get_system_av_info)(retro_system_av_info *);
+    void (*set_environment)(retro_environment_t);
+    void (*set_video_refresh)(retro_video_refresh_t);
+    void (*set_audio_sample)(retro_audio_sample_t);
+    void (*set_audio_sample_batch)(retro_audio_sample_batch_t);
+    void (*set_input_poll)(retro_input_poll_t);
+    void (*set_input_state)(retro_input_state_t);
+    void (*set_controller_port_device)(unsigned, unsigned);
+    void (*reset)();
+    void (*run)();
+    size_t (*serialize_size)();
+    bool (*serialize)(void *, size_t);
+    bool (*unserialize)(const void *, size_t);
+    bool (*load_game)(const retro_game_info *);
+    void (*unload_game)();
+    void *(*get_memory_data)(unsigned);
+    size_t (*get_memory_size)(unsigned);
+};
+
+Core core;
+std::recursive_mutex coreLock;
+bool loaded = false;
+
+std::string systemDir, saveDir, sramPath;
+std::vector<uint8_t> romData;
+std::vector<uint8_t> sramSaved;   // what's on disk, to skip writes that change nothing
+retro_system_av_info av{};
+retro_pixel_format pixfmt = RETRO_PIXEL_FORMAT_0RGB1555;
+float aspect = 4.0f / 3.0f;
+std::atomic<uint32_t> buttons{0};   // held now
+std::atomic<uint32_t> pressed{0};   // pressed since the last poll, so a tap shorter than a frame still counts
+uint32_t polled = 0;                // what the core sees this frame
+
+// ---- speed ----
+
+std::atomic<int> fastForward{1};      // core frames per normal frame
+std::atomic<bool> rewinding{false};   // the rewind button is held
+std::atomic<bool> rewindOn{false};    // keep rewind states at all
+bool muted = false;                   // this frame's sound is dropped (fast-forward extras, rewind)
+
+/**
+ * The last ~20 seconds as save states in one ring. Small consoles get one
+ * per frame; bigger states (the GBA's) are kept less often to stay within
+ * the memory budget, and rewind plays them back at about twice the speed.
+ */
+struct RewindRing {
+    static constexpr size_t BUDGET = 48u << 20;
+    static constexpr double SECONDS = 20;
+    std::vector<uint8_t> buf;
+    size_t slot = 0;
+    int capacity = 0, head = 0, count = 0, interval = 1, counter = 0, hold = 0;
+
+    void clear() { buf.clear(); buf.shrink_to_fit(); slot = 0; capacity = head = count = counter = hold = 0; interval = 1; }
+    void forget() { head = count = counter = hold = 0; }
+
+    bool ready(double fps) {
+        if (slot) return true;
+        size_t n = core.serialize_size();
+        if (n == 0) return false;
+        int fit = int(BUDGET / n);
+        if (fit < 8) return false;
+        interval = std::max(1, int(std::ceil(SECONDS * fps / fit)));
+        capacity = std::min(fit, int(std::ceil(SECONDS * fps / interval)) + 1);
+        slot = n;
+        buf.resize(slot * size_t(capacity));
+        return true;
+    }
+
+    /** After each frame played forward. */
+    void capture(double fps) {
+        // Some cores (mGBA) give a bigger size before the first frame, then settle: start over at the real one.
+        if (slot && core.serialize_size() != slot) clear();
+        if (!ready(fps) || ++counter < interval) return;
+        counter = 0;
+        if (!core.serialize(buf.data() + slot * size_t(head), slot)) return;
+        head = (head + 1) % capacity;
+        count = std::min(count + 1, capacity);
+    }
+
+    /** One step back: true when an older state was loaded (false while holding one, or at the oldest). */
+    bool back() {
+        if (count == 0) return false;
+        if (hold > 0) { hold--; return false; }
+        hold = std::max(0, interval / 2 - 1);
+        head = (head - 1 + capacity) % capacity;
+        count--;
+        return core.unserialize(buf.data() + slot * size_t(head), slot);
+    }
+};
+RewindRing rewindRing;
+
+// ---- video ----
+
+std::vector<uint32_t> frame;    // RGBA8888
+unsigned frameW = 0, frameH = 0;
+bool frameDirty = false;
+
+struct Program { GLuint id = 0; GLint aPos = -1, aUv = -1, uTex = -1, uTexSize = -1, uOutSize = -1; };
+Program programs[4];
+GLuint texture = 0;
+std::atomic<int> filter{0};    // ScreenFilter's ordinal
+std::atomic<int> scaling{0};   // Scaling's ordinal: fit, integer, stretch
+unsigned texW = 0, texH = 0;
+int viewW = 1, viewH = 1;
+
+// ---- audio ----
+
+AAudioStream *stream = nullptr;
+int outRate = 48000;
+constexpr int RING = 8192;                 // stereo frames
+int16_t ring[RING * 2];
+std::atomic<int> ringRead{0}, ringWrite{0};
+double resamplePos = 0;                    // fractional position between the last two input frames
+int16_t lastL = 0, lastR = 0;
+
+int ringFill() {
+    int w = ringWrite.load(std::memory_order_acquire), r = ringRead.load(std::memory_order_acquire);
+    return (w - r + RING) % RING;
+}
+
+void ringPush(int16_t l, int16_t r) {
+    int w = ringWrite.load(std::memory_order_relaxed);
+    int next = (w + 1) % RING;
+    if (next == ringRead.load(std::memory_order_acquire)) return;   // full: drop
+    ring[w * 2] = l;
+    ring[w * 2 + 1] = r;
+    ringWrite.store(next, std::memory_order_release);
+}
+
+/**
+ * Resamples the core's audio to the device rate. The rate is nudged by up to
+ * ±0.5% to keep the buffer half full (dynamic rate control).
+ */
+void pushAudio(const int16_t *data, size_t frames) {
+    if (!stream || muted || av.timing.sample_rate <= 0) return;
+    double fill = ringFill() / double(RING);
+    // Target: a quarter of the ring (~40 ms at 48 kHz).
+    double adjust = 1.0 + 0.005 * std::clamp(1.0 - 4.0 * fill, -1.0, 1.0);
+    double step = av.timing.sample_rate / double(outRate) / adjust;
+    for (size_t i = 0; i < frames; i++) {
+        int16_t l = data[i * 2], r = data[i * 2 + 1];
+        while (resamplePos < 1.0) {
+            float t = float(resamplePos);
+            ringPush(int16_t(lastL + (l - lastL) * t), int16_t(lastR + (r - lastR) * t));
+            resamplePos += step;
+        }
+        resamplePos -= 1.0;
+        lastL = l;
+        lastR = r;
+    }
+}
+
+aaudio_data_callback_result_t audioCallback(AAudioStream *, void *, void *audioData, int32_t numFrames) {
+    auto *out = static_cast<int16_t *>(audioData);
+    int r = ringRead.load(std::memory_order_relaxed);
+    int w = ringWrite.load(std::memory_order_acquire);
+    int i = 0;
+    for (; i < numFrames && r != w; i++) {
+        out[i * 2] = ring[r * 2];
+        out[i * 2 + 1] = ring[r * 2 + 1];
+        r = (r + 1) % RING;
+    }
+    ringRead.store(r, std::memory_order_release);
+    if (i < numFrames) memset(out + i * 2, 0, size_t(numFrames - i) * 4);   // underrun: silence
+    return AAUDIO_CALLBACK_RESULT_CONTINUE;
+}
+
+void audioStop() {
+    if (!stream) return;
+    AAudioStream_requestStop(stream);
+    AAudioStream_close(stream);
+    stream = nullptr;
+}
+
+void audioStart() {
+    if (stream) return;
+    AAudioStreamBuilder *b = nullptr;
+    if (AAudio_createStreamBuilder(&b) != AAUDIO_OK) return;
+    AAudioStreamBuilder_setFormat(b, AAUDIO_FORMAT_PCM_I16);
+    AAudioStreamBuilder_setChannelCount(b, 2);
+    AAudioStreamBuilder_setPerformanceMode(b, AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
+    AAudioStreamBuilder_setUsage(b, AAUDIO_USAGE_GAME);
+    AAudioStreamBuilder_setContentType(b, AAUDIO_CONTENT_TYPE_MUSIC);
+    AAudioStreamBuilder_setDataCallback(b, audioCallback, nullptr);
+    if (AAudioStreamBuilder_openStream(b, &stream) != AAUDIO_OK) stream = nullptr;
+    AAudioStreamBuilder_delete(b);
+    if (!stream) { LOGE("audio: couldn't open a stream"); return; }
+    outRate = AAudioStream_getSampleRate(stream);
+    ringRead = 0;
+    ringWrite = 0;
+    AAudioStream_requestStart(stream);
+}
+
+// ---- callbacks the core calls ----
+
+void coreLog(enum retro_log_level level, const char *fmt, ...) {
+    char buf[1024];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(buf, sizeof buf, fmt, ap);
+    va_end(ap);
+    int prio = level >= RETRO_LOG_ERROR ? ANDROID_LOG_ERROR : level == RETRO_LOG_WARN ? ANDROID_LOG_WARN : ANDROID_LOG_DEBUG;
+    __android_log_write(prio, "DeckardCore", buf);
+}
+
+bool environment(unsigned cmd, void *data) {
+    switch (cmd & ~RETRO_ENVIRONMENT_EXPERIMENTAL) {
+        case RETRO_ENVIRONMENT_GET_CAN_DUPE & 0xFFFF:
+            *static_cast<bool *>(data) = true;
+            return true;
+        case RETRO_ENVIRONMENT_SET_PIXEL_FORMAT: {
+            auto f = *static_cast<const retro_pixel_format *>(data);
+            if (f > RETRO_PIXEL_FORMAT_RGB565) return false;
+            pixfmt = f;
+            return true;
+        }
+        case RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY:
+            *static_cast<const char **>(data) = systemDir.c_str();
+            return true;
+        case RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY:
+            *static_cast<const char **>(data) = saveDir.c_str();
+            return true;
+        case RETRO_ENVIRONMENT_GET_LOG_INTERFACE:
+            static_cast<retro_log_callback *>(data)->log = coreLog;
+            return true;
+        case RETRO_ENVIRONMENT_GET_VARIABLE:
+            // No core options yet: every core runs on its defaults.
+            static_cast<retro_variable *>(data)->value = nullptr;
+            return false;
+        case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
+            *static_cast<bool *>(data) = false;
+            return true;
+        case RETRO_ENVIRONMENT_SET_VARIABLES:
+        case RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS:
+        case RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME:
+        case RETRO_ENVIRONMENT_SET_CONTROLLER_INFO:
+        case RETRO_ENVIRONMENT_SET_SUBSYSTEM_INFO:
+        case RETRO_ENVIRONMENT_SET_PERFORMANCE_LEVEL:
+        case RETRO_ENVIRONMENT_SET_SUPPORT_ACHIEVEMENTS & 0xFFFF:
+            return true;
+        case RETRO_ENVIRONMENT_SET_MEMORY_MAPS & 0xFFFF:   // where achievements look
+            ach::setMemoryMaps(static_cast<const retro_memory_map *>(data));
+            return true;
+        case RETRO_ENVIRONMENT_GET_INPUT_BITMASKS & 0xFFFF:
+            return true;
+        case RETRO_ENVIRONMENT_GET_LANGUAGE:
+            *static_cast<unsigned *>(data) = RETRO_LANGUAGE_ENGLISH;
+            return true;
+        case RETRO_ENVIRONMENT_GET_INPUT_MAX_USERS:
+            *static_cast<unsigned *>(data) = 1;
+            return true;
+        case RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE & 0xFFFF:
+            *static_cast<int *>(data) = 3;
+            return true;
+        case RETRO_ENVIRONMENT_GET_FASTFORWARDING & 0xFFFF:
+            *static_cast<bool *>(data) = fastForward.load() > 1;
+            return true;
+        case RETRO_ENVIRONMENT_GET_TARGET_REFRESH_RATE & 0xFFFF:
+            *static_cast<float *>(data) = 60.0f;
+            return true;
+        case RETRO_ENVIRONMENT_SET_GEOMETRY: {
+            auto *g = static_cast<const retro_game_geometry *>(data);
+            av.geometry = *g;
+            aspect = g->aspect_ratio > 0 ? g->aspect_ratio : float(g->base_width) / float(g->base_height);
+            return true;
+        }
+        case RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO: {
+            av = *static_cast<const retro_system_av_info *>(data);
+            aspect = av.geometry.aspect_ratio > 0 ? av.geometry.aspect_ratio : float(av.geometry.base_width) / float(av.geometry.base_height);
+            return true;
+        }
+        default:
+            return false;
+    }
+}
+
+/** Converts the core's frame (any of its three formats) to RGBA. NULL data repeats the last one. */
+void videoRefresh(const void *data, unsigned w, unsigned h, size_t pitch) {
+    if (!data || w == 0 || h == 0) return;
+    if (frame.size() < size_t(w) * h) frame.resize(size_t(w) * h);
+    frameW = w;
+    frameH = h;
+    const auto *src = static_cast<const uint8_t *>(data);
+    for (unsigned y = 0; y < h; y++) {
+        uint32_t *dst = frame.data() + size_t(y) * w;
+        const uint8_t *row = src + y * pitch;
+        switch (pixfmt) {
+            case RETRO_PIXEL_FORMAT_XRGB8888: {
+                auto *p = reinterpret_cast<const uint32_t *>(row);
+                for (unsigned x = 0; x < w; x++) {
+                    uint32_t c = p[x];
+                    dst[x] = 0xFF000000u | ((c & 0xFF) << 16) | (c & 0xFF00) | ((c >> 16) & 0xFF);
+                }
+                break;
+            }
+            case RETRO_PIXEL_FORMAT_RGB565: {
+                auto *p = reinterpret_cast<const uint16_t *>(row);
+                for (unsigned x = 0; x < w; x++) {
+                    uint32_t c = p[x];
+                    uint32_t r = (c >> 11) & 31, g = (c >> 5) & 63, b = c & 31;
+                    dst[x] = 0xFF000000u | (((b << 3) | (b >> 2)) << 16) | (((g << 2) | (g >> 4)) << 8) | ((r << 3) | (r >> 2));
+                }
+                break;
+            }
+            default: {   // 0RGB1555
+                auto *p = reinterpret_cast<const uint16_t *>(row);
+                for (unsigned x = 0; x < w; x++) {
+                    uint32_t c = p[x];
+                    uint32_t r = (c >> 10) & 31, g = (c >> 5) & 31, b = c & 31;
+                    dst[x] = 0xFF000000u | (((b << 3) | (b >> 2)) << 16) | (((g << 3) | (g >> 2)) << 8) | ((r << 3) | (r >> 2));
+                }
+                break;
+            }
+        }
+    }
+    frameDirty = true;
+}
+
+void audioSample(int16_t l, int16_t r) {
+    int16_t f[2] = {l, r};
+    pushAudio(f, 1);
+}
+
+size_t audioBatch(const int16_t *data, size_t frames) {
+    pushAudio(data, frames);
+    return frames;
+}
+
+void inputPoll() {
+    polled = buttons.load(std::memory_order_relaxed) | pressed.exchange(0, std::memory_order_relaxed);
+}
+
+int16_t inputState(unsigned port, unsigned device, unsigned, unsigned id) {
+    if (port != 0 || (device & RETRO_DEVICE_MASK) != RETRO_DEVICE_JOYPAD) return 0;
+    uint32_t b = polled;
+    if (id == RETRO_DEVICE_ID_JOYPAD_MASK) return int16_t(b & 0xFFFF);
+    return (b >> id) & 1;
+}
+
+// ---- files ----
+
+bool readFile(const std::string &path, std::vector<uint8_t> &out) {
+    FILE *f = fopen(path.c_str(), "rb");
+    if (!f) return false;
+    fseek(f, 0, SEEK_END);
+    long n = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    if (n < 0) { fclose(f); return false; }
+    out.resize(size_t(n));
+    bool ok = n == 0 || fread(out.data(), 1, size_t(n), f) == size_t(n);
+    fclose(f);
+    return ok;
+}
+
+/** Writes through a temporary file, so a crash never leaves half a save. */
+bool writeFile(const std::string &path, const void *data, size_t n) {
+    std::string tmp = path + ".tmp";
+    FILE *f = fopen(tmp.c_str(), "wb");
+    if (!f) return false;
+    bool ok = fwrite(data, 1, n, f) == n;
+    ok = fflush(f) == 0 && ok;
+    fclose(f);
+    return ok && rename(tmp.c_str(), path.c_str()) == 0;
+}
+
+template <typename T>
+bool sym(T &fn, const char *name) {
+    fn = reinterpret_cast<T>(dlsym(core.handle, name));
+    if (!fn) LOGE("core is missing %s", name);
+    return fn != nullptr;
+}
+
+bool loadSymbols() {
+    return sym(core.init, "retro_init") && sym(core.deinit, "retro_deinit") &&
+           sym(core.get_system_info, "retro_get_system_info") &&
+           sym(core.get_system_av_info, "retro_get_system_av_info") &&
+           sym(core.set_environment, "retro_set_environment") &&
+           sym(core.set_video_refresh, "retro_set_video_refresh") &&
+           sym(core.set_audio_sample, "retro_set_audio_sample") &&
+           sym(core.set_audio_sample_batch, "retro_set_audio_sample_batch") &&
+           sym(core.set_input_poll, "retro_set_input_poll") &&
+           sym(core.set_input_state, "retro_set_input_state") &&
+           sym(core.set_controller_port_device, "retro_set_controller_port_device") &&
+           sym(core.reset, "retro_reset") && sym(core.run, "retro_run") &&
+           sym(core.serialize_size, "retro_serialize_size") && sym(core.serialize, "retro_serialize") &&
+           sym(core.unserialize, "retro_unserialize") && sym(core.load_game, "retro_load_game") &&
+           sym(core.unload_game, "retro_unload_game") &&
+           sym(core.get_memory_data, "retro_get_memory_data") &&
+           sym(core.get_memory_size, "retro_get_memory_size");
+}
+
+bool saveSram() {
+    if (!loaded || sramPath.empty()) return false;
+    void *p = core.get_memory_data(RETRO_MEMORY_SAVE_RAM);
+    size_t n = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
+    if (!p || n == 0) return false;
+    if (sramSaved.size() == n && memcmp(sramSaved.data(), p, n) == 0) return true;   // unchanged
+    if (!writeFile(sramPath, p, n)) { LOGE("couldn't write %s", sramPath.c_str()); return false; }
+    sramSaved.assign(static_cast<uint8_t *>(p), static_cast<uint8_t *>(p) + n);
+    return true;
+}
+
+void unload() {
+    ach::stop();
+    if (!core.handle) return;
+    if (loaded) {
+        saveSram();
+        core.unload_game();
+        loaded = false;
+    }
+    rewindRing.clear();
+    core.deinit();
+    dlclose(core.handle);
+    core = Core();
+}
+
+// ---- drawing ----
+
+const char *kVertex = R"(
+attribute vec2 aPos;
+attribute vec2 aUv;
+varying vec2 vUv;
+void main() { vUv = aUv; gl_Position = vec4(aPos, 0.0, 1.0); }
+)";
+
+// Every filter starts from the same sharp sample: nearest-neighbor at the
+// largest whole scale, then a thin band of blending at each pixel edge, so
+// pixels stay crisp and even at any size.
+const char *kSharpSample = R"(
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D uTex;
+uniform vec2 uTexSize;
+uniform vec2 uOutSize;
+vec3 sharp(vec2 texel) {
+    vec2 scale = max(floor(uOutSize / uTexSize), vec2(1.0));
+    vec2 fl = floor(texel);
+    vec2 d = fract(texel) - 0.5;
+    vec2 range = 0.5 - 0.5 / scale;
+    vec2 f = (d - clamp(d, -range, range)) * scale + 0.5;
+    return texture2D(uTex, (fl + f) / uTexSize).rgb;
+}
+)";
+
+// Indexed like ScreenFilter in Kotlin: Sharp, Smooth, CRT, LCD.
+const char *kFilters[] = {
+    // Sharp
+    R"(void main() { gl_FragColor = vec4(sharp(vUv * uTexSize), 1.0); })",
+    // Smooth: plain bilinear
+    R"(void main() { gl_FragColor = vec4(texture2D(uTex, vUv).rgb, 1.0); })",
+    // CRT: dark gaps between the game's lines, a faint RGB mask, brightness made up for
+    R"(void main() {
+        vec2 texel = vUv * uTexSize;
+        vec3 c = sharp(texel);
+        float d = abs(fract(texel.y) - 0.5) * 2.0;
+        float lum = dot(c, vec3(0.3, 0.6, 0.1));
+        c *= 1.0 - mix(0.55, 0.25, lum) * d * d;
+        float m = mod(gl_FragCoord.x, 3.0);
+        c *= m < 1.0 ? vec3(1.0, 0.9, 0.9) : m < 2.0 ? vec3(0.9, 1.0, 0.9) : vec3(0.9, 0.9, 1.0);
+        gl_FragColor = vec4(min(c * 1.18, 1.0), 1.0);
+    })",
+    // LCD: thin dark lines around every pixel
+    R"(void main() {
+        vec2 texel = vUv * uTexSize;
+        vec3 c = sharp(texel);
+        vec2 px = uOutSize / uTexSize;
+        vec2 g = fract(texel);
+        vec2 edge = min(g, 1.0 - g) * px;
+        float line = min(edge.x, edge.y);
+        c *= mix(0.72, 1.0, smoothstep(0.0, max(px.x * 0.12, 0.8), line));
+        gl_FragColor = vec4(c, 1.0);
+    })",
+};
+constexpr int FILTERS = 4;
+
+GLuint compile(GLenum type, const char *src) {
+    GLuint s = glCreateShader(type);
+    glShaderSource(s, 1, &src, nullptr);
+    glCompileShader(s);
+    GLint ok = 0;
+    glGetShaderiv(s, GL_COMPILE_STATUS, &ok);
+    if (!ok) {
+        char log[512];
+        glGetShaderInfoLog(s, sizeof log, nullptr, log);
+        LOGE("shader: %s", log);
+    }
+    return s;
+}
+
+void glSetup() {
+    GLuint vs = compile(GL_VERTEX_SHADER, kVertex);
+    for (int i = 0; i < FILTERS; i++) {
+        Program &p = programs[i];
+        p.id = glCreateProgram();
+        glAttachShader(p.id, vs);
+        glAttachShader(p.id, compile(GL_FRAGMENT_SHADER, (std::string(kSharpSample) + kFilters[i]).c_str()));
+        glLinkProgram(p.id);
+        GLint ok = 0;
+        glGetProgramiv(p.id, GL_LINK_STATUS, &ok);
+        if (!ok) LOGE("filter %d didn't link", i);
+        p.aPos = glGetAttribLocation(p.id, "aPos");
+        p.aUv = glGetAttribLocation(p.id, "aUv");
+        p.uTex = glGetUniformLocation(p.id, "uTex");
+        p.uTexSize = glGetUniformLocation(p.id, "uTexSize");
+        p.uOutSize = glGetUniformLocation(p.id, "uOutSize");
+    }
+    glGenTextures(1, &texture);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    texW = texH = 0;
+    frameDirty = frameW > 0;   // a new context needs the picture again
+}
+
+void glDraw() {
+    glViewport(0, 0, viewW, viewH);
+    glClearColor(0, 0, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    if (frameW == 0) return;
+    glBindTexture(GL_TEXTURE_2D, texture);
+    if (frameDirty) {
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        if (texW != frameW || texH != frameH) {
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, GLsizei(frameW), GLsizei(frameH), 0, GL_RGBA, GL_UNSIGNED_BYTE, frame.data());
+            texW = frameW;
+            texH = frameH;
+        } else {
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, GLsizei(frameW), GLsizei(frameH), GL_RGBA, GL_UNSIGNED_BYTE, frame.data());
+        }
+        frameDirty = false;
+    }
+    float a = aspect > 0 ? aspect : float(frameW) / float(frameH);
+    float w = float(viewW), h = float(viewH);
+    switch (scaling.load()) {
+        case 2:   // stretch: the whole screen
+            break;
+        case 1: {   // integer: the largest whole multiple of the game's height that fits, in its shape
+            int k = int(std::min(float(viewH) / float(frameH), float(viewW) / (float(frameH) * a)));
+            if (k >= 1) {
+                h = float(k * frameH);
+                w = h * a;
+                break;
+            }
+            [[fallthrough]];
+        }
+        default:   // fit: the game's shape, as big as the screen allows
+            h = w / a;
+            if (h > float(viewH)) { h = float(viewH); w = h * a; }
+    }
+    float x = w / float(viewW), y = h / float(viewH);
+    const GLfloat verts[] = {
+        -x, -y, 0, 1,
+         x, -y, 1, 1,
+        -x,  y, 0, 0,
+         x,  y, 1, 0,
+    };
+    const Program &p = programs[std::clamp(filter.load(), 0, FILTERS - 1)];
+    glUseProgram(p.id);
+    glUniform1i(p.uTex, 0);
+    glUniform2f(p.uTexSize, float(frameW), float(frameH));
+    glUniform2f(p.uOutSize, w, h);
+    glVertexAttribPointer(GLuint(p.aPos), 2, GL_FLOAT, GL_FALSE, 16, verts);
+    glVertexAttribPointer(GLuint(p.aUv), 2, GL_FLOAT, GL_FALSE, 16, verts + 2);
+    glEnableVertexAttribArray(GLuint(p.aPos));
+    glEnableVertexAttribArray(GLuint(p.aUv));
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+}
+
+// Frame pacing: one core frame per screen refresh when the rates match
+// (audio rate control absorbs the tiny difference), otherwise by time.
+double timeAcc = 0;
+int64_t lastNanos = 0;
+
+/** One frame forward: fast-forward runs several, with only the last one's sound. */
+void runFrames(int n, double fps, bool fast) {
+    bool keep = rewindOn.load() && !ach::hardcore();
+    for (int i = 0; i < n; i++) {
+        muted = fast && i < n - 1;
+        core.run();
+        ach::frame();
+        if (keep) rewindRing.capture(fps);
+    }
+    muted = false;
+}
+
+/** One step back, shown by running a single silent frame from the older state. */
+void rewindFrame() {
+    if (!rewindRing.back()) return;
+    muted = true;
+    core.run();
+    muted = false;
+}
+
+void step(int64_t now, float refresh) {
+    double fps = av.timing.fps > 0 ? av.timing.fps : 60.0;
+    if (rewinding.load() && rewindOn.load() && !ach::hardcore()) {
+        rewindFrame();
+        lastNanos = now;
+        timeAcc = 0;
+        return;
+    }
+    int ff = std::clamp(fastForward.load(), 1, 8);
+    if (refresh > 0 && std::fabs(refresh - fps) / fps < 0.02) {
+        runFrames(ff, fps, ff > 1);
+        lastNanos = now;
+        return;
+    }
+    if (lastNanos == 0) lastNanos = now;
+    double dt = std::min((now - lastNanos) / 1e9, 0.1);
+    lastNanos = now;
+    timeAcc += dt * ff;
+    double ft = 1.0 / fps;
+    int n = 0;
+    while (timeAcc >= ft && n < 4 * ff) {
+        timeAcc -= ft;
+        n++;
+    }
+    if (n > 0) runFrames(n, fps, ff > 1);
+}
+
+std::string str(JNIEnv *env, jstring s) {
+    if (!s) return {};
+    const char *c = env->GetStringUTFChars(s, nullptr);
+    std::string out(c);
+    env->ReleaseStringUTFChars(s, c);
+    return out;
+}
+
+}  // namespace
+
+// ---- JNI: app.deckard.player.Native ----
+
+extern "C" {
+
+/** Loads [coreLib] (e.g. "libcore_mgba.so") and the game. Returns null, or what went wrong. */
+JNIEXPORT jstring JNICALL
+Java_app_deckard_player_Native_load(JNIEnv *env, jclass, jstring coreLib, jstring rom, jstring sysDir, jstring saveDirectory, jstring sram) {
+    std::lock_guard<std::recursive_mutex> lock(coreLock);
+    unload();
+    systemDir = str(env, sysDir);
+    saveDir = str(env, saveDirectory);
+    sramPath = str(env, sram);
+    std::string lib = str(env, coreLib), path = str(env, rom);
+
+    ach::clearMemoryMaps();
+    romData.clear();
+    core.handle = dlopen(lib.c_str(), RTLD_NOW | RTLD_LOCAL);
+    if (!core.handle) return env->NewStringUTF((std::string("Couldn't load the core: ") + dlerror()).c_str());
+    if (!loadSymbols()) { dlclose(core.handle); core = Core(); return env->NewStringUTF("The core is incomplete."); }
+
+    core.set_environment(environment);
+    core.init();
+    core.set_video_refresh(videoRefresh);
+    core.set_audio_sample(audioSample);
+    core.set_audio_sample_batch(audioBatch);
+    core.set_input_poll(inputPoll);
+    core.set_input_state(inputState);
+
+    retro_system_info info{};
+    core.get_system_info(&info);
+    retro_game_info game{};
+    game.path = path.c_str();
+    if (!info.need_fullpath) {
+        if (!readFile(path, romData)) { unload(); return env->NewStringUTF("Couldn't read the game file."); }
+        game.data = romData.data();
+        game.size = romData.size();
+    }
+    if (!core.load_game(&game)) { unload(); return env->NewStringUTF("The core couldn't start this game."); }
+    loaded = true;
+    core.set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
+
+    core.get_system_av_info(&av);
+    aspect = av.geometry.aspect_ratio > 0 ? av.geometry.aspect_ratio : float(av.geometry.base_width) / float(av.geometry.base_height);
+    LOGI("%s %s: %ux%u %.2f fps %.0f Hz", info.library_name, info.library_version,
+         av.geometry.base_width, av.geometry.base_height, av.timing.fps, av.timing.sample_rate);
+
+    // The cartridge's save, if there is one.
+    void *p = core.get_memory_data(RETRO_MEMORY_SAVE_RAM);
+    size_t n = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
+    sramSaved.clear();
+    if (p && n > 0 && readFile(sramPath, sramSaved)) {
+        memcpy(p, sramSaved.data(), std::min(n, sramSaved.size()));
+        if (sramSaved.size() != n) sramSaved.clear();
+    }
+    frameW = frameH = 0;
+    timeAcc = 0;
+    lastNanos = 0;
+    fastForward = 1;
+    rewinding = false;
+    return nullptr;
+}
+
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_unload(JNIEnv *, jclass) {
+    std::lock_guard<std::recursive_mutex> lock(coreLock);
+    unload();
+}
+
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_surfaceCreated(JNIEnv *, jclass) { glSetup(); }
+
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_surfaceChanged(JNIEnv *, jclass, jint w, jint h) {
+    viewW = w;
+    viewH = h;
+}
+
+/** Runs the core for this screen refresh (unless [paused]) and draws. */
+JNIEXPORT void JNICALL
+Java_app_deckard_player_Native_drawFrame(JNIEnv *, jclass, jlong nowNanos, jfloat refresh, jboolean paused) {
+    {
+        std::lock_guard<std::recursive_mutex> lock(coreLock);
+        ach::pump();
+        if (loaded && !paused) step(nowNanos, refresh);
+        if (paused) {
+            lastNanos = 0;
+            ach::idle();
+        }
+    }
+    glDraw();
+}
+
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_setButtons(JNIEnv *, jclass, jint mask) {
+    buttons.store(uint32_t(mask), std::memory_order_relaxed);
+    pressed.fetch_or(uint32_t(mask), std::memory_order_relaxed);
+}
+
+/** Lets go of everything, taps not yet seen included (the menu opening or closing). */
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_clearButtons(JNIEnv *, jclass) {
+    buttons.store(0, std::memory_order_relaxed);
+    pressed.store(0, std::memory_order_relaxed);
+}
+
+JNIEXPORT jboolean JNICALL Java_app_deckard_player_Native_saveSram(JNIEnv *, jclass) {
+    std::lock_guard<std::recursive_mutex> lock(coreLock);
+    return saveSram();
+}
+
+JNIEXPORT jboolean JNICALL Java_app_deckard_player_Native_saveState(JNIEnv *env, jclass, jstring path) {
+    std::lock_guard<std::recursive_mutex> lock(coreLock);
+    if (!loaded) return false;
+    size_t n = core.serialize_size();
+    if (n == 0) return false;
+    std::vector<uint8_t> buf(n);
+    std::string p = str(env, path);
+    if (!core.serialize(buf.data(), n) || !writeFile(p, buf.data(), n)) return false;
+    if (!ach::saveProgress(p + ".ach")) remove((p + ".ach").c_str());
+    return true;
+}
+
+JNIEXPORT jboolean JNICALL Java_app_deckard_player_Native_loadState(JNIEnv *env, jclass, jstring path) {
+    std::lock_guard<std::recursive_mutex> lock(coreLock);
+    if (!loaded || ach::hardcore()) return false;   // hardcore: no going back
+    std::vector<uint8_t> buf;
+    std::string p = str(env, path);
+    if (!readFile(p, buf) || !core.unserialize(buf.data(), buf.size())) return false;
+    ach::loadProgress(p + ".ach");
+    rewindRing.forget();
+    return true;
+}
+
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_reset(JNIEnv *, jclass) {
+    std::lock_guard<std::recursive_mutex> lock(coreLock);
+    if (loaded) {
+        core.reset();
+        ach::reset();
+        rewindRing.forget();
+    }
+}
+
+/**
+ * Starts RetroAchievements for the loaded game: signs in with [token] and
+ * loads the achievements for [consoleId]. Answers arrive through RaBridge.
+ */
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_raStart(JNIEnv *env, jclass, jstring user, jstring token,
+                                                             jboolean hardcore, jint consoleId, jstring rom) {
+    std::lock_guard<std::recursive_mutex> lock(coreLock);
+    if (!loaded) return;
+    ach::CoreMemory mem{core.get_memory_data, core.get_memory_size};
+    ach::start(mem, str(env, user), str(env, token), hardcore, uint32_t(consoleId), str(env, rom),
+               romData.empty() ? nullptr : romData.data(), romData.size());
+}
+
+/** Hardcore off for the rest of the session (allowed any time; turning it on would need a reset). */
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_raLeaveHardcore(JNIEnv *, jclass) {
+    std::lock_guard<std::recursive_mutex> lock(coreLock);
+    ach::leaveHardcore();
+}
+
+JNIEXPORT jboolean JNICALL Java_app_deckard_player_Native_raHardcore(JNIEnv *, jclass) {
+    std::lock_guard<std::recursive_mutex> lock(coreLock);
+    return ach::hardcore();
+}
+
+/** Core frames per normal frame: 1, or the fast-forward speed. */
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_setFastForward(JNIEnv *, jclass, jint speed) { fastForward = std::max(1, int(speed)); }
+
+/** Rewinds while [on]. Does nothing in hardcore. */
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_setRewinding(JNIEnv *, jclass, jboolean on) { rewinding = on; }
+
+/** Keeps rewind states (memory: up to 48 MB). */
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_setRewindEnabled(JNIEnv *, jclass, jboolean on) {
+    rewindOn = on;
+    if (!on) {
+        std::lock_guard<std::recursive_mutex> lock(coreLock);
+        rewindRing.clear();
+    }
+}
+
+/** [filterIndex]: ScreenFilter's ordinal. [scalingIndex]: Scaling's. */
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_setScreen(JNIEnv *, jclass, jint filterIndex, jint scalingIndex) {
+    filter = filterIndex;
+    scaling = scalingIndex;
+}
+
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_audioStart(JNIEnv *, jclass) { audioStart(); }
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_audioStop(JNIEnv *, jclass) { audioStop(); }
+
+}  // extern "C"

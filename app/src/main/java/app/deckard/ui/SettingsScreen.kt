@@ -1,0 +1,417 @@
+package app.deckard.ui
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.CollectionsBookmark
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.ViewCarousel
+import androidx.compose.material.icons.rounded.ViewDay
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import app.deckard.data.HomeLayout
+import kotlinx.coroutines.delay
+import app.deckard.data.MediaSource
+import app.deckard.data.RaMode
+import app.deckard.data.Storage
+
+@Composable
+fun SettingsScreen(vm: AppViewModel) {
+    val context = LocalContext.current
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
+        val path = uri?.let { Storage.treeUriToPath(it) } ?: return@rememberLauncherForActivityResult
+        vm.chooseRomRoot(path)
+        vm.rescan()
+    }
+    val first = remember { FocusRequester() }
+    // Back from a screen opened here: focus on its row again, not the top.
+    val returning = remember { FocusRequester() }
+    val returnTo = remember {
+        vm.settingsReturn?.takeIf { r -> r !is Screen.EditCollection || vm.collections.custom.any { it.id == r.id } }
+    }
+    LaunchedEffect(Unit) { requestFocusWhenReady(if (returnTo != null) returning else first) }
+    fun req(s: Screen): FocusRequester? = if (s == returnTo) returning else null
+    fun go(s: Screen) { vm.settingsReturn = s; vm.open(s) }
+    val version = remember {
+        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?"
+    }
+    Column(Modifier.fillMaxSize().background(Palette.Bg)) {
+        Text("Settings", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp, bottom = 8.dp))
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Section("Library")
+                OptionCard(
+                    title = "ROM folder",
+                    subtitle = vm.romRoot?.let { Storage.pretty(it) } ?: "Not set",
+                    icon = Icons.Rounded.Folder, showCheck = false,
+                    onClick = { runCatching { picker.launch(null) } },
+                    requester = first,
+                )
+                val p = vm.scan
+                val spinner: (@Composable () -> Unit)? = if (vm.scanning) { { ExpressiveLoading(30.dp) } } else null
+                OptionCard(
+                    title = if (vm.scanning) "Scanning…" else "Rescan library",
+                    subtitle = if (vm.scanning && p != null) "${p.current.ifEmpty { "Starting" }} · ${p.games} games so far"
+                    else "${gameCount(vm.totalGames)} on ${vm.systems.size} systems",
+                    icon = Icons.Rounded.Refresh, showCheck = false,
+                    onClick = { vm.rescan() },
+                    trailing = spinner,
+                )
+                if (vm.scanning && p != null && p.total > 0) WavyProgress(p.done / p.total.toFloat())
+
+                Section("Collections")
+                vm.collections.custom.forEach { c ->
+                    OptionCard(
+                        title = c.name,
+                        subtitle = "${gameCount(c.games.size)} · A to rename or delete",
+                        icon = Icons.Rounded.CollectionsBookmark, showCheck = false,
+                        onClick = { go(Screen.EditCollection(c.id)) },
+                    requester = req(Screen.EditCollection(c.id)),
+                    )
+                }
+                OptionCard(
+                    title = "New collection",
+                    subtitle = "Then press Select on games to add them",
+                    icon = Icons.Rounded.Add, showCheck = false,
+                    onClick = { go(Screen.NewCollection()) },
+                    requester = req(Screen.NewCollection()),
+                )
+                OptionCard(
+                    title = "Import from ES-DE",
+                    subtitle = vm.importMessage ?: "ES-DE's favorites and custom collections",
+                    icon = Icons.Rounded.Download, showCheck = false,
+                    onClick = { vm.importEsDeNow() },
+                )
+
+                Section("Emulators")
+                val missing = remember(vm.systems, vm.emulatorTick, vm.resumeTick) {
+                    vm.systems.count { vm.launchOption(it.system.id) == null }
+                }
+                OptionCard(
+                    title = "Emulators",
+                    subtitle = "How each of your ${vm.systems.size} systems runs its games" +
+                        if (missing > 0) " · $missing without one" else "",
+                    icon = Icons.Rounded.Memory, showCheck = false,
+                    onClick = { go(Screen.Emulators) },
+                    requester = req(Screen.Emulators),
+                    trailing = if (missing > 0) { { Tag("$missing missing", Palette.Error) } } else null,
+                )
+
+                Section("Player")
+                PlayerSection(vm, req(Screen.Controls)) { go(Screen.Controls) }
+
+                Section("Look")
+                OptionCard(
+                    title = "Home screen",
+                    subtitle = when (vm.homeLayout) {
+                        HomeLayout.Carousel -> "Systems side by side, like ES-DE"
+                        HomeLayout.Grid -> "A grid of systems, like Onion OS"
+                        HomeLayout.Shelf -> "Your games in a row, like SteamOS. Start opens the library"
+                    },
+                    icon = when (vm.homeLayout) {
+                        HomeLayout.Carousel -> Icons.Rounded.ViewCarousel
+                        HomeLayout.Grid -> Icons.Rounded.GridView
+                        HomeLayout.Shelf -> Icons.Rounded.ViewDay
+                    },
+                    showCheck = false,
+                    onClick = {
+                        val all = HomeLayout.entries
+                        vm.chooseHomeLayout(all[(vm.homeLayout.ordinal + 1) % all.size])
+                    },
+                    trailing = { Tag(vm.homeLayout.label) },
+                )
+                OptionCard(
+                    title = "Start on",
+                    subtitle = if (vm.homeLayout == HomeLayout.Shelf) "The games in the shelf's row" else "The tile home opens on",
+                    icon = Icons.Rounded.Bookmark, showCheck = false,
+                    onClick = { vm.cycleHomeCollection() },
+                    trailing = { Tag(vm.startChoiceName(vm.homeCollection)) },
+                )
+                OptionCard(
+                    title = "Accent color",
+                    subtitle = "Tints the whole app",
+                    icon = Icons.Rounded.Palette, showCheck = false,
+                    onClick = {
+                        val all = AccentColor.entries
+                        vm.chooseAccent(all[(Palette.accent.ordinal + 1) % all.size])
+                    },
+                    trailing = {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(Palette.accent.label, style = Type.label, color = Palette.Text)
+                            Box(Modifier.size(18.dp).clip(CircleShape).background(Palette.Accent))
+                        }
+                    },
+                )
+
+                Section("Artwork")
+                OptionCard(
+                    title = "Artwork",
+                    subtitle = when (vm.mediaSource) {
+                        MediaSource.EsDe -> "ES-DE's artwork first, Deckard's downloads fill the gaps"
+                        MediaSource.Scrape -> "Deckard's downloads, missing covers fetched after each rescan"
+                        MediaSource.None -> "Off: just game names"
+                    },
+                    icon = Icons.Rounded.Image, showCheck = false,
+                    onClick = {
+                        val all = MediaSource.entries
+                        vm.chooseMediaSource(all[(vm.mediaSource.ordinal + 1) % all.size])
+                    },
+                    trailing = { Tag(vm.mediaSource.label) },
+                )
+                if (vm.mediaSource != MediaSource.None) {
+                    val ap = vm.artProgress
+                    val missing = remember(vm.covers, vm.systems) { vm.systems.sumOf { vm.missingCovers(it) } }
+                    val downloading = vm.downloadingArt
+                    val artSpinner: (@Composable () -> Unit)? = if (downloading) { { ExpressiveLoading(30.dp) } } else null
+                    OptionCard(
+                        title = if (downloading) "Downloading covers… A to stop" else "Download missing covers",
+                        subtitle = when {
+                            downloading && ap != null -> "${ap.system} · ${ap.done} of ${ap.total} · ${ap.found} found"
+                            downloading -> "Starting"
+                            vm.artResult != null -> "${vm.artResult} $missing games still without one."
+                            missing == 0 -> "Every game has a cover"
+                            else -> "$missing games without a cover"
+                        },
+                        icon = Icons.Rounded.CloudDownload, showCheck = false,
+                        onClick = { if (downloading) vm.stopArtwork() else vm.downloadArtwork() },
+                        trailing = artSpinner,
+                    )
+                    if (downloading && ap != null && ap.total > 0) WavyProgress(ap.done / ap.total.toFloat())
+                }
+
+                Section("RetroAchievements")
+                // Signing out takes a second press, so scrolling past with A never signs anyone out.
+                var confirmOut by remember { mutableStateOf<String?>(null) }
+                LaunchedEffect(confirmOut) { if (confirmOut != null) { delay(4_000); confirmOut = null } }
+                OptionCard(
+                    title = vm.raUser ?: "Sign in",
+                    subtitle = when {
+                        vm.raUser == null -> "See achievements for your games"
+                        confirmOut == "web" -> "Press A again to sign out"
+                        else -> "Signed in · details pages and achievement lists"
+                    },
+                    icon = Icons.Rounded.EmojiEvents, showCheck = false,
+                    onClick = {
+                        when {
+                            vm.raUser == null -> vm.open(Screen.RaSignIn)
+                            confirmOut == "web" -> { confirmOut = null; vm.signOutRa() }
+                            else -> confirmOut = "web"
+                        }
+                    },
+                )
+                LaunchedEffect(Unit) { vm.sendQueuedUnlocks(quiet = true) }
+                OptionCard(
+                    title = vm.raPlayUser?.let { "Earning as $it" } ?: "Earn achievements in Deckard",
+                    subtitle = when {
+                        vm.raPlayUser == null -> "For games in the built-in player. Needs your password once"
+                        confirmOut == "play" -> "Press A again to sign out"
+                        else -> "Signed in · unlocks from the built-in player"
+                    },
+                    icon = Icons.Rounded.SportsEsports, showCheck = false,
+                    onClick = {
+                        when {
+                            vm.raPlayUser == null -> vm.open(Screen.RaPlaySignIn)
+                            confirmOut == "play" -> { confirmOut = null; vm.signOutPlay() }
+                            else -> confirmOut = "play"
+                        }
+                    },
+                )
+                if (vm.raPlayUser != null) {
+                    OptionCard(
+                        title = "Mode",
+                        subtitle = when (vm.raMode) {
+                            RaMode.Off -> "No achievements in the built-in player"
+                            RaMode.Casual -> "Save states allowed; works offline, unlocks sent later"
+                            RaMode.Hardcore -> "No save states; needs a connection. Counts once RetroAchievements approves Deckard"
+                        },
+                        icon = Icons.Rounded.Tune, showCheck = false,
+                        onClick = { vm.cycleRaMode() },
+                        trailing = { Tag(vm.raMode.label) },
+                    )
+                    if (vm.raWaiting > 0 || vm.raSendResult != null) {
+                        OptionCard(
+                            title = if (vm.raSending) "Sending…" else when (vm.raWaiting) {
+                                0 -> "Unlocks sent"
+                                1 -> "1 unlock waiting to be sent"
+                                else -> "${vm.raWaiting} unlocks waiting to be sent"
+                            },
+                            subtitle = vm.raSendResult ?: "Earned offline · press A to send now",
+                            icon = Icons.Rounded.CloudUpload, showCheck = false,
+                            onClick = { vm.sendQueuedUnlocks() },
+                        )
+                    }
+                }
+
+                Section("Sync")
+                SyncSection(vm)
+
+                Section("Your data")
+                OptionCard(
+                    title = "Backups",
+                    subtitle = vm.backupDir?.let { d ->
+                        Storage.pretty(d) + if (vm.backupAuto) " · automatic" else " · by hand"
+                    } ?: "Settings, collections and play time to a folder",
+                    icon = Icons.Rounded.Backup, showCheck = false,
+                    onClick = { go(Screen.Backups) },
+                    requester = req(Screen.Backups),
+                )
+                OptionCard(
+                    title = "Play time",
+                    subtitle = if (vm.totalPlaySeconds > 0) playtime(vm.totalPlaySeconds) + " in all" +
+                        (if (vm.otherDevices.isNotEmpty()) " · with your other devices" else "") else "Counted for every game started from Deckard",
+                    icon = Icons.Rounded.Timer, showCheck = false,
+                    onClick = { go(Screen.PlayTime) },
+                    requester = req(Screen.PlayTime),
+                )
+
+                Section("Deckard")
+                OptionCard(
+                    title = "Run setup again",
+                    subtitle = "Storage, ROM folder, artwork, achievements and home screen",
+                    icon = Icons.Rounded.RestartAlt, showCheck = false,
+                    onClick = { vm.restartSetup() },
+                )
+                OptionCard(
+                    title = "Deckard $version",
+                    subtitle = "Free software under the GNU GPL-3.0",
+                    icon = Icons.Rounded.Info, showCheck = false,
+                    onClick = {},
+                )
+                Spacer(Modifier.height(12.dp))
+            }
+        }
+        HintBar("DPad" to "Move", "A" to "Change", "B" to "Back")
+    }
+}
+
+@Composable
+private fun Section(title: String) {
+    Text(
+        title.uppercase(), style = Type.label, color = Palette.Accent,
+        modifier = Modifier.padding(start = 6.dp, top = 12.dp, bottom = 2.dp),
+    )
+}
+
+/** Settings → RetroAchievements sign-in, reusing the setup step. */
+@Composable
+fun RaSignInScreen(vm: AppViewModel) {
+    Column(Modifier.fillMaxSize().background(Palette.Bg)) {
+        Box(Modifier.weight(1f)) { AchievementsStep(vm, onNext = { vm.back() }) }
+        HintBar("DPad" to "Move", "A" to "Select", "B" to "Back")
+    }
+}
+
+/** Settings → earn achievements in the built-in player: username and password, traded once for a token. */
+@Composable
+fun RaPlaySignInScreen(vm: AppViewModel) {
+    var user by rememberSaveable { mutableStateOf(vm.raPlayUser ?: vm.raUser.orEmpty()) }
+    var password by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) { vm.clearRaError() }
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = Palette.Accent,
+        unfocusedBorderColor = Palette.Faint,
+        focusedLabelColor = Palette.Accent,
+        unfocusedLabelColor = Palette.Dim,
+        cursorColor = Palette.Accent,
+        focusedTextColor = Palette.Text,
+        unfocusedTextColor = Palette.Text,
+    )
+    Column(Modifier.fillMaxSize().background(Palette.Bg)) {
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Column(
+                Modifier.widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text("Earn achievements in Deckard", style = Type.headline, color = Palette.Text)
+                Text(
+                    "Games in the built-in player unlock achievements on your RetroAchievements account. " +
+                        "Sign in with your password once: Deckard keeps only the sign-in token RetroAchievements " +
+                        "sends back, never the password.",
+                    style = Type.body, color = Palette.Dim,
+                )
+                OutlinedTextField(
+                    value = user, onValueChange = { user = it },
+                    label = { Text("Username") }, singleLine = true,
+                    shape = RoundedCornerShape(18.dp), colors = fieldColors,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = password, onValueChange = { password = it },
+                    label = { Text("Password") }, singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    shape = RoundedCornerShape(18.dp), colors = fieldColors,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                vm.raError?.let { Text(it, style = Type.body, color = Palette.Error) }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    PillButton(
+                        if (vm.raBusy) "Signing in…" else "Sign in",
+                        { vm.signInPlay(user, password) { password = ""; vm.back() } },
+                        icon = Icons.Rounded.EmojiEvents,
+                        primary = true,
+                        enabled = !vm.raBusy && user.isNotBlank() && password.isNotEmpty(),
+                    )
+                    if (vm.raBusy) ExpressiveLoading(32.dp)
+                }
+            }
+        }
+        HintBar("DPad" to "Move", "A" to "Select", "B" to "Back")
+    }
+}

@@ -1,0 +1,45 @@
+package app.deckard.player
+
+/** The built-in player's libretro frontend (src/main/cpp/player.cpp). */
+object Native {
+    init {
+        System.loadLibrary("deckard_player")
+    }
+
+    /** Loads a core (e.g. "libcore_mgba.so") and a game; null on success, else what went wrong. */
+    @JvmStatic external fun load(coreLib: String, rom: String, systemDir: String, saveDir: String, sram: String): String?
+    @JvmStatic external fun unload()
+
+    // GL thread
+    @JvmStatic external fun surfaceCreated()
+    @JvmStatic external fun surfaceChanged(width: Int, height: Int)
+    @JvmStatic external fun drawFrame(nowNanos: Long, refreshRate: Float, paused: Boolean)
+
+    /** RETRO_DEVICE_ID_JOYPAD_* bits of the buttons held now. */
+    @JvmStatic external fun setButtons(mask: Int)
+    @JvmStatic external fun clearButtons()
+
+    @JvmStatic external fun saveSram(): Boolean
+    @JvmStatic external fun saveState(path: String): Boolean
+    @JvmStatic external fun loadState(path: String): Boolean
+    @JvmStatic external fun reset()
+
+    /** Core frames per normal frame: 1, or the fast-forward speed. */
+    @JvmStatic external fun setFastForward(speed: Int)
+    /** Rewinds while on (never in hardcore). */
+    @JvmStatic external fun setRewinding(on: Boolean)
+    /** Keeps the last ~20 seconds for rewind (up to 48 MB). */
+    @JvmStatic external fun setRewindEnabled(on: Boolean)
+    /** ScreenFilter's and Scaling's ordinals. */
+    @JvmStatic external fun setScreen(filter: Int, scaling: Int)
+
+    // RetroAchievements (achievements.cpp)
+    @JvmStatic external fun raStart(user: String, token: String, hardcore: Boolean, consoleId: Int, rom: String)
+    @JvmStatic external fun raResponse(id: Int, body: ByteArray?, status: Int)
+    @JvmStatic external fun raUserAgentClause(): String
+    @JvmStatic external fun raHardcore(): Boolean
+    @JvmStatic external fun raLeaveHardcore()
+
+    @JvmStatic external fun audioStart()
+    @JvmStatic external fun audioStop()
+}

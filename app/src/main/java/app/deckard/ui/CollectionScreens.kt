@@ -1,0 +1,254 @@
+package app.deckard.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CollectionsBookmark
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.HistoryToggleOff
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.deckard.data.MediaSource
+
+/**
+ * Select on a game: favorite it, put it in collections, or change its
+ * system's emulator. The cover stays on the left, like in the list.
+ */
+@Composable
+fun GameMenuScreen(vm: AppViewModel, s: Screen.GameMenu) {
+    val game = vm.gameByPath(s.path)
+    if (game == null) {
+        // Gone (deleted, or rescanned away): leave, unless this screen is already on its way out.
+        LaunchedEffect(Unit) { if (vm.screen == s) vm.back() }
+        return
+    }
+    val system = vm.systemOf(game)
+    val first = remember { FocusRequester() }
+    LaunchedEffect(s.path) { requestFocusWhenReady(first) }
+    val option = remember(game.systemId, vm.emulatorTick, vm.resumeTick) { vm.launchOption(game.systemId) }
+    Column(Modifier.fillMaxSize().background(Palette.Bg)) {
+        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 8.dp)) {
+            Text("Options", style = Type.headline, color = Palette.Text)
+            Text(
+                listOfNotNull(game.title, system?.name).joinToString(" · "),
+                style = Type.body, color = Palette.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val panel = maxWidth * 0.32f
+            Row(Modifier.fillMaxSize()) {
+                if (vm.mediaSource != MediaSource.None) {
+                    Box(Modifier.width(panel).fillMaxHeight().padding(start = 20.dp, top = 8.dp, bottom = 8.dp), contentAlignment = Alignment.TopCenter) {
+                        val file = vm.coverFor(game)
+                        Cover(
+                            file, system,
+                            if (file != null) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().aspectRatio(0.8f),
+                            radius = 14.dp, placeholderText = 24.sp, ownShape = true,
+                        )
+                    }
+                }
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    val favorite = vm.isFavorite(game.path)
+                    OptionCard(
+                        title = if (favorite) "In Favorites" else "Add to Favorites",
+                        subtitle = "X does this from the game list too",
+                        icon = Icons.Rounded.Star,
+                        selected = favorite,
+                        onClick = { vm.toggleFavorite(game.path) },
+                        requester = first,
+                    )
+                    MenuSection("Collections")
+                    vm.collections.custom.forEach { c ->
+                        val inIt = c.games.contains(game.path)
+                        OptionCard(
+                            title = c.name,
+                            subtitle = if (inIt) "In this collection · A to remove" else gameCount(c.games.size),
+                            icon = Icons.Rounded.CollectionsBookmark,
+                            selected = inIt,
+                            onClick = { vm.toggleInCollection(c.id, game.path) },
+                        )
+                    }
+                    OptionCard(
+                        title = "New collection…",
+                        subtitle = "With this game in it",
+                        icon = Icons.Rounded.Add, showCheck = false,
+                        onClick = { vm.open(Screen.NewCollection(game.path)) },
+                    )
+                    if (vm.inRecent(game.path)) {
+                        MenuSection("Recently played")
+                        OptionCard(
+                            title = "Remove from Recently played",
+                            subtitle = "Until you play it again" + (vm.played[game.path]?.takeIf { it.seconds > 0 }?.let { " · play time is kept" } ?: ""),
+                            icon = Icons.Rounded.HistoryToggleOff, showCheck = false,
+                            onClick = { vm.hideFromRecent(game.path); vm.back() },
+                        )
+                    }
+                    MenuSection("Emulator")
+                    OptionCard(
+                        title = system?.name ?: "Emulator",
+                        subtitle = option?.label ?: "No emulator installed",
+                        icon = Icons.Rounded.Memory, showCheck = false,
+                        onClick = { vm.open(Screen.Emulator(game.systemId)) },
+                    )
+                    Spacer(Modifier.height(12.dp))
+                }
+            }
+        }
+        HintBar("DPad" to "Move", "A" to "Select", "B" to "Back")
+    }
+}
+
+@Composable
+private fun MenuSection(title: String) {
+    Text(
+        title.uppercase(), style = Type.label, color = Palette.Accent,
+        modifier = Modifier.padding(start = 6.dp, top = 10.dp),
+    )
+}
+
+/** A name field in Deckard's colors. */
+@Composable
+private fun NameField(value: String, onValueChange: (String) -> Unit, onDone: () -> Unit, requester: FocusRequester) {
+    val colors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = Palette.Accent,
+        unfocusedBorderColor = Palette.Faint,
+        focusedLabelColor = Palette.Accent,
+        unfocusedLabelColor = Palette.Dim,
+        cursorColor = Palette.Accent,
+        focusedTextColor = Palette.Text,
+        unfocusedTextColor = Palette.Text,
+    )
+    OutlinedTextField(
+        value = value, onValueChange = { onValueChange(it.take(40)) },
+        label = { Text("Name") }, singleLine = true,
+        shape = RoundedCornerShape(18.dp), colors = colors,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { onDone() }),
+        modifier = Modifier.fillMaxWidth().focusRequester(requester),
+    )
+}
+
+/** Names a new collection. From a game's menu, that game goes in it. */
+@Composable
+fun NewCollectionScreen(vm: AppViewModel, s: Screen.NewCollection) {
+    var name by rememberSaveable { mutableStateOf("") }
+    val field = remember { FocusRequester() }
+    LaunchedEffect(Unit) { requestFocusWhenReady(field) }
+    val ok = name.isNotBlank()
+    val create = {
+        if (ok) {
+            vm.createCollection(name, s.addPath)
+            vm.back()
+        }
+    }
+    FormFrame(
+        title = "New collection",
+        body = if (s.addPath != null) "Name it; the game goes in right away." else "Name it, then press Select on games to add them.",
+    ) {
+        NameField(name, { name = it }, create, field)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PillButton("Create", create, icon = Icons.Rounded.Check, primary = true, enabled = ok)
+            PillButton("Cancel", { vm.back() })
+        }
+    }
+}
+
+/** Renames or deletes a collection. */
+@Composable
+fun EditCollectionScreen(vm: AppViewModel, s: Screen.EditCollection) {
+    val c = vm.collections.custom.firstOrNull { it.id == s.id }
+    if (c == null) {
+        // Gone (deleted, or rescanned away): leave, unless this screen is already on its way out.
+        LaunchedEffect(Unit) { if (vm.screen == s) vm.back() }
+        return
+    }
+    var name by rememberSaveable { mutableStateOf(c.name) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    val save = remember { FocusRequester() }
+    LaunchedEffect(Unit) { requestFocusWhenReady(save) }
+    val field = remember { FocusRequester() }
+    val ok = name.isNotBlank()
+    val rename = {
+        if (ok) {
+            vm.renameCollection(c.id, name)
+            vm.back()
+        }
+    }
+    FormFrame(title = c.name, body = gameCount(c.games.size)) {
+        NameField(name, { name = it }, rename, field)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PillButton("Save", rename, icon = Icons.Rounded.Check, primary = true, enabled = ok, requester = save)
+            PillButton(
+                if (confirmDelete) "Press again to delete" else "Delete",
+                {
+                    if (confirmDelete) {
+                        vm.deleteCollection(c.id)
+                        vm.back()
+                    } else confirmDelete = true
+                },
+                icon = Icons.Rounded.Delete,
+            )
+        }
+        if (confirmDelete) Text("The games stay; only the collection goes.", style = Type.label, color = Palette.Dim)
+    }
+}
+
+@Composable
+private fun FormFrame(title: String, body: String, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxSize().background(Palette.Bg)) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Column(Modifier.widthIn(max = 560.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(title, style = Type.headline, color = Palette.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(body, style = Type.body, color = Palette.Dim, textAlign = TextAlign.Start)
+                content()
+            }
+        }
+        HintBar("DPad" to "Move", "A" to "Select", "B" to "Back")
+    }
+}

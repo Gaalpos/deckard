@@ -1,0 +1,231 @@
+package app.deckard
+
+import android.os.Bundle
+import android.view.KeyEvent
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import app.deckard.ui.AchievementScreen
+import app.deckard.ui.AppViewModel
+import app.deckard.data.isMenuButton
+import app.deckard.ui.ControlsScreen
+import app.deckard.ui.LibraryScreen
+import app.deckard.ui.DetailsScreen
+import app.deckard.ui.RaCheckScreen
+import app.deckard.ui.RaPageWorker
+import app.deckard.ui.DeckardTheme
+import app.deckard.ui.EditCollectionScreen
+import app.deckard.ui.EmulatorScreen
+import app.deckard.ui.EmulatorsScreen
+import app.deckard.ui.AchievementsScreen
+import app.deckard.ui.PlayTimeScreen
+import app.deckard.ui.BackupScreen
+import app.deckard.ui.GameMenuScreen
+import app.deckard.ui.NewCollectionScreen
+import app.deckard.ui.GamesScreen
+import app.deckard.ui.HomeScreen
+import app.deckard.ui.Motion
+import app.deckard.ui.Palette
+import app.deckard.ui.RaSignInScreen
+import app.deckard.ui.RaPlaySignInScreen
+import app.deckard.ui.SyncKeyScreen
+import app.deckard.ui.ConflictsScreen
+import app.deckard.ui.Screen
+import app.deckard.ui.SettingsScreen
+import app.deckard.ui.SetupScreen
+
+class MainActivity : ComponentActivity() {
+    private val vm: AppViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            DeckardTheme { App(vm) }
+            // A backup was restored: start over, so every setting is read again.
+            androidx.compose.runtime.LaunchedEffect(vm.restartRequested) {
+                if (vm.restartRequested) {
+                    startActivity(
+                        android.content.Intent(this@MainActivity, MainActivity::class.java)
+                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK),
+                    )
+                    finish()
+                }
+            }
+        }
+        hideNavigationBar()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        hideNavigationBar()
+        vm.onResume()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        vm.onHidden()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideNavigationBar()
+    }
+
+    /** Hides Android's navigation bar; B goes back. A swipe from the bottom shows it briefly. */
+    private fun hideNavigationBar() {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.navigationBars())
+        }
+    }
+
+    private var closingKeyboard = false
+    private var lastKey = 0
+    private var lastKeyTime = 0L
+    private var capturedKey = 0
+    private var capturedAt = 0L
+
+    private fun keyboardVisible(): Boolean =
+        ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+
+    /**
+     * Controller buttons that aren't plain navigation are handled here, before
+     * any view sees them. A and B keep Android's default handling (select,
+     * back). Only the first press counts; the duplicate some handhelds send
+     * (the pad shows up as two devices) is dropped.
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // The round menu button sends Android's Back: here it's Start (the shelf's menu, or Settings), not B.
+        if (isMenuButton(event)) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                val duplicate = event.keyCode == lastKey && event.eventTime - lastKeyTime < 150
+                lastKey = event.keyCode
+                lastKeyTime = event.eventTime
+                if (!duplicate) vm.onStart()
+            }
+            return true
+        }
+        // Settings → Player → Controls waiting for a button: the next one pressed is it.
+        val code = event.keyCode
+        if (event.action == KeyEvent.ACTION_DOWN && KeyEvent.isGamepadButton(code) && vm.captureKey(code)) {
+            capturedKey = code
+            capturedAt = event.eventTime
+            return true
+        }
+        if (code == capturedKey) {
+            // Its release (and the twin press some handhelds send) mustn't also click the row.
+            if (event.action == KeyEvent.ACTION_UP || event.eventTime - capturedAt < 300) return true
+            capturedKey = 0
+        }
+        // B with the on-screen keyboard open just closes the keyboard.
+        if (event.keyCode == KeyEvent.KEYCODE_BUTTON_B) {
+            if (event.action == KeyEvent.ACTION_DOWN && keyboardVisible()) {
+                if (event.repeatCount == 0) WindowCompat.getInsetsController(window, window.decorView).hide(WindowInsetsCompat.Type.ime())
+                closingKeyboard = true
+                return true
+            }
+            if (event.action == KeyEvent.ACTION_UP && closingKeyboard) {
+                closingKeyboard = false
+                return true
+            }
+        }
+        val action: (() -> Unit)? = when (event.keyCode) {
+            KeyEvent.KEYCODE_BUTTON_START -> vm::onStart
+            KeyEvent.KEYCODE_BUTTON_SELECT -> vm::onSelect
+            KeyEvent.KEYCODE_BUTTON_X -> vm::onX
+            KeyEvent.KEYCODE_BUTTON_Y -> vm::onY
+            KeyEvent.KEYCODE_BUTTON_L1 -> { { vm.onShoulder(-1) } }
+            KeyEvent.KEYCODE_BUTTON_R1 -> { { vm.onShoulder(1) } }
+            else -> null
+        }
+        if (action == null) return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            val duplicate = event.keyCode == lastKey && event.eventTime - lastKeyTime < 150
+            lastKey = event.keyCode
+            lastKeyTime = event.eventTime
+            if (!duplicate) action()
+        }
+        return true
+    }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun App(vm: AppViewModel) {
+    // Start in keyboard mode so focus shows at once and the first A press
+    // selects, instead of only waking up focus as it would in touch mode.
+    val inputMode = LocalInputModeManager.current
+    LaunchedEffect(Unit) { inputMode.requestInputMode(InputMode.Keyboard) }
+    BackHandler(enabled = vm.stack.size > 1) { vm.back() }
+    // On the first screen, B only exits on a second press within 2 seconds.
+    val activity = LocalContext.current as? android.app.Activity
+    var lastBack by remember { mutableLongStateOf(0L) }
+    BackHandler(enabled = vm.stack.size <= 1) {
+        val now = System.currentTimeMillis()
+        if (now - lastBack < 2000) {
+            activity?.finish()
+        } else {
+            lastBack = now
+            activity?.let { Toast.makeText(it, "Press B again to exit", Toast.LENGTH_SHORT).show() }
+        }
+    }
+    Box(Modifier.fillMaxSize().background(Palette.Bg).systemBarsPadding()) {
+        // Under the screens, which cover it: it has to be a real, drawn page to pass the site's browser check.
+        RaPageWorker(vm)
+        AnimatedContent(
+            targetState = vm.screen,
+            transitionSpec = { (fadeIn(Motion.settle()) + scaleIn(Motion.settle(), initialScale = 0.96f)) togetherWith fadeOut() },
+            label = "screen",
+        ) { s ->
+            when (s) {
+                Screen.Setup -> SetupScreen(vm)
+                Screen.Home -> HomeScreen(vm)
+                is Screen.Games -> GamesScreen(vm, s)
+                Screen.Settings -> SettingsScreen(vm)
+                Screen.Library -> LibraryScreen(vm)
+                Screen.RaSignIn -> RaSignInScreen(vm)
+                Screen.RaPlaySignIn -> RaPlaySignInScreen(vm)
+                Screen.SyncKey -> SyncKeyScreen(vm)
+                Screen.Controls -> ControlsScreen(vm)
+                is Screen.Conflicts -> ConflictsScreen(vm, s)
+                is Screen.Emulator -> EmulatorScreen(vm, s)
+                Screen.Emulators -> EmulatorsScreen(vm)
+                Screen.Achievements -> AchievementsScreen(vm)
+                Screen.PlayTime -> PlayTimeScreen(vm)
+                Screen.Backups -> BackupScreen(vm)
+                is Screen.GameMenu -> GameMenuScreen(vm, s)
+                is Screen.NewCollection -> NewCollectionScreen(vm, s)
+                is Screen.EditCollection -> EditCollectionScreen(vm, s)
+                is Screen.Details -> DetailsScreen(vm, s)
+                is Screen.AchievementPage -> AchievementScreen(vm, s)
+                is Screen.RaCheck -> RaCheckScreen(vm, s)
+            }
+        }
+    }
+}

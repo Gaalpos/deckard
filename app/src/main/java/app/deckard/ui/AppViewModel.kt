@@ -1,0 +1,1357 @@
+package app.deckard.ui
+
+import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import app.deckard.data.ArtProgress
+import app.deckard.data.Artwork
+import app.deckard.data.Collections
+import app.deckard.data.CollectionsData
+import app.deckard.data.Emulators
+import app.deckard.data.GameCollection
+import app.deckard.data.GameSystem
+import app.deckard.data.esDeEmulatorChoices
+import app.deckard.data.Game
+import app.deckard.data.HomeLayout
+import app.deckard.data.LaunchOption
+import java.io.File
+import app.deckard.data.Library
+import app.deckard.data.MediaSource
+import app.deckard.data.PlayerAction
+import app.deckard.data.PlayerSettings
+import app.deckard.data.Shortcut
+import androidx.compose.runtime.mutableLongStateOf
+import app.deckard.data.Backup
+import app.deckard.data.RaOverview
+import app.deckard.data.Prefs
+import app.deckard.data.SyncthingApp
+import app.deckard.data.SyncthingApi
+import app.deckard.data.SyncStatus
+import app.deckard.data.SyncFolder
+import app.deckard.data.SyncAround
+import app.deckard.data.SaveConflicts
+import app.deckard.data.SaveConflict
+import app.deckard.data.RaConnect
+import app.deckard.data.RaMode
+import app.deckard.data.RaAccount
+import app.deckard.data.RaApi
+import app.deckard.data.RaMatcher
+import app.deckard.data.RaProfile
+import app.deckard.data.RaWeb
+import kotlinx.coroutines.delay
+import app.deckard.data.ScanProgress
+import app.deckard.data.Storage
+import app.deckard.data.SystemGames
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+sealed interface Screen {
+    data object Setup : Screen
+    data object Home : Screen
+    /** A list of games: a system id, or a collection key from [AppViewModel.listFor]. */
+    data class Games(val systemId: String) : Screen
+    /** Options for one game (Select): favorite, collections, emulator. */
+    data class GameMenu(val path: String) : Screen
+    /** Name a new collection, optionally adding a game to it right away. */
+    data class NewCollection(val addPath: String? = null) : Screen
+    /** Rename or delete a collection. */
+    data class EditCollection(val id: String) : Screen
+    data object Settings : Screen
+    /** Every collection and system, from the shelf's menu. */
+    data object Library : Screen
+    data object RaSignIn : Screen
+    /** Settings → sign in to earn achievements in the built-in player (password → token). */
+    data object RaPlaySignIn : Screen
+    /** Settings → Syncthing's API key. */
+    data object SyncKey : Screen
+    /** Settings → Player → Controls: remap the built-in player's buttons. */
+    data object Controls : Screen
+    /** Pick which version of a save to keep: one game's ([path]) before playing, or all (null). */
+    data class Conflicts(val path: String?) : Screen
+    /** Pick the emulator for a system. */
+    data class Emulator(val systemId: String) : Screen
+    /** Settings → Emulators: every system and how it runs. */
+    data object Emulators : Screen
+    /** The signed-in user's achievements across every game. */
+    data object Achievements : Screen
+    /** Time played, per game, most first. */
+    data object PlayTime : Screen
+    /** Backups: where to, how often, and restoring one. */
+    data object Backups : Screen
+    /** A game's details (Y): achievements, info, series, similar games, friends, leaderboards. */
+    data class Details(val path: String) : Screen
+    /** One achievement of a game on its details page. */
+    data class AchievementPage(val path: String, val id: Int) : Screen
+    /** retroachievements.org on screen, to pass its browser check once. */
+    data class RaCheck(val path: String, val url: String) : Screen
+}
+
+/** When a game was last played and how often (Deckard's own launches). */
+/**
+ * A game's play history: last start, how many starts, the time played
+ * (seconds) and whether it's been taken off Recently played (until it's
+ * played again).
+ */
+data class PlayRecord(val last: Long, val count: Int, val seconds: Long = 0, val hiddenAt: Long = 0) {
+    /** Off Recently played: taken off after its last start. */
+    val hidden get() = hiddenAt >= last && hiddenAt > 0
+}
+
+const val FAVORITES = "fav"
+const val RECENT = "recent"
+/** Every game in the library, A to Z. */
+const val ALL = "all"
+
+/** Tile colors for custom collections, in turn. */
+private val collectionColors = listOf(0xFF8E5BD6, 0xFF2BA59A, 0xFFD2563E, 0xFF4E7BD9, 0xFFC0438A, 0xFF6C9A2F)
+
+class AppViewModel(app: Application) : AndroidViewModel(app) {
+    val prefs = Prefs(app)
+    private val library = Library(app)
+    private val artwork = Artwork(app)
+    private val collectionsStore = Collections(app)
+
+    var stack by mutableStateOf(listOf<Screen>(if (prefs.setupDone) Screen.Home else Screen.Setup))
+        private set
+    val screen: Screen get() = stack.last()
+
+    /** The screen last opened from Settings, so focus goes back to its row. */
+    var settingsReturn: Screen? = null
+
+    fun open(s: Screen) {
+        if (s is Screen.Games) launchError = null
+        if (s == Screen.Settings) settingsReturn = null
+        stack = stack + s
+    }
+    fun back() { if (stack.size > 1) stack = stack.dropLast(1) }
+    private fun reset(s: Screen) { stack = listOf(s) }
+
+    // ---- library ----
+
+    var systems by mutableStateOf<List<SystemGames>>(emptyList())
+        private set
+    var scan by mutableStateOf<ScanProgress?>(null)
+        private set
+    val scanning: Boolean get() = scan != null && scan!!.total.let { it == 0 || scan!!.done < it }
+    val totalGames: Int get() = systems.sumOf { it.games.size }
+
+    /** Home focus: the system the carousel or grid was on, kept when coming back. Starts on the chosen collection. */
+    var homeKey: String? = prefs.homeCollection
+
+    /** Where home focus goes back to: the same tile, even when collections were added or removed. */
+    fun homeStart(items: List<HomeItem>): Int = items.indexOfFirst { it.key == homeKey }.coerceAtLeast(0)
+
+    /** Each system's focused game, kept when coming back to its list. */
+    val gameIndex = mutableMapOf<String, Int>()
+
+    // ---- settings that redraw the UI ----
+
+    var homeLayout by mutableStateOf(prefs.homeLayout)
+        private set
+    var mediaSource by mutableStateOf(prefs.mediaSource)
+        private set
+    var romRoot by mutableStateOf(prefs.romRoot)
+        private set
+    var raUser by mutableStateOf(prefs.raUser)
+        private set
+
+    /** Bumped on resume so screens re-check things like "All files access". */
+    var resumeTick by mutableIntStateOf(0)
+        private set
+
+    init {
+        prefs.accent?.let { name -> AccentColor.entries.firstOrNull { it.name == name }?.let { Palette.accent = it } }
+        viewModelScope.launch {
+            systems = withContext(Dispatchers.IO) { library.load() }.orEmpty()
+            reindexArt()
+            importEsDeOnce()
+            esDeChoices = withContext(Dispatchers.IO) { esDeEmulatorChoices(Storage.findEsDe()?.gamelistsDir) }
+            emulatorTick++
+            // First start after setup with an empty cache (e.g. app data cleared): scan again.
+            if (systems.isEmpty() && prefs.setupDone && romRoot != null) rescan()
+        }
+    }
+
+    fun onResume() {
+        player = PlayerSettings.load(getApplication())
+        endSession()
+        refreshOthers()
+        autoBackup()
+        resumeTick++
+        sendQueuedUnlocks(quiet = true)
+        val app = getApplication<Application>()
+        syncInstalled = SyncthingApp.version(app)
+        if (prefs.syncAroundPlay) SyncAround.onShown(app)
+        // Back from a game: send its saves now instead of at Syncthing's next scan.
+        refreshSync(rescanSaves = System.currentTimeMillis() - lastLaunch < 6 * 60 * 60_000L && lastLaunch > 0)
+    }
+
+    /** Deckard left the screen: for a game it started, or for something else. */
+    fun onHidden() {
+        autoBackup()
+        if (prefs.syncAroundPlay) SyncAround.onHidden(getApplication(), playing = System.currentTimeMillis() - lastLaunch < 20_000)
+    }
+
+    // ---- launching ----
+
+    /** Bumped when an emulator choice changes, so screens showing it redraw. */
+    var emulatorTick by mutableIntStateOf(0)
+        private set
+
+    /** A short message after a failed launch, shown until the next one. */
+    var launchError by mutableStateOf<String?>(null)
+        private set
+
+    /** This device's own play history (what its backups carry). */
+    private var ownPlayed: Map<String, PlayRecord> = loadPlayed()
+
+    /** Other devices' play history, from their newest backup in the backup folder: device → (path → record). */
+    private var otherPlayed: Map<String, Map<String, PlayRecord>> = emptyMap()
+
+    /** The devices counted in [played] besides this one: id → name. */
+    var otherDevices by mutableStateOf<Map<String, String>>(emptyMap())
+        private set
+
+    /** Play history as shown: this device's and the others' together (latest start, starts and time added up). */
+    var played by mutableStateOf<Map<String, PlayRecord>>(ownPlayed)
+        private set
+
+    private fun mergePlayed() {
+        if (otherPlayed.isEmpty()) { played = ownPlayed; return }
+        val out = ownPlayed.toMutableMap()
+        otherPlayed.values.forEach { m ->
+            m.forEach { (path, r) ->
+                val o = out[path]
+                out[path] = if (o == null) r.copy(hiddenAt = 0) else o.copy(
+                    last = maxOf(o.last, r.last), count = o.count + r.count, seconds = o.seconds + r.seconds,
+                )
+            }
+        }
+        played = out
+    }
+
+    private fun recordFrom(r: org.json.JSONObject) = PlayRecord(r.getLong("t"), r.getInt("n"), r.optLong("s"), r.optLong("h"))
+
+    private fun loadPlayed(): Map<String, PlayRecord> = runCatching {
+        val j = org.json.JSONObject(prefs.playedJson ?: return emptyMap())
+        j.keys().asSequence().associateWith { k -> recordFrom(j.getJSONObject(k)) }
+    }.getOrDefault(emptyMap())
+
+    private fun ownPlayedJson(): org.json.JSONObject {
+        val j = org.json.JSONObject()
+        ownPlayed.forEach { (k, r) ->
+            j.put(k, org.json.JSONObject().put("t", r.last).put("n", r.count).apply {
+                if (r.seconds > 0) put("s", r.seconds)
+                if (r.hiddenAt > 0) put("h", r.hiddenAt)
+            })
+        }
+        return j
+    }
+
+    private fun setOwn(path: String, r: PlayRecord) {
+        ownPlayed = ownPlayed + (path to r)
+        prefs.playedJson = ownPlayedJson().toString()
+        mergePlayed()
+    }
+
+    /**
+     * Back in Deckard after a game: its time is added. The clock runs from the
+     * start to Deckard showing again, so leaving a game running in the
+     * background counts too; sessions over 12 hours are taken as forgotten
+     * and count as 12.
+     */
+    private fun endSession(): Boolean {
+        val path = prefs.sessionPath ?: return false
+        val secs = ((System.currentTimeMillis() - prefs.sessionStart) / 1000).coerceIn(0, 12 * 3600)
+        // Back within seconds: Deckard showing for a moment while the emulator opens, so the session goes on.
+        if (secs < 5) return false
+        prefs.sessionPath = null
+        val old = ownPlayed[path] ?: return false
+        setOwn(path, old.copy(seconds = old.seconds + secs))
+        return true
+    }
+
+    // ---- backups ----
+
+    var backupDir by mutableStateOf(prefs.backupDir)
+        private set
+    var backupAuto by mutableStateOf(prefs.backupAuto)
+        private set
+    var backupSyncPlay by mutableStateOf(prefs.backupSyncPlay)
+        private set
+    var backupLast by mutableLongStateOf(prefs.backupLast)
+        private set
+    var backups by mutableStateOf<List<Backup.Info>>(emptyList())
+        private set
+    var backupMessage by mutableStateOf<String?>(null)
+        private set
+    /** Set once a restore is done: MainActivity starts Deckard over, so everything is read again. */
+    var restartRequested by mutableStateOf(false)
+        private set
+    private var backupBusy = false
+
+    val deviceId get() = prefs.deviceId
+
+    fun chooseBackupDir(path: String) {
+        prefs.backupDir = path
+        backupDir = path
+        prefs.backupHash = null
+        backupNow()
+    }
+
+    fun toggleBackupAuto() { backupAuto = !backupAuto; prefs.backupAuto = backupAuto }
+
+    fun toggleBackupSyncPlay() {
+        backupSyncPlay = !backupSyncPlay
+        prefs.backupSyncPlay = backupSyncPlay
+        refreshOthers()
+    }
+
+    /** A backup now (A in Settings), or only if something changed ([quiet], the automatic one). */
+    fun backupNow(quiet: Boolean = false) {
+        val dir = backupDir?.let(::File) ?: return
+        if (backupBusy) return
+        backupBusy = true
+        val played = ownPlayedJson()
+        val root = romRoot
+        val last = if (quiet) prefs.backupHash else null
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { Backup.write(getApplication(), dir, prefs.deviceId, played, root, last) }
+            }
+            result.onSuccess { (file, hash) ->
+                prefs.backupHash = hash
+                if (file != null) {
+                    backupLast = System.currentTimeMillis()
+                    prefs.backupLast = backupLast
+                    if (!quiet) backupMessage = "Saved ${file.name}"
+                }
+            }.onFailure { if (!quiet) backupMessage = "Couldn't write there: ${it.message ?: "unknown error"}" }
+            backupBusy = false
+            listBackups()
+        }
+    }
+
+    /** The automatic backup: on leaving Deckard or coming back to it, when on and something changed. */
+    private fun autoBackup() { if (backupAuto && backupDir != null) backupNow(quiet = true) }
+
+    fun listBackups() {
+        val dir = backupDir?.let(::File) ?: return
+        viewModelScope.launch { backups = withContext(Dispatchers.IO) { Backup.list(dir) } }
+    }
+
+    /** Reads other devices' newest backups for their play history. */
+    fun refreshOthers() {
+        val dir = backupDir?.let(::File)
+        if (dir == null || !backupSyncPlay) {
+            otherPlayed = emptyMap(); otherDevices = emptyMap(); mergePlayed(); return
+        }
+        val root = romRoot
+        viewModelScope.launch {
+            val found = withContext(Dispatchers.IO) { runCatching { Backup.othersIn(dir, prefs.deviceId, root) }.getOrDefault(emptyMap()) }
+            otherDevices = found.mapValues { it.value.first }
+            otherPlayed = found.mapValues { (_, v) ->
+                val j = v.second
+                j.keys().asSequence().mapNotNull { k -> runCatching { k to recordFrom(j.getJSONObject(k)) }.getOrNull() }.toMap()
+            }
+            mergePlayed()
+        }
+    }
+
+    fun restoreBackup(info: Backup.Info) {
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { Backup.restore(getApplication(), info.file) } }
+            r.onSuccess { restartRequested = true }
+                .onFailure { backupMessage = "Couldn't restore: ${it.message ?: "unknown error"}" }
+        }
+    }
+
+    /** Total time played, every game together. */
+    val totalPlaySeconds get() = played.values.sumOf { it.seconds }
+
+    /** Takes a game off Recently played; playing it (here or on another device) puts it back. */
+    fun hideFromRecent(path: String) {
+        val r = played[path] ?: return
+        val own = ownPlayed[path] ?: PlayRecord(0, 0)
+        setOwn(path, own.copy(hiddenAt = maxOf(r.last, System.currentTimeMillis())))
+    }
+
+    fun inRecent(path: String) = played[path]?.let { !it.hidden } == true
+
+    /** Emulators picked per system in ES-DE, used until one is picked in Deckard. */
+    private var esDeChoices: Map<String, String> = emptyMap()
+
+    fun launchOption(systemId: String): LaunchOption? =
+        Emulators.resolve(getApplication(), systemId, prefs.emulator(systemId), esDeChoices[systemId])
+
+    /** The system last opened from Settings → Emulators, focused again on the way back. */
+    var emulatorFocus: String? = null
+
+    fun chooseEmulator(systemId: String, option: LaunchOption) {
+        prefs.setEmulator(systemId, option.id)
+        emulatorTick++
+    }
+
+    private var lastLaunch = 0L
+
+    /** A: starts the game, after asking which save to keep when Syncthing found two. */
+    fun play(game: Game) {
+        viewModelScope.launch {
+            val found = withContext(Dispatchers.IO) { SaveConflicts.forGame(game) }
+            if (found.isNotEmpty()) {
+                conflicts = found
+                pendingPlay = game
+                loadDeviceNames()
+                open(Screen.Conflicts(game.path))
+            } else {
+                startGame(game)
+            }
+        }
+    }
+
+    /** Starts the game with the system's emulator, or explains why it can't. */
+    private fun startGame(game: Game) {
+        lastLaunch = System.currentTimeMillis()
+        val sg = systems.firstOrNull { it.system.id == game.systemId } ?: return
+        val option = launchOption(game.systemId)
+        if (option == null) {
+            launchError = "No emulator for ${sg.system.name} is installed. Install RetroArch or a standalone emulator."
+            open(Screen.Emulator(game.systemId))
+            return
+        }
+        when (val r = Emulators.launch(getApplication(), option, game, File(sg.folder))) {
+            is Emulators.LaunchResult.Started -> {
+                launchError = null
+                endSession()
+                val old = ownPlayed[game.path]
+                val now = System.currentTimeMillis()
+                setOwn(game.path, PlayRecord(now, (old?.count ?: 0) + 1, old?.seconds ?: 0, old?.hiddenAt ?: 0))
+                prefs.sessionPath = game.path
+                prefs.sessionStart = now
+            }
+            is Emulators.LaunchResult.Failed -> launchError = r.message
+        }
+    }
+
+    fun clearLaunchError() { launchError = null }
+
+    fun chooseHomeLayout(l: HomeLayout) { prefs.homeLayout = l; homeLayout = l }
+    fun chooseMediaSource(m: MediaSource) {
+        prefs.mediaSource = m
+        mediaSource = m
+        viewModelScope.launch { reindexArt() }
+    }
+    fun chooseAccent(a: AccentColor) { prefs.accent = a.name; Palette.accent = a }
+    fun chooseRomRoot(path: String) { prefs.romRoot = path; romRoot = path }
+
+    fun rescan(onDone: () -> Unit = {}) {
+        val root = romRoot ?: return
+        if (scanning) return
+        scan = ScanProgress(0, 0, "", 0)
+        viewModelScope.launch {
+            val result = runCatching { library.scan(root) { p -> scan = p } }
+            systems = result.getOrDefault(systems)
+            scan = null
+            reindexArt()
+            if (mediaSource == MediaSource.Scrape) downloadArtwork()
+            onDone()
+        }
+    }
+
+    // ---- collections ----
+
+    var collections by mutableStateOf(collectionsStore.load())
+        private set
+
+    private fun updateCollections(d: CollectionsData) {
+        collections = d
+        viewModelScope.launch(Dispatchers.IO) { collectionsStore.save(d) }
+    }
+
+    private var pathIndexFor: List<SystemGames>? = null
+    private var pathIndex: Map<String, Game> = emptyMap()
+
+    /** Every game by path, rebuilt when the library changes. */
+    private fun gameAt(path: String): Game? {
+        if (pathIndexFor !== systems) {
+            pathIndex = systems.flatMap { it.games }.associateBy { it.path }
+            pathIndexFor = systems
+        }
+        return pathIndex[path]
+    }
+
+    fun isFavorite(path: String) = path in collections.favorites
+
+    fun toggleFavorite(path: String) {
+        val f = collections.favorites
+        updateCollections(collections.copy(favorites = if (path in f) f - path else f + path))
+    }
+
+    fun inCollection(id: String, path: String) = collections.custom.firstOrNull { it.id == id }?.games?.contains(path) == true
+
+    fun toggleInCollection(id: String, path: String) {
+        updateCollections(collections.copy(custom = collections.custom.map { c ->
+            if (c.id != id) c else c.copy(games = if (path in c.games) c.games - path else c.games + path)
+        }))
+    }
+
+    /** Creates a collection (with [firstGame] in it, if given); returns its id. */
+    fun createCollection(name: String, firstGame: String?): String {
+        val c = GameCollection(Collections.newId(), name.trim(), listOfNotNull(firstGame))
+        updateCollections(collections.copy(custom = collections.custom + c))
+        return c.id
+    }
+
+    fun renameCollection(id: String, name: String) {
+        updateCollections(collections.copy(custom = collections.custom.map { if (it.id == id) it.copy(name = name.trim()) else it }))
+    }
+
+    fun deleteCollection(id: String) {
+        updateCollections(collections.copy(custom = collections.custom.filterNot { it.id == id }))
+    }
+
+    /** Adds ES-DE's favorites and custom collections; returns a short summary. */
+    suspend fun importEsDe(): String {
+        val esde = withContext(Dispatchers.IO) { Storage.findEsDe() } ?: return "ES-DE wasn't found on this device."
+        val favs = withContext(Dispatchers.IO) { Collections.esDeFavorites(esde.gamelistsDir, systems) }.filter { gameAt(it) != null }
+        val custom = withContext(Dispatchers.IO) { Collections.esDeCustom(esde.collectionsDir, esde.romDir ?: romRoot) }
+        val names = collections.custom.map { it.name.lowercase() }.toSet()
+        val newCustom = custom.filter { it.name.lowercase() !in names }
+        val addedFavs = favs.filter { it !in collections.favorites }
+        updateCollections(collections.copy(
+            favorites = collections.favorites + addedFavs,
+            custom = collections.custom + newCustom,
+            esDeImported = true,
+        ))
+        return "Added ${addedFavs.size} favorites and ${newCustom.size} collections from ES-DE."
+    }
+
+    var importMessage by mutableStateOf<String?>(null)
+        private set
+
+    fun importEsDeNow() { viewModelScope.launch { importMessage = importEsDe() } }
+
+    /** On the first start with a library, ES-DE's favorites come along by themselves. */
+    private suspend fun importEsDeOnce() {
+        if (!collections.esDeImported && systems.isNotEmpty()) importEsDe()
+    }
+
+    /** What a games screen shows: a system, Favorites, Recently played or a custom collection. */
+    data class GameList(
+        val key: String,
+        val title: String,
+        val games: List<Game>,
+        /** The system, for a system's own list; null for collections (mixed systems). */
+        val system: SystemGames?,
+        val collectionId: String? = null,
+    )
+
+    fun listFor(key: String): GameList? = when {
+        key == FAVORITES -> GameList(key, "Favorites", collections.favorites.mapNotNull(::gameAt).sortedBy { it.title.lowercase() }, null)
+        key == RECENT -> GameList(
+            key, "Recently played",
+            played.entries.filter { !it.value.hidden }.sortedByDescending { it.value.last }.mapNotNull { gameAt(it.key) }.take(50), null,
+        )
+        key == ALL -> GameList(key, "All games", allGames(), null)
+        key.startsWith("c:") -> collections.custom.firstOrNull { it.id == key.removePrefix("c:") }?.let { c ->
+            GameList(key, c.name, c.games.mapNotNull(::gameAt).sortedBy { it.title.lowercase() }, null, c.id)
+        }
+        else -> systems.firstOrNull { it.system.id == key }?.let { GameList(key, it.system.name, it.games, it) }
+    }
+
+    /** A tile on the home screen: a collection or a system. */
+    data class HomeItem(
+        val key: String,
+        val label: String,
+        val short: String,
+        val name: String,
+        val detail: String,
+        val color: Long,
+        val games: List<Game>,
+        val system: SystemGames?,
+    )
+
+    /** Collections first (Favorites and Recently played when they have games, then custom ones), then systems. */
+    val homeItems: List<HomeItem>
+        get() {
+            val out = mutableListOf<HomeItem>()
+            listFor(FAVORITES)?.takeIf { it.games.isNotEmpty() }?.let {
+                out += HomeItem(it.key, "Collection", "Favorites", "Favorites", gameCount(it.games.size), 0xFFD9A21B, it.games, null)
+            }
+            listFor(RECENT)?.takeIf { it.games.isNotEmpty() }?.let {
+                out += HomeItem(it.key, "Collection", "Recent", "Recently played", gameCount(it.games.size), 0xFF2F7FD0, it.games, null)
+            }
+            collections.custom.forEachIndexed { i, c ->
+                val games = c.games.mapNotNull(::gameAt)
+                out += HomeItem("c:${c.id}", "Collection", c.name, c.name, gameCount(games.size), collectionColors[i % collectionColors.size], games, null)
+            }
+            systems.forEach { sg ->
+                out += HomeItem(sg.system.id, sg.system.maker, sg.system.short, sg.system.name,
+                    "${sg.system.maker} · ${sg.system.year} · ${gameCount(sg.games.size)}", sg.system.color, sg.games, sg)
+            }
+            return out
+        }
+
+    private var allCache: Pair<List<SystemGames>, List<Game>>? = null
+
+    /** Every game, A to Z (worked out once per library). */
+    private fun allGames(): List<Game> {
+        allCache?.takeIf { it.first === systems }?.let { return it.second }
+        val all = systems.flatMap { it.games }.sortedBy { it.title.lowercase() }
+        allCache = systems to all
+        return all
+    }
+
+    /** The Library screen: All games, then everything home shows. */
+    val libraryItems: List<HomeItem>
+        get() = listOf(
+            HomeItem(ALL, "Library", "All games", "All games", gameCount(totalGames), 0xFF5B6B7F, allGames(), null),
+        ) + homeItems
+
+    // ---- the shelf home and the collection the app starts on ----
+
+    var homeCollection by mutableStateOf(prefs.homeCollection ?: RECENT)
+        private set
+
+    /** What the app can start on: Recently played, Favorites, each custom collection, All games. */
+    val startChoices: List<Pair<String, String>>
+        get() = listOf(RECENT to "Recently played", FAVORITES to "Favorites") +
+            collections.custom.map { "c:${it.id}" to it.name } + (ALL to "All games")
+
+    fun startChoiceName(key: String) = startChoices.firstOrNull { it.first == key }?.second ?: "Recently played"
+
+    fun cycleHomeCollection() {
+        val keys = startChoices.map { it.first }
+        val next = keys[(keys.indexOf(homeCollection) + 1).mod(keys.size)]
+        homeCollection = next
+        prefs.homeCollection = next
+        homeKey = next
+    }
+
+    /** The shelf's main row: the chosen collection (Recently played when it's gone). */
+    val shelf: GameList
+        get() = listFor(homeCollection) ?: listFor(RECENT)!!
+
+    /** The row under it: Favorites, or Recently played when Favorites is already the main row. */
+    val secondShelf: GameList?
+        get() = listFor(if (shelf.key == FAVORITES) RECENT else FAVORITES)?.takeIf { it.games.isNotEmpty() }
+
+    /** The shelf's focused game: its picture fills the background. */
+    var shelfGame by mutableStateOf<Game?>(null)
+
+    /** The shelf's side menu (Start). */
+    var homeMenu by mutableStateOf(false)
+
+    /** Where the shelf's focus was: row and position, kept when coming back. */
+    var shelfFocus: Pair<Int, Int> = 0 to 0
+
+    /**
+     * A big picture for the shelf's background: ES-DE's fanart, screenshot or
+     * title screen when there is one, otherwise the cover.
+     */
+    suspend fun heroFor(game: Game): File? = withContext(Dispatchers.IO) {
+        val sg = systems.firstOrNull { it.system.id == game.systemId } ?: return@withContext null
+        val esde = prefs.esdeMedia
+        if (esde != null && mediaSource != MediaSource.None) {
+            val rel = game.path.removePrefix(sg.folder + "/").substringBeforeLast('.')
+            val folder = File(sg.folder).name
+            for (type in listOf("fanart", "screenshots", "titlescreens")) for (ext in listOf("png", "jpg", "jpeg", "webp")) {
+                val f = File(esde, "$folder/$type/$rel.$ext")
+                if (f.isFile) return@withContext f
+            }
+        }
+        coverFor(game)
+    }
+
+    /** The game focused in the open list: X favorites it, Select opens its menu. */
+    var focusedGame: Game? = null
+
+    // ---- artwork ----
+
+    /** Covers per system id: game key → image file. Empty when artwork is off. */
+    var covers by mutableStateOf<Map<String, Map<String, File>>>(emptyMap())
+        private set
+
+    private suspend fun reindexArt() {
+        val list = systems
+        val own = mediaSource == MediaSource.Scrape
+        covers = if (mediaSource == MediaSource.None) emptyMap()
+        else withContext(Dispatchers.IO) {
+            val esde = prefs.esdeMedia ?: Storage.findEsDe()?.mediaDir?.also { prefs.esdeMedia = it }
+            list.associate { it.system.id to artwork.index(it, esde, own) }
+        }
+    }
+
+    /** A game's cover, or null when it has none (or artwork is off). */
+    fun coverFor(game: Game): File? {
+        val sg = systems.firstOrNull { it.system.id == game.systemId } ?: return null
+        return covers[game.systemId]?.get(artwork.key(game, sg))
+    }
+
+    /** Up to [n] covers for a home tile: recently played games first. */
+    fun tileCovers(item: HomeItem, n: Int = 3): List<File> {
+        if (covers.isEmpty()) return emptyList()
+        val games = item.games
+        val recent = if (item.key == RECENT) games else games.filter { played.containsKey(it.path) }.sortedByDescending { played[it.path]!!.last }
+        val step = (games.size / 7).coerceAtLeast(1)
+        val spread = games.filterIndexed { i, _ -> i % step == 0 }
+        return (recent + spread).asSequence().mapNotNull { coverFor(it) }.distinct().take(n).toList()
+    }
+
+    /** Games of a system without a cover. */
+    fun missingCovers(sg: SystemGames): Int {
+        val map = covers[sg.system.id].orEmpty()
+        return sg.games.count { map[artwork.key(it, sg)] == null }
+    }
+
+    var artProgress by mutableStateOf<ArtProgress?>(null)
+        private set
+    /** Message after the last download: how many covers were found. */
+    var artResult by mutableStateOf<String?>(null)
+        private set
+    private var artJob: Job? = null
+    var downloadingArt by mutableStateOf(false)
+        private set
+
+    /** Downloads covers for every game that has none, system by system. */
+    fun downloadArtwork() {
+        if (downloadingArt || mediaSource == MediaSource.None) return
+        artResult = null
+        downloadingArt = true
+        artJob = viewModelScope.launch {
+            var found = 0
+            var tried = 0
+            try {
+                systems.filter { artwork.canDownload(it.system.id) }.forEach { sg ->
+                    val map = covers[sg.system.id].orEmpty()
+                    val missing = sg.games.filter { map[artwork.key(it, sg)] == null }
+                    if (missing.isEmpty()) return@forEach
+                    artProgress = ArtProgress(sg.system.name, 0, missing.size, 0)
+                    found += artwork.download(sg, missing) { d, f -> artProgress = ArtProgress(sg.system.name, d, missing.size, f) }
+                    tried += missing.size
+                    reindexArt()
+                }
+                artResult = if (tried == 0) "Every game already has a cover." else "Found $found of $tried missing covers."
+            } finally {
+                artProgress = null
+                withContext(NonCancellable) { reindexArt() }
+                downloadingArt = false
+            }
+        }
+    }
+
+    fun stopArtwork() {
+        artJob?.cancel()
+        artResult = "Download stopped."
+    }
+
+    // ---- RetroAchievements ----
+
+    var raBusy by mutableStateOf(false)
+        private set
+    var raError by mutableStateOf<String?>(null)
+        private set
+    var raProfile by mutableStateOf<RaProfile?>(null)
+        private set
+
+    fun signInRa(user: String, key: String, onDone: () -> Unit = {}) {
+        if (raBusy) return
+        raBusy = true
+        raError = null
+        viewModelScope.launch {
+            RaAccount.verify(user.trim(), key.trim())
+                .onSuccess {
+                    prefs.saveRa(it.user, key.trim())
+                    raUser = it.user
+                    raProfile = it
+                    raApi = null
+                    // Pages opened while signed out load their achievements now.
+                    details.values.filter { d -> d.ra is RaStatus.SignedOut }.forEach { d -> d.ra = RaStatus.Loading; loadRa(d) }
+                    onDone()
+                }
+                .onFailure { raError = it.message ?: "Couldn't sign in." }
+            raBusy = false
+        }
+    }
+
+    fun signOutRa() {
+        prefs.clearRa()
+        raUser = null
+        raProfile = null
+        raApi = null
+        details.clear()
+    }
+
+    fun clearRaError() { raError = null }
+
+    /** The Achievements screen: null while it first loads. */
+    var raOverview by mutableStateOf<RaOverview?>(null)
+        private set
+    var raOverviewError by mutableStateOf<String?>(null)
+        private set
+    var raOverviewLoading by mutableStateOf(false)
+        private set
+
+    fun openAchievements() {
+        open(Screen.Achievements)
+        loadOverview()
+    }
+
+    fun loadOverview() {
+        val a = api ?: return
+        if (raOverviewLoading) return
+        raOverviewLoading = true
+        raOverviewError = null
+        viewModelScope.launch {
+            runCatching { a.overview() }
+                .onSuccess {
+                    raLocal = withContext(Dispatchers.Default) { matchLocal(it) }
+                    raOverview = it
+                }
+                .onFailure { raOverviewError = RaApi.friendly(it) }
+            raOverviewLoading = false
+        }
+    }
+
+    /** RA game id → its game in the library, for the Achievements screen. */
+    var raLocal by mutableStateOf<Map<Int, Game>>(emptyMap())
+        private set
+
+    /** Each game in [o] that's in the library: one already matched to it, or one of the same title on that console. */
+    private fun matchLocal(o: RaOverview): Map<Int, Game> {
+        val bySystemTitle = allGames().groupBy { it.systemId to RaMatcher.norm(it.title) }
+        val consoles = systems.map { it.system }.groupBy({ it.raConsole }, { it.id })
+        return o.games.mapNotNull { g ->
+            val matched = raMatcher.pathFor(g.id)?.let(::gameAt)
+            val named = matched ?: consoles[g.consoleId]?.firstNotNullOfOrNull { sys -> bySystemTitle[sys to RaMatcher.norm(g.title)]?.firstOrNull() }
+            named?.let { g.id to it }
+        }.toMap()
+    }
+
+    // ---- Syncthing ----
+
+    var syncInstalled by mutableStateOf<String?>(null)
+        private set
+    var syncAroundPlay by mutableStateOf(prefs.syncAroundPlay)
+        private set
+    var syncHasKey by mutableStateOf(prefs.syncKey != null)
+        private set
+    /** Folders Syncthing shares, with their status; null until connected. */
+    var syncFolders by mutableStateOf<List<Pair<SyncFolder, SyncStatus?>>?>(null)
+        private set
+    var syncError by mutableStateOf<String?>(null)
+        private set
+    var syncBusy by mutableStateOf(false)
+        private set
+    var syncDevices by mutableStateOf<Map<String, String>>(emptyMap())
+        private set
+
+    /** Save conflicts on screen (one game's or all), and the game waiting for the choice. */
+    var conflicts by mutableStateOf<List<SaveConflict>>(emptyList())
+        private set
+    var conflictCount by mutableIntStateOf(0)
+        private set
+    private var pendingPlay: Game? = null
+
+    fun toggleSyncAroundPlay() {
+        syncAroundPlay = !syncAroundPlay
+        prefs.syncAroundPlay = syncAroundPlay
+        val app = getApplication<Application>()
+        if (syncAroundPlay) SyncAround.onShown(app) else SyncAround.stop(app)
+    }
+
+    fun openSyncthing() {
+        val app = getApplication<Application>()
+        if (!SyncthingApp.open(app)) SyncthingApp.openStore(app)
+    }
+
+    /** Checks [key] against Syncthing and keeps it. */
+    fun saveSyncKey(key: String, onDone: () -> Unit) {
+        if (syncBusy) return
+        syncBusy = true
+        syncError = null
+        viewModelScope.launch {
+            val api = SyncthingApi(key.trim())
+            api.connect()
+                .onSuccess {
+                    prefs.syncKey = key.trim()
+                    syncHasKey = true
+                    refreshSync(rescanSaves = false)
+                    onDone()
+                }
+                .onFailure { syncError = it.message ?: "Couldn't reach Syncthing." }
+            syncBusy = false
+        }
+    }
+
+    fun forgetSyncKey() {
+        prefs.syncKey = null
+        syncHasKey = false
+        syncFolders = null
+        syncError = null
+    }
+
+    fun clearSyncError() { syncError = null }
+
+    /** Folder status (with a key), and when [rescanSaves], a rescan of the folders that hold saves. */
+    fun refreshSync(rescanSaves: Boolean = false) {
+        viewModelScope.launch {
+            conflictCount = withContext(Dispatchers.IO) { SaveConflicts.all().size }
+            val key = prefs.syncKey ?: return@launch
+            val api = SyncthingApi(key)
+            if (api.connect().isFailure) {
+                syncFolders = null
+                return@launch
+            }
+            val folders = runCatching { api.folders() }.getOrDefault(emptyList())
+            if (rescanSaves) {
+                val saveRoots = SaveConflicts.roots().map { norm(it.path) }
+                folders.filter { f -> saveRoots.any { it.startsWith(norm(f.path)) || norm(f.path).startsWith(it) } }
+                    .forEach { api.scan(it.id) }
+            }
+            syncFolders = folders.map { it to runCatching { api.status(it.id) }.getOrNull() }
+            syncDevices = runCatching { api.deviceNames() }.getOrDefault(syncDevices)
+        }
+    }
+
+    /** What's worth sharing, and whether a Syncthing folder covers it yet. */
+    fun suggestedSyncFolders(): List<Triple<String, String, Boolean>> {
+        val shared = syncFolders?.map { norm(it.first.path) }
+        return listOfNotNull(
+            "Deckard saves and states" to "/storage/emulated/0/Deckard",
+            "RetroArch saves" to "/storage/emulated/0/RetroArch/saves",
+            "RetroArch states" to "/storage/emulated/0/RetroArch/states",
+            romRoot?.let { "ROMs" to it },
+        ).filter { File(it.second).isDirectory }.map { (label, path) ->
+            Triple(label, path, shared?.any { norm(path).startsWith(it) } ?: false)
+        }
+    }
+
+    private fun norm(p: String) = p.replace(Regex("^/sdcard"), "/storage/emulated/0").trimEnd('/') + "/"
+
+    private fun loadDeviceNames() {
+        val key = prefs.syncKey ?: return
+        viewModelScope.launch {
+            val api = SyncthingApi(key)
+            if (api.connect().isSuccess) syncDevices = runCatching { api.deviceNames() }.getOrDefault(syncDevices)
+        }
+    }
+
+    /** Settings → save conflicts: every one found. */
+    fun openConflicts() {
+        viewModelScope.launch {
+            conflicts = withContext(Dispatchers.IO) { SaveConflicts.all() }
+            pendingPlay = null
+            loadDeviceNames()
+            open(Screen.Conflicts(null))
+        }
+    }
+
+    /** Keeps [keep] for [conflict]; once none are left, plays the game that was waiting. */
+    fun resolveConflict(conflict: SaveConflict, keep: File) {
+        viewModelScope.launch {
+            val r = withContext(Dispatchers.IO) { SaveConflicts.resolve(conflict, keep) }
+            r.onFailure { syncError = "Couldn't keep that save: ${it.message}" }
+            conflicts = conflicts.filter { it.current != conflict.current }
+            conflictCount = withContext(Dispatchers.IO) { SaveConflicts.all().size }
+            if (conflicts.isEmpty()) finishConflicts(play = true)
+        }
+    }
+
+    /** Leaves the conflicts for later; still plays the game when one was waiting. */
+    fun finishConflicts(play: Boolean) {
+        back()
+        val g = pendingPlay
+        pendingPlay = null
+        if (play && g != null) startGame(g)
+    }
+
+    // ---- RetroAchievements in the built-in player ----
+
+    private val raConnect = RaConnect(app)
+    var raPlayUser by mutableStateOf(prefs.raPlayUser)
+        private set
+    var raMode by mutableStateOf(prefs.raMode)
+        private set
+    /** Casual unlocks earned offline, not sent yet. */
+    var raWaiting by mutableIntStateOf(0)
+        private set
+    var raSending by mutableStateOf(false)
+        private set
+    var raSendResult by mutableStateOf<String?>(null)
+        private set
+
+    // ---- built-in player: speed, rewind, controls ----
+
+    var player by mutableStateOf(PlayerSettings.load(app))
+        private set
+
+    /** The action waiting for its new button, on the Controls screen. */
+    var capturing by mutableStateOf<PlayerAction?>(null)
+        private set
+    private var captureTimeout: Job? = null
+
+    private fun updatePlayer(change: (PlayerSettings) -> PlayerSettings) {
+        player = PlayerSettings.update(getApplication(), change)
+    }
+
+    fun cycleFastForwardSpeed() = updatePlayer { it.copy(fastForwardSpeed = if (it.fastForwardSpeed >= 4) 2 else it.fastForwardSpeed + 1) }
+    fun toggleFastForwardMode() = updatePlayer { it.copy(fastForwardToggle = !it.fastForwardToggle) }
+    fun toggleRewind() = updatePlayer { it.copy(rewind = !it.rewind) }
+    fun resetControls() = updatePlayer { it.copy(keys = emptyMap(), shortcuts = emptyMap()) }
+
+    /** The menu-button shortcut waiting for its button, if any. */
+    var capturingShortcut by mutableStateOf<Shortcut?>(null)
+        private set
+
+    fun startShortcutCapture(s: Shortcut) {
+        capturing = null
+        capturingShortcut = s
+        captureTimeout?.cancel()
+        captureTimeout = viewModelScope.launch { delay(6_000); capturingShortcut = null }
+    }
+
+    /** The shortcut row with focus on the Controls screen, for X. */
+    var shortcutFocus by mutableStateOf<Shortcut?>(null)
+
+    /** Takes a shortcut off its button. */
+    fun clearShortcut(s: Shortcut) = updatePlayer { it.copy(shortcuts = Shortcut.entries.associateWith { x -> it.shortcutKey(x) } + (s to null)) }
+
+    /** The next controller button pressed becomes [a]'s (gives up after 6 seconds). */
+    fun startCapture(a: PlayerAction) {
+        capturingShortcut = null
+        capturing = a
+        captureTimeout?.cancel()
+        captureTimeout = viewModelScope.launch { delay(6_000); capturing = null }
+    }
+
+    /** Called by MainActivity with the button pressed; false when nothing was waiting for one. */
+    fun captureKey(code: Int): Boolean {
+        capturingShortcut?.let { s ->
+            captureTimeout?.cancel()
+            capturingShortcut = null
+            updatePlayer { it.assignShortcut(s, code) }
+            return true
+        }
+        val a = capturing ?: return false
+        captureTimeout?.cancel()
+        capturing = null
+        updatePlayer { it.assign(a, code) }
+        return true
+    }
+
+    fun cycleRaMode() {
+        val all = RaMode.entries
+        raMode = all[(raMode.ordinal + 1) % all.size]
+        prefs.raMode = raMode
+    }
+
+    fun signInPlay(user: String, password: String, onDone: () -> Unit = {}) {
+        if (raBusy) return
+        raBusy = true
+        raError = null
+        viewModelScope.launch {
+            raConnect.login(user.trim(), password)
+                .onSuccess { (name, token) ->
+                    prefs.savePlayToken(name, token)
+                    raPlayUser = name
+                    sendQueuedUnlocks(quiet = true)
+                    onDone()
+                }
+                .onFailure { raError = it.message ?: "Couldn't sign in." }
+            raBusy = false
+        }
+    }
+
+    fun signOutPlay() {
+        prefs.clearPlayToken()
+        raPlayUser = null
+        raWaiting = 0
+        viewModelScope.launch(Dispatchers.IO) { raConnect.forget() }
+    }
+
+    /** Sends unlocks earned offline; [quiet] skips the result line (on resume). */
+    fun sendQueuedUnlocks(quiet: Boolean = false) {
+        val user = prefs.raPlayUser ?: return
+        val token = prefs.raToken ?: return
+        if (raSending) return
+        raSending = true
+        viewModelScope.launch {
+            val before = withContext(Dispatchers.IO) { raConnect.waiting(user) }
+            val left = withContext(Dispatchers.IO) {
+                if (before > 0 && raConnect.online()) raConnect.flush(user, token) else before
+            }
+            raWaiting = left
+            if (!quiet) raSendResult = when {
+                before == 0 -> "Nothing waiting."
+                left == 0 -> if (before == 1) "1 unlock sent." else "$before unlocks sent."
+                left == before -> "No connection. They'll be sent later."
+                else -> "${before - left} sent, $left still waiting."
+            }
+            raSending = false
+        }
+    }
+
+    // ---- setup ----
+
+    /** Ends setup: saves the choices and shows Home. */
+    fun finishSetup() {
+        prefs.setupDone = true
+        reset(Screen.Home)
+    }
+
+    /** Settings → "Run setup again". */
+    fun restartSetup() { reset(Screen.Setup) }
+
+    /** ES-DE install found on the device, looked up once per setup. */
+    fun findEsDe(): Storage.EsDe? = Storage.findEsDe().also { prefs.esdeMedia = it?.mediaDir }
+
+    // ---- details page (Y) ----
+
+    private val raMatcher = RaMatcher(app)
+    private var raApi: RaApi? = null
+
+    /** The Web API client for the signed-in user, or null when signed out. */
+    private val api: RaApi?
+        get() {
+            val u = raUser ?: return null
+            val k = prefs.raKey ?: return null
+            raApi?.takeIf { it.user == u }?.let { return it }
+            return RaApi(u, k, getApplication<Application>().cacheDir).also { raApi = it }
+        }
+
+    private val details = mutableMapOf<String, DetailsState>()
+
+    fun detailsState(path: String): DetailsState = details.getOrPut(path) { DetailsState(path) }
+
+    /** Opens a game's details and (re)loads its RetroAchievements side; old data stays up meanwhile. */
+    fun openDetails(game: Game) {
+        val st = detailsState(game.path)
+        if (st.ra !is RaStatus.Ok) st.tab = DetailTab.Achievements
+        loadRa(st)
+        open(Screen.Details(game.path))
+    }
+
+    fun tabsFor(st: DetailsState): List<DetailTab> =
+        if (st.ra is RaStatus.Ok) DetailTab.entries else listOf(DetailTab.Achievements, DetailTab.Info)
+
+    fun selectTab(st: DetailsState, t: DetailTab) {
+        st.tab = t
+        when (t) {
+            DetailTab.Info, DetailTab.Series, DetailTab.Similar -> if (st.extras == null || st.extras is Load.Err) loadExtras(st)
+            DetailTab.Compare -> if (st.compare == null || st.compare is Load.Err) loadCompare(st)
+            DetailTab.Leaderboards -> if (st.leaderboards == null || st.leaderboards is Load.Err) loadLeaderboards(st)
+            DetailTab.Achievements -> Unit
+        }
+    }
+
+    fun cycleFilter(st: DetailsState) { st.filter = AchFilter.entries[(st.filter.ordinal + 1) % AchFilter.entries.size] }
+    fun toggleSort(st: DetailsState) { st.byDate = !st.byDate }
+
+    /** The achievements the filter and sort let through. */
+    fun shownAchievements(st: DetailsState): List<app.deckard.data.Achievement> {
+        val g = (st.ra as? RaStatus.Ok)?.game ?: return emptyList()
+        val list = when (st.filter) {
+            AchFilter.All -> g.achievements
+            AchFilter.Locked -> g.achievements.filter { !it.unlocked }
+            AchFilter.Unlocked -> g.achievements.filter { it.unlocked }
+            AchFilter.Missable -> g.achievements.filter { it.missable }
+        }
+        return if (st.byDate) list.sortedWith(compareByDescending<app.deckard.data.Achievement> { it.unlockedAt.orEmpty() }) else list
+    }
+
+    /** Looks the file up again from scratch (after "no match"). */
+    fun rematch(st: DetailsState) {
+        raMatcher.forget(st.path)
+        st.ra = RaStatus.Loading
+        loadRa(st)
+    }
+
+    fun retryRa(st: DetailsState) {
+        if (st.ra !is RaStatus.Ok) st.ra = RaStatus.Loading
+        loadRa(st)
+    }
+
+    /** The library file matched to an RA game, so series and similar games can open it. */
+    fun localGameForRa(id: Int): Game? = raMatcher.pathFor(id)?.let(::gameAt)
+
+    private fun loadRa(st: DetailsState) {
+        val game = gameAt(st.path) ?: return
+        val system = systemOf(game)
+        val api = api
+        when {
+            api == null -> { st.ra = RaStatus.SignedOut; return }
+            system == null || system.raConsole == 0 -> { st.ra = RaStatus.NoSupport; return }
+        }
+        if (st.loading) return
+        st.loading = true
+        viewModelScope.launch {
+            try {
+                val m = runCatching { raMatcher.match(api!!, game, system!!) }
+                    .getOrElse { e -> if (st.ra !is RaStatus.Ok) st.ra = RaStatus.Err(RaApi.friendly(e)); return@launch }
+                if (m == null) { st.ra = RaStatus.NoMatch; return@launch }
+                st.match = m
+                runCatching { api!!.game(m.gameId) }
+                    .onSuccess { st.ra = RaStatus.Ok(it) }
+                    .onFailure { e -> if (st.ra !is RaStatus.Ok) st.ra = RaStatus.Err(RaApi.friendly(e)) }
+            } finally {
+                st.loading = false
+            }
+        }
+    }
+
+    private fun raGameId(st: DetailsState): Int? = (st.ra as? RaStatus.Ok)?.game?.id
+
+    private fun loadCompare(st: DetailsState) {
+        val api = api ?: return
+        val g = (st.ra as? RaStatus.Ok)?.game ?: return
+        st.compare = Load.Loading
+        viewModelScope.launch {
+            st.compare = runCatching { api.compare(g.id, g.total) }.fold({ Load.Ok(it) }, { Load.Err(RaApi.friendly(it)) })
+        }
+    }
+
+    private fun loadLeaderboards(st: DetailsState) {
+        val api = api ?: return
+        val id = raGameId(st) ?: return
+        st.leaderboards = Load.Loading
+        viewModelScope.launch {
+            st.leaderboards = runCatching { api.leaderboards(id) }.fold({ Load.Ok(it) }, { Load.Err(RaApi.friendly(it)) })
+        }
+    }
+
+    fun achievementInfo(st: DetailsState, id: Int) {
+        val api = api ?: return
+        if (st.achInfo[id] is Load.Ok || st.achInfo[id] == Load.Loading) return
+        st.achInfo[id] = Load.Loading
+        viewModelScope.launch {
+            st.achInfo[id] = runCatching { api.achievementInfo(id) }.fold({ Load.Ok(it) }, { Load.Err(RaApi.friendly(it)) })
+        }
+    }
+
+    // The website's game page, read by a hidden WebView (RaPageWorker): one page at a time.
+
+    data class PageJob(val url: String, val nonce: String, val script: String)
+
+    var pageJob by mutableStateOf<PageJob?>(null)
+        private set
+    private val pageCallbacks = mutableMapOf<String, (String?) -> Unit>()
+
+    fun openCheck(st: DetailsState) {
+        val id = raGameId(st) ?: return
+        open(Screen.RaCheck(st.path, "${RaWeb.ORIGIN}/game/$id"))
+    }
+
+    private fun loadExtras(st: DetailsState) {
+        val id = raGameId(st) ?: return
+        st.extras = Load.Loading
+        pageJob?.let { onPageData(it.nonce, null) }
+        val nonce = System.nanoTime().toString()
+        pageCallbacks[nonce] = { json ->
+            st.needsCheck = json == null && pageChecked.remove(nonce)
+            st.extras = runCatching { Load.Ok(RaApi.parseExtras(json!!)) }
+                .getOrElse { Load.Err("Couldn't read this game's page on retroachievements.org.") }
+        }
+        pageJob = PageJob("${RaWeb.ORIGIN}/game/$id", nonce, RaWeb.gamePageScript(nonce))
+        viewModelScope.launch {
+            delay(20_000)
+            if (pageCallbacks.containsKey(nonce)) onPageData(nonce, null)
+        }
+    }
+
+    /** Page reads that landed on the site's browser check instead of the game page. */
+    private val pageChecked = mutableSetOf<String>()
+
+    /** The hidden reader hit the browser check: give it a moment to clear by itself, then stop. */
+    fun onPageCheck(nonce: String) {
+        if (!pageChecked.add(nonce)) return
+        viewModelScope.launch {
+            delay(8_000)
+            if (pageCallbacks.containsKey(nonce)) onPageData(nonce, null)
+        }
+    }
+
+    /**
+     * The browser check was passed on the on-screen page (RaCheckScreen): its
+     * cookie is shared with the hidden reader, so the page loads now.
+     */
+    fun onCheckPassed(path: String) {
+        if (screen is Screen.RaCheck) back()
+        val st = details[path] ?: return
+        st.needsCheck = false
+        st.extras = null
+        selectTab(st, st.tab)
+        if (st.tab == DetailTab.Achievements) loadExtras(st)
+    }
+
+    /** Result from the hidden WebView (null or "" on failure). */
+    fun onPageData(nonce: String, json: String?) {
+        if (pageJob?.nonce == nonce) pageJob = null
+        pageCallbacks.remove(nonce)?.invoke(json?.takeIf { it.isNotBlank() })
+    }
+
+    // ---- controller buttons the activity routes here ----
+
+    /** The shelf's focused game, when the shelf is home and its menu is closed. */
+    private val shelfTarget: Game?
+        get() = shelfGame.takeIf { screen == Screen.Home && homeLayout == HomeLayout.Shelf && !homeMenu }
+
+    fun onSelect() {
+        when (val s = screen) {
+            is Screen.Games -> focusedGame?.let { open(Screen.GameMenu(it.path)) }
+            Screen.Home -> shelfTarget?.let { open(Screen.GameMenu(it.path)) }
+            is Screen.Details -> open(Screen.GameMenu(s.path))
+            else -> Unit
+        }
+    }
+
+    fun onX() {
+        when (val s = screen) {
+            is Screen.Games -> focusedGame?.let { toggleFavorite(it.path) }
+            Screen.Home -> shelfTarget?.let { toggleFavorite(it.path) }
+            is Screen.Details -> toggleFavorite(s.path)
+            Screen.Controls -> shortcutFocus?.let { clearShortcut(it) }
+            else -> Unit
+        }
+    }
+
+    /** Y: a game's details from a list; on the achievements tab, the next filter. */
+    fun onY() {
+        when (val s = screen) {
+            is Screen.Games -> focusedGame?.let { openDetails(it) }
+            Screen.Home -> shelfTarget?.let { openDetails(it) }
+            is Screen.Details -> details[s.path]?.let { st ->
+                if (st.tab == DetailTab.Achievements && st.ra is RaStatus.Ok) cycleFilter(st)
+            }
+            else -> Unit
+        }
+    }
+
+    /** L1 / R1: the previous or next tab on a details page. */
+    fun onShoulder(dir: Int) {
+        val s = screen as? Screen.Details ?: return
+        val st = details[s.path] ?: return
+        val tabs = tabsFor(st)
+        val i = tabs.indexOf(st.tab).coerceAtLeast(0)
+        selectTab(st, tabs[(i + dir + tabs.size) % tabs.size])
+    }
+
+    fun gameByPath(path: String): Game? = gameAt(path)
+
+    fun systemOf(game: Game): GameSystem? = systems.firstOrNull { it.system.id == game.systemId }?.system
+
+    /** Start: Settings; on the shelf, its menu (which has Settings in it). */
+    fun onStart() {
+        when {
+            screen == Screen.Home && homeLayout == HomeLayout.Shelf -> homeMenu = !homeMenu
+            screen != Screen.Setup && screen != Screen.Settings -> open(Screen.Settings)
+        }
+    }
+}
