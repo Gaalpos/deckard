@@ -503,7 +503,7 @@ private fun LibraryCard(vm: AppViewModel, width: Dp, height: Dp, size: () -> Flo
 fun ShelfMenu(vm: AppViewModel) {
     BackHandler(enabled = vm.homeMenu) { vm.homeMenu = false }
     // Opened together with the quick settings: they close with it.
-    LaunchedEffect(vm.homeMenu) { if (!vm.homeMenu && vm.player.menuTogether) vm.homePanel = false }
+    LaunchedEffect(vm.homeMenu) { if (!vm.homeMenu && vm.player.homeTogether) vm.homePanel = false }
     AnimatedVisibility(vm.homeMenu, enter = fadeIn(), exit = fadeOut()) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).clickable { vm.homeMenu = false })
     }
@@ -541,6 +541,12 @@ fun ShelfMenu(vm: AppViewModel) {
         ) {
             Column(
                 Modifier.weight(1f).fillMaxWidth().onFocusChanged { menuHasFocus = it.hasFocus }
+                    // Beside the quick settings: right goes there.
+                    .onPreviewKeyEvent { e ->
+                        if (!vm.homePanel || e.key != Key.DirectionRight) return@onPreviewKeyEvent false
+                        if (e.type == KeyEventType.KeyDown) vm.panelFirst?.let { runCatching { it.requestFocus() } }
+                        true
+                    }
                     .verticalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {

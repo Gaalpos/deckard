@@ -120,6 +120,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("searchKeys", false)
         set(v) = sp.edit().putBoolean("searchKeys", v).apply()
 
+    /** Deckard's own screens turn with the device; off, Android's rotation setting decides. */
+    var homeRotate: Boolean
+        get() = sp.getBoolean("homeRotate", false)
+        set(v) = sp.edit().putBoolean("homeRotate", v).apply()
+
     /** Play time as a grid of covers instead of a list. */
     var playTimeGrid: Boolean
         get() = sp.getBoolean("playTimeGrid", false)

@@ -134,7 +134,7 @@ class MainActivity : ComponentActivity() {
         // The round menu button sends Android's Back: here it opens the shelf's menu (or Settings), not B.
         // With quick settings on home, it's held with another button for them, so a press
         // on its own counts when it's let go.
-        val together = vm.player.menuTogether
+        val together = vm.player.homeTogether
         val quickKey = vm.player.takeIf { it.quickOnHome && !together }?.shortcutKey(Shortcut.QuickSettings)
         if (isMenuButton(event)) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
@@ -253,6 +253,10 @@ private fun App(vm: AppViewModel) {
     }
     // Last, so it comes first: B closes the quick settings.
     BackHandler(enabled = vm.homePanel) { vm.homePanel = false }
+    LaunchedEffect(vm.homeRotate) {
+        activity?.requestedOrientation = if (vm.homeRotate) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+        else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
     Box(Modifier.fillMaxSize().background(Palette.Bg).systemBarsPadding()) {
         // Under the screens, which cover it: it has to be a real, drawn page to pass the site's browser check.
         RaPageWorker(vm)

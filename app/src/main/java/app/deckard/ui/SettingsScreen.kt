@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material.icons.rounded.ViewDay
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -76,7 +77,7 @@ import app.deckard.data.Storage
 private enum class SettingsPage(val title: String, val about: String) {
     Library("Library", "ROM folder, rescan, collections and the Search keyboard"),
     Player("Built-in player", "Speed, rewind, controls, screen and bezels, the menu button and quick settings"),
-    Look("Look", "Home screen, the shelf's rows, side menu and accent color"),
+    Look("Look and feel", "Home screen, the shelf's rows, side menu, rotation, accent color and side panels"),
     Artwork("Artwork", "Where covers come from, and downloading missing ones"),
     Achievements("RetroAchievements", "Sign-in, Want to Play and achievements in the built-in player"),
     Sync("Sync", "Syncthing-Fork around play, and how your folders are doing"),
@@ -231,6 +232,13 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     trailing = { Tag(vm.startChoiceName(vm.homeCollection)) },
                 )
                 OptionCard(
+                    title = "Rotation",
+                    subtitle = if (vm.homeRotate) "Deckard's screens turn with the device" else "Off: Android's rotation setting decides",
+                    icon = Icons.Rounded.ScreenRotation, showCheck = false,
+                    onClick = { vm.toggleHomeRotate() },
+                    trailing = { if (vm.homeRotate) Tag("On") else Tag("Off", Palette.Dim) },
+                )
+                OptionCard(
                     title = "Accent color",
                     subtitle = "Tints the whole app",
                     icon = Icons.Rounded.Palette, showCheck = false,
@@ -245,6 +253,7 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                         }
                     },
                 )
+                HomePanelSection(vm)
 
                 }
 

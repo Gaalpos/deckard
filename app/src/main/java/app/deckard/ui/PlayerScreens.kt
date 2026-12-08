@@ -112,12 +112,11 @@ fun PlayerSection(
     )
     val quickKey = p.shortcutKey(app.deckard.data.Shortcut.QuickSettings)
     val quickWaiting = vm.capturingShortcut == app.deckard.data.Shortcut.QuickSettings
-    val quickCombo = quickKey?.let { "menu button + " + keyName(it) }
-    Section("Menu button and quick settings")
+    Section("Side panels in games")
     OptionCard(
         title = "Menu button",
-        subtitle = if (p.menuTogether) "Opens the menu and the quick settings side by side · L1 and R1 switch between them"
-        else "Opens the menu; the quick settings have their own button",
+        subtitle = if (p.menuTogether) "Opens the pause menu and the quick settings side by side · L1 R1 or the D-pad switch"
+        else "Opens the pause menu; the quick settings have their own button",
         icon = Icons.Rounded.Tune, showCheck = false,
         onClick = { vm.toggleMenuTogether() },
         trailing = { Tag(if (p.menuTogether) "Together" else "Separate") },
@@ -127,7 +126,7 @@ fun PlayerSection(
         subtitle = when {
             quickWaiting -> "Press the button to hold with the menu button…"
             quickKey == null -> "Off · A to give it a button"
-            else -> "Hold the menu button and press ${keyName(quickKey)} · A to change it"
+            else -> "Hold the menu button and press ${keyName(quickKey)}, in games and on home · A to change it"
         },
         icon = Icons.Rounded.Tune, showCheck = false,
         onClick = { vm.startShortcutCapture(app.deckard.data.Shortcut.QuickSettings) },
@@ -135,20 +134,9 @@ fun PlayerSection(
             if (quickWaiting) Tag("…") else if (quickKey == null) Tag("Off", Palette.Dim) else Tag("Menu + ${keyName(quickKey)}")
         },
     )
-    if (!p.menuTogether) OptionCard(
-        title = "Quick settings on home",
-        subtitle = when {
-            quickKey == null -> "Give the quick settings a button first"
-            p.quickOnHome -> "Wi-Fi, Bluetooth, brightness and volume with $quickCombo here too"
-            else -> "Off: only in games"
-        },
-        icon = Icons.Rounded.Tune, showCheck = false,
-        onClick = { vm.toggleQuickOnHome() },
-        trailing = { if (p.quickOnHome) Tag("On") else Tag("Off", Palette.Dim) },
-    )
     OptionCard(
         title = "Quick settings look",
-        subtitle = "The panel " + (quickCombo ?: "the quick settings button") + " opens: " + if (p.panelTiles) "square tiles" else "a list",
+        subtitle = "A game's quick settings as " + if (p.panelTiles) "square tiles" else "a list",
         icon = Icons.Rounded.Tune, showCheck = false,
         onClick = { vm.togglePanelTiles() },
         trailing = { Tag(if (p.panelTiles) "Tiles" else "List") },
@@ -385,5 +373,39 @@ private fun ControlsLabel(title: String) {
     Text(
         title.uppercase(), style = Type.label, color = Palette.Accent,
         modifier = Modifier.padding(start = 6.dp, top = 12.dp, bottom = 2.dp),
+    )
+}
+
+/** Settings → Look and feel: the menu button's side panels on Deckard's own screens (games have their own, in Built-in player). */
+@Composable
+fun HomePanelSection(vm: AppViewModel) {
+    val p = vm.player
+    val quickKey = p.shortcutKey(app.deckard.data.Shortcut.QuickSettings)
+    Section("Side panels on home")
+    OptionCard(
+        title = "Menu button",
+        subtitle = if (p.homeTogether) "Opens the side menu and the quick settings side by side · L1 R1 or the D-pad switch"
+        else "Opens the side menu; the quick settings have their own button",
+        icon = Icons.Rounded.Tune, showCheck = false,
+        onClick = { vm.toggleHomeTogether() },
+        trailing = { Tag(if (p.homeTogether) "Together" else "Separate") },
+    )
+    if (!p.homeTogether) OptionCard(
+        title = "Quick settings",
+        subtitle = when {
+            quickKey == null -> "Give the quick settings a button first (Built-in player)"
+            p.quickOnHome -> "Menu button + ${keyName(quickKey)} opens them here too"
+            else -> "Off: only in games"
+        },
+        icon = Icons.Rounded.Tune, showCheck = false,
+        onClick = { vm.toggleQuickOnHome() },
+        trailing = { if (p.quickOnHome) Tag("On") else Tag("Off", Palette.Dim) },
+    )
+    OptionCard(
+        title = "Quick settings look",
+        subtitle = "Wi-Fi, Bluetooth, rotation, brightness and volume as " + if (p.homeTiles) "square tiles" else "a list",
+        icon = Icons.Rounded.Tune, showCheck = false,
+        onClick = { vm.toggleHomeTiles() },
+        trailing = { Tag(if (p.homeTiles) "Tiles" else "List") },
     )
 }

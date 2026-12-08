@@ -53,7 +53,7 @@ A game taken off Recently played comes back the next time it's played.
 
 ## Home screens
 
-Settings → Look → Home screen picks one of three. "Start on" picks the
+Settings → Look and feel → Home screen picks one of three. "Start on" picks the
 collection the app opens on: Recently played (the default), Favorites,
 any custom collection or All games.
 
@@ -73,19 +73,19 @@ any custom collection or All games.
   All games first. The menu (the round button) also has Achievements (your points, the
   last 30 days' unlocks and every game you've earned in, A for its
   details), Play time and Search. Menus wrap around: up from the top
-  item goes to the bottom one. Settings → Look → Side menu reorders the
+  item goes to the bottom one. Settings → Look and feel → Side menu reorders the
   menu (Y picks an item up, up and down move it) and hides items (A);
   Settings always stays.
 - **Pinned** is the shelf's bottom row: collections, systems and parts of
   Deckard (Achievements, Play time, Search, Library, Settings) a press
   away. Its tiles keep one size; the game rows share the rest of the
-  screen. Settings → Look → Pinned, or Start on the row, picks what's
+  screen. Settings → Look and feel → Pinned, or Start on the row, picks what's
   pinned (A) and the order (Y picks a pin up, up and down move it).
 
 ## Settings
 
 Settings opens on a list of sections, each with a line on what's inside:
-Library, Emulators, Built-in player, Look, Artwork, RetroAchievements,
+Library, Emulators, Built-in player, Look and feel, Artwork, RetroAchievements,
 Sync, Your data and Deckard (updates, setup and links). A opens one, B
 comes back to the list with the same section focused.
 
@@ -214,22 +214,26 @@ the paused game, like SteamOS's quick access menu:
   screens, filter, scaling, bezel, fast-forward, rewind, and **controls and
   shortcuts** for this game or every game.
 
-Settings → Built-in player → Menu button picks how they open. Separate (the
-default) is as above. Together: the menu button opens the menu and the
-quick settings side by side, the menu on the left and the quick settings on
-the right, and L1 and R1 switch between them. In a game that's the pause
-menu; on the shelf home it's the side menu (on other screens, just the quick
-settings). The quick settings shortcut then opens both, with the quick
-settings first.
+Settings → Built-in player → Side panels in games picks how they open in
+a game, and Settings → Look and feel → Side panels on home on Deckard's own
+screens, each on its own. Menu button: Separate (the default) is as above.
+Together: the menu button opens the menu and the quick settings side by
+side, the menu on the left and the quick settings on the right; L1 and R1
+switch between them, and so does the D-pad (right from the menu, left from
+the quick settings' left edge). In a game that's the pause menu; on the
+shelf home it's the side menu (on other screens, just the quick settings).
+The quick settings shortcut then opens both, with the quick settings first.
 
-Settings → Built-in player → Quick settings button changes the button held with the
+Quick settings button (in the game page) changes the button held with the
 menu button to open it (Y at first; the same as its shortcut in Controls).
-Quick settings on home turns it on for Deckard's own screens too: Wi-Fi,
-Bluetooth, the screen's brightness and the volume, plus a way into Settings.
-There the menu button on its own counts when it's let go, so it can be held
-for the shortcut. Brightness needs Android's "Modify system settings" for
-Deckard once: A on the brightness row opens that page. Quick settings look
-shows the panel as a list or as square tiles. Settings → Built-in player → Games with their own settings lists them:
+On home, Quick settings turns that shortcut on for Deckard's own screens
+(Together doesn't need it): Wi-Fi, Bluetooth, rotation, the screen's
+brightness and the volume, plus a way into Settings. There the menu button
+on its own counts when it's let go, so it can be held for the shortcut.
+Rotation on home lets Deckard turn with the device (also in Settings → Look
+and feel → Rotation). Brightness needs Android's "Modify system settings"
+for Deckard once: A on the brightness row opens that page. Quick settings
+look, on each page, shows the panel as a list or as square tiles. Settings → Built-in player → Games with their own settings lists them:
 A turns one on or off, X forgets it.
 
 ### Nintendo DS

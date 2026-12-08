@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BrightnessMedium
+import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.runtime.Composable
@@ -117,12 +118,17 @@ fun HomeQuickPanel(vm: AppViewModel) {
         vm.panelFirst = first
         onDispose { if (vm.panelFirst === first) vm.panelFirst = null; vm.panelHasFocus = false }
     }
-    val tiles = vm.player.panelTiles
+    val tiles = vm.player.homeTiles
 
     val wifi = PanelItem("Wi-Fi", "Wi-Fi", d.wifi, d.wifi, Icons.Rounded.Wifi, { d.openWifi() }, lit = d.wifi != "Off")
     val bluetooth = PanelItem(
         "Bluetooth", "Bluetooth", d.bluetooth, d.bluetooth + " · A opens its settings",
         Icons.Rounded.Bluetooth, { d.openBluetooth() }, lit = d.bluetooth == "On",
+    )
+    val rotation = PanelItem(
+        "Rotation", "Rotation", if (vm.homeRotate) "On" else "Off",
+        if (vm.homeRotate) "Deckard turns with the device" else "Off: Android's rotation setting decides",
+        Icons.Rounded.ScreenRotation, { vm.toggleHomeRotate() }, lit = vm.homeRotate, dim = !vm.homeRotate,
     )
     val settings = PanelItem("Settings", "Settings", "", "Deckard's settings", Icons.Rounded.Settings, { vm.homePanel = false; vm.homeMenu = false; vm.open(Screen.Settings) })
 
@@ -139,11 +145,14 @@ fun HomeQuickPanel(vm: AppViewModel) {
                 .onFocusChanged { vm.panelHasFocus = it.hasFocus },
         ) {
             PanelHeader("Quick settings", "Deckard")
+            androidx.compose.runtime.CompositionLocalProvider(
+                app.deckard.player.LocalPanelLeft provides if (vm.homeMenu) { { vm.menuFirst?.let { runCatching { it.requestFocus() } }; Unit } } else null,
+            ) {
             Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (tiles) TileRow(listOf(wifi, bluetooth, settings), first)
+                if (tiles) TileRow(listOf(wifi, bluetooth, rotation), first)
                 else {
                     ListRow(wifi, first)
                     ListRow(bluetooth)
@@ -165,11 +174,11 @@ fun HomeQuickPanel(vm: AppViewModel) {
                     onStep = { d.changeVolume(d.volume + it) },
                     onSet = { d.changeVolume(Math.round(it * d.volumeMax)) },
                 )
-                if (!tiles) {
-                    PanelLabel("Deckard")
-                    ListRow(settings)
-                }
+                PanelLabel("Deckard")
+                if (!tiles) ListRow(rotation)
+                ListRow(settings)
                 Spacer(Modifier.height(8.dp))
+            }
             }
             if (vm.homeMenu) HintBar("A" to "Change", "←→" to "Adjust", "L1" to "Menu", "B" to "Close")
             else HintBar("A" to "Change", "←→" to "Adjust", "B" to "Close")

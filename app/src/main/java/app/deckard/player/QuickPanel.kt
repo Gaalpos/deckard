@@ -97,8 +97,26 @@ internal fun QuickPanel(a: PlayerActivity) {
                 .clip(RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp))
                 .background(Palette.Bg.copy(alpha = 0.97f)),
         ) {
-            if (a.panelControls) ControlsPage(a) else MainPage(a)
+            androidx.compose.runtime.CompositionLocalProvider(
+                LocalPanelLeft provides if (a.menuOpen) { { a.menuFirst?.let { runCatching { it.requestFocus() } }; Unit } } else null,
+            ) { if (a.panelControls) ControlsPage(a) else MainPage(a) }
         }
+    }
+}
+
+/**
+ * Beside a menu: what left on the panel's left edge does (go to the menu).
+ * Rows and the first tile of a row use it; sliders keep left for themselves.
+ */
+internal val LocalPanelLeft = androidx.compose.runtime.compositionLocalOf<(() -> Unit)?> { null }
+
+/** Left with the panel beside a menu: to the menu. */
+@Composable
+private fun Modifier.leftToMenu(): Modifier {
+    val toMenu = LocalPanelLeft.current ?: return this
+    return onPreviewKeyEvent {
+        if (it.key.nativeKeyCode != KeyEvent.KEYCODE_DPAD_LEFT) false
+        else { if (it.type == KeyEventType.KeyDown) toMenu(); true }
     }
 }
 
@@ -225,6 +243,7 @@ internal fun ListRow(item: PanelItem, requester: FocusRequester? = null) {
     OptionCard(
         item.title, item.onClick, subtitle = item.subtitle,
         icon = item.icon, showCheck = false, compact = true, requester = requester,
+        modifier = Modifier.leftToMenu(),
         trailing = if (item.value.isEmpty() || item.subtitle.startsWith(item.value)) null else {
             { if (item.dim) Tag(item.value, Palette.Dim) else Tag(item.value) }
         },
@@ -238,7 +257,7 @@ internal fun TileRow(items: List<PanelItem>, firstRequester: FocusRequester? = n
         items.forEachIndexed { i, item ->
             FocusCard(
                 item.onClick,
-                Modifier.weight(1f).aspectRatio(1f),
+                Modifier.weight(1f).aspectRatio(1f).then(if (i == 0) Modifier.leftToMenu() else Modifier),
                 requester = if (i == 0) firstRequester else null,
                 selected = item.lit,
                 padding = androidx.compose.foundation.layout.PaddingValues(12.dp),

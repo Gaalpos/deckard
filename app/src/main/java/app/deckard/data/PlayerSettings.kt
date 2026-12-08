@@ -206,6 +206,9 @@ data class PlayerSettings(
      * their own shortcut. In games and on Deckard's screens.
      */
     val menuTogether: Boolean = false,
+    /** The same two on Deckard's own screens (Settings → Look and feel), apart from games'. */
+    val homeTogether: Boolean = false,
+    val homeTiles: Boolean = false,
     /** Games with their own settings, by [gameKey]. */
     val profiles: Map<String, GameProfile> = emptyMap(),
 ) {
@@ -302,6 +305,8 @@ data class PlayerSettings(
         .put("panelTiles", panelTiles)
         .put("quickOnHome", quickOnHome)
         .put("menuTogether", menuTogether)
+        .put("homeTogether", homeTogether)
+        .put("homeTiles", homeTiles)
         .put("profiles", JSONObject().apply { profiles.forEach { (g, p) -> put(g, JSONObject().put("on", p.on).put("s", p.s.toJson())) } })
 
     companion object {
@@ -338,6 +343,9 @@ data class PlayerSettings(
                 panelTiles = j.optBoolean("panelTiles", false),
                 quickOnHome = j.optBoolean("quickOnHome", false),
                 menuTogether = j.optBoolean("menuTogether", false),
+                // Until home had its own: as games had them.
+                homeTogether = j.optBoolean("homeTogether", j.optBoolean("menuTogether", false)),
+                homeTiles = j.optBoolean("homeTiles", j.optBoolean("panelTiles", false)),
                 profiles = j.optJSONObject("profiles")?.let { o ->
                     o.keys().asSequence().mapNotNull { g ->
                         o.optJSONObject(g)?.let { p -> g to GameProfile(p.optBoolean("on", true), parse(p.optJSONObject("s") ?: JSONObject())) }

@@ -1055,7 +1055,14 @@ class PlayerActivity : ComponentActivity() {
         Column(Modifier.fillMaxSize().padding(end = panelW)) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Column(
-                    Modifier.widthIn(max = 520.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
+                    Modifier.widthIn(max = 520.dp).fillMaxWidth()
+                        // Beside the quick settings: right goes there.
+                        .onPreviewKeyEvent { e ->
+                            if (!beside || e.key.nativeKeyCode != KeyEvent.KEYCODE_DPAD_RIGHT) return@onPreviewKeyEvent false
+                            if (e.type == KeyEventType.KeyDown) panelFirst?.let { runCatching { it.requestFocus() } }
+                            true
+                        }
+                        .verticalScroll(rememberScrollState()).padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(title, style = Type.headline, color = Palette.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)

@@ -1321,6 +1321,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun togglePanelTiles() = updatePlayer { it.copy(panelTiles = !it.panelTiles) }
     fun toggleQuickOnHome() = updatePlayer { it.copy(quickOnHome = !it.quickOnHome) }
     fun toggleMenuTogether() = updatePlayer { it.copy(menuTogether = !it.menuTogether) }
+    fun toggleHomeTogether() = updatePlayer { it.copy(homeTogether = !it.homeTogether) }
+    fun toggleHomeTiles() = updatePlayer { it.copy(homeTiles = !it.homeTiles) }
     fun cycleDsLayout() = updatePlayer { it.copy(dsLayout = DsLayout.entries[(it.dsLayout.ordinal + 1) % DsLayout.entries.size]) }
 
     /** A game's own settings on or off (they're kept while off). */
@@ -1869,6 +1871,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var searchKeys by mutableStateOf(prefs.searchKeys)
         private set
     fun toggleSearchKeys() { searchKeys = !searchKeys; prefs.searchKeys = searchKeys }
+    /** Deckard's screens turn with the device (the home quick settings, Settings → Look). */
+    var homeRotate by mutableStateOf(prefs.homeRotate)
+        private set
+    fun toggleHomeRotate() { homeRotate = !homeRotate; prefs.homeRotate = homeRotate }
     var searchKeyIndex = 0
     var searchResultIndex = 0
 
@@ -1967,7 +1973,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The round menu button under a Retroid Classic's screen: the shelf's menu, or Settings. */
     fun onMenuButton() {
-        if (player.menuTogether) {
+        if (player.homeTogether) {
             // The menu and the quick settings side by side (just the quick settings where there's no side menu).
             if (homeMenu || homePanel) { homeMenu = false; homePanel = false; return }
             if (screen == Screen.Setup) return
