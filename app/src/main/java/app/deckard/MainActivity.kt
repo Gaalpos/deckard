@@ -253,10 +253,6 @@ private fun App(vm: AppViewModel) {
     }
     // Last, so it comes first: B closes the quick settings.
     BackHandler(enabled = vm.homePanel) { vm.homePanel = false }
-    LaunchedEffect(vm.homeRotate) {
-        activity?.requestedOrientation = if (vm.homeRotate) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
-        else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-    }
     Box(Modifier.fillMaxSize().background(Palette.Bg).systemBarsPadding()) {
         // Under the screens, which cover it: it has to be a real, drawn page to pass the site's browser check.
         RaPageWorker(vm)

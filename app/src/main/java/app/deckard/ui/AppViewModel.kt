@@ -1317,7 +1317,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val i = steps.indexOfFirst { s -> s == it.brightness }.let { i -> if (i < 0) 0 else i }
         it.copy(brightness = steps[(i + 1) % steps.size])
     }
-    fun togglePlayerRotation() = updatePlayer { it.copy(rotate = !it.rotate) }
     fun togglePanelTiles() = updatePlayer { it.copy(panelTiles = !it.panelTiles) }
     fun toggleQuickOnHome() = updatePlayer { it.copy(quickOnHome = !it.quickOnHome) }
     fun toggleMenuTogether() = updatePlayer { it.copy(menuTogether = !it.menuTogether) }
@@ -1871,10 +1870,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var searchKeys by mutableStateOf(prefs.searchKeys)
         private set
     fun toggleSearchKeys() { searchKeys = !searchKeys; prefs.searchKeys = searchKeys }
-    /** Deckard's screens turn with the device (the home quick settings, Settings → Look). */
-    var homeRotate by mutableStateOf(prefs.homeRotate)
-        private set
-    fun toggleHomeRotate() { homeRotate = !homeRotate; prefs.homeRotate = homeRotate }
     var searchKeyIndex = 0
     var searchResultIndex = 0
 

@@ -77,10 +77,6 @@ data class DsScreens(val top: ScreenRect, val bottom: ScreenRect) {
     }
 }
 
-/** The player's orientation: turning with the device ([on]), or staying as it is. */
-fun rotationOrientation(on: Boolean) =
-    if (on) ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR else ActivityInfo.SCREEN_ORIENTATION_LOCKED
-
 /**
  * A game's own settings: when [on], they replace the all-games ones for
  * that game. Kept while off, so turning it back on brings them back.

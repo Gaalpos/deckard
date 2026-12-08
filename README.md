@@ -209,9 +209,9 @@ the paused game, like SteamOS's quick access menu:
 - **Brightness** while playing (the system's until it's changed; A goes
   back to the system's) and **volume** (the device's, for every app):
   left and right change them, or touch the bar.
-- **Rotation** on or off (on: the picture turns with the device, and
-  portrait suits the DS's stacked screens), the DS's screen layout and
-  screens, filter, scaling, bezel, fast-forward, rewind, and **controls and
+- **Rotation**: Android's own auto-rotate, the same switch as in its
+  quick settings (on: the screen turns with the device, and portrait suits
+  the DS's stacked screens), then the DS's screen layout and screens, filter, scaling, bezel, fast-forward, rewind, and **controls and
   shortcuts** for this game or every game.
 
 Settings → Built-in player → Side panels in games picks how they open in
@@ -230,9 +230,10 @@ On home, Quick settings turns that shortcut on for Deckard's own screens
 (Together doesn't need it): Wi-Fi, Bluetooth, rotation, the screen's
 brightness and the volume, plus a way into Settings. There the menu button
 on its own counts when it's let go, so it can be held for the shortcut.
-Rotation on home lets Deckard turn with the device (also in Settings → Look
-and feel → Rotation). Brightness needs Android's "Modify system settings"
-for Deckard once: A on the brightness row opens that page. Quick settings
+Rotation is Android's auto-rotate there too (and in Settings → Look and
+feel → Rotation): every Rotation switch in Deckard is that one. Brightness
+and rotation need Android's "Modify system settings" for Deckard once: A
+on either opens that page. Quick settings
 look, on each page, shows the panel as a list or as square tiles. Settings → Built-in player → Games with their own settings lists them:
 A turns one on or off, X forgets it.
 
@@ -276,7 +277,7 @@ A turns one on or off, X forgets it.
   artwork shows. DS bezels fit the Stacked layout only.
 - **Settings → Built-in player → Screen** lists every built-in system: A changes
   its filter, X its scaling, Y its bezel, without starting a game. Brightness, rotation
-  and the DS's screens for every game are there too.
+  (Android's auto-rotate) and the DS's screens for every game are there too.
 - **Super Game Boy borders** are off by default, so Game Boy games that
   support the Super Game Boy fill the screen instead of sitting inside a
   decorative frame. Turn them on in Settings → Built-in player → Screen.

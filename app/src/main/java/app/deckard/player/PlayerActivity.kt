@@ -4,7 +4,6 @@ import app.deckard.data.Bezel
 import app.deckard.data.DsLayout
 import app.deckard.data.DsScreens
 import app.deckard.data.PlayerAction
-import app.deckard.data.rotationOrientation
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
@@ -208,6 +207,7 @@ class PlayerActivity : ComponentActivity() {
     internal var systemBrightness by mutableStateOf(0.5f)
     internal var wifiState by mutableStateOf("")
     internal var bluetoothState by mutableStateOf("")
+    internal var autoRotate by mutableStateOf(false)
 
     // Choosing a button in the panel's Controls page: the next button pressed.
     internal var capturing by mutableStateOf<PlayerAction?>(null)
@@ -301,7 +301,8 @@ class PlayerActivity : ComponentActivity() {
         window.attributes = window.attributes.apply {
             screenBrightness = settings.brightness ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
         }
-        rotationOrientation(settings.rotate).let { if (requestedOrientation != it) requestedOrientation = it }
+        // The game turns the way Android's auto-rotate says.
+        if (requestedOrientation != android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         if (isDs && !editingScreens) applyDsLayout()
         applyBezel()
     }
@@ -418,7 +419,8 @@ class PlayerActivity : ComponentActivity() {
         resumeGame()
     }
 
-    internal fun toggleRotation() = change { it.copy(rotate = !it.rotate) }
+    /** Android's auto-rotate, for every app (the game follows it). */
+    internal fun toggleRotation() { autoRotate = app.deckard.data.SystemRotation.toggle(this) }
 
     /** Brightness up or down a step ([dir] ±1), starting from the system's when it follows it. */
     internal fun stepBrightness(dir: Int) = setBrightness((settings.brightness ?: systemBrightness) + dir * 0.05f)
@@ -462,6 +464,7 @@ class PlayerActivity : ComponentActivity() {
         wifiState = when { onWifi -> "Connected"; wifiOn -> "On, not connected"; else -> "Off" }
         val bt = runCatching { getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled }.getOrNull()
         bluetoothState = when (bt) { true -> "On"; false -> "Off"; null -> "Not available" }
+        autoRotate = app.deckard.data.SystemRotation.isOn(this)
     }
 
     /** Android's own Wi-Fi panel, over the game. */

@@ -231,12 +231,14 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     onClick = { vm.cycleHomeCollection() },
                     trailing = { Tag(vm.startChoiceName(vm.homeCollection)) },
                 )
+                val autoRotate = rememberAutoRotate()
+                val context = androidx.compose.ui.platform.LocalContext.current
                 OptionCard(
                     title = "Rotation",
-                    subtitle = if (vm.homeRotate) "Deckard's screens turn with the device" else "Off: Android's rotation setting decides",
+                    subtitle = if (autoRotate.value) "Android's auto-rotate: the screen turns with the device" else "Android's auto-rotate is off",
                     icon = Icons.Rounded.ScreenRotation, showCheck = false,
-                    onClick = { vm.toggleHomeRotate() },
-                    trailing = { if (vm.homeRotate) Tag("On") else Tag("Off", Palette.Dim) },
+                    onClick = { autoRotate.value = app.deckard.data.SystemRotation.toggle(context) },
+                    trailing = { if (autoRotate.value) Tag("On") else Tag("Off", Palette.Dim) },
                 )
                 OptionCard(
                     title = "Accent color",

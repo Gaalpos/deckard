@@ -21,7 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -48,6 +48,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import app.deckard.data.SystemRotation
 import app.deckard.player.ListRow
 import app.deckard.player.PanelHeader
 import app.deckard.player.PanelItem
@@ -69,6 +70,7 @@ private class DeviceControls(private val context: Context) {
     var canWrite by mutableStateOf(false)
     var wifi by mutableStateOf("")
     var bluetooth by mutableStateOf("")
+    var rotation by mutableStateOf(false)
 
     fun read() {
         volumeMax = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
@@ -81,7 +83,10 @@ private class DeviceControls(private val context: Context) {
         wifi = when { onWifi -> "Connected"; wifiOn -> "On, not connected"; else -> "Off" }
         val bt = runCatching { context.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled }.getOrNull()
         bluetooth = when (bt) { true -> "On"; false -> "Off"; null -> "Not available" }
+        rotation = SystemRotation.isOn(context)
     }
+
+    fun toggleRotation() { rotation = SystemRotation.toggle(context) }
 
     fun changeVolume(v: Int) {
         audio.setStreamVolume(AudioManager.STREAM_MUSIC, v.coerceIn(0, volumeMax), 0)
@@ -126,20 +131,23 @@ fun HomeQuickPanel(vm: AppViewModel) {
         Icons.Rounded.Bluetooth, { d.openBluetooth() }, lit = d.bluetooth == "On",
     )
     val rotation = PanelItem(
-        "Rotation", "Rotation", if (vm.homeRotate) "On" else "Off",
-        if (vm.homeRotate) "Deckard turns with the device" else "Off: Android's rotation setting decides",
-        Icons.Rounded.ScreenRotation, { vm.toggleHomeRotate() }, lit = vm.homeRotate, dim = !vm.homeRotate,
+        "Rotation", "Rotation", if (d.rotation) "On" else "Off",
+        if (d.rotation) "Android's auto-rotate: the screen turns with the device" else "Android's auto-rotate is off",
+        Icons.Rounded.ScreenRotation, { d.toggleRotation() }, lit = d.rotation, dim = !d.rotation,
     )
     val settings = PanelItem("Settings", "Settings", "", "Deckard's settings", Icons.Rounded.Settings, { vm.homePanel = false; vm.homeMenu = false; vm.open(Screen.Settings) })
 
-    Box(Modifier.fillMaxSize()) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Beside the side menu (300dp), the panel takes what's left of a narrow screen.
+        val width = if (beside) minOf(maxOf(maxWidth * 0.5f, 300.dp), maxWidth - 300.dp) else maxOf(maxWidth * 0.5f, 300.dp)
+        val narrow = width < 280.dp
         // Beside the side menu, its own dimming is under both.
         if (!vm.homeMenu) Box(
             Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))
                 .clickable(remember { MutableInteractionSource() }, indication = null) { vm.homePanel = false },
         )
         Column(
-            Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.5f).widthIn(min = 300.dp)
+            Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(width)
                 .clip(RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp))
                 .background(Palette.Bg.copy(alpha = 0.97f))
                 .onFocusChanged { vm.panelHasFocus = it.hasFocus },
@@ -174,14 +182,26 @@ fun HomeQuickPanel(vm: AppViewModel) {
                     onStep = { d.changeVolume(d.volume + it) },
                     onSet = { d.changeVolume(Math.round(it * d.volumeMax)) },
                 )
-                PanelLabel("Deckard")
+                // Beside the side menu, its own Settings item is enough.
+                if (!tiles || !beside) PanelLabel("Deckard")
                 if (!tiles) ListRow(rotation)
-                ListRow(settings)
+                if (!beside) ListRow(settings)
                 Spacer(Modifier.height(8.dp))
             }
             }
-            if (vm.homeMenu) HintBar("A" to "Change", "←→" to "Adjust", "L1" to "Menu", "B" to "Close")
+            // Narrow, the menu's own hints already say B closes.
+            if (vm.homeMenu && narrow) HintBar("A" to "Change", "L1" to "Menu")
+            else if (vm.homeMenu) HintBar("A" to "Change", "←→" to "Adjust", "L1" to "Menu", "B" to "Close")
             else HintBar("A" to "Change", "←→" to "Adjust", "B" to "Close")
         }
     }
+}
+
+/** Android's auto-rotate for a settings row, read again every second (it also changes in Android's quick settings). */
+@Composable
+internal fun rememberAutoRotate(): androidx.compose.runtime.MutableState<Boolean> {
+    val context = LocalContext.current
+    val on = remember { mutableStateOf(SystemRotation.isOn(context)) }
+    LaunchedEffect(Unit) { while (true) { on.value = SystemRotation.isOn(context); delay(1_000) } }
+    return on
 }

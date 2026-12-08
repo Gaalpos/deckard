@@ -154,9 +154,9 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
         Icons.Rounded.Bluetooth, { a.openBluetooth() }, lit = a.bluetoothState == "On",
     )
     val rotation = PanelItem(
-        "Rotation", "Rotation", if (s.rotate) "On" else "Off",
-        if (s.rotate) "The picture turns with the device" else "Off: the picture stays as it is",
-        Icons.Rounded.ScreenRotation, { a.toggleRotation() }, lit = s.rotate, dim = !s.rotate,
+        "Rotation", "Rotation", if (a.autoRotate) "On" else "Off",
+        if (a.autoRotate) "Android's auto-rotate: the screen turns with the device" else "Android's auto-rotate is off",
+        Icons.Rounded.ScreenRotation, { a.toggleRotation() }, lit = a.autoRotate, dim = !a.autoRotate,
     )
     val profile = PanelItem(
         "This game's settings", "This game", if (a.profileOn) "On" else "Off",

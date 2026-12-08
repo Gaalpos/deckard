@@ -185,7 +185,6 @@ fun GameProfilesScreen(vm: AppViewModel) {
                             g.filter(key.substringBefore('/')).label,
                             g.scaling(key.substringBefore('/')).label,
                             g.dsLayout.label.takeIf { key.startsWith("nds/") },
-                            "Rotation on".takeIf { g.rotate },
                         ).joinToString(" · "),
                         icon = Icons.Rounded.Person, showCheck = false,
                         requester = if (i == 0) first else null,
@@ -247,12 +246,14 @@ fun ScreenOptionsScreen(vm: AppViewModel) {
                     onClick = { vm.cyclePlayerBrightness() },
                     trailing = { Tag(p.brightness?.let { "${Math.round(it * 100)}%" } ?: "System") },
                 )
+                val autoRotate = rememberAutoRotate()
+                val context = androidx.compose.ui.platform.LocalContext.current
                 OptionCard(
                     title = "Rotation",
-                    subtitle = if (p.rotate) "The picture turns with the device" else "Off: the picture stays as it is",
+                    subtitle = if (autoRotate.value) "Android's auto-rotate: the screen turns with the device" else "Android's auto-rotate is off",
                     icon = Icons.Rounded.ScreenRotation, showCheck = false, modifier = focusNone,
-                    onClick = { vm.togglePlayerRotation() },
-                    trailing = { if (p.rotate) Tag("On") else Tag("Off", Palette.Dim) },
+                    onClick = { autoRotate.value = app.deckard.data.SystemRotation.toggle(context) },
+                    trailing = { if (autoRotate.value) Tag("On") else Tag("Off", Palette.Dim) },
                 )
                 if (systems.any { it.id == "nds" }) OptionCard(
                     title = "Nintendo DS screens",
