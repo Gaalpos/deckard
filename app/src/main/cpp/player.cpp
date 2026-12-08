@@ -33,6 +33,8 @@
 
 /** Core options Deckard sets (key → value); any other option keeps the core's default. */
 static std::map<std::string, std::string> coreOptions;
+/** An option changed while the game runs: the core is told on its next look (GET_VARIABLE_UPDATE). */
+static std::atomic<bool> optionsChanged{false};
 
 #define TAG "DeckardPlayer"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
@@ -79,6 +81,20 @@ float aspect = 4.0f / 3.0f;
 std::atomic<uint32_t> buttons{0};   // held now
 std::atomic<uint32_t> pressed{0};   // pressed since the last poll, so a tap shorter than a frame still counts
 uint32_t polled = 0;                // what the core sees this frame
+
+// Touch (libretro's pointer: -0x7FFF..0x7FFF across the picture) and the right stick.
+std::atomic<int> pointerX{0}, pointerY{0};
+std::atomic<bool> pointerDown{false};
+std::atomic<bool> pointerTapped{false};   // went down since the last poll, so a quick tap still counts
+bool pointerPolled = false;
+std::atomic<int> stickRX{0}, stickRY{0};
+/** Where the picture was drawn last, in view pixels: touches are placed relative to it. */
+std::atomic<float> quadL{0}, quadT{0}, quadW{1}, quadH{1};
+// The DS's Custom layout: the core gives both screens stacked (256x384, no
+// gap) and they're drawn apart, each at its own place. Fractions of the view:
+// left, top, width (0 hides it); the height follows from the DS's 4:3.
+std::atomic<bool> dsCustom{false};
+std::atomic<float> dsTop[3] = {0, 0, 0}, dsBottom[3] = {0, 0, 0};
 
 // ---- speed ----
 
@@ -151,6 +167,17 @@ std::atomic<int> filter{0};    // ScreenFilter's ordinal
 std::atomic<int> scaling{0};   // Scaling's ordinal: fit, integer, stretch
 unsigned texW = 0, texH = 0;
 int viewW = 1, viewH = 1;
+
+// The bezel: artwork drawn over the picture, the game showing through its
+// see-through window (holeX..holeW, in its own pixels). Sent from Kotlin,
+// uploaded on the GL thread.
+std::mutex bezelLock;
+std::vector<uint8_t> bezelPixels;   // RGBA, premultiplied; empty: no bezel
+int bezelW = 0, bezelH = 0;
+float hole[4] = {0, 0, 0, 0};
+bool bezelDirty = false;
+GLuint bezelTex = 0;
+Program bezelProgram;
 
 // ---- audio ----
 
@@ -279,7 +306,10 @@ bool environment(unsigned cmd, void *data) {
             return v->value != nullptr;
         }
         case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
-            *static_cast<bool *>(data) = false;
+            *static_cast<bool *>(data) = optionsChanged.exchange(false);
+            return true;
+        case RETRO_ENVIRONMENT_GET_INPUT_DEVICE_CAPABILITIES:
+            *static_cast<uint64_t *>(data) = (1 << RETRO_DEVICE_JOYPAD) | (1 << RETRO_DEVICE_ANALOG) | (1 << RETRO_DEVICE_POINTER);
             return true;
         case RETRO_ENVIRONMENT_SET_VARIABLES:
         case RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS:
@@ -379,10 +409,29 @@ size_t audioBatch(const int16_t *data, size_t frames) {
 
 void inputPoll() {
     polled = buttons.load(std::memory_order_relaxed) | pressed.exchange(0, std::memory_order_relaxed);
+    pointerPolled = pointerDown.load(std::memory_order_relaxed) | pointerTapped.exchange(false, std::memory_order_relaxed);
 }
 
-int16_t inputState(unsigned port, unsigned device, unsigned, unsigned id) {
-    if (port != 0 || (device & RETRO_DEVICE_MASK) != RETRO_DEVICE_JOYPAD) return 0;
+int16_t inputState(unsigned port, unsigned device, unsigned index, unsigned id) {
+    if (port != 0) return 0;
+    switch (device & RETRO_DEVICE_MASK) {
+        case RETRO_DEVICE_POINTER:
+            if (index != 0) return 0;
+            switch (id) {
+                case RETRO_DEVICE_ID_POINTER_X: return int16_t(pointerX.load(std::memory_order_relaxed));
+                case RETRO_DEVICE_ID_POINTER_Y: return int16_t(pointerY.load(std::memory_order_relaxed));
+                case RETRO_DEVICE_ID_POINTER_PRESSED: return pointerPolled;
+                case RETRO_DEVICE_ID_POINTER_COUNT: return pointerPolled ? 1 : 0;
+                default: return 0;
+            }
+        case RETRO_DEVICE_ANALOG:
+            if (index != RETRO_DEVICE_INDEX_ANALOG_RIGHT) return 0;
+            return int16_t(id == RETRO_DEVICE_ID_ANALOG_X ? stickRX.load(std::memory_order_relaxed) : stickRY.load(std::memory_order_relaxed));
+        case RETRO_DEVICE_JOYPAD:
+            break;
+        default:
+            return 0;
+    }
     uint32_t b = polled;
     if (id == RETRO_DEVICE_ID_JOYPAD_MASK) return int16_t(b & 0xFFFF);
     return (b >> id) & 1;
@@ -555,6 +604,25 @@ void glSetup() {
         p.uTexSize = glGetUniformLocation(p.id, "uTexSize");
         p.uOutSize = glGetUniformLocation(p.id, "uOutSize");
     }
+    bezelProgram.id = glCreateProgram();
+    glAttachShader(bezelProgram.id, vs);
+    glAttachShader(bezelProgram.id, compile(GL_FRAGMENT_SHADER,
+        "precision mediump float; varying vec2 vUv; uniform sampler2D uTex;"
+        " void main() { gl_FragColor = texture2D(uTex, vUv); }"));
+    glLinkProgram(bezelProgram.id);
+    bezelProgram.aPos = glGetAttribLocation(bezelProgram.id, "aPos");
+    bezelProgram.aUv = glGetAttribLocation(bezelProgram.id, "aUv");
+    bezelProgram.uTex = glGetUniformLocation(bezelProgram.id, "uTex");
+    glGenTextures(1, &bezelTex);
+    glBindTexture(GL_TEXTURE_2D, bezelTex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    {
+        std::lock_guard<std::mutex> lock(bezelLock);
+        bezelDirty = !bezelPixels.empty();   // a new context needs it again
+    }
     glGenTextures(1, &texture);
     glBindTexture(GL_TEXTURE_2D, texture);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
@@ -563,6 +631,39 @@ void glSetup() {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     texW = texH = 0;
     frameDirty = frameW > 0;   // a new context needs the picture again
+}
+
+/** One textured quad: view pixels (l, t, w, h), texture rows v0..v1. [outH] is the whole picture's height for the filters. */
+void drawQuad(float l, float t, float w, float h, float v0, float v1, float outH) {
+    float x0 = l / float(viewW) * 2 - 1, x1 = (l + w) / float(viewW) * 2 - 1;
+    float y0 = 1 - t / float(viewH) * 2, y1 = 1 - (t + h) / float(viewH) * 2;
+    const GLfloat verts[] = {
+        x0, y1, 0, v1,
+        x1, y1, 1, v1,
+        x0, y0, 0, v0,
+        x1, y0, 1, v0,
+    };
+    const Program &p = programs[std::clamp(filter.load(), 0, FILTERS - 1)];
+    glUseProgram(p.id);
+    glUniform1i(p.uTex, 0);
+    glUniform2f(p.uTexSize, float(frameW), float(frameH));
+    glUniform2f(p.uOutSize, w, outH);
+    glVertexAttribPointer(GLuint(p.aPos), 2, GL_FLOAT, GL_FALSE, 16, verts);
+    glVertexAttribPointer(GLuint(p.aUv), 2, GL_FLOAT, GL_FALSE, 16, verts + 2);
+    glEnableVertexAttribArray(GLuint(p.aPos));
+    glEnableVertexAttribArray(GLuint(p.aUv));
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+}
+
+/** The Custom DS layout: the top half of the frame at dsTop, the bottom half at dsBottom. */
+void drawDsScreens() {
+    for (int i = 0; i < 2; i++) {
+        const std::atomic<float> *r = i == 0 ? dsTop : dsBottom;
+        float w = r[2].load() * float(viewW);
+        if (w < 1) continue;
+        float h = w * 0.75f;
+        drawQuad(r[0].load() * float(viewW), r[1].load() * float(viewH), w, h, i == 0 ? 0.0f : 0.5f, i == 0 ? 0.5f : 1.0f, h * 2);
+    }
 }
 
 void glDraw() {
@@ -582,13 +683,52 @@ void glDraw() {
         }
         frameDirty = false;
     }
+    if (dsCustom.load() && frameW == 256 && frameH == 384) {
+        drawDsScreens();
+        return;
+    }
+    // The bezel, when there is one: where it goes, and the game in its window.
+    bool bezel = false;
+    float areaL = 0, areaT = 0, areaW = float(viewW), areaH = float(viewH);
+    float bL = 0, bT = 0, bW = 0, bH = 0;
+    {
+        std::lock_guard<std::mutex> lock(bezelLock);
+        if (bezelDirty) {
+            glBindTexture(GL_TEXTURE_2D, bezelTex);
+            glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, bezelW, bezelH, 0, GL_RGBA, GL_UNSIGNED_BYTE, bezelPixels.data());
+            glBindTexture(GL_TEXTURE_2D, texture);
+            bezelDirty = false;
+        }
+        if (!bezelPixels.empty() && hole[2] > 0 && hole[3] > 0) {
+            bezel = true;
+            float vw = float(viewW), vh = float(viewH);
+            // The window as big as the screen allows: the game keeps its size,
+            // and the artwork shows wherever there's room around it.
+            float s = std::min(vw / hole[2], vh / hole[3]);
+            float sideArt = std::min((vw - hole[2] * s) / 2, std::min(hole[0], float(bezelW) - hole[0] - hole[2]) * s);
+            float topArt = std::min((vh - hole[3] * s) / 2, std::min(hole[1], float(bezelH) - hole[1] - hole[3]) * s);
+            // Hardly any room (a 16:9 bezel on a squarer screen): the game a
+            // little smaller, so the artwork shows (all of it, if that costs no more).
+            if (std::max(sideArt, topArt) < 0.06f * std::min(vw, vh))
+                s = std::max(std::min(vw / float(bezelW), vh / float(bezelH)), s * 0.85f);
+            areaW = hole[2] * s;
+            areaH = hole[3] * s;
+            areaL = (vw - areaW) / 2;
+            areaT = (vh - areaH) / 2;
+            bL = areaL - hole[0] * s;
+            bT = areaT - hole[1] * s;
+            bW = float(bezelW) * s;
+            bH = float(bezelH) * s;
+        }
+    }
     float a = aspect > 0 ? aspect : float(frameW) / float(frameH);
-    float w = float(viewW), h = float(viewH);
+    float w = areaW, h = areaH;
     switch (scaling.load()) {
-        case 2:   // stretch: the whole screen
+        case 2:   // stretch: the whole screen (or window)
             break;
         case 1: {   // integer: the largest whole multiple of the game's height that fits, in its shape
-            int k = int(std::min(float(viewH) / float(frameH), float(viewW) / (float(frameH) * a)));
+            int k = int(std::min(areaH / float(frameH), areaW / (float(frameH) * a)));
             if (k >= 1) {
                 h = float(k * frameH);
                 w = h * a;
@@ -598,25 +738,36 @@ void glDraw() {
         }
         default:   // fit: the game's shape, as big as the screen allows
             h = w / a;
-            if (h > float(viewH)) { h = float(viewH); w = h * a; }
+            if (h > areaH) { h = areaH; w = h * a; }
     }
-    float x = w / float(viewW), y = h / float(viewH);
-    const GLfloat verts[] = {
-        -x, -y, 0, 1,
-         x, -y, 1, 1,
-        -x,  y, 0, 0,
-         x,  y, 1, 0,
-    };
-    const Program &p = programs[std::clamp(filter.load(), 0, FILTERS - 1)];
-    glUseProgram(p.id);
-    glUniform1i(p.uTex, 0);
-    glUniform2f(p.uTexSize, float(frameW), float(frameH));
-    glUniform2f(p.uOutSize, w, h);
-    glVertexAttribPointer(GLuint(p.aPos), 2, GL_FLOAT, GL_FALSE, 16, verts);
-    glVertexAttribPointer(GLuint(p.aUv), 2, GL_FLOAT, GL_FALSE, 16, verts + 2);
-    glEnableVertexAttribArray(GLuint(p.aPos));
-    glEnableVertexAttribArray(GLuint(p.aUv));
-    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    quadL = areaL + (areaW - w) / 2;
+    quadT = areaT + (areaH - h) / 2;
+    quadW = w;
+    quadH = h;
+    drawQuad(quadL.load(), quadT.load(), w, h, 0.0f, 1.0f, h);
+    if (bezel) {
+        float x0 = bL / float(viewW) * 2 - 1, x1 = (bL + bW) / float(viewW) * 2 - 1;
+        float y0 = 1 - bT / float(viewH) * 2, y1 = 1 - (bT + bH) / float(viewH) * 2;
+        const GLfloat verts[] = {
+            x0, y1, 0, 1,
+            x1, y1, 1, 1,
+            x0, y0, 0, 0,
+            x1, y0, 1, 0,
+        };
+        const Program &p = bezelProgram;
+        glUseProgram(p.id);
+        glBindTexture(GL_TEXTURE_2D, bezelTex);
+        glUniform1i(p.uTex, 0);
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+        glVertexAttribPointer(GLuint(p.aPos), 2, GL_FLOAT, GL_FALSE, 16, verts);
+        glVertexAttribPointer(GLuint(p.aUv), 2, GL_FLOAT, GL_FALSE, 16, verts + 2);
+        glEnableVertexAttribArray(GLuint(p.aPos));
+        glEnableVertexAttribArray(GLuint(p.aUv));
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        glDisable(GL_BLEND);
+        glBindTexture(GL_TEXTURE_2D, texture);
+    }
 }
 
 // Frame pacing: one core frame per screen refresh when the rates match
@@ -740,6 +891,11 @@ Java_app_deckard_player_Native_load(JNIEnv *env, jclass, jstring coreLib, jstrin
     lastNanos = 0;
     fastForward = 1;
     rewinding = false;
+    pointerDown = false;
+    pointerTapped = false;
+    stickRX = 0;
+    stickRY = 0;
+    optionsChanged = false;
     return nullptr;
 }
 
@@ -857,11 +1013,15 @@ JNIEXPORT void JNICALL Java_app_deckard_player_Native_setRewindEnabled(JNIEnv *,
     }
 }
 
-/** A core option, read by the core when it loads ([load] comes after). */
+/** A core option: read when the core loads, or (set while it runs) on its next check for changes. */
 JNIEXPORT void JNICALL Java_app_deckard_player_Native_setOption(JNIEnv *env, jclass, jstring key, jstring value) {
     const char *k = env->GetStringUTFChars(key, nullptr);
     const char *v = env->GetStringUTFChars(value, nullptr);
-    coreOptions[k] = v;
+    {
+        std::lock_guard<std::recursive_mutex> lock(coreLock);
+        coreOptions[k] = v;
+        if (loaded) optionsChanged = true;
+    }
     env->ReleaseStringUTFChars(key, k);
     env->ReleaseStringUTFChars(value, v);
 }
@@ -870,6 +1030,66 @@ JNIEXPORT void JNICALL Java_app_deckard_player_Native_setOption(JNIEnv *env, jcl
 JNIEXPORT void JNICALL Java_app_deckard_player_Native_setScreen(JNIEnv *, jclass, jint filterIndex, jint scalingIndex) {
     filter = filterIndex;
     scaling = scalingIndex;
+}
+
+/**
+ * A touch on the screen at ([x], [y]) view pixels, or let go ([down] false).
+ * Placed relative to the picture as last drawn; outside it counts as no touch.
+ */
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_setPointer(JNIEnv *, jclass, jfloat x, jfloat y, jboolean down) {
+    if (dsCustom.load() && frameW == 256 && frameH == 384) {
+        // Only the touch screen takes touches: its half of the stacked frame.
+        float bw = dsBottom[2].load() * float(viewW), bh = bw * 0.75f;
+        float u = (x - dsBottom[0].load() * float(viewW)) / std::max(1.0f, bw);
+        float v = (y - dsBottom[1].load() * float(viewH)) / std::max(1.0f, bh);
+        bool inside = bw >= 1 && u >= 0 && u <= 1 && v >= 0 && v <= 1;
+        pointerX = int(std::lround((std::clamp(u, 0.0f, 1.0f) * 2 - 1) * 0x7FFF));
+        pointerY = int(std::lround(std::clamp(v, 0.0f, 1.0f) * 0x7FFF));
+        bool d = down && inside;
+        pointerDown = d;
+        if (d) pointerTapped = true;
+        return;
+    }
+    float u = (x - quadL.load()) / std::max(1.0f, quadW.load());
+    float v = (y - quadT.load()) / std::max(1.0f, quadH.load());
+    bool inside = u >= 0 && u <= 1 && v >= 0 && v <= 1;
+    pointerX = int(std::lround((std::clamp(u, 0.0f, 1.0f) * 2 - 1) * 0x7FFF));
+    pointerY = int(std::lround((std::clamp(v, 0.0f, 1.0f) * 2 - 1) * 0x7FFF));
+    bool d = down && inside;
+    pointerDown = d;
+    if (d) pointerTapped = true;
+}
+
+/** The DS's Custom layout on or off, and where its screens go (see dsTop). */
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_setDsScreens(JNIEnv *, jclass, jboolean on,
+        jfloat tx, jfloat ty, jfloat tw, jfloat bx, jfloat by, jfloat bw) {
+    dsTop[0] = tx; dsTop[1] = ty; dsTop[2] = tw;
+    dsBottom[0] = bx; dsBottom[1] = by; dsBottom[2] = bw;
+    dsCustom = on;
+}
+
+/** A bezel: RGBA pixels (premultiplied) [w] × [h] and its see-through window; null pixels for none. */
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_setBezel(JNIEnv *env, jclass, jbyteArray pixels, jint w, jint h,
+        jint hx, jint hy, jint hw, jint hh) {
+    std::lock_guard<std::mutex> lock(bezelLock);
+    if (pixels == nullptr || w <= 0 || h <= 0 || env->GetArrayLength(pixels) < w * h * 4) {
+        bezelPixels.clear();
+        bezelPixels.shrink_to_fit();
+        bezelDirty = false;
+        return;
+    }
+    bezelPixels.resize(size_t(w) * size_t(h) * 4);
+    env->GetByteArrayRegion(pixels, 0, w * h * 4, reinterpret_cast<jbyte *>(bezelPixels.data()));
+    bezelW = w;
+    bezelH = h;
+    hole[0] = float(hx); hole[1] = float(hy); hole[2] = float(hw); hole[3] = float(hh);
+    bezelDirty = true;
+}
+
+/** The right stick, -1..1 each way (it moves the DS's touch cursor). */
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_setRightStick(JNIEnv *, jclass, jfloat x, jfloat y) {
+    stickRX = int(std::lround(std::clamp(x, -1.0f, 1.0f) * 0x7FFF));
+    stickRY = int(std::lround(std::clamp(y, -1.0f, 1.0f) * 0x7FFF));
 }
 
 JNIEXPORT void JNICALL Java_app_deckard_player_Native_audioStart(JNIEnv *, jclass) { audioStart(); }

@@ -4,6 +4,11 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Only to show in the player's quick settings whether Wi-Fi and Bluetooth are on. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- The home quick settings' brightness: only once you allow it in Android's settings. -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <!-- Emulators (built-in cores, RetroArch, standalone apps) need real file
          paths to ROMs, so Deckard asks for "All files access" during setup,
          the same way ES-DE and Daijishou do. -->

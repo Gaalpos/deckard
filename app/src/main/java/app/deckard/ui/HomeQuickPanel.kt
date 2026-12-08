@@ -1,0 +1,178 @@
+package app.deckard.ui
+
+import android.bluetooth.BluetoothManager
+import android.content.Context
+import android.content.Intent
+import android.media.AudioManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.Uri
+import android.net.wifi.WifiManager
+import android.provider.Settings
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.BrightnessMedium
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import app.deckard.player.ListRow
+import app.deckard.player.PanelHeader
+import app.deckard.player.PanelItem
+import app.deckard.player.PanelLabel
+import app.deckard.player.SliderCard
+import app.deckard.player.TileRow
+import kotlinx.coroutines.delay
+
+/**
+ * The device's own controls for the home panel: Wi-Fi and Bluetooth (which
+ * apps can only open Android's pages for), the screen's brightness (once
+ * Android allows Deckard to change it) and the volume.
+ */
+private class DeviceControls(private val context: Context) {
+    private val audio = context.getSystemService(AudioManager::class.java)
+    var volume by mutableIntStateOf(0)
+    var volumeMax by mutableIntStateOf(15)
+    var brightness by mutableFloatStateOf(0.5f)
+    var canWrite by mutableStateOf(false)
+    var wifi by mutableStateOf("")
+    var bluetooth by mutableStateOf("")
+
+    fun read() {
+        volumeMax = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+        brightness = runCatching { Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS) / 255f }.getOrDefault(0.5f)
+        canWrite = Settings.System.canWrite(context)
+        val wifiOn = runCatching { context.getSystemService(WifiManager::class.java).isWifiEnabled }.getOrDefault(false)
+        val cm = context.getSystemService(ConnectivityManager::class.java)
+        val onWifi = cm.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+        wifi = when { onWifi -> "Connected"; wifiOn -> "On, not connected"; else -> "Off" }
+        val bt = runCatching { context.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled }.getOrNull()
+        bluetooth = when (bt) { true -> "On"; false -> "Off"; null -> "Not available" }
+    }
+
+    fun changeVolume(v: Int) {
+        audio.setStreamVolume(AudioManager.STREAM_MUSIC, v.coerceIn(0, volumeMax), 0)
+        volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+    }
+
+    /** The system's brightness, in 5% steps; without the permission, Android's page that grants it. */
+    fun changeBrightness(v: Float) {
+        if (!Settings.System.canWrite(context)) { askToWrite(); return }
+        val b = Math.round(v.coerceIn(0.05f, 1f) * 20) / 20f
+        runCatching { Settings.System.putInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, Math.round(b * 255)) }
+        brightness = b
+    }
+
+    fun askToWrite() = open(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + context.packageName)))
+    fun openWifi() = open(Intent(Settings.Panel.ACTION_WIFI))
+    fun openBluetooth() = open(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+
+    private fun open(i: Intent) = runCatching { context.startActivity(i) }
+}
+
+/** The quick settings on Deckard's own screens: the device's controls, like in a game but without the game's. */
+@Composable
+fun HomeQuickPanel(vm: AppViewModel) {
+    val context = LocalContext.current
+    val d = remember { DeviceControls(context) }
+    // Read now, and again while it's open (Wi-Fi, Bluetooth and the permission change in Android's pages).
+    LaunchedEffect(Unit) { while (true) { d.read(); delay(1_000) } }
+    val first = remember { FocusRequester() }
+    // Beside the side menu, the menu has focus first (R1 comes here); on its own, the panel has it.
+    val beside = vm.homeMenu
+    LaunchedEffect(Unit) { if (!beside) requestFocusWhenReady(first) }
+    androidx.compose.runtime.DisposableEffect(first) {
+        vm.panelFirst = first
+        onDispose { if (vm.panelFirst === first) vm.panelFirst = null; vm.panelHasFocus = false }
+    }
+    val tiles = vm.player.panelTiles
+
+    val wifi = PanelItem("Wi-Fi", "Wi-Fi", d.wifi, d.wifi, Icons.Rounded.Wifi, { d.openWifi() }, lit = d.wifi != "Off")
+    val bluetooth = PanelItem(
+        "Bluetooth", "Bluetooth", d.bluetooth, d.bluetooth + " · A opens its settings",
+        Icons.Rounded.Bluetooth, { d.openBluetooth() }, lit = d.bluetooth == "On",
+    )
+    val settings = PanelItem("Settings", "Settings", "", "Deckard's settings", Icons.Rounded.Settings, { vm.homePanel = false; vm.homeMenu = false; vm.open(Screen.Settings) })
+
+    Box(Modifier.fillMaxSize()) {
+        // Beside the side menu, its own dimming is under both.
+        if (!vm.homeMenu) Box(
+            Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))
+                .clickable(remember { MutableInteractionSource() }, indication = null) { vm.homePanel = false },
+        )
+        Column(
+            Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.5f).widthIn(min = 300.dp)
+                .clip(RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp))
+                .background(Palette.Bg.copy(alpha = 0.97f))
+                .onFocusChanged { vm.panelHasFocus = it.hasFocus },
+        ) {
+            PanelHeader("Quick settings", "Deckard")
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (tiles) TileRow(listOf(wifi, bluetooth, settings), first)
+                else {
+                    ListRow(wifi, first)
+                    ListRow(bluetooth)
+                }
+                SliderCard(
+                    "Brightness", Icons.Rounded.BrightnessMedium,
+                    value = d.brightness,
+                    valueLabel = "${Math.round(d.brightness * 100)}%",
+                    subtitle = if (d.canWrite) "The screen's, everywhere" else "A lets Deckard change it",
+                    onStep = { d.changeBrightness(d.brightness + it * 0.05f) },
+                    onSet = { d.changeBrightness(it) },
+                    onClick = { if (!d.canWrite) d.askToWrite() },
+                )
+                SliderCard(
+                    "Volume", Icons.AutoMirrored.Rounded.VolumeUp,
+                    value = if (d.volumeMax > 0) d.volume.toFloat() / d.volumeMax else 0f,
+                    valueLabel = if (d.volumeMax > 0) "${d.volume * 100 / d.volumeMax}%" else "",
+                    subtitle = "For every app",
+                    onStep = { d.changeVolume(d.volume + it) },
+                    onSet = { d.changeVolume(Math.round(it * d.volumeMax)) },
+                )
+                if (!tiles) {
+                    PanelLabel("Deckard")
+                    ListRow(settings)
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            if (vm.homeMenu) HintBar("A" to "Change", "←→" to "Adjust", "L1" to "Menu", "B" to "Close")
+            else HintBar("A" to "Change", "←→" to "Adjust", "B" to "Close")
+        }
+    }
+}

@@ -48,7 +48,7 @@ object Systems {
         s("gb", "Game Boy", "GB", "Nintendo", 1989, "gb sgb", ra = 4, builtIn = true, color = 0xFF8B956D),
         s("gbc", "Game Boy Color", "GBC", "Nintendo", 1998, "gbc", ra = 6, builtIn = true, color = 0xFF8E44AD),
         s("gba", "Game Boy Advance", "GBA", "Nintendo", 2001, "gba", ra = 5, builtIn = true, color = 0xFF4B3CA7),
-        s("nds", "Nintendo DS", "NDS", "Nintendo", 2004, "nds dsi", ra = 18, color = 0xFF9AA5B1),
+        s("nds", "Nintendo DS", "NDS", "Nintendo", 2004, "nds dsi", ra = 18, builtIn = true, color = 0xFF9AA5B1),
         s("n3ds", "Nintendo 3DS", "3DS", "Nintendo", 2011, "3ds cci cxi cia 3dsx app", aliases = "3ds", color = 0xFFCE181E, zipped = false),
         s("virtualboy", "Virtual Boy", "VB", "Nintendo", 1995, "vb vboy", ra = 28, aliases = "vb", builtIn = true, color = 0xFFB71C1C),
         s("pokemini", "Pokémon Mini", "Poké Mini", "Nintendo", 2001, "min", ra = 24, builtIn = true, color = 0xFFFFCB05),

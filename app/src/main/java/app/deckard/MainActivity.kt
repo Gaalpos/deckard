@@ -33,6 +33,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import app.deckard.ui.AchievementScreen
 import app.deckard.ui.AppViewModel
+import app.deckard.data.Shortcut
 import app.deckard.data.isMenuButton
 import app.deckard.ui.ControlsScreen
 import app.deckard.ui.ScreenOptionsScreen
@@ -112,6 +113,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private var closingKeyboard = false
+    /** The menu button is down (quick settings on home): another button with it is a shortcut. */
+    private var menuHeld = false
+    private var comboUsed = false
     private var lastKey = 0
     private var lastKeyTime = 0L
     private var capturedKey = 0
@@ -128,14 +132,51 @@ class MainActivity : ComponentActivity() {
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // The round menu button sends Android's Back: here it opens the shelf's menu (or Settings), not B.
+        // With quick settings on home, it's held with another button for them, so a press
+        // on its own counts when it's let go.
+        val together = vm.player.menuTogether
+        val quickKey = vm.player.takeIf { it.quickOnHome && !together }?.shortcutKey(Shortcut.QuickSettings)
         if (isMenuButton(event)) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
                 val duplicate = event.keyCode == lastKey && event.eventTime - lastKeyTime < 150
                 lastKey = event.keyCode
                 lastKeyTime = event.eventTime
-                if (!duplicate) vm.onMenuButton()
+                if (!duplicate) when {
+                    together -> vm.onMenuButton()
+                    vm.homePanel -> vm.homePanel = false
+                    quickKey == null -> vm.onMenuButton()
+                    else -> { menuHeld = true; comboUsed = false }
+                }
+            }
+            if (event.action == KeyEvent.ACTION_UP && menuHeld) {
+                menuHeld = false
+                if (!comboUsed) vm.onMenuButton()
             }
             return true
+        }
+        if (menuHeld && quickKey != null && event.keyCode == quickKey) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && !comboUsed) {
+                comboUsed = true
+                vm.homeMenu = false
+                vm.homePanel = vm.screen != Screen.Setup
+            }
+            return true
+        }
+        // The panel takes the buttons it uses (A, B, the D-pad) and nothing else reaches the screen under it.
+        if (vm.homePanel) {
+            // Menu and quick settings side by side: L1 and R1 go from one to the other.
+            if (vm.homeMenu && (event.keyCode == KeyEvent.KEYCODE_BUTTON_L1 || event.keyCode == KeyEvent.KEYCODE_BUTTON_R1)) {
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                    val target = if (event.keyCode == KeyEvent.KEYCODE_BUTTON_L1) vm.menuFirst else vm.panelFirst
+                    target?.let { runCatching { it.requestFocus() } }
+                }
+                return true
+            }
+            return when (event.keyCode) {
+                KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_X,
+                KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1 -> true
+                else -> super.dispatchKeyEvent(event)
+            }
         }
         // A real keyboard on Search types (letters, digits, space, Delete); the D-pad and buttons don't.
         if (vm.screen == Screen.Search && event.action == KeyEvent.ACTION_DOWN) {
@@ -146,7 +187,7 @@ class MainActivity : ComponentActivity() {
                 ch.isLetterOrDigit() && !KeyEvent.isGamepadButton(event.keyCode) -> { vm.searchType(ch.lowercase()); return true }
             }
         }
-        // Settings → Player → Controls waiting for a button: the next one pressed is it.
+        // Settings → Built-in player → Controls waiting for a button: the next one pressed is it.
         val code = event.keyCode
         if (event.action == KeyEvent.ACTION_DOWN && KeyEvent.isGamepadButton(code) && vm.captureKey(code)) {
             capturedKey = code
@@ -210,6 +251,8 @@ private fun App(vm: AppViewModel) {
             activity?.let { Toast.makeText(it, "Press B again to exit", Toast.LENGTH_SHORT).show() }
         }
     }
+    // Last, so it comes first: B closes the quick settings.
+    BackHandler(enabled = vm.homePanel) { vm.homePanel = false }
     Box(Modifier.fillMaxSize().background(Palette.Bg).systemBarsPadding()) {
         // Under the screens, which cover it: it has to be a real, drawn page to pass the site's browser check.
         RaPageWorker(vm)
@@ -223,12 +266,14 @@ private fun App(vm: AppViewModel) {
                 Screen.Home -> HomeScreen(vm)
                 is Screen.Games -> GamesScreen(vm, s)
                 Screen.Settings -> SettingsScreen(vm)
+                is Screen.SettingsSection -> SettingsScreen(vm, s.id)
                 Screen.Library -> LibraryScreen(vm)
                 Screen.RaSignIn -> RaSignInScreen(vm)
                 Screen.RaPlaySignIn -> RaPlaySignInScreen(vm)
                 Screen.SyncKey -> SyncKeyScreen(vm)
                 Screen.Controls -> ControlsScreen(vm)
                 Screen.ScreenOptions -> ScreenOptionsScreen(vm)
+                Screen.GameProfiles -> app.deckard.ui.GameProfilesScreen(vm)
                 Screen.Update -> UpdateScreen(vm)
                 Screen.MenuOptions -> MenuOptionsScreen(vm)
                 Screen.PinOptions -> PinOptionsScreen(vm)
@@ -248,5 +293,10 @@ private fun App(vm: AppViewModel) {
                 Screen.RaWebSignIn -> RaWebSignInScreen(vm)
             }
         }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = vm.homePanel,
+            enter = androidx.compose.animation.slideInHorizontally { it / 2 } + fadeIn(),
+            exit = androidx.compose.animation.slideOutHorizontally { it / 2 } + fadeOut(),
+        ) { app.deckard.ui.HomeQuickPanel(vm) }
     }
 }

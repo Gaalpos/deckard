@@ -5,7 +5,7 @@
 #   native/build-cores.sh            clone (if missing) and build all cores
 #   native/build-cores.sh fceumm     build one
 #
-# Needs the Android NDK and the SDK's CMake (for mGBA). Sources go to
+# Needs the Android NDK and the SDK's CMake (for mGBA and melonDS DS). Sources go to
 # native/cores/ (not in git). Each core keeps its own license (see README).
 set -euo pipefail
 
@@ -19,17 +19,19 @@ SRC="$HERE/cores"
 OUT="$HERE/../app/src/main/jniLibs/$ABI"
 JOBS="$(nproc)"
 
-# name  repo (github.com/libretro/...)  commit (pinned; "" = latest)
+# name  repo (github.com/..., libretro/ if no owner)  commit (pinned; "" = latest)
 CORES=(
-  "fceumm  libretro-fceumm  fb919fb"
-  "mgba    mgba             1cf9aba"
-  "mesens  Mesen-S          9e4fdeb"
+  "fceumm      libretro-fceumm     fb919fb"
+  "mgba        mgba                1cf9aba"
+  "mesens      Mesen-S             9e4fdeb"
+  "melondsds   JesseTG/melonds-ds  f394adba"
 )
 
 fetch() {  # repo dir commit
   local repo=$1 dir=$2 commit=$3
+  [[ "$repo" == */* ]] || repo="libretro/$repo"
   if [ ! -d "$dir/.git" ]; then
-    git clone --quiet "https://github.com/libretro/$repo.git" "$dir"
+    git clone --quiet "https://github.com/$repo.git" "$dir"
   fi
   if [ -n "$commit" ] && ! git -C "$dir" rev-parse --short HEAD | grep -q "^$commit"; then
     git -C "$dir" fetch --quiet --unshallow 2>/dev/null || git -C "$dir" fetch --quiet
@@ -59,11 +61,23 @@ build_mgba() {
   echo "$b/mgba_libretro.so"
 }
 
+# Software rendering (no OpenGL on Android); the JIT stays on. melonDS and
+# its other dependencies are fetched by CMake at configure time.
+build_melondsds() {
+  local b="$SRC/melonds-ds/build-android"
+  "$CMAKE" -S "$SRC/melonds-ds" -B "$b" -G Ninja -DCMAKE_MAKE_PROGRAM="$(dirname "$CMAKE")/ninja" \
+    -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+    -DANDROID_ABI=$ABI -DANDROID_PLATFORM=$API -DCMAKE_BUILD_TYPE=Release \
+    -DENABLE_OPENGL=OFF -DBUILD_TESTING=OFF >&2
+  "$CMAKE" --build "$b" -j"$JOBS" >&2
+  echo "$b/src/libretro/melondsds_libretro_android.so"
+}
+
 mkdir -p "$SRC" "$OUT"
 for line in "${CORES[@]}"; do
   read -r name repo commit <<<"$line"
   [ $# -gt 0 ] && [[ " $* " != *" $name "* ]] && continue
-  dir="$SRC/$repo"
+  dir="$SRC/${repo##*/}"
   echo "== $name ($repo)"
   fetch "$repo" "$dir" "$commit"
   so="$("build_$name")"

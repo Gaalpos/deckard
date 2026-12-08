@@ -49,7 +49,7 @@ import java.util.Locale
 
 /** Settings → Sync: Syncthing-Fork, Sync around play, folder status, save conflicts. */
 @Composable
-fun SyncSection(vm: AppViewModel) {
+fun SyncSection(vm: AppViewModel, firstRequester: androidx.compose.ui.focus.FocusRequester? = null) {
     LaunchedEffect(Unit) { vm.refreshSync() }
     val version = vm.syncInstalled
     OptionCard(
@@ -58,6 +58,7 @@ fun SyncSection(vm: AppViewModel) {
         else "Syncs your saves between devices. Opens its F-Droid page",
         icon = Icons.Rounded.Sync, showCheck = false,
         onClick = { vm.openSyncthing() },
+        requester = firstRequester,
     )
     if (version == null) return
 

@@ -42,6 +42,14 @@ object Native {
     @JvmStatic external fun raHardcore(): Boolean
     @JvmStatic external fun raLeaveHardcore()
 
+    /** A touch at view pixels ([x], [y]), or let go. */
+    @JvmStatic external fun setPointer(x: Float, y: Float, down: Boolean)
+    /** The right stick, -1..1 each way. */
+    @JvmStatic external fun setRightStick(x: Float, y: Float)
+    /** The DS's Custom layout: on or off, and each screen's left, top and width as fractions of the view (width 0 hides it). */
+    @JvmStatic external fun setDsScreens(on: Boolean, tx: Float, ty: Float, tw: Float, bx: Float, by: Float, bw: Float)
+    /** A bezel: RGBA pixels (premultiplied) [w] × [h] and its see-through window, in its pixels; null pixels for none. */
+    @JvmStatic external fun setBezel(pixels: ByteArray?, w: Int, h: Int, holeX: Int, holeY: Int, holeW: Int, holeH: Int)
     @JvmStatic external fun audioStart()
     @JvmStatic external fun audioStop()
 }

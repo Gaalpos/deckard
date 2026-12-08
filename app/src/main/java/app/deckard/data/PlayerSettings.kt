@@ -1,6 +1,7 @@
 package app.deckard.data
 
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.view.KeyEvent
 import org.json.JSONObject
 import java.io.File
@@ -19,6 +20,73 @@ enum class Scaling(val label: String, val about: String) {
     Integer("Integer", "Whole multiples only: every pixel the same size"),
     Stretch("Stretch", "Fills the screen, out of shape"),
 }
+
+/** Artwork around the picture (from The Bezel Project, or your own in Deckard/bezels). */
+enum class Bezel(val label: String, val about: String) {
+    Off("Off", "Just the game"),
+    Console("Console", "The console's artwork around the game"),
+    Game("Game art", "Artwork for this game, or the console's"),
+}
+
+/** How the DS's two screens share the picture (melonDS DS's screen layouts). */
+enum class DsLayout(val label: String, val about: String, val value: String) {
+    Stacked("Stacked", "Top screen above the touch screen, like the DS", "top-bottom"),
+    SideBySide("Side by side", "Top screen on the left, touch screen on the right", "left-right"),
+    LargeTop("Large top", "The top screen big, the touch screen small beside it", "largescreen-top"),
+    LargeBottom("Large touch", "The touch screen big, the top screen small beside it", "largescreen-bottom"),
+    Hybrid("Hybrid", "The top screen big, both screens small beside it", "hybrid-top"),
+    TopOnly("Top only", "Just the top screen; touch needs another layout", "top"),
+    BottomOnly("Touch only", "Just the touch screen", "bottom"),
+    /** Deckard draws the two screens itself, where [DsScreens] puts them (the core gives them stacked). */
+    Custom("Custom", "Both screens where you put them", "top-bottom"),
+}
+
+/**
+ * One DS screen in the Custom layout: its left and top edges and its width,
+ * as fractions of the player's view. The height follows from the width
+ * (the DS's 4:3). A width of 0 hides it.
+ */
+data class ScreenRect(val x: Float, val y: Float, val w: Float) {
+    fun toJson(): JSONObject = JSONObject().put("x", x.toDouble()).put("y", y.toDouble()).put("w", w.toDouble())
+
+    companion object {
+        fun from(o: JSONObject?): ScreenRect? = o?.let { ScreenRect(it.optDouble("x").toFloat(), it.optDouble("y").toFloat(), it.optDouble("w").toFloat()) }
+            ?.takeIf { !it.x.isNaN() && !it.y.isNaN() && !it.w.isNaN() }
+    }
+}
+
+/** The Custom DS layout: where the top screen and the touch screen go. */
+data class DsScreens(val top: ScreenRect, val bottom: ScreenRect) {
+    fun toJson(): JSONObject = JSONObject().put("top", top.toJson()).put("bottom", bottom.toJson())
+
+    companion object {
+        fun from(o: JSONObject?): DsScreens? {
+            val t = ScreenRect.from(o?.optJSONObject("top")) ?: return null
+            val b = ScreenRect.from(o?.optJSONObject("bottom")) ?: return null
+            return DsScreens(t, b)
+        }
+
+        /** Stacked, as big as fits, for a view [w] × [h] pixels: where the Custom layout starts. */
+        fun stacked(w: Float, h: Float): DsScreens {
+            val sh = minOf(h / 2, w * 0.75f)
+            val sw = sh / 0.75f
+            val x = (w - sw) / 2 / w
+            val top = (h - 2 * sh) / 2
+            return DsScreens(ScreenRect(x, top / h, sw / w), ScreenRect(x, (top + sh) / h, sw / w))
+        }
+    }
+}
+
+/** The player's orientation: turning with the device ([on]), or staying as it is. */
+fun rotationOrientation(on: Boolean) =
+    if (on) ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR else ActivityInfo.SCREEN_ORIENTATION_LOCKED
+
+/**
+ * A game's own settings: when [on], they replace the all-games ones for
+ * that game. Kept while off, so turning it back on brings them back.
+ * [s] holds only what a game can change (see [PlayerSettings.forGame]).
+ */
+data class GameProfile(val on: Boolean, val s: PlayerSettings)
 
 /**
  * What a button does in the built-in player: a game button (a libretro
@@ -53,6 +121,7 @@ enum class Shortcut(val label: String, val about: String, val defaultKey: Int?) 
     FastForward("Fast-forward", "On, and again for off", KeyEvent.KEYCODE_BUTTON_R2),
     Rewind("Rewind", "While both are held", KeyEvent.KEYCODE_BUTTON_L2),
     ScreenFilter("Next screen filter", "Sharp, Smooth, CRT, LCD", KeyEvent.KEYCODE_BUTTON_X),
+    QuickSettings("Quick settings", "Brightness, volume and this game's settings", KeyEvent.KEYCODE_BUTTON_Y),
     Reset("Reset", "Restarts the game", null),
     Quit("Quit", "Back to Deckard", null),
 }
@@ -113,9 +182,74 @@ data class PlayerSettings(
     val keys: Map<PlayerAction, Int?> = emptyMap(),
     val filters: Map<String, ScreenFilter> = emptyMap(),
     val scalings: Map<String, Scaling> = emptyMap(),
+    /** Artwork around the picture, by system. */
+    val bezels: Map<String, Bezel> = emptyMap(),
     /** Physical key for each menu-button shortcut; a missing entry means its default, null means none. */
     val shortcuts: Map<Shortcut, Int?> = emptyMap(),
+    /** The DS's screen layout in the built-in melonDS DS. */
+    val dsLayout: DsLayout = DsLayout.Stacked,
+    /** Where the Custom DS layout puts the screens on a wide view; null until it's first set up. */
+    val dsScreens: DsScreens? = null,
+    /** The same for a tall view (portrait). */
+    val dsScreensTall: DsScreens? = null,
+    /** The player's screen brightness, 0..1; null follows the system's. */
+    val brightness: Float? = null,
+    /** The picture turns with the device (portrait suits the DS's stacked screens). */
+    val rotate: Boolean = false,
+    /** The quick settings panel as square tiles instead of a list. Every game's, never a game's own. */
+    val panelTiles: Boolean = false,
+    /** The quick settings shortcut also works on Deckard's own screens (Wi-Fi, Bluetooth, brightness, volume). */
+    val quickOnHome: Boolean = false,
+    /**
+     * The menu button opens the menu and the quick settings together, side by
+     * side (L1 and R1 switch between them), instead of the quick settings on
+     * their own shortcut. In games and on Deckard's screens.
+     */
+    val menuTogether: Boolean = false,
+    /** Games with their own settings, by [gameKey]. */
+    val profiles: Map<String, GameProfile> = emptyMap(),
 ) {
+    /** These settings with [game]'s own in place of the all-games ones, when it has them switched on. */
+    fun forGame(system: String, game: String): PlayerSettings {
+        val p = profiles[game]?.takeIf { it.on }?.s ?: return this
+        return copy(
+            fastForward = p.fastForward, fastForwardSpeed = p.fastForwardSpeed, fastForwardToggle = p.fastForwardToggle,
+            rewind = p.rewind, keys = p.keys, shortcuts = p.shortcuts,
+            filters = filters + (system to p.filter(system)), scalings = scalings + (system to p.scaling(system)),
+            bezels = bezels + (system to p.bezel(system)),
+            dsLayout = p.dsLayout, dsScreens = p.dsScreens, dsScreensTall = p.dsScreensTall, brightness = p.brightness, rotate = p.rotate,
+        )
+    }
+
+    fun hasProfile(game: String) = profiles[game]?.on == true
+
+    /**
+     * [change] applied where it belongs: to [game]'s own settings when they're
+     * on, otherwise to the all-games ones. [change] sees the settings in effect.
+     */
+    fun edit(system: String, game: String, change: (PlayerSettings) -> PlayerSettings): PlayerSettings {
+        val p = profiles[game]
+        if (p == null || !p.on) return change(this)
+        return copy(profiles = profiles + (game to p.copy(s = change(forGame(system, game)).trimmed(system))))
+    }
+
+    /** [game]'s own settings on or off; the first time, they start as a copy of the all-games ones. */
+    fun withProfile(system: String, game: String, on: Boolean): PlayerSettings {
+        val p = profiles[game] ?: if (on) GameProfile(true, trimmed(system)) else return this
+        return copy(profiles = profiles + (game to p.copy(on = on)))
+    }
+
+    /** [game]'s own settings back to a copy of the all-games ones. */
+    fun resetProfile(system: String, game: String): PlayerSettings =
+        if (profiles.containsKey(game)) copy(profiles = profiles + (game to GameProfile(true, trimmed(system)))) else this
+
+    /** Just what a game's own settings keep. */
+    private fun trimmed(system: String) = copy(
+        filters = mapOf(system to filter(system)), scalings = mapOf(system to scaling(system)),
+        bezels = mapOf(system to bezel(system)), profiles = emptyMap(),
+    )
+
+
     fun shortcutKey(s: Shortcut): Int? = if (shortcuts.containsKey(s)) shortcuts[s] else s.defaultKey
 
     /** The shortcut on [code], if any. */
@@ -137,6 +271,7 @@ data class PlayerSettings(
 
     fun filter(system: String) = filters[system] ?: ScreenFilter.Sharp
     fun scaling(system: String) = scalings[system] ?: Scaling.Fit
+    fun bezel(system: String) = bezels[system] ?: Bezel.Off
 
     /** [a] on [code]; whatever had [code] before takes [a]'s old button, so nothing ends up on two. */
     fun assign(a: PlayerAction, code: Int): PlayerSettings {
@@ -157,13 +292,24 @@ data class PlayerSettings(
         .put("keys", JSONObject().apply { keys.forEach { (a, c) -> put(a.name, c ?: -1) } })
         .put("filters", JSONObject().apply { filters.forEach { (s, f) -> put(s, f.name) } })
         .put("scalings", JSONObject().apply { scalings.forEach { (s, f) -> put(s, f.name) } })
+        .put("bezels", JSONObject().apply { bezels.forEach { (s, b) -> put(s, b.name) } })
         .put("shortcuts", JSONObject().apply { shortcuts.forEach { (a, c) -> put(a.name, c ?: -1) } })
+        .put("dsLayout", dsLayout.name)
+        .apply { dsScreens?.let { put("dsScreens", it.toJson()) } }
+        .apply { dsScreensTall?.let { put("dsScreensTall", it.toJson()) } }
+        .apply { brightness?.let { put("brightness", it.toDouble()) } }
+        .put("rotate", rotate)
+        .put("panelTiles", panelTiles)
+        .put("quickOnHome", quickOnHome)
+        .put("menuTogether", menuTogether)
+        .put("profiles", JSONObject().apply { profiles.forEach { (g, p) -> put(g, JSONObject().put("on", p.on).put("s", p.s.toJson())) } })
 
     companion object {
         private fun file(context: Context) = File(context.filesDir, "player.json")
 
-        fun load(context: Context): PlayerSettings = runCatching {
-            val j = JSONObject(file(context).readText())
+        fun load(context: Context): PlayerSettings = runCatching { parse(JSONObject(file(context).readText())) }.getOrDefault(PlayerSettings())
+
+        private fun parse(j: JSONObject): PlayerSettings =
             PlayerSettings(
                 fastForward = j.optBoolean("ff", true),
                 fastForwardSpeed = j.optInt("ffSpeed", 3).coerceIn(2, 4),
@@ -178,13 +324,29 @@ data class PlayerSettings(
                 } ?: emptyMap(),
                 filters = enumMap(j.optJSONObject("filters")) { n -> ScreenFilter.entries.firstOrNull { it.name == n } },
                 scalings = enumMap(j.optJSONObject("scalings")) { n -> Scaling.entries.firstOrNull { it.name == n } },
+                bezels = enumMap(j.optJSONObject("bezels")) { n -> Bezel.entries.firstOrNull { it.name == n } },
                 shortcuts = j.optJSONObject("shortcuts")?.let { o ->
                     o.keys().asSequence().mapNotNull { n ->
                         Shortcut.entries.firstOrNull { it.name == n }?.let { it to o.optInt(n, -1).takeIf { c -> c > 0 } }
                     }.toMap()
                 } ?: emptyMap(),
+                dsLayout = DsLayout.entries.firstOrNull { it.name == j.optString("dsLayout") } ?: DsLayout.Stacked,
+                dsScreens = DsScreens.from(j.optJSONObject("dsScreens")),
+                dsScreensTall = DsScreens.from(j.optJSONObject("dsScreensTall")),
+                brightness = j.optDouble("brightness").takeIf { !it.isNaN() }?.toFloat()?.coerceIn(0.02f, 1f),
+                rotate = j.optBoolean("rotate", false),
+                panelTiles = j.optBoolean("panelTiles", false),
+                quickOnHome = j.optBoolean("quickOnHome", false),
+                menuTogether = j.optBoolean("menuTogether", false),
+                profiles = j.optJSONObject("profiles")?.let { o ->
+                    o.keys().asSequence().mapNotNull { g ->
+                        o.optJSONObject(g)?.let { p -> g to GameProfile(p.optBoolean("on", true), parse(p.optJSONObject("s") ?: JSONObject())) }
+                    }.toMap()
+                } ?: emptyMap(),
             )
-        }.getOrDefault(PlayerSettings())
+
+        /** A game's key for [PlayerSettings.profiles]: its system and file name. */
+        fun gameKey(system: String, rom: String) = "$system/" + File(rom).nameWithoutExtension
 
         /** Reads, changes and writes back in one go (through a temporary file, so it's never half written). */
         @Synchronized

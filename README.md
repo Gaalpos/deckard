@@ -25,7 +25,7 @@ Download the APK from [Releases](https://github.com/Gaalpos/deckard/releases).
 | ![Achievements overview](screenshots/achievements.webp) | ![Player settings](screenshots/settings-player.webp) |
 | Your RetroAchievements | Built-in player settings |
 | ![Screen settings per system](screenshots/settings-screen.webp) | ![Pinned row settings](screenshots/pinned.webp) |
-| Filter and scaling for each system | |
+| Filter, scaling and bezel for each system | |
 
 ## Status
 
@@ -81,6 +81,13 @@ any custom collection or All games.
   away. Its tiles keep one size; the game rows share the rest of the
   screen. Settings → Look → Pinned, or Start on the row, picks what's
   pinned (A) and the order (Y picks a pin up, up and down move it).
+
+## Settings
+
+Settings opens on a list of sections, each with a line on what's inside:
+Library, Emulators, Built-in player, Look, Artwork, RetroAchievements,
+Sync, Your data and Deckard (updates, setup and links). A opens one, B
+comes back to the list with the same section focused.
 
 ## Search
 
@@ -158,8 +165,8 @@ folder (e.g. `ROMs/psx`) added once in their own game-folder settings.
 
 ## Built-in player
 
-NES and Famicom Disk System, SNES, Game Boy, Game Boy Color and Game Boy
-Advance games can run inside Deckard, with no other app installed. Each of
+NES and Famicom Disk System, SNES, Game Boy, Game Boy Color, Game Boy
+Advance and Nintendo DS games can run inside Deckard, with no other app installed. Each of
 these systems offers a "(Built-in)" choice in its emulator list; it's the
 default unless you picked another emulator for that system in Deckard
 (ES-DE's choice doesn't override it).
@@ -169,46 +176,113 @@ default unless you picked another emulator for that system in Deckard
 | NES, FDS | [FCEUmm](https://github.com/libretro/libretro-fceumm) | GPL-2.0 |
 | SNES | [Mesen-S](https://github.com/libretro/Mesen-S) | GPL-3.0 |
 | GB, GBC, GBA | [mGBA](https://github.com/libretro/mgba) | MPL-2.0 |
+| DS | [melonDS DS](https://github.com/JesseTG/melonds-ds) | GPL-3.0 |
 
 In a game, the menu button (the round button under a Retroid Pocket
 Classic's screen, or a pad's Home button) or Select + Start opens the menu: Resume, Save
-state, Load state, Screen filter, Scaling, Reset and Quit. The game's own saves go to
+state, Load state, Quick settings, Reset and Quit. The game's own saves go to
 `Deckard/saves/<system>/` and save states to `Deckard/states/<system>/` in
 the device's storage. BIOS files (e.g. `disksys.rom` for the FDS, or the
 optional `gba_bios.bin`) are read from `Bios/` when that folder exists,
 otherwise from RetroArch's `system` folder.
 
-**Resume where you left off** (on by default, Settings → Player):
+**Resume where you left off** (on by default, Settings → Built-in player):
 closing a game, or leaving it with the Home button, keeps its exact place
 in `<game>.resume.state`, and starting the game again picks up from there.
 Not in hardcore, where save states aren't allowed.
 
+The first time a game runs here, a `<game>.sav` next to it (left by
+another emulator, e.g. DraStic or melonDS) becomes its starting save. It's
+copied, so the other emulator keeps its own file.
+
+### Quick settings and a game's own settings
+
+Menu button + Y (or Y in the game's menu) opens a panel on the right over
+the paused game, like SteamOS's quick access menu:
+
+- **This game's settings**, first: on, the changes below are for this game
+  only (they start as a copy of every game's and are kept if it's turned
+  off again); off, they're for every game.
+- **Wi-Fi** and **Bluetooth** with their state. Apps can't switch them
+  on or off themselves, so A opens Android's Wi-Fi panel over the game, or
+  the Bluetooth settings (Back comes back to the game).
+- **Brightness** while playing (the system's until it's changed; A goes
+  back to the system's) and **volume** (the device's, for every app):
+  left and right change them, or touch the bar.
+- **Rotation** on or off (on: the picture turns with the device, and
+  portrait suits the DS's stacked screens), the DS's screen layout and
+  screens, filter, scaling, bezel, fast-forward, rewind, and **controls and
+  shortcuts** for this game or every game.
+
+Settings → Built-in player → Menu button picks how they open. Separate (the
+default) is as above. Together: the menu button opens the menu and the
+quick settings side by side, the menu on the left and the quick settings on
+the right, and L1 and R1 switch between them. In a game that's the pause
+menu; on the shelf home it's the side menu (on other screens, just the quick
+settings). The quick settings shortcut then opens both, with the quick
+settings first.
+
+Settings → Built-in player → Quick settings button changes the button held with the
+menu button to open it (Y at first; the same as its shortcut in Controls).
+Quick settings on home turns it on for Deckard's own screens too: Wi-Fi,
+Bluetooth, the screen's brightness and the volume, plus a way into Settings.
+There the menu button on its own counts when it's let go, so it can be held
+for the shortcut. Brightness needs Android's "Modify system settings" for
+Deckard once: A on the brightness row opens that page. Quick settings look
+shows the panel as a list or as square tiles. Settings → Built-in player → Games with their own settings lists them:
+A turns one on or off, X forgets it.
+
+### Nintendo DS
+
+- **Touch screen:** touch the DS's lower screen on the device's screen.
+  A small cursor shows the last touch for a moment.
+- **Screen layout**, in the quick settings (or Settings → Built-in player →
+  Screen): Stacked (like the DS), Side by side, Large top, Large touch,
+  Hybrid, Top only, Touch only or Custom.
+- **Custom:** "Move and resize screens" puts each screen where you want it.
+  A picks the other screen, the D-pad moves it, L1 and R1 resize it, X
+  hides or shows it, Y starts over, B keeps it; by touch, drag a screen or
+  pinch it. Wide and tall (rotated) views each keep their own placement,
+  and touches follow the touch screen wherever it is.
+- **No BIOS needed:** melonDS's own BIOS and firmware replacements are
+  used, so games start straight away (no DS boot screen).
+
 ### Speed, screen and controls
 
-- **Fast-forward:** hold R2 for 2×, 3× or 4× speed (Settings → Player).
+- **Fast-forward:** hold R2 for 2×, 3× or 4× speed (Settings → Built-in player).
   It can also switch on and off with one press instead, or be turned Off,
   so its button and shortcut do nothing.
 - **Rewind:** hold L2 to go back up to about 20 seconds. The player keeps
   recent save states in up to 48 MB of memory: every frame on small
   consoles, less often for the GBA. Rewind is off in hardcore, as
   RetroAchievements requires.
-- **Screen filter**, chosen for each system in the game's menu: Sharp
+- **Screen filter**, chosen for each system in the quick settings: Sharp
   (crisp, even pixels), Smooth, CRT (scanlines and a faint RGB mask) or
   LCD (a pixel grid).
 - **Scaling**, also for each system: Fit (as big as the screen allows, in
   the game's shape), Integer (whole multiples only) or Stretch.
-- **Settings → Player → Screen** lists every built-in system: A changes
-  its filter, X its scaling, without starting a game.
+- **Bezel**, also for each system: Off, Console (the console's artwork
+  around the game) or Game art (artwork for that game, or the console's
+  when there's none). The art comes from [The Bezel Project](https://github.com/thebezelproject),
+  downloaded the first time a game needs it and kept in `Deckard/bezels`.
+  Your own PNGs go there too and come first: `<system>/<game's file
+  name>.png` for one game, `<system>.png` for every game on a system. The
+  game goes in the see-through window in the middle. Bezels are made for
+  16:9 screens; on a squarer screen the game shrinks a little so the
+  artwork shows. DS bezels fit the Stacked layout only.
+- **Settings → Built-in player → Screen** lists every built-in system: A changes
+  its filter, X its scaling, Y its bezel, without starting a game. Brightness, rotation
+  and the DS's screens for every game are there too.
 - **Super Game Boy borders** are off by default, so Game Boy games that
   support the Super Game Boy fill the screen instead of sitting inside a
-  decorative frame. Turn them on in Settings → Player → Screen.
-- **Controls** (Settings → Player → Controls): press A on a game button or
+  decorative frame. Turn them on in Settings → Built-in player → Screen.
+- **Controls** (Settings → Built-in player → Controls): press A on a game button or
   hotkey, then the button you want. A button already in use swaps over.
   The D-pad isn't remappable.
 - **Menu button shortcuts:** hold the menu button and press another
   button: R1 save state, L1 load state, R2 fast-forward on/off, L2 rewind
-  (while held), X next screen filter; Reset and Quit can be given a
-  button too. Change them in Settings → Player → Controls and shortcuts
+  (while held), X next screen filter, Y quick settings; Reset and Quit can be given a
+  button too. Change them in Settings → Built-in player → Controls and shortcuts
   (A to set, X to turn a shortcut off). The game never sees the second
   button.
 
@@ -239,10 +313,10 @@ in `app/src/main/cpp/rcheevos/`.
 The cores are built from source with the NDK and ship inside the APK:
 
 ```bash
-native/build-cores.sh            # all cores; or name one: fceumm, mgba, mesens
+native/build-cores.sh            # all cores; or name one: fceumm, mgba, mesens, melondsds
 ```
 
-It clones each core's libretro repository into `native/cores/` (pinned
+It clones each core's repository into `native/cores/` (pinned
 commits) and copies the stripped libraries to
 `app/src/main/jniLibs/arm64-v8a/libcore_<name>.so`. It needs the Android NDK
 and the SDK's CMake.
@@ -288,6 +362,9 @@ matched by No-Intro file name, falling back to the title in the game's
 region, and saved in Deckard's own app folder with the same layout as
 ES-DE's.
 
+Bezels for the built-in player come from [The Bezel Project](https://github.com/thebezelproject)
+(see Built-in player → Bezel).
+
 ## Build
 
 ```bash
@@ -317,7 +394,7 @@ app/src/main/java/app/deckard/
   data/Syncthing.kt      Syncthing-Fork: start/follow broadcasts, local REST API
   data/SyncAround.kt     Sync around play (start on show, hand back later)
   data/SaveConflicts.kt  finds .sync-conflict saves, keeps the chosen one
-  data/PlayerSettings.kt player speed, rewind, controls, shortcuts, filter and scaling per system
+  data/PlayerSettings.kt player speed, rewind, controls, shortcuts, filter, scaling and bezel per system
   data/Updates.kt        GitHub releases: newest version, APK download and checks
   data/Backup.kt         backup files: write, list, restore, other devices' play time
   ui/Theme.kt            palette, motion, shapes, type
@@ -333,7 +410,8 @@ app/src/main/java/app/deckard/
   ui/DetailsScreen.kt    details page (Y), achievement page, hidden page reader
   ui/SettingsScreen.kt   settings, emulators per system, RetroAchievements sign-in
   ui/SyncScreens.kt      Settings → Sync, API key, save conflict picker
-  ui/PlayerScreens.kt    Settings → Player, Controls (remapping, menu-button shortcuts), Screen
+  ui/PlayerScreens.kt    Settings → Built-in player, Controls (remapping, menu-button shortcuts), Screen,
+                         games with their own settings
   ui/AchievementsScreen.kt your RetroAchievements: points, recent unlocks, every game
   ui/PlayTimeScreen.kt   time played per game, as a list or a grid
   ui/UpdateScreen.kt     new version page, Settings' update row and About links
@@ -342,13 +420,17 @@ app/src/main/java/app/deckard/
   ui/SearchScreen.kt     Search: query field, optional D-pad keyboard, results
   ui/BackupScreen.kt     Settings → Backups: folder, automatic backups, restore
   player/PlayerActivity.kt built-in player: controls, pause menu, saves (own process)
+  player/QuickPanel.kt   the quick settings panel (list or tiles) and its Controls page
+  ui/HomeQuickPanel.kt   the quick settings on Deckard's own screens
+  player/DsScreenEditor.kt moving and resizing the DS's screens (Custom layout)
+  player/Bezels.kt       bezels: your own or The Bezel Project's, matched and downloaded
   player/Native.kt       bridge to the native player
   player/BuiltInCores.kt bundled cores and where saves, states and BIOS live
   player/RaBridge.kt     native ↔ Kotlin for achievements: server requests, events
   player/AchievementOverlay.kt popups and indicators over the game
 app/src/main/cpp/
-  player.cpp             libretro frontend: core loading, GLES video and filters,
-                         AAudio sound, fast-forward, rewind
+  player.cpp             libretro frontend: core loading, GLES video, filters and
+                         bezels, AAudio sound, fast-forward, rewind
   achievements.cpp       RetroAchievements through rcheevos' rc_client
   rcheevos/              rcheevos v12.5.0 (MIT), unmodified
 native/build-cores.sh    builds the bundled cores from source

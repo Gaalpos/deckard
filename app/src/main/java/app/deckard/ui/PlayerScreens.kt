@@ -20,6 +20,11 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.BrightnessMedium
+import androidx.compose.material.icons.rounded.ScreenRotation
+import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,11 +43,12 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.material.icons.rounded.RadioButtonChecked
 import kotlinx.coroutines.delay
 
-/** Settings → Player: fast-forward, rewind, controls, and where the screen options are. */
+/** Settings → Built-in player: fast-forward, rewind, controls, and where the screen options are. */
 @Composable
 fun PlayerSection(
     vm: AppViewModel,
     controlsRequester: FocusRequester? = null,
+    firstRequester: FocusRequester? = null,
     screenRequester: FocusRequester? = null,
     openScreen: () -> Unit = { vm.open(Screen.ScreenOptions) },
     openControls: () -> Unit = { vm.open(Screen.Controls) },
@@ -50,8 +56,10 @@ fun PlayerSection(
     val p = vm.player
     val ffKey = p.key(PlayerAction.FastForward)
     val rwKey = p.key(PlayerAction.Rewind)
+    Section("Playing")
     OptionCard(
         title = "Resume where you left off",
+        requester = firstRequester,
         subtitle = if (p.resume) "Closing a game keeps its place · not in hardcore" else "Off: games start from the beginning",
         icon = Icons.Rounded.History, showCheck = false,
         onClick = { vm.toggleResume() },
@@ -87,6 +95,7 @@ fun PlayerSection(
         onClick = { vm.toggleRewind() },
         trailing = { if (p.rewind) Tag("On") else Tag("Off", Palette.Dim) },
     )
+    Section("Controls and screen")
     OptionCard(
         title = "Controls and shortcuts",
         subtitle = "Which button does what, and the menu button's shortcuts",
@@ -96,14 +105,115 @@ fun PlayerSection(
     )
     OptionCard(
         title = "Screen",
-        subtitle = "Filter and scaling for each system · Super Game Boy borders " + if (p.sgbBorders) "on" else "off",
+        subtitle = "Filter, scaling and bezel for each system, brightness, rotation, the DS's screens and the Super Game Boy border",
         icon = Icons.Rounded.AspectRatio, showCheck = false,
         onClick = openScreen,
         requester = screenRequester,
     )
+    val quickKey = p.shortcutKey(app.deckard.data.Shortcut.QuickSettings)
+    val quickWaiting = vm.capturingShortcut == app.deckard.data.Shortcut.QuickSettings
+    val quickCombo = quickKey?.let { "menu button + " + keyName(it) }
+    Section("Menu button and quick settings")
+    OptionCard(
+        title = "Menu button",
+        subtitle = if (p.menuTogether) "Opens the menu and the quick settings side by side · L1 and R1 switch between them"
+        else "Opens the menu; the quick settings have their own button",
+        icon = Icons.Rounded.Tune, showCheck = false,
+        onClick = { vm.toggleMenuTogether() },
+        trailing = { Tag(if (p.menuTogether) "Together" else "Separate") },
+    )
+    OptionCard(
+        title = "Quick settings button",
+        subtitle = when {
+            quickWaiting -> "Press the button to hold with the menu button…"
+            quickKey == null -> "Off · A to give it a button"
+            else -> "Hold the menu button and press ${keyName(quickKey)} · A to change it"
+        },
+        icon = Icons.Rounded.Tune, showCheck = false,
+        onClick = { vm.startShortcutCapture(app.deckard.data.Shortcut.QuickSettings) },
+        trailing = {
+            if (quickWaiting) Tag("…") else if (quickKey == null) Tag("Off", Palette.Dim) else Tag("Menu + ${keyName(quickKey)}")
+        },
+    )
+    if (!p.menuTogether) OptionCard(
+        title = "Quick settings on home",
+        subtitle = when {
+            quickKey == null -> "Give the quick settings a button first"
+            p.quickOnHome -> "Wi-Fi, Bluetooth, brightness and volume with $quickCombo here too"
+            else -> "Off: only in games"
+        },
+        icon = Icons.Rounded.Tune, showCheck = false,
+        onClick = { vm.toggleQuickOnHome() },
+        trailing = { if (p.quickOnHome) Tag("On") else Tag("Off", Palette.Dim) },
+    )
+    OptionCard(
+        title = "Quick settings look",
+        subtitle = "The panel " + (quickCombo ?: "the quick settings button") + " opens: " + if (p.panelTiles) "square tiles" else "a list",
+        icon = Icons.Rounded.Tune, showCheck = false,
+        onClick = { vm.togglePanelTiles() },
+        trailing = { Tag(if (p.panelTiles) "Tiles" else "List") },
+    )
+    val own = p.profiles.size
+    OptionCard(
+        title = "Games with their own settings",
+        subtitle = if (own == 0) "None yet · a game's quick settings (menu button + Y) can give it its own"
+        else gameCount(own) + " · instead of these, while they're on",
+        icon = Icons.Rounded.Person, showCheck = false,
+        onClick = { vm.open(Screen.GameProfiles) },
+    )
 }
 
-/** Settings → Player → Screen: each built-in system's filter and scaling, and the SGB borders. */
+/** Settings → Built-in player → Games with their own settings: on or off, or forgotten. */
+@Composable
+fun GameProfilesScreen(vm: AppViewModel) {
+    val p = vm.player
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { requestFocusWhenReady(first) }
+    val games = p.profiles.entries.sortedBy { it.key.substringAfter('/').lowercase() }
+    Column(Modifier.fillMaxSize().background(Palette.Bg)) {
+        Text("Games with their own settings", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
+        Text(
+            "While a game's own settings are on, its screen, controls, speed, brightness and rotation are its own instead of every game's. " +
+                "Change them in the game: menu button + Y opens its quick settings.",
+            style = Type.body, color = Palette.Dim,
+            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
+        )
+        if (games.isEmpty()) {
+            EmptyView("No game has its own settings yet")
+            return@Column
+        }
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                games.forEachIndexed { i, (key, profile) ->
+                    val sys = app.deckard.data.Systems.byId(key.substringBefore('/'))
+                    val g = profile.s
+                    OptionCard(
+                        title = key.substringAfter('/'),
+                        subtitle = listOfNotNull(
+                            sys?.short,
+                            g.filter(key.substringBefore('/')).label,
+                            g.scaling(key.substringBefore('/')).label,
+                            g.dsLayout.label.takeIf { key.startsWith("nds/") },
+                            "Rotation on".takeIf { g.rotate },
+                        ).joinToString(" · "),
+                        icon = Icons.Rounded.Person, showCheck = false,
+                        requester = if (i == 0) first else null,
+                        modifier = Modifier.onFocusChanged { if (it.isFocused) vm.profileFocus = key else if (vm.profileFocus == key) vm.profileFocus = null },
+                        onClick = { vm.toggleGameProfile(key) },
+                        trailing = { if (profile.on) Tag("On") else Tag("Off", Palette.Dim) },
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+        }
+        HintBar("A" to "On or off", "X" to "Forget", "B" to "Back")
+    }
+}
+
+/** Settings → Built-in player → Screen: each built-in system's filter, scaling and bezel, and the SGB borders. */
 @Composable
 fun ScreenOptionsScreen(vm: AppViewModel) {
     val p = vm.player
@@ -114,8 +224,8 @@ fun ScreenOptionsScreen(vm: AppViewModel) {
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
         Text("Screen", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
         Text(
-            "For games in the built-in player. A changes a system's filter, X its scaling. " +
-                "A game's menu changes them too, while you play.",
+            "For every game in the built-in player. A changes a system's filter, X its scaling, Y its bezel. " +
+                "In a game, menu button + Y opens its quick settings, where a game can also get its own.",
             style = Type.body, color = Palette.Dim,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
         )
@@ -127,6 +237,7 @@ fun ScreenOptionsScreen(vm: AppViewModel) {
                 systems.forEachIndexed { i, sys ->
                     val f = p.filter(sys.id)
                     val sc = p.scaling(sys.id)
+                    val bz = p.bezel(sys.id)
                     OptionCard(
                         title = sys.name,
                         subtitle = f.about,
@@ -136,10 +247,32 @@ fun ScreenOptionsScreen(vm: AppViewModel) {
                             .onFocusChanged { if (it.isFocused) vm.screenFocus = sys.id }
                             .then(if (i == 0) Modifier.wrapFocus(up = last) else Modifier),
                         onClick = { vm.cycleSystemFilter(sys.id) },
-                        trailing = { Tag("${f.label} · ${sc.label}") },
+                        trailing = { Tag("${f.label} · ${sc.label}" + if (bz != app.deckard.data.Bezel.Off) " · ${bz.label}" else "") },
                     )
                 }
                 Spacer(Modifier.height(6.dp))
+                val focusNone = Modifier.onFocusChanged { if (it.isFocused) vm.screenFocus = null }
+                OptionCard(
+                    title = "Brightness",
+                    subtitle = p.brightness?.let { "While playing · A changes it" } ?: "The system's · A sets one for playing",
+                    icon = Icons.Rounded.BrightnessMedium, showCheck = false, modifier = focusNone,
+                    onClick = { vm.cyclePlayerBrightness() },
+                    trailing = { Tag(p.brightness?.let { "${Math.round(it * 100)}%" } ?: "System") },
+                )
+                OptionCard(
+                    title = "Rotation",
+                    subtitle = if (p.rotate) "The picture turns with the device" else "Off: the picture stays as it is",
+                    icon = Icons.Rounded.ScreenRotation, showCheck = false, modifier = focusNone,
+                    onClick = { vm.togglePlayerRotation() },
+                    trailing = { if (p.rotate) Tag("On") else Tag("Off", Palette.Dim) },
+                )
+                if (systems.any { it.id == "nds" }) OptionCard(
+                    title = "Nintendo DS screens",
+                    subtitle = p.dsLayout.about + if (p.dsLayout == app.deckard.data.DsLayout.Custom) " · placed from a game's quick settings" else "",
+                    icon = Icons.Rounded.ViewAgenda, showCheck = false, modifier = focusNone,
+                    onClick = { vm.cycleDsLayout() },
+                    trailing = { Tag(p.dsLayout.label) },
+                )
                 OptionCard(
                     title = "Super Game Boy borders",
                     subtitle = if (p.sgbBorders) "The frame some Game Boy games draw around the picture"
@@ -155,11 +288,11 @@ fun ScreenOptionsScreen(vm: AppViewModel) {
                 Spacer(Modifier.height(12.dp))
             }
         }
-        HintBar("A" to "Filter", "X" to "Scaling", "B" to "Back")
+        HintBar("A" to "Filter", "X" to "Scaling", "Y" to "Bezel", "B" to "Back")
     }
 }
 
-/** Settings → Player → Controls: press A on a row, then the button it should be. */
+/** Settings → Built-in player → Controls: press A on a row, then the button it should be. */
 @Composable
 fun ControlsScreen(vm: AppViewModel) {
     val first = remember { FocusRequester() }

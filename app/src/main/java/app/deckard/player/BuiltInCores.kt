@@ -12,8 +12,9 @@ object BuiltInCores {
     val fceumm = BuiltInCore("fceumm", "FCEUmm", "GPL-2.0")
     val mgba = BuiltInCore("mgba", "mGBA", "MPL-2.0")
     val mesens = BuiltInCore("mesens", "Mesen-S", "GPL-3.0")
+    val melondsds = BuiltInCore("melondsds", "melonDS DS", "GPL-3.0")
 
-    val all = listOf(fceumm, mgba, mesens)
+    val all = listOf(fceumm, mgba, mesens, melondsds)
 
     fun byId(id: String?): BuiltInCore? = all.firstOrNull { it.id == id }
 

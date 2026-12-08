@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material.icons.rounded.ViewDay
 import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -71,8 +72,22 @@ import app.deckard.data.MediaSource
 import app.deckard.data.RaMode
 import app.deckard.data.Storage
 
+/** Settings' sections: each has its own page, listed on the first one with what's in it. */
+private enum class SettingsPage(val title: String, val about: String) {
+    Library("Library", "ROM folder, rescan, collections and the Search keyboard"),
+    Player("Built-in player", "Speed, rewind, controls, screen and bezels, the menu button and quick settings"),
+    Look("Look", "Home screen, the shelf's rows, side menu and accent color"),
+    Artwork("Artwork", "Where covers come from, and downloading missing ones"),
+    Achievements("RetroAchievements", "Sign-in, Want to Play and achievements in the built-in player"),
+    Sync("Sync", "Syncthing-Fork around play, and how your folders are doing"),
+    Data("Your data", "Backups and play time"),
+    Deckard("Deckard", "Updates, running setup again, and links"),
+}
+
+/** Settings: the list of sections ([section] null), or one section's page. */
 @Composable
-fun SettingsScreen(vm: AppViewModel) {
+fun SettingsScreen(vm: AppViewModel, section: String? = null) {
+    val page = SettingsPage.entries.firstOrNull { it.name == section }
     val context = LocalContext.current
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         val path = uri?.let { Storage.treeUriToPath(it) } ?: return@rememberLauncherForActivityResult
@@ -84,29 +99,36 @@ fun SettingsScreen(vm: AppViewModel) {
     // Back from a screen opened here: focus on its row again, not the top.
     val returning = remember { FocusRequester() }
     val returnTo = remember {
-        vm.settingsReturn?.takeIf { r -> r !is Screen.EditCollection || vm.collections.custom.any { it.id == r.id } }
+        if (page == null) vm.settingsSectionReturn?.let { Screen.SettingsSection(it) }
+        else vm.settingsReturn?.takeIf { r ->
+            vm.settingsReturnIn == section && (r !is Screen.EditCollection || vm.collections.custom.any { it.id == r.id })
+        }
     }
     LaunchedEffect(Unit) { requestFocusWhenReady(if (returnTo != null) returning else first) }
     fun req(s: Screen): FocusRequester? = if (s == returnTo) returning else null
-    fun go(s: Screen) { vm.settingsReturn = s; vm.open(s) }
+    fun go(s: Screen) { vm.settingsReturn = s; vm.settingsReturnIn = section; vm.open(s) }
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?"
     }
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
-        Text("Settings", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp, bottom = 8.dp))
+        if (page == null) Text("Settings", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp, bottom = 8.dp))
+        else {
+            Text(page.title, style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
+            Text(page.about, style = Type.body, color = Palette.Dim, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp))
+        }
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Section("Library")
+                if (page == null) SectionList(vm, first, last, returning, returnTo)
+                if (page == SettingsPage.Library) {
                 OptionCard(
                     title = "ROM folder",
                     subtitle = vm.romRoot?.let { Storage.pretty(it) } ?: "Not set",
                     icon = Icons.Rounded.Folder, showCheck = false,
                     onClick = { runCatching { picker.launch(null) } },
                     requester = first,
-                    modifier = Modifier.wrapFocus(up = last),
                 )
                 val p = vm.scan
                 val spinner: (@Composable () -> Unit)? = if (vm.scanning) { { ExpressiveLoading(30.dp) } } else null
@@ -151,32 +173,21 @@ fun SettingsScreen(vm: AppViewModel) {
                     onClick = { vm.importEsDeNow() },
                 )
 
-                Section("Emulators")
-                val missing = remember(vm.systems, vm.emulatorTick, vm.resumeTick) {
-                    vm.systems.count { vm.launchOption(it.system.id) == null }
                 }
-                OptionCard(
-                    title = "Emulators",
-                    subtitle = "How each of your ${vm.systems.size} systems runs its games" +
-                        if (missing > 0) " · $missing without one" else "",
-                    icon = Icons.Rounded.Memory, showCheck = false,
-                    onClick = { go(Screen.Emulators) },
-                    requester = req(Screen.Emulators),
-                    trailing = if (missing > 0) { { Tag("$missing missing", Palette.Error) } } else null,
-                )
 
-                Section("Player")
-                PlayerSection(
+                if (page == SettingsPage.Player) PlayerSection(
                     vm,
+                    firstRequester = first,
                     controlsRequester = req(Screen.Controls),
                     screenRequester = req(Screen.ScreenOptions),
                     openScreen = { go(Screen.ScreenOptions) },
                     openControls = { go(Screen.Controls) },
                 )
 
-                Section("Look")
+                if (page == SettingsPage.Look) {
                 OptionCard(
                     title = "Home screen",
+                    requester = first,
                     subtitle = when (vm.homeLayout) {
                         HomeLayout.Carousel -> "Systems side by side, like ES-DE"
                         HomeLayout.Grid -> "A grid of systems, like Onion OS"
@@ -235,9 +246,12 @@ fun SettingsScreen(vm: AppViewModel) {
                     },
                 )
 
-                Section("Artwork")
+                }
+
+                if (page == SettingsPage.Artwork) {
                 OptionCard(
                     title = "Artwork",
+                    requester = first,
                     subtitle = when (vm.mediaSource) {
                         MediaSource.EsDe -> "ES-DE's artwork first, Deckard's downloads fill the gaps"
                         MediaSource.Scrape -> "Deckard's downloads, missing covers fetched after each rescan"
@@ -271,7 +285,9 @@ fun SettingsScreen(vm: AppViewModel) {
                     if (downloading && ap != null && ap.total > 0) WavyProgress(ap.done / ap.total.toFloat())
                 }
 
-                Section("RetroAchievements")
+                }
+
+                if (page == SettingsPage.Achievements) {
                 // Signing out takes a second press, so scrolling past with A never signs anyone out.
                 var confirmOut by remember { mutableStateOf<String?>(null) }
                 LaunchedEffect(confirmOut) { if (confirmOut != null) { delay(4_000); confirmOut = null } }
@@ -283,6 +299,7 @@ fun SettingsScreen(vm: AppViewModel) {
                         else -> "Signed in · details pages and achievement lists"
                     },
                     icon = Icons.Rounded.EmojiEvents, showCheck = false,
+                    requester = first,
                     onClick = {
                         when {
                             vm.raUser == null -> vm.open(Screen.RaSignIn)
@@ -351,10 +368,11 @@ fun SettingsScreen(vm: AppViewModel) {
                     }
                 }
 
-                Section("Sync")
-                SyncSection(vm)
+                }
 
-                Section("Your data")
+                if (page == SettingsPage.Sync) SyncSection(vm, first)
+
+                if (page == SettingsPage.Data) {
                 OptionCard(
                     title = "Backups",
                     subtitle = vm.backupDir?.let { d ->
@@ -362,7 +380,7 @@ fun SettingsScreen(vm: AppViewModel) {
                     } ?: "Settings, collections and play time to a folder",
                     icon = Icons.Rounded.Backup, showCheck = false,
                     onClick = { go(Screen.Backups) },
-                    requester = req(Screen.Backups),
+                    requester = req(Screen.Backups) ?: first,
                 )
                 OptionCard(
                     title = "Play time",
@@ -373,26 +391,64 @@ fun SettingsScreen(vm: AppViewModel) {
                     requester = req(Screen.PlayTime),
                 )
 
-                Section("Deckard")
+                }
+
+                if (page == SettingsPage.Deckard) {
+                UpdateSection(vm, version, open = { go(Screen.Update) }, requester = req(Screen.Update) ?: first)
                 OptionCard(
                     title = "Run setup again",
                     subtitle = "Storage, ROM folder, artwork, achievements and home screen",
                     icon = Icons.Rounded.RestartAlt, showCheck = false,
                     onClick = { vm.restartSetup() },
                 )
-                UpdateSection(vm, version, open = { go(Screen.Update) }, requester = req(Screen.Update))
-
                 Section("About")
                 AboutSection(last = last, first = first)
+                }
                 Spacer(Modifier.height(12.dp))
             }
         }
-        HintBar("DPad" to "Move", "A" to "Change", "B" to "Back")
+        HintBar("DPad" to "Move", "A" to if (page == null) "Open" else "Change", "B" to "Back")
     }
 }
 
+/** The first page: each section with what's in it. Emulators has a page of its own already. */
 @Composable
-private fun Section(title: String) {
+private fun SectionList(vm: AppViewModel, first: FocusRequester, last: FocusRequester, returning: FocusRequester, returnTo: Screen?) {
+    fun open(p: SettingsPage) { vm.settingsSectionReturn = p.name; vm.open(Screen.SettingsSection(p.name)) }
+    fun req(p: SettingsPage, default: FocusRequester?) = if (returnTo == Screen.SettingsSection(p.name)) returning else default
+    val missing = remember(vm.systems, vm.emulatorTick, vm.resumeTick) {
+        vm.systems.count { vm.launchOption(it.system.id) == null }
+    }
+    @Composable
+    fun card(p: SettingsPage, icon: androidx.compose.ui.graphics.vector.ImageVector, requester: FocusRequester? = null,
+             modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) =
+        OptionCard(
+            title = p.title, subtitle = p.about, icon = icon, showCheck = false,
+            onClick = { open(p) }, requester = req(p, requester), modifier = modifier, trailing = trailing,
+        )
+    card(SettingsPage.Library, Icons.Rounded.Folder, first, Modifier.wrapFocus(up = last))
+    OptionCard(
+        title = "Emulators",
+        subtitle = "How each of your ${vm.systems.size} systems runs its games" + if (missing > 0) " · $missing without one" else "",
+        icon = Icons.Rounded.Memory, showCheck = false,
+        onClick = { vm.settingsSectionReturn = "Emulators"; vm.open(Screen.Emulators) },
+        requester = if (returnTo == Screen.SettingsSection("Emulators")) returning else null,
+        trailing = if (missing > 0) { { Tag("$missing missing", Palette.Error) } } else null,
+    )
+    card(SettingsPage.Player, Icons.Rounded.SportsEsports)
+    card(SettingsPage.Look, Icons.Rounded.Palette)
+    card(SettingsPage.Artwork, Icons.Rounded.Image)
+    card(SettingsPage.Achievements, Icons.Rounded.EmojiEvents, trailing = vm.raUser?.let { u -> { Tag(u) } })
+    card(SettingsPage.Sync, Icons.Rounded.Sync)
+    card(SettingsPage.Data, Icons.Rounded.Backup)
+    card(
+        SettingsPage.Deckard, Icons.Rounded.Info, last, Modifier.wrapFocus(down = first),
+        trailing = vm.newRelease?.let { r -> { Tag("${r.version} is out") } },
+    )
+}
+
+@Composable
+internal fun Section(title: String) {
     Text(
         title.uppercase(), style = Type.label, color = Palette.Accent,
         modifier = Modifier.padding(start = 6.dp, top = 12.dp, bottom = 2.dp),

@@ -1,5 +1,27 @@
 package app.deckard.player
 
+import app.deckard.data.Bezel
+import app.deckard.data.DsLayout
+import app.deckard.data.DsScreens
+import app.deckard.data.PlayerAction
+import app.deckard.data.rotationOrientation
+import android.content.Context
+import android.content.Intent
+import android.media.AudioManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.wifi.WifiManager
+import android.bluetooth.BluetoothManager
+import android.provider.Settings
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.nativeKeyCode
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.material.icons.rounded.Tune
 import app.deckard.ui.wrapFocus
 import android.opengl.GLSurfaceView
 import android.os.Bundle
@@ -49,6 +71,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,6 +93,7 @@ import app.deckard.data.keyName
 import app.deckard.data.RaConnect
 import app.deckard.data.RaMode
 import app.deckard.data.Systems
+import kotlin.concurrent.thread
 import app.deckard.ui.AccentColor
 import app.deckard.ui.DeckardTheme
 import app.deckard.ui.HintBar
@@ -118,12 +143,20 @@ class PlayerActivity : ComponentActivity() {
     private val io = Executors.newSingleThreadExecutor()
     private val handler = Handler(Looper.getMainLooper())
 
-    private var title = ""
+    internal var title = ""
     private var statePath = ""
     /** Where the game was when it was last closed: written on close, loaded at start. Apart from the save state. */
     private var resumePath = ""
     private var loadError by mutableStateOf<String?>(null)
-    private var menuOpen by mutableStateOf(false)
+    internal var menuOpen by mutableStateOf(false)
+    /** The quick settings panel on the right (like SteamOS's quick access menu). */
+    internal var panelOpen by mutableStateOf(false)
+    /** The panel's Controls page instead of its main one. */
+    internal var panelControls by mutableStateOf(false)
+    /** Moving and resizing the DS's screens (the Custom layout). */
+    internal var editingScreens by mutableStateOf(false)
+    /** The game waits while any of these is open. */
+    private val paused get() = menuOpen || panelOpen || editingScreens
     private var stateSavedAt by mutableStateOf<Long?>(null)
     private var note by mutableStateOf<String?>(null)
 
@@ -142,12 +175,45 @@ class PlayerActivity : ComponentActivity() {
     private var keyMask = 0
     private var stickMask = 0
 
-    // Controls, speed and screen (Settings → Player, and this menu)
-    private var settings = PlayerSettings()
+    // Controls, speed and screen (Settings → Built-in player, the quick settings, this menu)
+    /** Everything in player.json: the all-games settings and every game's own. */
+    private var raw = PlayerSettings()
+    /** The settings in effect for this game: its own when they're on, otherwise the all-games ones. */
+    internal var settings by mutableStateOf(PlayerSettings())
+    /** This game's key for its own settings. */
+    private var gameKey = ""
+    internal var profileOn by mutableStateOf(false)
     private var keyBits: Map<Int, Int> = dpadBits
-    private var system = "other"
-    private var filter by mutableStateOf(ScreenFilter.Sharp)
-    private var scaling by mutableStateOf(Scaling.Fit)
+    internal var system = "other"
+    internal var filter by mutableStateOf(ScreenFilter.Sharp)
+    internal var scaling by mutableStateOf(Scaling.Fit)
+    internal var bezel by mutableStateOf(Bezel.Off)
+    /** How getting the bezel went, for the quick settings: "" when it's showing (or off). */
+    internal var bezelNote by mutableStateOf("")
+    /** The bezel asked for last (kind, and whether the DS's layout allows one), so it's only fetched again when that changes. */
+    private var bezelWanted: Pair<Bezel, Boolean>? = null
+    private var bezelRequest = 0
+    internal var dsLayout by mutableStateOf(DsLayout.Stacked)
+    internal val isDs get() = system == "nds"
+    /** The Custom DS layout's screens as they are now (while editing, before they're kept). */
+    internal var dsScreens by mutableStateOf<DsScreens?>(null)
+    /** The player's view in pixels. */
+    internal var viewW by mutableStateOf(0f)
+    internal var viewH by mutableStateOf(0f)
+    internal val tallView get() = viewH > viewW
+
+    // The panel's device rows
+    internal var volume by mutableStateOf(0)
+    internal var volumeMax by mutableStateOf(15)
+    internal var systemBrightness by mutableStateOf(0.5f)
+    internal var wifiState by mutableStateOf("")
+    internal var bluetoothState by mutableStateOf("")
+
+    // Choosing a button in the panel's Controls page: the next button pressed.
+    internal var capturing by mutableStateOf<PlayerAction?>(null)
+    internal var capturingShortcut by mutableStateOf<Shortcut?>(null)
+    /** The button just chosen: its release mustn't reach the panel. */
+    private var swallowUp = 0
     /** Shown at the top while it lasts: fast-forward or rewind. */
     private var speedNote by mutableStateOf<String?>(null)
     private var fastForwardOn = false
@@ -180,28 +246,229 @@ class PlayerActivity : ComponentActivity() {
 
         title = intent.getStringExtra(EXTRA_TITLE).orEmpty()
         system = intent.getStringExtra(EXTRA_SYSTEM) ?: "other"
-        settings = PlayerSettings.load(this)
-        keyBits = dpadBits + settings.keyBits()
-        filter = settings.filter(system)
-        scaling = settings.scaling(system)
-        Native.setScreen(filter.ordinal, scaling.ordinal)
+        gameKey = PlayerSettings.gameKey(system, intent.getStringExtra(EXTRA_ROM).orEmpty())
+        windowManager.currentWindowMetrics.bounds.let { viewW = it.width().toFloat(); viewH = it.height().toFloat() }
+        raw = PlayerSettings.load(this)
         // mGBA draws a Super Game Boy border around SGB games unless told not to.
-        Native.setOption("mgba_sgb_borders", if (settings.sgbBorders) "ON" else "OFF")
+        Native.setOption("mgba_sgb_borders", if (raw.sgbBorders) "ON" else "OFF")
+        if (isDs) dsOptions()
+        applySettings()
         loadError = start()
         Native.setRewindEnabled(loadError == null && settings.rewind)
         if (loadError == null) resume()
         if (loadError == null) startAchievements()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                when {
-                    loadError != null -> quit()
-                    menuOpen -> closeMenu()
-                    else -> openMenu()
-                }
+                back()
             }
         })
         setContent { DeckardTheme { PlayerScreen() } }
     }
+
+    /** Back (B, or Android's back): one step out of whatever is open. */
+    private fun back() {
+        when {
+            loadError != null -> quit()
+            capturing != null || capturingShortcut != null -> { capturing = null; capturingShortcut = null }
+            editingScreens -> finishEditingScreens()
+            panelOpen && panelControls -> panelControls = false
+            panelOpen -> closePanel()
+            menuOpen -> closeMenu()
+            else -> openMenu()
+        }
+    }
+
+    /**
+     * melonDS DS: one layout at a time (the quick settings change it),
+     * touches from the screen or a cursor on the right stick, and the cursor
+     * only while it's being used. The layout itself comes with [apply].
+     */
+    private fun dsOptions() {
+        Native.setOption("melonds_number_of_screen_layouts", "1")
+        Native.setOption("melonds_touch_mode", "auto")
+        Native.setOption("melonds_show_cursor", "timeout")
+    }
+
+    /** The settings in effect, worked out again and put to use: after loading and after every change. */
+    private fun applySettings() {
+        settings = raw.forGame(system, gameKey)
+        profileOn = raw.hasProfile(gameKey)
+        keyBits = dpadBits + settings.keyBits()
+        filter = settings.filter(system)
+        scaling = settings.scaling(system)
+        Native.setScreen(filter.ordinal, scaling.ordinal)
+        bezel = settings.bezel(system)
+        window.attributes = window.attributes.apply {
+            screenBrightness = settings.brightness ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        }
+        rotationOrientation(settings.rotate).let { if (requestedOrientation != it) requestedOrientation = it }
+        if (isDs && !editingScreens) applyDsLayout()
+        applyBezel()
+    }
+
+    /**
+     * The bezel for this game, fetched (and downloaded the first time) away
+     * from the main thread. The DS's bezels fit its stacked screens only.
+     */
+    private fun applyBezel() {
+        val fits = !isDs || settings.dsLayout == DsLayout.Stacked
+        val want = bezel to fits
+        if (want == bezelWanted) return
+        bezelWanted = want
+        val request = ++bezelRequest
+        if (bezel == Bezel.Off || !fits) {
+            Native.setBezel(null, 0, 0, 0, 0, 0, 0)
+            bezelNote = if (bezel != Bezel.Off) "Only with the Stacked layout" else ""
+            return
+        }
+        bezelNote = "Getting the artwork…"
+        val kind = bezel
+        val rom = intent.getStringExtra(EXTRA_ROM).orEmpty()
+        thread(name = "bezel") {
+            val art = runCatching { Bezels.find(kind, system, rom, cacheDir) }.getOrNull()
+            runOnUiThread {
+                if (request != bezelRequest) return@runOnUiThread
+                if (art == null) Native.setBezel(null, 0, 0, 0, 0, 0, 0)
+                else Native.setBezel(art.pixels, art.w, art.h, art.holeX, art.holeY, art.holeW, art.holeH)
+                bezelNote = when {
+                    art == null -> "None found for this game"
+                    kind == Bezel.Game && !art.game -> "No art for this game: the console's instead"
+                    else -> ""
+                }
+            }
+        }
+    }
+
+    internal fun cycleBezel() {
+        val b = Bezel.entries[(bezel.ordinal + 1) % Bezel.entries.size]
+        val sys = system
+        change { it.copy(bezels = it.bezels + (sys to b)) }
+    }
+
+    private fun applyDsLayout() {
+        val changed = dsLayout != settings.dsLayout
+        dsLayout = settings.dsLayout
+        Native.setOption("melonds_screen_layout1", dsLayout.value)
+        if (dsLayout == DsLayout.Custom) Native.setOption("melonds_screen_gap", "0")
+        dsScreens = (if (tallView) settings.dsScreensTall else settings.dsScreens) ?: DsScreens.stacked(viewW, viewH)
+        sendDsScreens()
+        // Paused, the core hasn't drawn the new layout yet: a few frames show it.
+        if (changed && paused) nudge()
+    }
+
+    internal fun sendDsScreens() {
+        val d = dsScreens
+        if (dsLayout != DsLayout.Custom || d == null) Native.setDsScreens(false, 0f, 0f, 0f, 0f, 0f, 0f)
+        else Native.setDsScreens(true, d.top.x, d.top.y, d.top.w, d.bottom.x, d.bottom.y, d.bottom.w)
+    }
+
+    /** Runs the game for a moment, so a paused picture shows a change only the core can draw. */
+    private fun nudge() {
+        running = true
+        handler.postDelayed({ if (paused) running = false }, 80)
+    }
+
+    /** [f] on this game's own settings when they're on, otherwise on the all-games ones; kept in player.json. */
+    internal fun change(f: (PlayerSettings) -> PlayerSettings) {
+        val game = gameKey
+        val sys = system
+        raw = raw.edit(sys, game, f)
+        applySettings()
+        io.execute { PlayerSettings.update(this) { it.edit(sys, game, f) } }
+    }
+
+    /** [f] on the whole of player.json (this game's settings on or off, or reset). */
+    private fun changeAll(f: (PlayerSettings) -> PlayerSettings) {
+        raw = f(raw)
+        applySettings()
+        Native.setRewindEnabled(settings.rewind)
+        io.execute { PlayerSettings.update(this, f) }
+    }
+
+    internal fun toggleProfile() {
+        val sys = system
+        val game = gameKey
+        val on = !profileOn
+        changeAll { it.withProfile(sys, game, on) }
+    }
+
+    internal fun resetProfile() {
+        val sys = system
+        val game = gameKey
+        changeAll { it.resetProfile(sys, game) }
+    }
+
+    internal fun cycleDsLayout() {
+        val next = DsLayout.entries[(dsLayout.ordinal + 1) % DsLayout.entries.size]
+        change { it.copy(dsLayout = next) }
+    }
+
+    /** Opens the Custom layout's editor, switching to Custom first. */
+    internal fun editScreens() {
+        if (dsLayout != DsLayout.Custom) change { it.copy(dsLayout = DsLayout.Custom) }
+        panelOpen = false
+        editingScreens = true
+    }
+
+    /** Leaves the editor, keeping where the screens are (for wide or tall views, whichever this is). */
+    internal fun finishEditingScreens() {
+        editingScreens = false
+        val d = dsScreens ?: return
+        if (tallView) change { it.copy(dsScreensTall = d) } else change { it.copy(dsScreens = d) }
+        resumeGame()
+    }
+
+    internal fun toggleRotation() = change { it.copy(rotate = !it.rotate) }
+
+    /** Brightness up or down a step ([dir] ±1), starting from the system's when it follows it. */
+    internal fun stepBrightness(dir: Int) = setBrightness((settings.brightness ?: systemBrightness) + dir * 0.05f)
+
+    internal fun setBrightness(v: Float) {
+        val b = (Math.round(v.coerceIn(0.05f, 1f) * 20) / 20f)
+        change { it.copy(brightness = b) }
+    }
+
+    internal fun followSystemBrightness() = change { it.copy(brightness = null) }
+
+    private val audio by lazy { getSystemService(AudioManager::class.java) }
+
+    internal fun changeVolume(v: Int) {
+        audio.setStreamVolume(AudioManager.STREAM_MUSIC, v.coerceIn(0, volumeMax), 0)
+        volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+    }
+
+    /** Fast-forward: off, then 2×, 3×, 4×. */
+    internal fun cycleFastForward() = change {
+        when {
+            !it.fastForward -> it.copy(fastForward = true, fastForwardSpeed = 2)
+            it.fastForwardSpeed >= 4 -> it.copy(fastForward = false)
+            else -> it.copy(fastForwardSpeed = it.fastForwardSpeed + 1)
+        }
+    }
+
+    internal fun toggleRewind() {
+        change { it.copy(rewind = !it.rewind) }
+        Native.setRewindEnabled(settings.rewind)
+    }
+
+    /** Volume, brightness, Wi-Fi and Bluetooth as they are now, for the panel. */
+    private fun readDevice() {
+        volumeMax = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+        systemBrightness = runCatching { Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS) / 255f }.getOrDefault(0.5f)
+        val wifiOn = runCatching { getSystemService(WifiManager::class.java).isWifiEnabled }.getOrDefault(false)
+        val cm = getSystemService(ConnectivityManager::class.java)
+        val onWifi = cm.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+        wifiState = when { onWifi -> "Connected"; wifiOn -> "On, not connected"; else -> "Off" }
+        val bt = runCatching { getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled }.getOrNull()
+        bluetoothState = when (bt) { true -> "On"; false -> "Off"; null -> "Not available" }
+    }
+
+    /** Android's own Wi-Fi panel, over the game. */
+    internal fun openWifi() = runCatching { startActivity(Intent(Settings.Panel.ACTION_WIFI)) }
+
+    /** Android's Bluetooth settings (apps can't switch it themselves); Back comes back here. */
+    internal fun openBluetooth() = runCatching { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
 
     /** Loads the core and the game; returns what went wrong, or null. */
     private fun start(): String? {
@@ -218,7 +485,14 @@ class PlayerActivity : ComponentActivity() {
         File(statePath).takeIf { it.isFile }?.let { stateSavedAt = it.lastModified() }
         gamePath = content.path
         consoleId = Systems.byId(system)?.raConsole ?: 0
-        return Native.load(core.lib, content.path, BuiltInCores.systemDir().path, saves.path, File(saves, "$base.srm").path)
+        val sram = File(saves, "$base.srm")
+        // First time here: start from the .sav another emulator left next to the game.
+        // A copy, so that emulator keeps its own.
+        if (!sram.exists()) {
+            File(rom.parentFile, "$base.sav").takeIf { it.isFile && it.length() > 0 }
+                ?.let { runCatching { it.copyTo(sram) } }
+        }
+        return Native.load(core.lib, content.path, BuiltInCores.systemDir().path, saves.path, sram.path)
     }
 
     private var gamePath = ""
@@ -358,7 +632,8 @@ class PlayerActivity : ComponentActivity() {
         if (loadError != null) return
         glView?.onResume()
         Native.audioStart()
-        running = !menuOpen
+        running = !paused
+        readDevice()
         handler.postDelayed(autosave, 10_000)
     }
 
@@ -390,22 +665,67 @@ class PlayerActivity : ComponentActivity() {
         finishAndRemoveTask()
     }
 
-    private fun openMenu() {
-        if (loadError != null) return
-        menuOpen = true
+    /** Stops the game for a menu or the panel: buttons let go, normal speed, the save written. */
+    private fun pauseGame() {
         running = false
-        note = null
         Native.clearButtons()
         stopSpeed()
         io.execute { Native.saveSram() }
     }
 
-    private fun closeMenu() {
-        menuOpen = false
+    private fun resumeGame() {
+        if (paused) return
         keyMask = 0
         stickMask = 0
         Native.clearButtons()
         running = true
+    }
+
+    /** The menu and the quick settings side by side (Settings → Built-in player → Menu button). */
+    internal val together get() = settings.menuTogether
+    /** Side by side, which one takes focus when they open: 0 the menu, 1 the quick settings. */
+    internal var startSide by mutableStateOf(0)
+    internal var menuFirst: FocusRequester? = null
+    internal var panelFirst: FocusRequester? = null
+
+    private fun openMenu(side: Int = 0) {
+        if (loadError != null) return
+        note = null
+        if (together) {
+            startSide = side
+            panelControls = false
+            readDevice()
+            panelOpen = true
+        }
+        menuOpen = true
+        pauseGame()
+    }
+
+    private fun closeMenu() {
+        menuOpen = false
+        if (together) closePanel() else resumeGame()
+    }
+
+    internal fun openPanel() {
+        if (loadError != null) return
+        if (together) {
+            // Already beside the menu: just go there.
+            if (menuOpen) panelFirst?.let { runCatching { it.requestFocus() } } else openMenu(side = 1)
+            return
+        }
+        menuOpen = false
+        panelControls = false
+        readDevice()
+        panelOpen = true
+        pauseGame()
+    }
+
+    internal fun closePanel() {
+        panelOpen = false
+        menuOpen = false
+        capturing = null
+        capturingShortcut = null
+        resumeGame()
     }
 
     // ---- controls ----
@@ -420,7 +740,36 @@ class PlayerActivity : ComponentActivity() {
             hotkey(BIT_REWIND, false)
             return true
         }
-        if (loadError != null || menuOpen) return super.dispatchKeyEvent(event)
+        if (swallowUp != 0 && event.keyCode == swallowUp && event.action == KeyEvent.ACTION_UP) {
+            swallowUp = 0
+            return true
+        }
+        // The panel's Controls page is waiting for a button: this one.
+        if ((capturing != null || capturingShortcut != null) && event.action == KeyEvent.ACTION_DOWN &&
+            event.repeatCount == 0 && KeyEvent.isGamepadButton(event.keyCode)
+        ) {
+            val code = event.keyCode
+            capturing?.let { a -> change { it.assign(a, code) } }
+            capturingShortcut?.let { sc -> change { it.assignShortcut(sc, code) } }
+            capturing = null
+            capturingShortcut = null
+            swallowUp = code
+            return true
+        }
+        // Side by side: L1 and R1 go from the menu to the quick settings and back.
+        if (menuOpen && panelOpen && (event.keyCode == KeyEvent.KEYCODE_BUTTON_L1 || event.keyCode == KeyEvent.KEYCODE_BUTTON_R1)) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                if (event.keyCode == KeyEvent.KEYCODE_BUTTON_L1) { panelControls = false; menuFirst?.let { runCatching { it.requestFocus() } } }
+                else panelFirst?.let { runCatching { it.requestFocus() } }
+            }
+            return true
+        }
+        // Y in the menu: the quick settings (wherever the menu's focus is, or with none).
+        if (menuOpen && event.keyCode == KeyEvent.KEYCODE_BUTTON_Y) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) openPanel()
+            return true
+        }
+        if (loadError != null || paused) return super.dispatchKeyEvent(event)
         if (menuHeld) {
             // Menu button held: this button is a shortcut, and the game doesn't see it.
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
@@ -470,6 +819,9 @@ class PlayerActivity : ComponentActivity() {
                 if (comboUsed) return
                 when {
                     loadError != null -> quit()
+                    capturing != null || capturingShortcut != null -> { capturing = null; capturingShortcut = null }
+                    editingScreens -> finishEditingScreens()
+                    panelOpen -> closePanel()
                     menuOpen -> closeMenu()
                     else -> openMenu()
                 }
@@ -495,6 +847,7 @@ class PlayerActivity : ComponentActivity() {
                 cycleFilter()
                 show(Popup(null, "Screen filter", filter.label, filter.about, short = true))
             }
+            Shortcut.QuickSettings -> openPanel()
             Shortcut.Reset -> {
                 Native.reset()
                 show(Popup(null, "Reset", title, null, short = true))
@@ -555,7 +908,7 @@ class PlayerActivity : ComponentActivity() {
                     Native.setRewinding(false)
                     if (speedNote == "Rewind") speedNote = if (fastForwardOn) "Fast-forward ${settings.fastForwardSpeed}×" else null
                 }
-                !settings.rewind -> show(Popup(null, "Rewind is off", "Settings → Player turns it on", null, short = true))
+                !settings.rewind -> show(Popup(null, "Rewind is off", "Settings → Built-in player turns it on", null, short = true))
                 raHardcore -> show(Popup(null, "No rewind in hardcore", "RetroAchievements' rules", null, short = true))
                 else -> {
                     Native.setRewinding(true)
@@ -566,7 +919,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun fastForwardIsOff() =
-        show(Popup(null, "Fast-forward is off", "Settings → Player turns it on", null, short = true))
+        show(Popup(null, "Fast-forward is off", "Settings → Built-in player turns it on", null, short = true))
 
     private fun stopSpeed() {
         fastForwardOn = false
@@ -575,23 +928,21 @@ class PlayerActivity : ComponentActivity() {
         speedNote = null
     }
 
-    private fun cycleFilter() {
-        filter = ScreenFilter.entries[(filter.ordinal + 1) % ScreenFilter.entries.size]
-        Native.setScreen(filter.ordinal, scaling.ordinal)
-        val f = filter
-        io.execute { PlayerSettings.update(this) { it.copy(filters = it.filters + (system to f)) } }
+    internal fun cycleFilter() {
+        val f = ScreenFilter.entries[(filter.ordinal + 1) % ScreenFilter.entries.size]
+        val sys = system
+        change { it.copy(filters = it.filters + (sys to f)) }
     }
 
-    private fun cycleScaling() {
-        scaling = Scaling.entries[(scaling.ordinal + 1) % Scaling.entries.size]
-        Native.setScreen(filter.ordinal, scaling.ordinal)
-        val sc = scaling
-        io.execute { PlayerSettings.update(this) { it.copy(scalings = it.scalings + (system to sc)) } }
+    internal fun cycleScaling() {
+        val sc = Scaling.entries[(scaling.ordinal + 1) % Scaling.entries.size]
+        val sys = system
+        change { it.copy(scalings = it.scalings + (sys to sc)) }
     }
 
     /** Hat and left stick work as the D-pad. */
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
-        if (loadError != null || menuOpen || event.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK) {
+        if (loadError != null || paused || event.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK) {
             return super.dispatchGenericMotionEvent(event)
         }
         val x = event.getAxisValue(MotionEvent.AXIS_HAT_X).takeIf { it != 0f } ?: event.getAxisValue(MotionEvent.AXIS_X)
@@ -603,6 +954,8 @@ class PlayerActivity : ComponentActivity() {
         if (x > 0.5f) m = m or (1 shl 7)
         stickMask = m and DPAD_BITS
         Native.setButtons(keyMask or stickMask)
+        // The right stick: the DS's touch cursor (other cores ignore it).
+        Native.setRightStick(event.getAxisValue(MotionEvent.AXIS_Z), event.getAxisValue(MotionEvent.AXIS_RZ))
         return true
     }
 
@@ -610,7 +963,15 @@ class PlayerActivity : ComponentActivity() {
 
     @Composable
     private fun PlayerScreen() {
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
+        Box(
+            Modifier.fillMaxSize().background(Color.Black).onSizeChanged {
+                val tallBefore = tallView
+                viewW = it.width.toFloat()
+                viewH = it.height.toFloat()
+                // Turned between wide and tall: the Custom layout kept for this shape.
+                if (isDs && tallBefore != tallView && !editingScreens) applyDsLayout()
+            },
+        ) {
             if (loadError == null) {
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
@@ -625,6 +986,14 @@ class PlayerActivity : ComponentActivity() {
                             })
                             renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
                             isFocusable = false
+                            // Touches on the picture: the DS's touch screen (other cores ignore them).
+                            setOnTouchListener { _, e ->
+                                when (e.actionMasked) {
+                                    MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> Native.setPointer(e.getX(0), e.getY(0), true)
+                                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> Native.setPointer(e.getX(0), e.getY(0), false)
+                                }
+                                true
+                            }
                             glView = this
                         }
                     },
@@ -648,6 +1017,10 @@ class PlayerActivity : ComponentActivity() {
             AnimatedVisibility(menuOpen, enter = fadeIn() + scaleIn(initialScale = 0.96f), exit = fadeOut()) {
                 PauseMenu()
             }
+            AnimatedVisibility(panelOpen, enter = fadeIn() + slideInHorizontally { it / 3 }, exit = fadeOut() + slideOutHorizontally { it / 3 }) {
+                QuickPanel(this@PlayerActivity)
+            }
+            if (editingScreens) DsScreenEditor(this@PlayerActivity)
         }
     }
 
@@ -670,8 +1043,16 @@ class PlayerActivity : ComponentActivity() {
     private fun PauseMenu() {
         val first = remember { FocusRequester() }
         val last = remember { FocusRequester() }
-        LaunchedEffect(Unit) { requestFocusWhenReady(first) }
-        Column(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f))) {
+        val beside = panelOpen
+        LaunchedEffect(Unit) { if (!beside || startSide == 0) requestFocusWhenReady(first) }
+        DisposableEffect(first) {
+            menuFirst = first
+            onDispose { if (menuFirst === first) menuFirst = null }
+        }
+        // Beside the quick settings: the room they leave on the left.
+        BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f))) {
+        val panelW = if (beside) maxOf(maxWidth / 2, 300.dp) else 0.dp
+        Column(Modifier.fillMaxSize().padding(end = panelW)) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Column(
                     Modifier.widthIn(max = 520.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -707,13 +1088,11 @@ class PlayerActivity : ComponentActivity() {
                         },
                         icon = Icons.Rounded.Download, showCheck = false, enabled = stateSavedAt != null && !raHardcore,
                     )
-                    OptionCard(
-                        "Screen filter", { cycleFilter() }, subtitle = filter.about,
-                        icon = Icons.Rounded.Tv, showCheck = false, trailing = { Tag(filter.label) },
-                    )
-                    OptionCard(
-                        "Scaling", { cycleScaling() }, subtitle = scaling.about,
-                        icon = Icons.Rounded.AspectRatio, showCheck = false, trailing = { Tag(scaling.label) },
+                    if (!beside) OptionCard(
+                        "Quick settings", { openPanel() },
+                        subtitle = (if (isDs) "Screens, " else "Screen, ") + "controls, brightness and volume" +
+                            if (profileOn) " · this game's own" else "",
+                        icon = Icons.Rounded.Tune, showCheck = false,
                     )
                     OptionCard("Reset", { Native.reset(); closeMenu() }, subtitle = "Restarts the game", icon = Icons.Rounded.RestartAlt, showCheck = false)
                     OptionCard(
@@ -723,7 +1102,9 @@ class PlayerActivity : ComponentActivity() {
                     )
                 }
             }
-            HintBar("A" to "Select", "B" to "Resume", "Menu" to "Resume")
+            if (beside) HintBar("A" to "Select", "R1" to "Quick settings", "B" to "Resume")
+            else HintBar("A" to "Select", "Y" to "Quick settings", "B" to "Resume")
+        }
         }
     }
 

@@ -149,7 +149,7 @@ fun ShelfHome(vm: AppViewModel) {
     Box(
         Modifier.fillMaxSize().onPreviewKeyEvent { e ->
             // The menu just opened and focus hasn't reached it yet: the D-pad goes to the menu, not the shelf behind.
-            if (!vm.homeMenu) return@onPreviewKeyEvent false
+            if (!vm.homeMenu || vm.panelHasFocus) return@onPreviewKeyEvent false
             val dir = when (e.key) {
                 Key.DirectionDown -> FocusDirection.Down
                 Key.DirectionUp -> FocusDirection.Up
@@ -502,6 +502,8 @@ private fun LibraryCard(vm: AppViewModel, width: Dp, height: Dp, size: () -> Flo
 @Composable
 fun ShelfMenu(vm: AppViewModel) {
     BackHandler(enabled = vm.homeMenu) { vm.homeMenu = false }
+    // Opened together with the quick settings: they close with it.
+    LaunchedEffect(vm.homeMenu) { if (!vm.homeMenu && vm.player.menuTogether) vm.homePanel = false }
     AnimatedVisibility(vm.homeMenu, enter = fadeIn(), exit = fadeOut()) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).clickable { vm.homeMenu = false })
     }
@@ -583,7 +585,8 @@ fun ShelfMenu(vm: AppViewModel) {
                     )
                 }
             }
-            HintBar("A" to "Open", "B" to "Close")
+            if (vm.homePanel) HintBar("A" to "Open", "R1" to "Quick settings", "B" to "Close")
+            else HintBar("A" to "Open", "B" to "Close")
         }
     }
 }

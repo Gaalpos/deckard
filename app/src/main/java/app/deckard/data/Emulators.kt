@@ -135,6 +135,7 @@ object Emulators {
             standalone(myBoy, Arg.Action(VIEW), Arg.Data(RomRef.Saf)),
         ),
         "nds" to listOf(
+            builtIn(app.deckard.player.BuiltInCores.melondsds),
             standalone(melonDs, Arg.Action("me.magnum.melonds.LAUNCH_ROM"), Arg.Extra("uri", RomRef.Saf)),
             standalone(drastic, Arg.Data(RomRef.Saf), clear = true),
             ra("melonDS DS", "melondsds"), ra("melonDS", "melonds"), ra("DeSmuME", "desmume"),

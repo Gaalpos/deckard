@@ -15,6 +15,7 @@ import app.deckard.data.CollectionsData
 import app.deckard.data.Emulators
 import app.deckard.data.Systems
 import app.deckard.data.ScreenFilter
+import app.deckard.data.DsLayout
 import app.deckard.data.Scaling
 import app.deckard.data.GameCollection
 import app.deckard.data.GameSystem
@@ -73,6 +74,8 @@ sealed interface Screen {
     /** Rename or delete a collection. */
     data class EditCollection(val id: String) : Screen
     data object Settings : Screen
+    /** One section of Settings ([SettingsScreen]'s pages, by name). */
+    data class SettingsSection(val id: String) : Screen
     /** Every collection and system, from the shelf's menu. */
     data object Library : Screen
     data object RaSignIn : Screen
@@ -80,12 +83,14 @@ sealed interface Screen {
     data object RaPlaySignIn : Screen
     /** Settings → Syncthing's API key. */
     data object SyncKey : Screen
-    /** Settings → Player → Controls: remap the built-in player's buttons. */
+    /** Settings → Built-in player → Controls: remap the built-in player's buttons. */
     data object Controls : Screen
     /** Find a game by name. */
     data object Search : Screen
-    /** Settings → Player → Screen: filter and scaling per system. */
+    /** Settings → Built-in player → Screen: filter and scaling per system, brightness, rotation, the DS's layout. */
     data object ScreenOptions : Screen
+    /** Settings → Built-in player → Games with their own settings. */
+    data object GameProfiles : Screen
     /** Settings → Look → Side menu: the shelf menu's order and what shows. */
     data object MenuOptions : Screen
     /** Settings → Look → Pinned: what the shelf's Pinned row shows, in order. */
@@ -187,11 +192,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The screen last opened from Settings, so focus goes back to its row. */
     var settingsReturn: Screen? = null
+    /** The Settings section [settingsReturn] was opened from, and the section last opened from the list. */
+    var settingsReturnIn: String? = null
+    var settingsSectionReturn: String? = null
 
     fun open(s: Screen) {
         if (s is Screen.Games) launchError = null
         if (s == Screen.Games(WANT)) loadWant()
-        if (s == Screen.Settings) settingsReturn = null
+        if (s == Screen.Settings) { settingsReturn = null; settingsSectionReturn = null }
         // Search opened anew starts ready to type; only coming back (from a game's details) returns to a result.
         if (s == Screen.Search) { searchOnKeys = true; searchResultIndex = 0 }
         stack = stack + s
@@ -737,6 +745,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The shelf's side menu (Start). */
     var homeMenu by mutableStateOf(false)
+    /** The quick settings panel over Deckard's own screens (menu button + its shortcut, when that's on). */
+    var homePanel by mutableStateOf(false)
+    /** The home panel's first row, and whether focus is in the panel (the menu and the panel side by side: L1 and R1 move between them). */
+    var panelFirst: androidx.compose.ui.focus.FocusRequester? = null
+    var panelHasFocus by mutableStateOf(false)
     /** The side menu's first item, so a press that reaches the shelf while the menu opens can go there. */
     var menuFirst: androidx.compose.ui.focus.FocusRequester? = null
     /** Presses that came before the menu could take them: up (-1) or down (+1), applied once it has focus. */
@@ -1289,12 +1302,39 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val f = it.filter(id)
         it.copy(filters = it.filters + (id to ScreenFilter.entries[(f.ordinal + 1) % ScreenFilter.entries.size]))
     }
+    fun cycleSystemBezel(id: String) = updatePlayer {
+        val b = it.bezel(id)
+        it.copy(bezels = it.bezels + (id to app.deckard.data.Bezel.entries[(b.ordinal + 1) % app.deckard.data.Bezel.entries.size]))
+    }
     fun cycleSystemScaling(id: String) = updatePlayer {
         val s = it.scaling(id)
         it.copy(scalings = it.scalings + (id to Scaling.entries[(s.ordinal + 1) % Scaling.entries.size]))
     }
 
-    /** The system focused on Settings → Player → Screen (X changes its scaling). */
+    /** The player's brightness for every game: the system's, then 30% to 100%. */
+    fun cyclePlayerBrightness() = updatePlayer {
+        val steps = listOf(null, 0.3f, 0.5f, 0.7f, 1f)
+        val i = steps.indexOfFirst { s -> s == it.brightness }.let { i -> if (i < 0) 0 else i }
+        it.copy(brightness = steps[(i + 1) % steps.size])
+    }
+    fun togglePlayerRotation() = updatePlayer { it.copy(rotate = !it.rotate) }
+    fun togglePanelTiles() = updatePlayer { it.copy(panelTiles = !it.panelTiles) }
+    fun toggleQuickOnHome() = updatePlayer { it.copy(quickOnHome = !it.quickOnHome) }
+    fun toggleMenuTogether() = updatePlayer { it.copy(menuTogether = !it.menuTogether) }
+    fun cycleDsLayout() = updatePlayer { it.copy(dsLayout = DsLayout.entries[(it.dsLayout.ordinal + 1) % DsLayout.entries.size]) }
+
+    /** A game's own settings on or off (they're kept while off). */
+    fun toggleGameProfile(key: String) = updatePlayer { p ->
+        p.profiles[key]?.let { p.copy(profiles = p.profiles + (key to it.copy(on = !it.on))) } ?: p
+    }
+
+    /** A game's own settings gone: it goes back to every game's. */
+    fun forgetGameProfile(key: String) = updatePlayer { it.copy(profiles = it.profiles - key) }
+
+    /** The game focused on Settings → Built-in player → Games with their own settings (X forgets it). */
+    var profileFocus: String? = null
+
+    /** The system focused on Settings → Built-in player → Screen (X changes its scaling). */
     var screenFocus: String? = null
 
     /** Systems the built-in player can run: the library's, or all of them before a scan. */
@@ -1631,6 +1671,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             is Screen.Details -> toggleFavorite(s.path)
             Screen.Controls -> shortcutFocus?.let { clearShortcut(it) } ?: hotkeyFocus?.let { clearHotkey(it) }
             Screen.ScreenOptions -> screenFocus?.let { cycleSystemScaling(it) }
+            Screen.GameProfiles -> profileFocus?.let { forgetGameProfile(it) }
             Screen.Search -> if (searchOnKeys) searchDelete() else focusedGame?.let { toggleFavorite(it.path) }
             Screen.Update -> cancelUpdate()
             else -> Unit
@@ -1889,6 +1930,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             Screen.Search -> if (searchOnKeys) searchType(" ") else focusedGame?.let { openDetails(it) }
             Screen.Library -> open(Screen.Search)
             Screen.PlayTime -> togglePlayTimeView()
+            Screen.ScreenOptions -> screenFocus?.let { cycleSystemBezel(it) }
             Screen.MenuOptions -> menuFocus?.let { menuMoving = if (menuMoving == it) null else it }
             Screen.PinOptions -> pinFocus?.takeIf { it in pinKeys }?.let { pinMoving = if (pinMoving == it) null else it }
             is Screen.Games -> focusedGame?.let { openDetails(it) }
@@ -1925,6 +1967,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The round menu button under a Retroid Classic's screen: the shelf's menu, or Settings. */
     fun onMenuButton() {
+        if (player.menuTogether) {
+            // The menu and the quick settings side by side (just the quick settings where there's no side menu).
+            if (homeMenu || homePanel) { homeMenu = false; homePanel = false; return }
+            if (screen == Screen.Setup) return
+            if (screen == Screen.Home && homeLayout == HomeLayout.Shelf) { menuPending = 0; homeMenu = true }
+            homePanel = true
+            return
+        }
         when {
             screen == Screen.Home && homeLayout == HomeLayout.Shelf -> { menuPending = 0; homeMenu = !homeMenu }
             screen != Screen.Setup && screen != Screen.Settings -> open(Screen.Settings)

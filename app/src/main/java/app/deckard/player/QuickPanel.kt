@@ -1,0 +1,389 @@
+package app.deckard.player
+
+import android.view.KeyEvent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.BrightnessMedium
+import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.rounded.FastRewind
+import androidx.compose.material.icons.rounded.Gamepad
+import androidx.compose.material.icons.rounded.OpenWith
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.RadioButtonChecked
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.ScreenRotation
+import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.ViewAgenda
+import androidx.compose.material.icons.rounded.Wallpaper
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.nativeKeyCode
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.deckard.data.Bezel
+import app.deckard.data.DsLayout
+import app.deckard.data.PlayerAction
+import app.deckard.data.Shortcut
+import app.deckard.data.keyName
+import app.deckard.ui.FocusCard
+import app.deckard.ui.HintBar
+import app.deckard.ui.OptionCard
+import app.deckard.ui.Palette
+import app.deckard.ui.Tag
+import app.deckard.ui.Type
+import app.deckard.ui.requestFocusWhenReady
+import kotlinx.coroutines.delay
+
+/**
+ * The quick settings: a panel on the right over the paused game, like
+ * SteamOS's quick access menu. The device's volume, Wi-Fi and Bluetooth, then
+ * the player's settings, which are this game's own when "This game's
+ * settings" is on and every game's otherwise.
+ */
+@Composable
+internal fun QuickPanel(a: PlayerActivity) {
+    Box(Modifier.fillMaxSize()) {
+        // The game stays in view on the left; a touch there closes the panel. Beside the menu, that's the menu.
+        if (!a.menuOpen) Box(
+            Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))
+                .clickable(remember { MutableInteractionSource() }, indication = null) { a.closePanel() },
+        )
+        Column(
+            Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.5f).widthIn(min = 300.dp)
+                .clip(RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp))
+                .background(Palette.Bg.copy(alpha = 0.97f)),
+        ) {
+            if (a.panelControls) ControlsPage(a) else MainPage(a)
+        }
+    }
+}
+
+/** One of the panel's buttons, drawn as a list row or a square tile. */
+internal class PanelItem(
+    val title: String,
+    val tile: String,
+    val value: String,
+    val subtitle: String,
+    val icon: ImageVector,
+    val onClick: () -> Unit,
+    /** Shown lit as a tile: on. */
+    val lit: Boolean = false,
+    val dim: Boolean = false,
+)
+
+@Composable
+private fun ColumnScope.MainPage(a: PlayerActivity) {
+    val first = remember { FocusRequester() }
+    // Beside the menu, it takes focus only when it was asked for (R1, or the shortcut).
+    LaunchedEffect(Unit) { if (!a.menuOpen || a.startSide == 1) requestFocusWhenReady(first) }
+    androidx.compose.runtime.DisposableEffect(first) {
+        a.panelFirst = first
+        onDispose { if (a.panelFirst === first) a.panelFirst = null }
+    }
+    var confirmReset by remember { mutableStateOf(false) }
+    LaunchedEffect(confirmReset) { if (confirmReset) { delay(4_000); confirmReset = false } }
+    val s = a.settings
+    val scope = if (a.profileOn) "This game" else "Every game"
+    val tiles = s.panelTiles
+
+    val wifi = PanelItem("Wi-Fi", "Wi-Fi", a.wifiState, a.wifiState, Icons.Rounded.Wifi, { a.openWifi() }, lit = a.wifiState != "Off")
+    val bluetooth = PanelItem(
+        "Bluetooth", "Bluetooth", a.bluetoothState, a.bluetoothState + " · A opens its settings",
+        Icons.Rounded.Bluetooth, { a.openBluetooth() }, lit = a.bluetoothState == "On",
+    )
+    val rotation = PanelItem(
+        "Rotation", "Rotation", if (s.rotate) "On" else "Off",
+        if (s.rotate) "The picture turns with the device" else "Off: the picture stays as it is",
+        Icons.Rounded.ScreenRotation, { a.toggleRotation() }, lit = s.rotate, dim = !s.rotate,
+    )
+    val profile = PanelItem(
+        "This game's settings", "This game", if (a.profileOn) "On" else "Off",
+        if (a.profileOn) "Changes here are for this game only" else "Changes here are for every game",
+        Icons.Rounded.Person, { a.toggleProfile() }, lit = a.profileOn, dim = !a.profileOn,
+    )
+    val game = buildList {
+        if (!tiles) add(rotation)
+        if (a.isDs) {
+            add(PanelItem("Screen layout", "Layout", a.dsLayout.label, a.dsLayout.about, Icons.Rounded.ViewAgenda, { a.cycleDsLayout() }))
+            add(PanelItem(
+                "Move and resize screens", "Move screens", if (a.dsLayout == DsLayout.Custom) "" else "Switches to Custom",
+                if (a.dsLayout == DsLayout.Custom) "Where the Custom layout puts them" else "Switches to the Custom layout",
+                Icons.Rounded.OpenWith, { a.editScreens() },
+            ))
+        }
+        add(PanelItem("Screen filter", "Filter", a.filter.label, a.filter.about, Icons.Rounded.Tv, { a.cycleFilter() }))
+        add(PanelItem(
+            "Scaling", "Scaling", a.scaling.label,
+            if (a.isDs && a.dsLayout == DsLayout.Custom) "Not for the Custom layout" else a.scaling.about,
+            Icons.Rounded.AspectRatio, { a.cycleScaling() },
+        ))
+        add(PanelItem(
+            "Bezel", "Bezel", a.bezel.label, a.bezelNote.ifEmpty { a.bezel.about },
+            Icons.Rounded.Wallpaper, { a.cycleBezel() }, lit = a.bezel != Bezel.Off, dim = a.bezel == Bezel.Off,
+        ))
+        add(PanelItem(
+            "Fast-forward", "Speed", if (s.fastForward) "${s.fastForwardSpeed}×" else "Off",
+            if (s.fastForward) "Speed while it's on" else "Off: its button and shortcut do nothing",
+            Icons.Rounded.FastForward, { a.cycleFastForward() }, lit = s.fastForward, dim = !s.fastForward,
+        ))
+        add(PanelItem(
+            "Rewind", "Rewind", if (s.rewind) "On" else "Off",
+            if (s.rewind) "Hold ${keyName(s.key(PlayerAction.Rewind))} to go back · not in hardcore" else "Off",
+            Icons.Rounded.FastRewind, { a.toggleRewind() }, lit = s.rewind, dim = !s.rewind,
+        ))
+        add(PanelItem("Controls and shortcuts", "Controls", "", "Which button does what · " + scope.lowercase(), Icons.Rounded.Gamepad, { a.panelControls = true }))
+        if (a.profileOn) add(PanelItem(
+            "Start again from every game's", "Start again", if (confirmReset) "A again" else "",
+            if (confirmReset) "Press A again: this game's settings become a copy of every game's" else "This game's settings, copied from every game's",
+            Icons.Rounded.RestartAlt, { if (confirmReset) { confirmReset = false; a.resetProfile() } else confirmReset = true },
+        ))
+    }
+
+    PanelHeader("Quick settings", a.title)
+    Column(
+        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        ListRow(profile, first)
+        if (tiles) TileRow(listOf(wifi, bluetooth, rotation))
+        else {
+            ListRow(wifi)
+            ListRow(bluetooth)
+        }
+        SliderCard(
+            "Brightness", Icons.Rounded.BrightnessMedium,
+            value = s.brightness ?: a.systemBrightness,
+            valueLabel = s.brightness?.let { "${Math.round(it * 100)}%" } ?: "System",
+            subtitle = scope + if (s.brightness == null) " · follows the system's" else " · A follows the system's",
+            onStep = { a.stepBrightness(it) },
+            onSet = { a.setBrightness(it) },
+            onClick = { a.followSystemBrightness() },
+        )
+        SliderCard(
+            "Volume", Icons.AutoMirrored.Rounded.VolumeUp,
+            value = if (a.volumeMax > 0) a.volume.toFloat() / a.volumeMax else 0f,
+            valueLabel = if (a.volumeMax > 0) "${a.volume * 100 / a.volumeMax}%" else "",
+            subtitle = "For every app",
+            onStep = { a.changeVolume(a.volume + it) },
+            onSet = { a.changeVolume(Math.round(it * a.volumeMax)) },
+        )
+        PanelLabel(scope)
+        if (tiles) game.chunked(3).forEach { TileRow(it) }
+        else game.forEach { ListRow(it) }
+        Spacer(Modifier.height(8.dp))
+    }
+    if (a.menuOpen) HintBar("A" to "Change", "←→" to "Adjust", "L1" to "Menu", "B" to "Close")
+    else HintBar("A" to "Change", "←→" to "Adjust", "B" to "Close")
+}
+
+@Composable
+internal fun ListRow(item: PanelItem, requester: FocusRequester? = null) {
+    OptionCard(
+        item.title, item.onClick, subtitle = item.subtitle,
+        icon = item.icon, showCheck = false, compact = true, requester = requester,
+        trailing = if (item.value.isEmpty() || item.subtitle.startsWith(item.value)) null else {
+            { if (item.dim) Tag(item.value, Palette.Dim) else Tag(item.value) }
+        },
+    )
+}
+
+/** Up to three square tiles side by side. */
+@Composable
+internal fun TileRow(items: List<PanelItem>, firstRequester: FocusRequester? = null) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items.forEachIndexed { i, item ->
+            FocusCard(
+                item.onClick,
+                Modifier.weight(1f).aspectRatio(1f),
+                requester = if (i == 0) firstRequester else null,
+                selected = item.lit,
+                padding = androidx.compose.foundation.layout.PaddingValues(12.dp),
+            ) {
+                Icon(item.icon, contentDescription = null, tint = if (item.lit) Palette.Accent else Palette.Dim, modifier = Modifier.size(24.dp))
+                Spacer(Modifier.weight(1f))
+                Text(item.tile, style = Type.label, color = Palette.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (item.value.isNotEmpty()) Text(item.value, style = Type.label, color = if (item.lit) Palette.Accent else Palette.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        repeat(3 - items.size) { Spacer(Modifier.weight(1f)) }
+    }
+}
+
+/** The panel's Controls page: A on a row, then the button for it. X turns a hotkey or shortcut off. */
+@Composable
+private fun ColumnScope.ControlsPage(a: PlayerActivity) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { requestFocusWhenReady(first) }
+    val s = a.settings
+    PanelHeader("Controls", if (a.profileOn) "For this game" else "For every game")
+    Column(
+        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        PanelLabel("Game buttons")
+        PlayerAction.entries.filter { !it.hotkey }.forEachIndexed { i, act ->
+            val waiting = a.capturing == act
+            OptionCard(
+                act.label, { a.capturingShortcut = null; a.capturing = act },
+                subtitle = if (waiting) "Press the button for ${act.label}…" else null,
+                icon = Icons.Rounded.SportsEsports, showCheck = false, compact = true,
+                requester = if (i == 0) first else null,
+                trailing = { Tag(if (waiting) "…" else keyName(s.key(act)), if (s.key(act) == null && !waiting) Palette.Dim else Palette.Accent) },
+            )
+        }
+        PanelLabel("Player")
+        PlayerAction.entries.filter { it.hotkey }.forEach { act ->
+            val waiting = a.capturing == act
+            val key = s.key(act)
+            OptionCard(
+                act.label, { a.capturingShortcut = null; a.capturing = act },
+                subtitle = when {
+                    waiting -> "Press the button for ${act.label}…"
+                    key == null -> "Off · A to give it a button"
+                    else -> "X turns it off"
+                },
+                icon = Icons.Rounded.Gamepad, showCheck = false, compact = true,
+                modifier = Modifier.onX { a.change { it.copy(keys = it.keys + (act to null)) } },
+                trailing = { Tag(if (waiting) "…" else if (key == null) "Off" else keyName(key), if (key == null && !waiting) Palette.Dim else Palette.Accent) },
+            )
+        }
+        PanelLabel("Menu button shortcuts")
+        Shortcut.entries.forEach { sc ->
+            val waiting = a.capturingShortcut == sc
+            val key = s.shortcutKey(sc)
+            OptionCard(
+                sc.label, { a.capturing = null; a.capturingShortcut = sc },
+                subtitle = when {
+                    waiting -> "Press the button to hold with the menu button…"
+                    key == null -> "Off · A to give it a button"
+                    else -> sc.about
+                },
+                icon = Icons.Rounded.RadioButtonChecked, showCheck = false, compact = true,
+                modifier = Modifier.onX { a.change { it.copy(shortcuts = it.shortcuts + (sc to null)) } },
+                trailing = { Tag(if (waiting) "…" else if (key == null) "Off" else "Menu + ${keyName(key)}", if (key == null && !waiting) Palette.Dim else Palette.Accent) },
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+    HintBar("A" to "Change", "X" to "Turn off", "B" to "Back")
+}
+
+/** X on this row. */
+private fun Modifier.onX(action: () -> Unit) = onPreviewKeyEvent {
+    if (it.type == KeyEventType.KeyDown && it.key.nativeKeyCode == KeyEvent.KEYCODE_BUTTON_X) { action(); true } else false
+}
+
+@Composable
+internal fun PanelHeader(title: String, subtitle: String) {
+    Column(Modifier.padding(start = 22.dp, end = 22.dp, top = 18.dp, bottom = 6.dp)) {
+        Text(title, style = Type.headline, color = Palette.Text)
+        Text(subtitle, style = Type.body, color = Palette.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+internal fun PanelLabel(title: String) {
+    Text(
+        title.uppercase(), style = Type.label, color = Palette.Accent,
+        modifier = Modifier.padding(start = 6.dp, top = 8.dp),
+    )
+}
+
+/**
+ * A row with a level: left and right change it a step ([onStep] ±1), a
+ * touch or a drag on the bar sets it ([onSet], 0..1). A runs [onClick].
+ */
+@Composable
+internal fun SliderCard(
+    title: String,
+    icon: ImageVector,
+    value: Float,
+    valueLabel: String,
+    subtitle: String,
+    onStep: (Int) -> Unit,
+    onSet: (Float) -> Unit,
+    onClick: () -> Unit = {},
+) {
+    FocusCard(
+        onClick,
+        Modifier.fillMaxWidth().onPreviewKeyEvent {
+            if (it.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            when (it.key.nativeKeyCode) {
+                KeyEvent.KEYCODE_DPAD_LEFT -> { onStep(-1); true }
+                KeyEvent.KEYCODE_DPAD_RIGHT -> { onStep(1); true }
+                else -> false
+            }
+        },
+        padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+    ) { focused ->
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(
+                Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(Palette.Track),
+                contentAlignment = Alignment.Center,
+            ) { Icon(icon, contentDescription = null, tint = Palette.Accent, modifier = Modifier.size(19.dp)) }
+            Column(Modifier.weight(1f)) {
+                Text(title, style = Type.body, color = Palette.Text)
+                Text(subtitle, style = Type.label, color = Palette.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text(valueLabel, style = Type.label, color = if (focused) Palette.Accent else Palette.Dim)
+        }
+        Spacer(Modifier.height(10.dp))
+        var barW by remember { mutableStateOf(1) }
+        Box(
+            Modifier.fillMaxWidth().height(22.dp).onSizeChanged { barW = it.width.coerceAtLeast(1) }
+                .pointerInput(Unit) { detectTapGestures { onSet((it.x / barW).coerceIn(0f, 1f)) } }
+                .pointerInput(Unit) { detectHorizontalDragGestures { change, _ -> onSet((change.position.x / barW).coerceIn(0f, 1f)) } },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Palette.Track))
+            Box(
+                Modifier.fillMaxWidth(value.coerceIn(0f, 1f)).height(8.dp).clip(RoundedCornerShape(4.dp))
+                    .background(if (focused) Palette.Accent else Palette.Accent.copy(alpha = 0.7f)),
+            )
+        }
+    }
+}
