@@ -166,6 +166,65 @@ class RaConnect(context: Context) {
         dir.listFiles()?.forEach { it.delete() }
     }
 
+    // ---- filling the cache ahead of time ----
+
+    /**
+     * Makes sure the game with ROM hash [hash] can start offline: its
+     * achievements (fetched again after a week) and its RA game id, or null
+     * when RetroAchievements doesn't know the hash or can't be reached.
+     * The same request rcheevos sends at a game's start, without starting a
+     * session, so the site doesn't show the game as being played.
+     */
+    fun cacheGame(user: String, token: String, hash: String): Int? {
+        val key = "achievementsets_${safe(hash)}"
+        val file = File(dir, "$key.json")
+        val week = 7L * 24 * 3600 * 1000
+        if (!file.isFile || System.currentTimeMillis() - file.lastModified() > week) {
+            val r = post(DOREQUEST, "r=achievementsets&u=${enc(user)}&t=${enc(token)}&m=${enc(hash)}")
+            if (r.status in 200..299 && r.body != null &&
+                runCatching { JSONObject(r.body).optBoolean("Success") }.getOrDefault(false)) cache(key, r.body)
+        }
+        return cached(key)?.let { runCatching { JSONObject(it).optInt("GameId") }.getOrNull() }?.takeIf { it > 0 }
+    }
+
+    /**
+     * The session an offline start answers with for [gameId]: [unlocks] and
+     * [hardcore] (achievement id → unlock time, seconds), from the web API,
+     * added to what's cached, plus the server's own entries (like its
+     * unknown-emulator warning) from the last real session.
+     */
+    fun cacheSession(user: String, gameId: Int, hash: String, unlocks: Map<Int, Long>, hardcore: Map<Int, Long>) {
+        val key = "session_${safe(user.lowercase())}_$gameId"
+        runCatching {
+            val old = cached(key)?.let { JSONObject(it) }
+            fun read(name: String): MutableMap<Int, Long> {
+                val a = old?.optJSONArray(name) ?: return mutableMapOf()
+                return (0 until a.length()).map { a.getJSONObject(it) }.associate { it.optInt("ID") to it.optLong("When") }.toMutableMap()
+            }
+            val hard = read("HardcoreUnlocks").apply { putAll(hardcore) }
+            val soft = read("Unlocks").apply { putAll(unlocks) }
+            // Earned in hardcore counts for both; the server lists it once.
+            hard.keys.forEach { soft.remove(it) }
+            fun arr(m: Map<Int, Long>) = JSONArray().apply { m.forEach { (id, t) -> put(JSONObject().put("ID", id).put("When", t)) } }
+            val now = System.currentTimeMillis() / 1000
+            // A first session: the server marks its unknown-emulator warning as unlocked, so it never pops.
+            if (old == null) achievementIds(hash).filter { it >= 101_000_000 }.forEach { soft.putIfAbsent(it, now) }
+            val j = JSONObject().put("Success", true).put("ServerNow", now)
+                .put("HardcoreUnlocks", arr(hard)).put("Unlocks", arr(soft))
+            cache(key, j.toString())
+        }
+    }
+
+    /** Every achievement id in the cached sets for ROM hash [hash]. */
+    private fun achievementIds(hash: String): List<Int> = cached("achievementsets_${safe(hash)}")
+        ?.let { runCatching { JSONObject(it) }.getOrNull() }?.let { j ->
+            val sets = j.optJSONArray("Sets") ?: return@let emptyList()
+            (0 until sets.length()).flatMap { i ->
+                val a = sets.getJSONObject(i).optJSONArray("Achievements") ?: return@flatMap emptyList<Int>()
+                (0 until a.length()).map { a.getJSONObject(it).optInt("ID") }
+            }
+        }.orEmpty()
+
     // ---- cache ----
 
     private fun cacheKey(api: String, user: String, p: Map<String, String>): String? = when (api) {

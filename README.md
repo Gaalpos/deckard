@@ -110,7 +110,11 @@ Deckard times every game it starts, from the start until Deckard is back
 on screen (12 hours at most per session). It shows in the shelf header,
 game lists, the details page and the shelf's menu → Play time (Settings → Your
 data → Play time on the other home screens). Y switches Play time
-between a list and a grid of covers; the choice is remembered.
+between a list and a grid of covers; the choice is remembered. X on a
+game removes its time (press X again to confirm), and Start removes all
+play time (Start again). This covers time counted from other devices so
+far too. What they play later still counts, and the games stay in
+Recently played.
 
 Settings → Your data → Backups writes one JSON file
 (`deckard-<device>-<id>-<date>.json`) with the settings, collections,
@@ -301,7 +305,12 @@ your password once; Deckard keeps only the token RetroAchievements sends
 back. Then pick a mode:
 
 - **Casual** (default): save states allowed. Works offline: the first time
-  you play a game online, its achievements are kept on the device; offline
+  you play a game online, its achievements are kept on the device. Games in
+  Favorites and Want to Play don't wait for that: while online, Deckard
+  keeps their achievements and your unlocks ready (twice a day, and right
+  away for a game newly added to either list), without showing them as
+  played on the site. Disc images and `.7z` files can't be prepared this
+  way. Offline
   unlocks wait in a queue and are sent with their real unlock time once
   there's a connection (on the next game start, when Deckard comes back to
   the front, or from Settings).

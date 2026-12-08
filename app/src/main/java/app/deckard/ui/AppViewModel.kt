@@ -123,7 +123,11 @@ sealed interface Screen {
  * (seconds) and whether it's been taken off Recently played (until it's
  * played again).
  */
-data class PlayRecord(val last: Long, val count: Int, val seconds: Long = 0, val hiddenAt: Long = 0) {
+data class PlayRecord(
+    val last: Long, val count: Int, val seconds: Long = 0, val hiddenAt: Long = 0,
+    /** Other devices' time and starts when it was removed here: only what they add after that counts. */
+    val othersSeconds: Long = 0, val othersCount: Int = 0,
+) {
     /** Off Recently played: taken off after its last start. */
     val hidden get() = hiddenAt >= last && hiddenAt > 0
 }
@@ -265,6 +269,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         resumeTick++
         sendQueuedUnlocks(quiet = true)
         if (System.currentTimeMillis() - wantLoaded > 30 * 60_000L) loadWant()
+        cacheForOffline()
         if (prefs.updateAuto && System.currentTimeMillis() - prefs.updateChecked > 20 * 60 * 60_000L) checkUpdate(quiet = true)
         // Back from Android's "Install unknown apps" page: carry on with the install.
         if (update is UpdateState.NeedsPermission && screen == Screen.Update && Updates.canInstall(getApplication())) installUpdate()
@@ -307,19 +312,62 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun mergePlayed() {
         if (otherPlayed.isEmpty()) { played = ownPlayed; return }
+        val others = othersTotals()
         val out = ownPlayed.toMutableMap()
-        otherPlayed.values.forEach { m ->
-            m.forEach { (path, r) ->
-                val o = out[path]
-                out[path] = if (o == null) r.copy(hiddenAt = 0) else o.copy(
-                    last = maxOf(o.last, r.last), count = o.count + r.count, seconds = o.seconds + r.seconds,
-                )
-            }
+        others.forEach { (path, r) ->
+            val o = out[path]
+            out[path] = if (o == null) r else o.copy(
+                last = maxOf(o.last, r.last),
+                count = o.count + maxOf(0, r.count - o.othersCount),
+                seconds = o.seconds + maxOf(0L, r.seconds - o.othersSeconds),
+            )
         }
         played = out
     }
 
-    private fun recordFrom(r: org.json.JSONObject) = PlayRecord(r.getLong("t"), r.getInt("n"), r.optLong("s"), r.optLong("h"))
+    /** Every other device's history added up, per game. */
+    private fun othersTotals(): Map<String, PlayRecord> {
+        val out = mutableMapOf<String, PlayRecord>()
+        otherPlayed.values.forEach { m ->
+            m.forEach { (path, r) ->
+                val o = out[path]
+                out[path] = if (o == null) PlayRecord(r.last, r.count, r.seconds)
+                else PlayRecord(maxOf(o.last, r.last), o.count + r.count, o.seconds + r.seconds)
+            }
+        }
+        return out
+    }
+
+    /**
+     * Removes [path]'s time played and its starts, this device's and the
+     * others' so far (what they play later still counts). It stays in
+     * Recently played.
+     */
+    fun removePlayTime(path: String) {
+        val shown = played[path] ?: return
+        val others = othersTotals()[path]
+        val own = ownPlayed[path] ?: PlayRecord(shown.last, 0)
+        setOwn(path, own.copy(count = 0, seconds = 0, othersSeconds = others?.seconds ?: 0, othersCount = others?.count ?: 0))
+    }
+
+    /** [removePlayTime] for every game. */
+    fun removeAllPlayTime() {
+        val others = othersTotals()
+        val out = ownPlayed.toMutableMap()
+        played.forEach { (path, shown) ->
+            val own = out[path] ?: PlayRecord(shown.last, 0)
+            out[path] = own.copy(count = 0, seconds = 0, othersSeconds = others[path]?.seconds ?: 0, othersCount = others[path]?.count ?: 0)
+        }
+        ownPlayed = out
+        prefs.playedJson = ownPlayedJson().toString()
+        mergePlayed()
+    }
+
+    /** The game focused on Play time, and what X or Start is waiting to remove (a game's path, or [ALL]). */
+    var playTimeFocus: String? = null
+    var playTimeArmed by mutableStateOf<String?>(null)
+
+    private fun recordFrom(r: org.json.JSONObject) = PlayRecord(r.getLong("t"), r.getInt("n"), r.optLong("s"), r.optLong("h"), r.optLong("os"), r.optInt("on"))
 
     private fun loadPlayed(): Map<String, PlayRecord> = runCatching {
         val j = org.json.JSONObject(prefs.playedJson ?: return emptyMap())
@@ -332,6 +380,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             j.put(k, org.json.JSONObject().put("t", r.last).put("n", r.count).apply {
                 if (r.seconds > 0) put("s", r.seconds)
                 if (r.hiddenAt > 0) put("h", r.hiddenAt)
+                if (r.othersSeconds > 0) put("os", r.othersSeconds)
+                if (r.othersCount > 0) put("on", r.othersCount)
             })
         }
         return j
@@ -515,7 +565,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 endSession()
                 val old = ownPlayed[game.path]
                 val now = System.currentTimeMillis()
-                setOwn(game.path, PlayRecord(now, (old?.count ?: 0) + 1, old?.seconds ?: 0, old?.hiddenAt ?: 0))
+                setOwn(game.path, old?.copy(last = now, count = old.count + 1) ?: PlayRecord(now, 1))
                 prefs.sessionPath = game.path
                 prefs.sessionStart = now
             }
@@ -576,6 +626,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleFavorite(path: String) {
         val f = collections.favorites
         updateCollections(collections.copy(favorites = if (path in f) f - path else f + path))
+        // A new favorite: ready for offline play now.
+        if (path !in f) cacheForOffline()
     }
 
     fun inCollection(id: String, path: String) = collections.custom.firstOrNull { it.id == id }?.games?.contains(path) == true
@@ -983,6 +1035,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 raWant = it
                 wantLoaded = System.currentTimeMillis()
                 withContext(Dispatchers.IO) { writeWant(it) }
+                cacheForOffline()
             }
             wantLoading = false
         }
@@ -1419,6 +1472,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         prefs.clearPlayToken()
         raPlayUser = null
         raWaiting = 0
+        prefs.raOfflinePaths = emptySet()
+        prefs.raOfflineAt = 0
         viewModelScope.launch(Dispatchers.IO) { raConnect.forget() }
     }
 
@@ -1442,6 +1497,55 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             raSending = false
         }
+    }
+
+    private var offlineCaching = false
+
+    /**
+     * Gets Favorites and Want to Play ready to start with achievements
+     * offline (casual): each game's achievements and your unlocks go into the
+     * player's offline cache. All of them twice a day; a game new to either
+     * list on the next return to Deckard. Signed in for the player, online only.
+     */
+    fun cacheForOffline() {
+        if (raMode == RaMode.Off || offlineCaching) return
+        val user = prefs.raPlayUser ?: return
+        val token = prefs.raToken ?: return
+        val a = api ?: return
+        val games = (collections.favorites.mapNotNull(::gameAt) + wantGames).distinctBy { it.path }
+            .mapNotNull { g -> systemOf(g)?.raConsole?.takeIf { it != 0 }?.let { g to it } }
+        val due = System.currentTimeMillis() - prefs.raOfflineAt > 12 * 60 * 60_000L
+        val done = prefs.raOfflinePaths
+        val todo = if (due) games else games.filter { it.first.path !in done }
+        if (todo.isEmpty()) return
+        offlineCaching = true
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                if (!raConnect.online()) return@launch
+                val ok = mutableSetOf<String>()
+                for ((g, console) in todo) {
+                    val hash = runCatching { RaMatcher.hashFor(g.file, console) }.getOrNull() ?: continue
+                    val id = raConnect.cacheGame(user, token, hash) ?: continue
+                    val info = runCatching { a.game(id) }.getOrNull() ?: continue
+                    val hard = info.achievements.mapNotNull { x -> raTime(x.earnedHcAt)?.let { x.id to it } }.toMap()
+                    val soft = info.achievements.mapNotNull { x -> raTime(x.earnedAt)?.let { x.id to it } }.toMap()
+                    raConnect.cacheSession(user, id, hash, soft, hard)
+                    ok += g.path
+                }
+                prefs.raOfflinePaths = (if (due) emptySet() else done) + ok
+                if (due) prefs.raOfflineAt = System.currentTimeMillis()
+            } finally {
+                offlineCaching = false
+            }
+        }
+    }
+
+    /** "2024-11-01 12:34:56" (the Web API's UTC time) in seconds. */
+    private fun raTime(s: String?): Long? = s?.let {
+        runCatching {
+            java.time.LocalDateTime.parse(it.trim(), java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
+                .toEpochSecond(java.time.ZoneOffset.UTC)
+        }.getOrNull()
     }
 
     // ---- setup ----
@@ -1675,6 +1779,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             Screen.GameProfiles -> profileFocus?.let { forgetGameProfile(it) }
             Screen.Search -> if (searchOnKeys) searchDelete() else focusedGame?.let { toggleFavorite(it.path) }
             Screen.Update -> cancelUpdate()
+            // Twice: the first press asks.
+            Screen.PlayTime -> playTimeFocus?.let { p ->
+                if (playTimeArmed == p) { playTimeArmed = null; removePlayTime(p) } else playTimeArmed = p
+            }
             else -> Unit
         }
     }
@@ -1961,6 +2069,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // On the shelf's Pinned row: what's pinned.
         if (screen == Screen.Home && homeLayout == HomeLayout.Shelf && !homeMenu && onPins) { open(Screen.PinOptions); return }
         startTarget?.let { open(Screen.GameMenu(it)); return }
+        // Play time: Start twice removes all of it.
+        if (screen == Screen.PlayTime && totalPlaySeconds > 0) {
+            if (playTimeArmed == ALL) { playTimeArmed = null; removeAllPlayTime() } else playTimeArmed = ALL
+            return
+        }
         if (screen == Screen.Setup || screen == Screen.Settings) return
         homeMenu = false
         open(Screen.Settings)

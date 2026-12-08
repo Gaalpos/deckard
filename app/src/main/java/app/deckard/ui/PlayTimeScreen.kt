@@ -22,6 +22,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -41,6 +45,27 @@ fun PlayTimeScreen(vm: AppViewModel) {
         vm.played.entries.filter { it.value.seconds > 0 }.sortedByDescending { it.value.seconds }
             .mapNotNull { (path, r) -> vm.gameByPath(path)?.let { it to r } }
     }
+    // X or Start asks first; the question goes after a few seconds, or when focus moves on.
+    LaunchedEffect(vm.playTimeArmed) { if (vm.playTimeArmed != null) { delay(4_000); vm.playTimeArmed = null } }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.playTimeArmed = null; vm.playTimeFocus = null } }
+    // After a game's time goes, focus stays where it was: on the game that took its place.
+    var focusedIndex by remember { mutableIntStateOf(0) }
+    val again = remember { FocusRequester() }
+    var count by remember { mutableIntStateOf(rows.size) }
+    LaunchedEffect(rows.size) {
+        if (rows.size < count && rows.isNotEmpty()) { focusedIndex = focusedIndex.coerceAtMost(rows.size - 1); requestFocusWhenReady(again) }
+        else if (rows.isEmpty()) requestFocusWhenReady(first)
+        count = rows.size
+    }
+    fun focusMods(i: Int, path: String) = Modifier
+        .then(if (i == 0) Modifier.focusRequester(first) else Modifier)
+        .then(if (i == focusedIndex) Modifier.focusRequester(again) else Modifier)
+    fun onFocus(i: Int, path: String) {
+        focusedIndex = i
+        vm.playTimeFocus = path
+        if (vm.playTimeArmed != null && vm.playTimeArmed != path) vm.playTimeArmed = null
+    }
+    val allArmed = vm.playTimeArmed == ALL
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
         Row(
             Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 8.dp),
@@ -54,8 +79,13 @@ fun PlayTimeScreen(vm: AppViewModel) {
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text(if (vm.totalPlaySeconds > 0) playtime(vm.totalPlaySeconds) else "None yet", color = Palette.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text("in ${gameCount(rows.size)}", style = Type.label, color = Palette.Dim)
+                if (allArmed) {
+                    Text("Start again", color = Palette.Error, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text("removes all play time", style = Type.label, color = Palette.Error)
+                } else {
+                    Text(if (vm.totalPlaySeconds > 0) playtime(vm.totalPlaySeconds) else "None yet", color = Palette.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text("in ${gameCount(rows.size)}", style = Type.label, color = Palette.Dim)
+                }
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
@@ -75,8 +105,9 @@ fun PlayTimeScreen(vm: AppViewModel) {
                     itemsIndexed(rows, key = { _, it -> it.first.path }) { i, (game, r) ->
                         FocusCard(
                             onClick = { vm.openDetails(game) },
-                            modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
+                            modifier = focusMods(i, game.path),
                             padding = PaddingValues(8.dp),
+                            onFocus = { onFocus(i, game.path) },
                         ) {
                             val system = vm.systemOf(game)
                             Box {
@@ -91,7 +122,9 @@ fun PlayTimeScreen(vm: AppViewModel) {
                                 game.title, color = Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp),
                             )
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (vm.playTimeArmed == game.path) {
+                                Text("X again removes it", color = Palette.Error, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            } else Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(if (r.seconds < 60) "< 1m" else playtime(r.seconds), color = Palette.Accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                 Text(" · ${r.count}×", style = Type.label, color = Palette.Dim, maxLines = 1)
                             }
@@ -107,9 +140,10 @@ fun PlayTimeScreen(vm: AppViewModel) {
                     itemsIndexed(rows, key = { _, it -> it.first.path }) { i, (game, r) ->
                         FocusCard(
                             onClick = { vm.openDetails(game) },
-                            modifier = Modifier.fillMaxWidth().then(if (i == 0) Modifier.focusRequester(first) else Modifier),
+                            modifier = Modifier.fillMaxWidth().then(focusMods(i, game.path)),
                             lift = 1.012f,
                             padding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            onFocus = { onFocus(i, game.path) },
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Text("${i + 1}", style = Type.label, color = Palette.Faint, modifier = Modifier.widthIn(min = 22.dp))
@@ -122,13 +156,15 @@ fun PlayTimeScreen(vm: AppViewModel) {
                                         style = Type.label, color = Palette.Dim, maxLines = 1,
                                     )
                                 }
-                                Text(playtime(r.seconds), color = Palette.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                if (vm.playTimeArmed == game.path) Text("X again removes its time", color = Palette.Error, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                else Text(playtime(r.seconds), color = Palette.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
                 }
             }
         }
-        HintBar("A" to "Details", "Y" to if (vm.playTimeGrid) "List" else "Grid", "B" to "Back")
+        if (rows.isEmpty()) HintBar("Y" to if (vm.playTimeGrid) "List" else "Grid", "B" to "Back")
+        else HintBar("A" to "Details", "Y" to if (vm.playTimeGrid) "List" else "Grid", "X" to "Remove", "Start" to "Remove all", "B" to "Back")
     }
 }

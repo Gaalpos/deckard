@@ -70,6 +70,14 @@ class Prefs(context: Context) {
     fun savePlayToken(user: String, token: String) = sp.edit().putString("raPlayUser", user).putString("raToken", token).apply()
     fun clearPlayToken() = sp.edit().remove("raPlayUser").remove("raToken").apply()
 
+    /** When Favorites and Want to Play were last made ready for offline play, and which games that was. */
+    var raOfflineAt: Long
+        get() = sp.getLong("raOfflineAt", 0)
+        set(v) = sp.edit().putLong("raOfflineAt", v).apply()
+    var raOfflinePaths: Set<String>
+        get() = sp.getStringSet("raOfflinePaths", null).orEmpty()
+        set(v) = sp.edit().putStringSet("raOfflinePaths", v).apply()
+
     var raMode: RaMode
         get() = sp.getString("raMode", null)?.let { runCatching { RaMode.valueOf(it) }.getOrNull() } ?: RaMode.Casual
         set(v) = sp.edit().putString("raMode", v.name).apply()
