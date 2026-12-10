@@ -48,12 +48,67 @@ class Artwork(private val context: Context) {
     }
 
     private fun collect(dir: File, prefix: String, out: MutableMap<String, File>) {
-        val files = dir.listFiles() ?: return
-        files.forEach { f ->
-            if (f.isDirectory) collect(f, "$prefix${f.name}/", out)
-            else if (f.extension.lowercase() in imageExts) out["$prefix${f.nameWithoutExtension}".lowercase()] = f
+        val names = dir.list() ?: return
+        names.forEach { name ->
+            val dot = name.lastIndexOf('.')
+            // An image by its name: no need to ask the storage what it is (slow on shared storage, one file at a time).
+            if (dot > 0 && name.substring(dot + 1).lowercase() in imageExts) {
+                out["$prefix${name.substring(0, dot)}".lowercase()] = File(dir, name)
+            } else {
+                val f = File(dir, name)
+                if (f.isDirectory) collect(f, "$prefix$name/", out)
+            }
         }
     }
+
+    // ---- the index between launches ----
+
+    private val indexFile get() = File(context.filesDir, "covers.txt")
+
+    /**
+     * The last cover index (system id → key → image), so covers show at once
+     * on start while the folders are looked at again. Null when there's none.
+     */
+    fun loadIndex(): Map<String, Map<String, File>>? = runCatching {
+        val f = indexFile
+        if (!f.isFile) return null
+        val out = HashMap<String, Map<String, File>>()
+        var system: String? = null
+        var map = HashMap<String, File>()
+        f.bufferedReader().useLines { lines ->
+            lines.forEach { line ->
+                val tab = line.indexOf('\t')
+                if (tab < 0) return@forEach
+                if (line.startsWith("S\t")) {
+                    system?.let { out[it] = map }
+                    system = line.substring(2); map = HashMap()
+                } else map[line.substring(0, tab)] = File(line.substring(tab + 1))
+            }
+        }
+        system?.let { out[it] = map }
+        out
+    }.getOrNull()
+
+    /** Saves [index] for the next start. Keys and paths with a tab or line break are left out. */
+    fun saveIndex(index: Map<String, Map<String, File>>) {
+        runCatching {
+            val tmp = File(indexFile.path + ".tmp")
+            tmp.bufferedWriter().use { w ->
+                index.forEach { (system, map) ->
+                    w.append("S\t").append(system).append('\n')
+                    map.forEach { (k, file) ->
+                        val p = file.path
+                        if ('\t' in k || '\n' in k || '\n' in p) return@forEach
+                        w.append(k).append('\t').append(p).append('\n')
+                    }
+                }
+            }
+            tmp.renameTo(indexFile)
+        }
+    }
+
+    /** Forgets the saved index (artwork turned off, or the source changed). */
+    fun clearIndex() { indexFile.delete() }
 
     /** The key a game's cover is filed under in [index]. */
     fun key(game: Game, sg: SystemGames): String =

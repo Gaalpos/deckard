@@ -27,9 +27,14 @@ data class SystemGames(val system: GameSystem, val folder: String, val games: Li
 
 data class ScanProgress(val done: Int, val total: Int, val current: String, val games: Int)
 
-/** The game library: found by scanning the ROM folder, saved as JSON between launches. */
+/**
+ * The game library: found by scanning the ROM folder, saved between launches
+ * as plain lines (quick to read at every start; the JSON it used to be is
+ * still read once).
+ */
 class Library(context: Context) {
-    private val cache = File(context.filesDir, "library.json")
+    private val cache = File(context.filesDir, "library.txt")
+    private val oldCache = File(context.filesDir, "library.json")
 
     /** Folders inside a system folder that never hold games. */
     private val skipDirs = setOf(
@@ -44,8 +49,61 @@ class Library(context: Context) {
         "stvbios.zip", "nmk004.zip", "ym2608.zip", "cchip.zip", "bubsys.zip", "namcoc69.zip",
     )
 
-    fun load(): List<SystemGames>? = runCatching {
+    /** The saved library; null when there's none yet. */
+    fun load(): List<SystemGames>? = loadLines() ?: loadJson()
+
+    /**
+     * library.txt: a "S", system id and folder line starts each system, then
+     * one line per game: path in the folder, title, tags, size. Tab-separated,
+     * with tabs, line breaks and backslashes escaped.
+     */
+    private fun loadLines(): List<SystemGames>? = runCatching {
         if (!cache.isFile) return null
+        val out = mutableListOf<SystemGames>()
+        var sys: GameSystem? = null
+        var folder = ""
+        var games = ArrayList<Game>()
+        fun flush() { sys?.let { out += SystemGames(it, folder, games) } }
+        cache.bufferedReader().useLines { lines ->
+            lines.forEach { line ->
+                val f = split(line)
+                when {
+                    f.size == 3 && f[0] == "S" -> {
+                        flush()
+                        sys = Systems.byId(f[1]); folder = f[2]; games = ArrayList()
+                    }
+                    f.size == 4 && sys != null -> games += Game("$folder/${f[0]}", sys!!.id, f[1], f[2], f[3].toLongOrNull() ?: 0)
+                }
+            }
+        }
+        flush()
+        out
+    }.getOrNull()
+
+    private fun split(line: String): List<String> {
+        val out = ArrayList<String>(4)
+        val b = StringBuilder()
+        var i = 0
+        while (i < line.length) {
+            val c = line[i]
+            when {
+                c == '\\' && i + 1 < line.length -> { b.append(when (line[i + 1]) { 't' -> '\t'; 'n' -> '\n'; else -> line[i + 1] }); i++ }
+                c == '\t' -> { out += b.toString(); b.setLength(0) }
+                else -> b.append(c)
+            }
+            i++
+        }
+        out += b.toString()
+        return out
+    }
+
+    private fun esc(s: String) = if (s.none { it == '\t' || it == '\n' || it == '\\' }) s
+        else s.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n")
+
+    /** The JSON library from before 0.11, saved again as lines. */
+    private fun loadJson(): List<SystemGames>? = runCatching {
+        if (!oldCache.isFile) return null
+        val cache = oldCache
         val root = JSONObject(cache.readText())
         val out = mutableListOf<SystemGames>()
         val systems = root.getJSONArray("systems")
@@ -66,27 +124,24 @@ class Library(context: Context) {
             }
             out += SystemGames(sys, folder, games)
         }
+        runCatching { writeLines(out); oldCache.delete() }
         out
     }.getOrNull()
 
-    private fun save(root: String, list: List<SystemGames>) {
-        val systems = JSONArray()
-        list.forEach { sg ->
-            val games = JSONArray()
-            sg.games.forEach { g ->
-                games.put(
-                    JSONObject()
-                        .put("p", g.path.removePrefix(sg.folder + "/"))
-                        .put("n", g.title)
-                        .put("t", g.tags)
-                        .put("s", g.size),
-                )
-            }
-            systems.put(JSONObject().put("id", sg.system.id).put("folder", sg.folder).put("games", games))
-        }
-        val json = JSONObject().put("root", root).put("scanned", System.currentTimeMillis()).put("systems", systems)
+    @Suppress("UNUSED_PARAMETER")
+    private fun save(root: String, list: List<SystemGames>) = writeLines(list)
+
+    private fun writeLines(list: List<SystemGames>) {
         val tmp = File(cache.path + ".tmp")
-        tmp.writeText(json.toString())
+        tmp.bufferedWriter().use { w ->
+            list.forEach { sg ->
+                w.append("S\t").append(esc(sg.system.id)).append('\t').append(esc(sg.folder)).append('\n')
+                sg.games.forEach { g ->
+                    w.append(esc(g.path.removePrefix(sg.folder + "/"))).append('\t').append(esc(g.title)).append('\t')
+                        .append(esc(g.tags)).append('\t').append(g.size.toString()).append('\n')
+                }
+            }
+        }
         tmp.renameTo(cache)
     }
 

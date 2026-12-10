@@ -128,6 +128,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("searchKeys", false)
         set(v) = sp.edit().putBoolean("searchKeys", v).apply()
 
+    /** Looks for new and removed games in the background at every start. */
+    var autoScan: Boolean
+        get() = sp.getBoolean("autoScan", true)
+        set(v) = sp.edit().putBoolean("autoScan", v).apply()
+
     /** Play time as a grid of covers instead of a list. */
     var playTimeGrid: Boolean
         get() = sp.getBoolean("playTimeGrid", false)

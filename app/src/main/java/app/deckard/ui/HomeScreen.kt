@@ -70,6 +70,8 @@ import java.time.format.FormatStyle
 
 @Composable
 fun HomeScreen(vm: AppViewModel) {
+    // A moment at start, while the saved library is read: just the background, rather than an empty home.
+    if (!vm.libraryLoaded) { Box(Modifier.fillMaxSize().background(Palette.Bg)); return }
     val shelf = vm.homeLayout == HomeLayout.Shelf && vm.systems.isNotEmpty()
     Box(Modifier.fillMaxSize().background(Palette.Bg)) {
         if (shelf) Backdrop(vm)

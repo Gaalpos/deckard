@@ -1,5 +1,6 @@
 package app.deckard.ui
 
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.BookmarkAdded
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -75,14 +76,14 @@ import app.deckard.data.Storage
 
 /** Settings' sections: each has its own page, listed on the first one with what's in it. */
 private enum class SettingsPage(val title: String, val about: String) {
-    Library("Library", "ROM folder, rescan, collections and the Search keyboard"),
+    Library("Library", "ROM folder, rescan, new games on start, collections and the Search keyboard"),
     Player("Built-in player", "Speed, rewind, controls, screen and bezels, the menu button and quick settings"),
     Look("Look and feel", "Home screen, the shelf's rows, side menu, rotation, accent color and side panels"),
     Artwork("Artwork", "Where covers come from, and downloading missing ones"),
     Achievements("RetroAchievements", "Sign-in, Want to Play and achievements in the built-in player"),
     Sync("Sync", "Syncthing-Fork around play, and how your folders are doing"),
     Data("Your data", "Backups and play time"),
-    Deckard("Deckard", "Updates, running setup again, and links"),
+    Deckard("Deckard", "Updates, the home app, running setup again, and links"),
 }
 
 /** Settings: the list of sections ([section] null), or one section's page. */
@@ -142,6 +143,14 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     trailing = spinner,
                 )
                 if (vm.scanning && p != null && p.total > 0) WavyProgress(p.done / p.total.toFloat())
+                OptionCard(
+                    title = "Look for new games on start",
+                    subtitle = if (vm.autoScan) "In the background, after the library you had shows"
+                    else "Off: only Rescan library finds new games",
+                    icon = Icons.Rounded.Refresh, showCheck = false,
+                    onClick = { vm.toggleAutoScan() },
+                    trailing = { if (vm.autoScan) Tag("On") else Tag("Off", Palette.Dim) },
+                )
                 OptionCard(
                     title = "D-pad keyboard on Search",
                     subtitle = if (vm.searchKeys) "On-screen keys beside Android's keyboard" else "Off: Search types with Android's keyboard",
@@ -406,6 +415,17 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
 
                 if (page == SettingsPage.Deckard) {
                 UpdateSection(vm, version, open = { go(Screen.Update) }, requester = req(Screen.Update) ?: first)
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                var isHome by remember { mutableStateOf(isHomeApp(ctx)) }
+                LaunchedEffect(vm.resumeTick) { isHome = isHomeApp(ctx) }
+                val askHome = rememberHomeAppRequest { isHome = isHomeApp(ctx) }
+                OptionCard(
+                    title = "Home app",
+                    subtitle = if (isHome) "Deckard: the Home button opens it · A to change" else "A makes Deckard the home app, so the Home button opens it",
+                    icon = Icons.Rounded.Home, showCheck = false,
+                    onClick = askHome,
+                    trailing = { if (isHome) Tag("Deckard") else Tag("Other", Palette.Dim) },
+                )
                 OptionCard(
                     title = "Run setup again",
                     subtitle = "Storage, ROM folder, artwork, achievements and home screen",

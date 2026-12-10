@@ -70,6 +70,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
@@ -312,6 +313,7 @@ fun pinIcon(pin: Pin): ImageVector = when {
     pin.key == PIN_PLAYTIME -> Icons.Rounded.Timer
     pin.key == PIN_SEARCH -> Icons.Rounded.Search
     pin.key == PIN_LIBRARY -> Icons.Rounded.Apps
+    pin.key == PIN_APPS -> Icons.Rounded.Android
     pin.key == PIN_SETTINGS -> Icons.Rounded.Settings
     pin.key == FAVORITES -> Icons.Rounded.Star
     pin.key == RECENT -> Icons.Rounded.History
@@ -575,6 +577,7 @@ fun ShelfMenu(vm: AppViewModel) {
                                 MenuItem.Recent -> go(Screen.Games(RECENT))
                                 MenuItem.Achievements -> { vm.homeMenu = false; vm.openAchievements() }
                                 MenuItem.PlayTime -> go(Screen.PlayTime)
+                                MenuItem.Apps -> go(Screen.Apps)
                                 MenuItem.Settings -> go(Screen.Settings)
                             }
                         },

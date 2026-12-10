@@ -72,12 +72,12 @@ any custom collection or All games.
   last card, or the menu's Library, opens every collection and system, with
   All games first. The menu (the round button) also has Achievements (your points, the
   last 30 days' unlocks and every game you've earned in, A for its
-  details), Play time and Search. Menus wrap around: up from the top
+  details), Play time, Search and Apps. Menus wrap around: up from the top
   item goes to the bottom one. Settings → Look and feel → Side menu reorders the
   menu (Y picks an item up, up and down move it) and hides items (A);
   Settings always stays.
 - **Pinned** is the shelf's bottom row: collections, systems and parts of
-  Deckard (Achievements, Play time, Search, Library, Settings) a press
+  Deckard (Achievements, Play time, Search, Library, Apps, Settings) a press
   away. Its tiles keep one size; the game rows share the rest of the
   screen. Settings → Look and feel → Pinned, or Start on the row, picks what's
   pinned (A) and the order (Y picks a pin up, up and down move it).
@@ -86,8 +86,27 @@ any custom collection or All games.
 
 Settings opens on a list of sections, each with a line on what's inside:
 Library, Emulators, Built-in player, Look and feel, Artwork, RetroAchievements,
-Sync, Your data and Deckard (updates, setup and links). A opens one, B
+Sync, Your data and Deckard (updates, the home app, setup and links). A opens one, B
 comes back to the list with the same section focused.
+
+## Starting up
+
+Deckard opens on the library it had last time: the games list and where
+each cover is are kept in two small files (`library.txt`, `covers.txt`), so
+home is up with its covers in about half a second, without looking through
+the ROM folders. Then, in the background, it looks the covers up again and
+(after two seconds) rescans for new or removed games; home only changes if
+something did. Settings → Library → Look for new games on start turns the
+rescan off: then only Rescan library finds new games.
+
+## Apps and the home app
+
+Apps (in the shelf's menu, or as a pin) lists every app on the device with
+its icon: A opens one, Y its App info. Its first card, Home app, shows
+whether Deckard is the home app and A asks Android to make it one (the
+same as Settings → Deckard → Home app), so the Home button opens Deckard.
+As the home app, Home goes back to Deckard's home screen from anywhere, and
+B on home does nothing (there's nothing to exit to).
 
 ## Search
 
@@ -395,6 +414,7 @@ app/src/main/java/app/deckard/
   ui/WantScreens.kt      retroachievements.org sign-in for Want to Play
   data/Systems.kt        system catalog (ES-DE folder names, extensions, RA console ids)
   data/Library.kt        ROM scanner and library cache
+  ui/AppsScreen.kt       the device's apps, and asking to be the home app
   data/Storage.kt        all-files access, folder picker paths, ES-DE detection
   data/Prefs.kt          settings
   data/RaAccount.kt      RetroAchievements username + Web API key check

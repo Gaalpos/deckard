@@ -48,6 +48,7 @@ import app.deckard.data.RaMatcher
 import app.deckard.data.RaProfile
 import app.deckard.data.RaWeb
 import app.deckard.data.RaWant
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import app.deckard.data.ScanProgress
 import app.deckard.data.Storage
@@ -58,6 +59,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 
 sealed interface Screen {
@@ -107,6 +109,8 @@ sealed interface Screen {
     data object Achievements : Screen
     /** Time played, per game, most first. */
     data object PlayTime : Screen
+    /** The device's apps, and making Deckard the home app. */
+    data object Apps : Screen
     /** Backups: where to, how often, and restoring one. */
     data object Backups : Screen
     /** A game's details (Y): achievements, info, series, similar games, friends, leaderboards. */
@@ -151,6 +155,7 @@ enum class MenuItem(val label: String) {
     Recent("Recently played"),
     Achievements("Achievements"),
     PlayTime("Play time"),
+    Apps("Apps"),
     Settings("Settings"),
 }
 
@@ -160,7 +165,8 @@ const val PIN_PLAYTIME = "go:playtime"
 const val PIN_SEARCH = "go:search"
 const val PIN_LIBRARY = "go:library"
 const val PIN_SETTINGS = "go:settings"
-private val shortcutPins = listOf(PIN_ACHIEVEMENTS, PIN_PLAYTIME, PIN_SEARCH, PIN_LIBRARY, PIN_SETTINGS)
+const val PIN_APPS = "go:apps"
+private val shortcutPins = listOf(PIN_ACHIEVEMENTS, PIN_PLAYTIME, PIN_SEARCH, PIN_LIBRARY, PIN_APPS, PIN_SETTINGS)
 
 /** Pinned until the user changes them. */
 private val defaultPins = listOf(PIN_ACHIEVEMENTS, PIN_PLAYTIME, ALL)
@@ -210,6 +216,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun back() { if (stack.size > 1) stack = stack.dropLast(1) }
     private fun reset(s: Screen) { stack = listOf(s) }
+    /** The Home button, with Deckard as the home app: back to home, menus and panels closed. */
+    fun goHome() {
+        if (stack.first() != Screen.Home) return
+        homeMenu = false
+        homePanel = false
+        reset(Screen.Home)
+    }
 
     // ---- library ----
 
@@ -218,6 +231,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var scan by mutableStateOf<ScanProgress?>(null)
         private set
     val scanning: Boolean get() = scan != null && scan!!.total.let { it == 0 || scan!!.done < it }
+    /** The saved library has been read (until then home shows nothing rather than "No games found"). */
+    var libraryLoaded by mutableStateOf(false)
+        private set
+    /** Looks for new and removed games in the background at every start. */
+    var autoScan by mutableStateOf(prefs.autoScan)
+        private set
+    fun toggleAutoScan() { autoScan = !autoScan; prefs.autoScan = autoScan }
     val totalGames: Int get() = systems.sumOf { it.games.size }
 
     /** Home focus: the system the carousel or grid was on, kept when coming back. Starts on the chosen collection. */
@@ -247,15 +267,30 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     init {
         prefs.accent?.let { name -> AccentColor.entries.firstOrNull { it.name == name }?.let { Palette.accent = it } }
         viewModelScope.launch {
-            systems = withContext(Dispatchers.IO) { library.load() }.orEmpty()
+            // What the last start knew, at once: the library and its covers, read side by side.
+            val (lib, art) = withContext(Dispatchers.IO) {
+                val a = async { if (mediaSource == MediaSource.None) null else artwork.loadIndex() }
+                library.load() to a.await()
+            }
+            systems = lib.orEmpty()
+            art?.let { covers = it }
+            libraryLoaded = true
+            launch { matchWant() }
             warmSearch()
             loadWant()
+            // Then the same again, looked up fresh, in the background: after the covers on screen have been read
+            // (looking through the folders at the same time slows them down).
+            if (art != null) delay(2_500)
             reindexArt()
             importEsDeOnce()
             esDeChoices = withContext(Dispatchers.IO) { esDeEmulatorChoices(Storage.findEsDe()?.gamelistsDir) }
             emulatorTick++
-            // First start after setup with an empty cache (e.g. app data cleared): scan again.
-            if (systems.isEmpty() && prefs.setupDone && romRoot != null) rescan()
+            when {
+                // First start after setup with an empty cache (e.g. app data cleared): scan again.
+                systems.isEmpty() && prefs.setupDone && romRoot != null -> rescan()
+                // New or removed games, found without holding anything up.
+                autoScan && prefs.setupDone && romRoot != null -> { delay(2_000); rescan() }
+            }
         }
         // Each start asks once, so a new version shows even when today's check already ran.
         if (prefs.updateAuto) checkUpdate(quiet = true)
@@ -362,6 +397,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         prefs.playedJson = ownPlayedJson().toString()
         mergePlayed()
     }
+
+    /** The app focused on the Apps screen (Y opens its App info). */
+    var appsFocus: DeviceApp? = null
 
     /** The game focused on Play time, and what X or Start is waiting to remove (a game's path, or [ALL]). */
     var playTimeFocus: String? = null
@@ -590,7 +628,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         scan = ScanProgress(0, 0, "", 0)
         viewModelScope.launch {
             val result = runCatching { library.scan(root) { p -> scan = p } }
-            systems = result.getOrDefault(systems)
+            // Unchanged: the screens keep their place.
+            result.getOrNull()?.takeIf { it != systems }?.let { systems = it }
             warmSearch()
             scan = null
             reindexArt()
@@ -732,7 +771,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             raWant?.takeIf { raUser != null && it.isNotEmpty() }?.let { list ->
                 out += HomeItem(WANT, "Collection", "Want to Play", "Want to Play",
-                    "${wantGames.size} of ${list.size} in your library", 0xFF3F9E6B, wantGames, null)
+                    if (wantMatched) "${wantGames.size} of ${list.size} in your library" else gameCount(list.size), 0xFF3F9E6B, wantGames, null)
             }
             collections.custom.forEachIndexed { i, c ->
                 val games = c.games.mapNotNull(::gameAt)
@@ -840,10 +879,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun reindexArt() {
         val list = systems
         val own = mediaSource == MediaSource.Scrape
-        covers = if (mediaSource == MediaSource.None) emptyMap()
-        else withContext(Dispatchers.IO) {
+        if (mediaSource == MediaSource.None) {
+            covers = emptyMap()
+            withContext(Dispatchers.IO) { artwork.clearIndex() }
+            return
+        }
+        val fresh = withContext(Dispatchers.IO) {
             val esde = prefs.esdeMedia ?: Storage.findEsDe()?.mediaDir?.also { prefs.esdeMedia = it }
             list.associate { it.system.id to artwork.index(it, esde, own) }
+        }
+        // The same as the saved one (the usual case): nothing to redraw.
+        if (fresh != covers) {
+            covers = fresh
+            withContext(Dispatchers.IO) { artwork.saveIndex(fresh) }
         }
     }
 
@@ -1042,17 +1090,30 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** RA game id → its game in the library: a file already matched to it, else the same title on that console. */
-    val wantLocal: Map<Int, Game> get() = wantLocalState.value
-    private val wantLocalState = derivedStateOf {
-        val list = raWant.orEmpty()
-        if (list.isEmpty() || systems.isEmpty()) return@derivedStateOf emptyMap()
-        val bySystemTitle = allGames().groupBy { it.systemId to RaMatcher.norm(it.title) }
-        val consoles = systems.map { it.system }.groupBy({ it.raConsole }, { it.id })
-        list.mapNotNull { w ->
-            val game = raMatcher.pathFor(w.id)?.let(::gameAt)
-                ?: consoles[w.consoleId]?.firstNotNullOfOrNull { sys -> bySystemTitle[sys to RaMatcher.norm(w.title)]?.firstOrNull() }
-            game?.let { w.id to it }
-        }.toMap()
+    /**
+     * Want to Play games found in the library, by RetroAchievements id. Worked out in the background
+     * (it takes a moment with a big library) whenever the list or the library changes.
+     */
+    var wantLocal by mutableStateOf<Map<Int, Game>>(emptyMap())
+        private set
+    /** [wantLocal] has been worked out at least once. */
+    private var wantMatched by mutableStateOf(false)
+
+    private suspend fun matchWant() {
+        androidx.compose.runtime.snapshotFlow { raWant.orEmpty() to systems }.collectLatest { (list, sys) ->
+            wantLocal = if (list.isEmpty() || sys.isEmpty()) emptyMap() else withContext(Dispatchers.Default) {
+                val games = sys.flatMap { it.games }
+                val byPath = games.associateBy { it.path }
+                val bySystemTitle = games.sortedBy { it.title.lowercase() }.groupBy { it.systemId to RaMatcher.norm(it.title) }
+                val consoles = sys.map { it.system }.groupBy({ it.raConsole }, { it.id })
+                list.mapNotNull { w ->
+                    val game = raMatcher.pathFor(w.id)?.let(byPath::get)
+                        ?: consoles[w.consoleId]?.firstNotNullOfOrNull { id -> bySystemTitle[id to RaMatcher.norm(w.title)]?.firstOrNull() }
+                    game?.let { w.id to it }
+                }.toMap()
+            }
+            wantMatched = true
+        }
     }
 
     /** The list's games you have, in the list's order: what the collection plays. */
@@ -1883,6 +1944,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     PIN_PLAYTIME -> Pin(key, "Play time", if (totalPlaySeconds > 0) playtime(totalPlaySeconds) + " in all" else "Time per game", null, null)
                     PIN_SEARCH -> Pin(key, "Search", "Every game, every system", null, null)
                     PIN_LIBRARY -> Pin(key, "Library", "Collections and systems", null, null)
+                    PIN_APPS -> Pin(key, "Apps", "Every app on the device", null, null)
                     else -> Pin(key, "Settings", newRelease?.let { "Deckard ${it.version} is out" } ?: "Deckard's options", null, null)
                 }
             }
@@ -1920,6 +1982,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             PIN_SEARCH -> open(Screen.Search)
             PIN_LIBRARY -> open(Screen.Library)
             PIN_SETTINGS -> open(Screen.Settings)
+            PIN_APPS -> open(Screen.Apps)
             else -> open(Screen.Games(pin.key))
         }
     }
@@ -1935,7 +1998,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The shelf menu's items in the chosen order; items added in later versions go at the end. */
     var menuOrder by mutableStateOf(
         prefs.menuOrder?.split(',')?.mapNotNull { id -> MenuItem.entries.firstOrNull { it.name == id } }
-            ?.let { saved -> saved + MenuItem.entries.filter { it !in saved } }
+            ?.let { saved ->
+                // An item new in this version goes where it is by default: before the next one that's there.
+                MenuItem.entries.filter { it !in saved }.fold(saved) { order, item ->
+                    val after = MenuItem.entries.drop(item.ordinal + 1).firstOrNull { it in order }
+                    val at = after?.let { order.indexOf(it) } ?: order.size
+                    order.take(at) + item + order.drop(at)
+                }
+            }
             ?: MenuItem.entries.toList(),
     )
         private set
@@ -2039,6 +2109,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             Screen.Search -> if (searchOnKeys) searchType(" ") else focusedGame?.let { openDetails(it) }
             Screen.Library -> open(Screen.Search)
             Screen.PlayTime -> togglePlayTimeView()
+            Screen.Apps -> appsFocus?.let { openAppInfo(getApplication(), it) }
             Screen.ScreenOptions -> screenFocus?.let { cycleSystemBezel(it) }
             Screen.MenuOptions -> menuFocus?.let { menuMoving = if (menuMoving == it) null else it }
             Screen.PinOptions -> pinFocus?.takeIf { it in pinKeys }?.let { pinMoving = if (pinMoving == it) null else it }

@@ -88,6 +88,12 @@ class MainActivity : ComponentActivity() {
         hideNavigationBar()
     }
 
+    // With Deckard as the home app, the Home button comes here: go to home.
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        if (intent.hasCategory(android.content.Intent.CATEGORY_HOME)) vm.goHome()
+    }
+
     override fun onResume() {
         super.onResume()
         hideNavigationBar()
@@ -239,10 +245,12 @@ private fun App(vm: AppViewModel) {
     val inputMode = LocalInputModeManager.current
     LaunchedEffect(Unit) { inputMode.requestInputMode(InputMode.Keyboard) }
     BackHandler(enabled = vm.stack.size > 1) { vm.back() }
-    // On the first screen, B only exits on a second press within 2 seconds.
+    // On the first screen, B only exits on a second press within 2 seconds;
+    // as the home app there's nothing to exit to, so B does nothing there.
     val activity = LocalContext.current as? android.app.Activity
     var lastBack by remember { mutableLongStateOf(0L) }
     BackHandler(enabled = vm.stack.size <= 1) {
+        if (activity != null && app.deckard.ui.isHomeApp(activity)) return@BackHandler
         val now = System.currentTimeMillis()
         if (now - lastBack < 2000) {
             activity?.finish()
@@ -283,6 +291,7 @@ private fun App(vm: AppViewModel) {
                 Screen.Emulators -> EmulatorsScreen(vm)
                 Screen.Achievements -> AchievementsScreen(vm)
                 Screen.PlayTime -> PlayTimeScreen(vm)
+                Screen.Apps -> app.deckard.ui.AppsScreen(vm)
                 Screen.Backups -> BackupScreen(vm)
                 is Screen.GameMenu -> GameMenuScreen(vm, s)
                 is Screen.NewCollection -> NewCollectionScreen(vm, s)
