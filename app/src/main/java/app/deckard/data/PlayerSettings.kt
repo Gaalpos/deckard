@@ -6,12 +6,16 @@ import android.view.KeyEvent
 import org.json.JSONObject
 import java.io.File
 
-/** How the built-in player draws the picture. */
+/** How the built-in player draws the picture: its shader. */
 enum class ScreenFilter(val label: String, val about: String) {
     Sharp("Sharp", "Crisp pixels, evenly sized"),
     Smooth("Smooth", "Soft, blended pixels"),
     Crt("CRT", "Scanlines, like a tube TV"),
     Lcd("LCD", "A pixel grid, like a handheld's screen"),
+    CurvedCrt("Curved CRT", "Scanlines on a curved tube, darker at the corners"),
+    DotMatrix("Dot matrix", "The original Game Boy's green dots"),
+    Pocket("Pocket", "The Game Boy Pocket's gray dots"),
+    Vivid("Vivid", "Crisp pixels, richer color"),
 }
 
 /** How big the picture is. */
@@ -116,7 +120,7 @@ enum class Shortcut(val label: String, val about: String, val defaultKey: Int?) 
     LoadState("Load state", "Back to the saved state", KeyEvent.KEYCODE_BUTTON_L1),
     FastForward("Fast-forward", "On, and again for off", KeyEvent.KEYCODE_BUTTON_R2),
     Rewind("Rewind", "While both are held", KeyEvent.KEYCODE_BUTTON_L2),
-    ScreenFilter("Next screen filter", "Sharp, Smooth, CRT, LCD", KeyEvent.KEYCODE_BUTTON_X),
+    ScreenFilter("Next shader", "Sharp, Smooth, CRT, LCD and the rest", KeyEvent.KEYCODE_BUTTON_X),
     QuickSettings("Quick settings", "Brightness, volume and this game's settings", KeyEvent.KEYCODE_BUTTON_Y),
     Reset("Reset", "Restarts the game", null),
     Quit("Quit", "Back to Deckard", null),
@@ -207,7 +211,15 @@ data class PlayerSettings(
     val homeTiles: Boolean = false,
     /** Games with their own settings, by [gameKey]. */
     val profiles: Map<String, GameProfile> = emptyMap(),
+    /** Each built-in core's own options that were changed from the core's default: core id → key → value. */
+    val coreOptions: Map<String, Map<String, String>> = emptyMap(),
 ) {
+    /** [core]'s option [key] set to [value] (the default [def] isn't kept). */
+    fun withCoreOption(core: String, key: String, value: String, def: String): PlayerSettings {
+        val m = coreOptions[core].orEmpty().let { if (value == def) it - key else it + (key to value) }
+        return copy(coreOptions = if (m.isEmpty()) coreOptions - core else coreOptions + (core to m))
+    }
+
     /** These settings with [game]'s own in place of the all-games ones, when it has them switched on. */
     fun forGame(system: String, game: String): PlayerSettings {
         val p = profiles[game]?.takeIf { it.on }?.s ?: return this
@@ -245,7 +257,7 @@ data class PlayerSettings(
     /** Just what a game's own settings keep. */
     private fun trimmed(system: String) = copy(
         filters = mapOf(system to filter(system)), scalings = mapOf(system to scaling(system)),
-        bezels = mapOf(system to bezel(system)), profiles = emptyMap(),
+        bezels = mapOf(system to bezel(system)), profiles = emptyMap(), coreOptions = emptyMap(),
     )
 
 
@@ -304,6 +316,7 @@ data class PlayerSettings(
         .put("homeTogether", homeTogether)
         .put("homeTiles", homeTiles)
         .put("profiles", JSONObject().apply { profiles.forEach { (g, p) -> put(g, JSONObject().put("on", p.on).put("s", p.s.toJson())) } })
+        .put("coreOptions", JSONObject().apply { coreOptions.forEach { (c, m) -> put(c, JSONObject().apply { m.forEach { (k, v) -> put(k, v) } }) } })
 
     companion object {
         private fun file(context: Context) = File(context.filesDir, "player.json")
@@ -345,6 +358,11 @@ data class PlayerSettings(
                 profiles = j.optJSONObject("profiles")?.let { o ->
                     o.keys().asSequence().mapNotNull { g ->
                         o.optJSONObject(g)?.let { p -> g to GameProfile(p.optBoolean("on", true), parse(p.optJSONObject("s") ?: JSONObject())) }
+                    }.toMap()
+                } ?: emptyMap(),
+                coreOptions = j.optJSONObject("coreOptions")?.let { o ->
+                    o.keys().asSequence().mapNotNull { c ->
+                        o.optJSONObject(c)?.let { m -> c to m.keys().asSequence().associateWith { m.optString(it) } }
                     }.toMap()
                 } ?: emptyMap(),
             )

@@ -23,9 +23,9 @@ Download the APK from [Releases](https://github.com/Gaalpos/deckard/releases).
 | ![Play time as a list](screenshots/play-time-list.webp) | ![Play time as a grid](screenshots/play-time-grid.webp) |
 | Play time as a list… | …or a grid (Y switches) |
 | ![Achievements overview](screenshots/achievements.webp) | ![Player settings](screenshots/settings-player.webp) |
-| Your RetroAchievements | Built-in player settings |
+| Your RetroAchievements | Emulation settings |
 | ![Screen settings per system](screenshots/settings-screen.webp) | ![Pinned row settings](screenshots/pinned.webp) |
-| Filter, scaling and bezel for each system | |
+| Shader, scaling and bezel for each system | |
 
 ## Status
 
@@ -36,7 +36,7 @@ RetroArch cores or standalone emulators, box art, Favorites, Recently
 played, custom collections, each game's details page with its
 RetroAchievements and a built-in player for Nintendo's 8- and 16-bit
 consoles and handhelds that earns achievements, offline too, with
-fast-forward, rewind, screen filters, remappable buttons and menu-button
+fast-forward, rewind, shaders, each emulator's own settings, remappable buttons and menu-button
 shortcuts, saves synced between devices with Syncthing-Fork, play time
 for every game, an Achievements overview, and backups to a folder that
 also share play time between devices, and Search. Emulator choices and favorites
@@ -75,7 +75,8 @@ any custom collection or All games.
   details), Play time, Search and Apps. Menus wrap around: up from the top
   item goes to the bottom one. Settings → Look and feel → Side menu reorders the
   menu (Y picks an item up, up and down move it) and hides items (A);
-  Settings always stays.
+  Settings always stays. The menu button opens the side menu on every one of
+  Deckard's screens, not just home (Home in it goes back to home).
 - **Pinned** is the shelf's bottom row: collections, systems and parts of
   Deckard (Achievements, Play time, Search, Library, Apps, Settings) a press
   away. Its tiles keep one size; the game rows share the rest of the
@@ -85,9 +86,24 @@ any custom collection or All games.
 ## Settings
 
 Settings opens on a list of sections, each with a line on what's inside:
-Library, Emulators, Built-in player, Look and feel, Artwork, RetroAchievements,
+Library, Emulation, Look and feel, Artwork, RetroAchievements,
 Sync, Your data and Deckard (updates, the home app, setup and links). A opens one, B
 comes back to the list with the same section focused.
+
+**Emulation** has everything about running games, on one page:
+- **Systems:** each system's emulator (A changes it: the built-in player,
+  RetroArch or a standalone app), with its shader and scaling.
+- **Emulator settings:** each built-in emulator's own settings (mGBA's,
+  melonDS DS's…), grouped as the emulator groups them. A or right picks the
+  next value, left the one before; "Back to how it comes" resets them all.
+  They're for every game on that emulator, and show once a game has run on
+  it (the emulator says what they are when it starts). In a game, the
+  menu's Emulator settings has the same, changed while you play (some take
+  effect after Reset or the next start).
+- **Nintendo DS screens:** the layout, and Move and resize screens (below).
+- Playing (resume, fast-forward, rewind), controls, Screen (shader, scaling
+  and bezel per system, brightness, rotation, the Super Game Boy border),
+  the menu button and quick settings, and games with their own settings.
 
 ## Starting up
 
@@ -209,7 +225,7 @@ the device's storage. BIOS files (e.g. `disksys.rom` for the FDS, or the
 optional `gba_bios.bin`) are read from `Bios/` when that folder exists,
 otherwise from RetroArch's `system` folder.
 
-**Resume where you left off** (on by default, Settings → Built-in player):
+**Resume where you left off** (on by default, Settings → Emulation):
 closing a game, or leaving it with the Home button, keeps its exact place
 in `<game>.resume.state`, and starting the game again picks up from there.
 Not in hardcore, where save states aren't allowed.
@@ -237,14 +253,14 @@ the paused game, like SteamOS's quick access menu:
   the DS's stacked screens), then the DS's screen layout and screens, filter, scaling, bezel, fast-forward, rewind, and **controls and
   shortcuts** for this game or every game.
 
-Settings → Built-in player → Side panels in games picks how they open in
+Settings → Emulation → Side panels in games picks how they open in
 a game, and Settings → Look and feel → Side panels on home on Deckard's own
 screens, each on its own. Menu button: Separate (the default) is as above.
 Together: the menu button opens the menu and the quick settings side by
 side, the menu on the left and the quick settings on the right; L1 and R1
 switch between them, and so does the D-pad (right from the menu, left from
 the quick settings' left edge). In a game that's the pause menu; on the
-shelf home it's the side menu (on other screens, just the quick settings).
+Deckard's screens it's the side menu.
 The quick settings shortcut then opens both, with the quick settings first.
 
 Quick settings button (in the game page) changes the button held with the
@@ -257,36 +273,46 @@ Rotation is Android's auto-rotate there too (and in Settings → Look and
 feel → Rotation): every Rotation switch in Deckard is that one. Brightness
 and rotation need Android's "Modify system settings" for Deckard once: A
 on either opens that page. Quick settings
-look, on each page, shows the panel as a list or as square tiles. Settings → Built-in player → Games with their own settings lists them:
+look, on each page, shows the panel as a list or as square tiles. Settings → Emulation → Games with their own settings lists them:
 A turns one on or off, X forgets it.
 
 ### Nintendo DS
 
 - **Touch screen:** touch the DS's lower screen on the device's screen.
   A small cursor shows the last touch for a moment.
-- **Screen layout**, in the quick settings (or Settings → Built-in player →
-  Screen): Stacked (like the DS), Side by side, Large top, Large touch,
-  Hybrid, Top only, Touch only or Custom.
-- **Custom:** "Move and resize screens" puts each screen where you want it.
-  A picks the other screen, the D-pad moves it, L1 and R1 resize it, X
-  hides or shows it, Y starts over, B keeps it; by touch, drag a screen or
-  pinch it. Wide and tall (rotated) views each keep their own placement,
-  and touches follow the touch screen wherever it is.
+- **Screen layout**, in the quick settings (or Settings → Emulation →
+  Nintendo DS screens): Stacked (like the DS), Side by side, Large top,
+  Large touch, Hybrid, Top only, Touch only or Custom.
+- **Custom:** "Move and resize screens" puts each screen where you want it,
+  in a game (its menu, or the quick settings) over the game, or in
+  Settings → Emulation → Nintendo DS screens on the whole screen with stand-ins
+  for the two screens. A picks the other screen, the D-pad moves it, L1 and
+  R1 snap it to the next whole multiple of the DS's 256 × 192 (1×, 2×, 3×…
+  as far as it fits), L2 and R2 resize it a little, Select centers it
+  across and Start up and down, X hides or shows it, Y hides or shows the
+  button guide (held about a second: starts over), B (or the menu button)
+  keeps it. By touch: drag a screen to move it, drag one of the selected
+  screen's corner handles (or pinch) to resize it, snapping to whole
+  multiples when close, and tap an empty spot to hide or show the guide.
+  Each screen shows its size in pixels and as a multiple. Wide and tall (rotated) views each keep their
+  own placement, and touches follow the touch screen wherever it is.
 - **No BIOS needed:** melonDS's own BIOS and firmware replacements are
   used, so games start straight away (no DS boot screen).
 
 ### Speed, screen and controls
 
-- **Fast-forward:** hold R2 for 2×, 3× or 4× speed (Settings → Built-in player).
+- **Fast-forward:** hold R2 for 2×, 3× or 4× speed (Settings → Emulation).
   It can also switch on and off with one press instead, or be turned Off,
   so its button and shortcut do nothing.
 - **Rewind:** hold L2 to go back up to about 20 seconds. The player keeps
   recent save states in up to 48 MB of memory: every frame on small
   consoles, less often for the GBA. Rewind is off in hardcore, as
   RetroAchievements requires.
-- **Screen filter**, chosen for each system in the quick settings: Sharp
-  (crisp, even pixels), Smooth, CRT (scanlines and a faint RGB mask) or
-  LCD (a pixel grid).
+- **Shader**, chosen for each system in the quick settings: Sharp
+  (crisp, even pixels), Smooth, CRT (scanlines and a faint RGB mask), LCD
+  (a pixel grid), Curved CRT (the CRT on a bulging tube, darker at the
+  corners), Dot matrix (the original Game Boy's green dots), Pocket (the
+  Game Boy Pocket's gray dots) or Vivid (crisp pixels, richer color).
 - **Scaling**, also for each system: Fit (as big as the screen allows, in
   the game's shape), Integer (whole multiples only) or Stretch.
 - **Bezel**, also for each system: Off, Console (the console's artwork
@@ -298,19 +324,19 @@ A turns one on or off, X forgets it.
   game goes in the see-through window in the middle. Bezels are made for
   16:9 screens; on a squarer screen the game shrinks a little so the
   artwork shows. DS bezels fit the Stacked layout only.
-- **Settings → Built-in player → Screen** lists every built-in system: A changes
-  its filter, X its scaling, Y its bezel, without starting a game. Brightness, rotation
+- **Settings → Emulation → Screen** lists every built-in system: A changes
+  its shader, X its scaling, Y its bezel, without starting a game. Brightness, rotation
   (Android's auto-rotate) and the DS's screens for every game are there too.
 - **Super Game Boy borders** are off by default, so Game Boy games that
   support the Super Game Boy fill the screen instead of sitting inside a
-  decorative frame. Turn them on in Settings → Built-in player → Screen.
-- **Controls** (Settings → Built-in player → Controls): press A on a game button or
+  decorative frame. Turn them on in Settings → Emulation → Screen.
+- **Controls** (Settings → Emulation → Controls): press A on a game button or
   hotkey, then the button you want. A button already in use swaps over.
   The D-pad isn't remappable.
 - **Menu button shortcuts:** hold the menu button and press another
   button: R1 save state, L1 load state, R2 fast-forward on/off, L2 rewind
-  (while held), X next screen filter, Y quick settings; Reset and Quit can be given a
-  button too. Change them in Settings → Built-in player → Controls and shortcuts
+  (while held), X next shader, Y quick settings; Reset and Quit can be given a
+  button too. Change them in Settings → Emulation → Controls and shortcuts
   (A to set, X to turn a shortcut off). The game never sees the second
   button.
 
@@ -396,7 +422,7 @@ region, and saved in Deckard's own app folder with the same layout as
 ES-DE's.
 
 Bezels for the built-in player come from [The Bezel Project](https://github.com/thebezelproject)
-(see Built-in player → Bezel).
+(see Emulation → Bezel).
 
 ## Build
 
@@ -428,7 +454,7 @@ app/src/main/java/app/deckard/
   data/Syncthing.kt      Syncthing-Fork: start/follow broadcasts, local REST API
   data/SyncAround.kt     Sync around play (start on show, hand back later)
   data/SaveConflicts.kt  finds .sync-conflict saves, keeps the chosen one
-  data/PlayerSettings.kt player speed, rewind, controls, shortcuts, filter, scaling and bezel per system
+  data/PlayerSettings.kt player speed, rewind, controls, shortcuts, shader, scaling and bezel per system, emulators' own settings
   data/Updates.kt        GitHub releases: newest version, APK download and checks
   data/Backup.kt         backup files: write, list, restore, other devices' play time
   ui/Theme.kt            palette, motion, shapes, type
@@ -438,13 +464,15 @@ app/src/main/java/app/deckard/
   ui/HomeScreen.kt       system carousel and grid, Library screen
   ui/ShelfScreen.kt      shelf home: game rows, backdrop, side menu
   ui/GamesScreen.kt      a system's games with the focused game's cover
-  ui/EmulatorScreen.kt   Settings → Emulators (every system), pick a system's emulator
+  ui/EmulatorScreen.kt   pick a system's emulator
+  ui/EmulationScreens.kt an emulator's own settings, the DS layout editor without a game
+  data/CoreOptions.kt    the built-in emulators' own settings (what they are, kept between games)
   ui/CollectionScreens.kt game options (Start), new and edit collection
   ui/DetailsState.kt     details page state, tabs and filters
   ui/DetailsScreen.kt    details page (Y), achievement page, hidden page reader
   ui/SettingsScreen.kt   settings, emulators per system, RetroAchievements sign-in
   ui/SyncScreens.kt      Settings → Sync, API key, save conflict picker
-  ui/PlayerScreens.kt    Settings → Built-in player, Controls (remapping, menu-button shortcuts), Screen,
+  ui/PlayerScreens.kt    Settings → Emulation, Controls (remapping, menu-button shortcuts), Screen,
                          games with their own settings
   ui/AchievementsScreen.kt your RetroAchievements: points, recent unlocks, every game
   ui/PlayTimeScreen.kt   time played per game, as a list or a grid

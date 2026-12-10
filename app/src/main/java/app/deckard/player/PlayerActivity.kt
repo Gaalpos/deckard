@@ -21,6 +21,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.OpenWith
 import app.deckard.ui.wrapFocus
 import android.opengl.GLSurfaceView
 import android.os.Bundle
@@ -152,6 +153,12 @@ class PlayerActivity : ComponentActivity() {
     internal var panelOpen by mutableStateOf(false)
     /** The panel's Controls page instead of its main one. */
     internal var panelControls by mutableStateOf(false)
+    /** The quick settings show the core's own options (Emulator settings). */
+    internal var panelCore by mutableStateOf(false)
+    /** The core's options, read from it when that page opens and after each change. */
+    internal var coreOptions by mutableStateOf(app.deckard.data.CoreOptionList(emptyList(), emptyMap()))
+    internal val coreId: String get() = intent.getStringExtra(EXTRA_CORE).orEmpty()
+    internal val coreName: String get() = BuiltInCores.byId(coreId)?.name ?: "Emulator"
     /** Moving and resizing the DS's screens (the Custom layout). */
     internal var editingScreens by mutableStateOf(false)
     /** The game waits while any of these is open. */
@@ -174,7 +181,7 @@ class PlayerActivity : ComponentActivity() {
     private var keyMask = 0
     private var stickMask = 0
 
-    // Controls, speed and screen (Settings → Built-in player, the quick settings, this menu)
+    // Controls, speed and screen (Settings → Emulation, the quick settings, this menu)
     /** Everything in player.json: the all-games settings and every game's own. */
     private var raw = PlayerSettings()
     /** The settings in effect for this game: its own when they're on, otherwise the all-games ones. */
@@ -249,6 +256,8 @@ class PlayerActivity : ComponentActivity() {
         gameKey = PlayerSettings.gameKey(system, intent.getStringExtra(EXTRA_ROM).orEmpty())
         windowManager.currentWindowMetrics.bounds.let { viewW = it.width().toFloat(); viewH = it.height().toFloat() }
         raw = PlayerSettings.load(this)
+        // The core's own options as chosen in Deckard; then the ones Deckard sets itself.
+        raw.coreOptions[coreId]?.forEach { (k, v) -> if (!app.deckard.data.CoreOptions.managed(k)) Native.setOption(k, v) }
         // mGBA draws a Super Game Boy border around SGB games unless told not to.
         Native.setOption("mgba_sgb_borders", if (raw.sgbBorders) "ON" else "OFF")
         if (isDs) dsOptions()
@@ -257,6 +266,8 @@ class PlayerActivity : ComponentActivity() {
         Native.setRewindEnabled(loadError == null && settings.rewind)
         if (loadError == null) resume()
         if (loadError == null) startAchievements()
+        // What the core's options are, for Settings → Emulation when no game is running.
+        if (loadError == null) Native.coreOptions().let { json -> io.execute { app.deckard.data.CoreOptions.saveList(this, coreId, json) } }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 back()
@@ -272,6 +283,7 @@ class PlayerActivity : ComponentActivity() {
             capturing != null || capturingShortcut != null -> { capturing = null; capturingShortcut = null }
             editingScreens -> finishEditingScreens()
             panelOpen && panelControls -> panelControls = false
+            panelOpen && panelCore -> { panelCore = false; if (menuOpen) menuFirst?.let { runCatching { it.requestFocus() } } }
             panelOpen -> closePanel()
             menuOpen -> closeMenu()
             else -> openMenu()
@@ -376,6 +388,42 @@ class PlayerActivity : ComponentActivity() {
         raw = raw.edit(sys, game, f)
         applySettings()
         io.execute { PlayerSettings.update(this) { it.edit(sys, game, f) } }
+    }
+
+    /** The core's options, as it has them now. */
+    internal fun readCoreOptions() {
+        coreOptions = app.deckard.data.CoreOptions.parse(Native.coreOptions())
+    }
+
+    /** One of the core's options to its next value ([step] -1: the one before). Kept for every game on this core. */
+    internal fun cycleCoreOption(o: app.deckard.data.CoreOption, step: Int = 1) = cycleCoreOptionTo(o, o.next(step))
+
+    internal fun cycleCoreOptionTo(o: app.deckard.data.CoreOption, v: String) {
+        Native.setOption(o.key, v)
+        val core = coreId
+        raw = raw.withCoreOption(core, o.key, v, o.def)
+        io.execute { PlayerSettings.update(this) { it.withCoreOption(core, o.key, v, o.def) } }
+        readCoreOptions()
+        // Paused, the picture only shows the change once the core runs a little.
+        if (paused) nudge()
+    }
+
+    /** Every one of the core's options back to the core's own. */
+    internal fun resetCoreOptions() {
+        coreOptions.options.filter { !app.deckard.data.CoreOptions.managed(it.key) && it.value != it.def }.forEach { Native.setOption(it.key, it.def) }
+        val core = coreId
+        raw = raw.copy(coreOptions = raw.coreOptions - core)
+        io.execute { PlayerSettings.update(this) { it.copy(coreOptions = it.coreOptions - core) } }
+        readCoreOptions()
+        if (paused) nudge()
+    }
+
+    /** The quick settings on the Emulator settings page. */
+    internal fun openCoreOptions() {
+        readCoreOptions()
+        panelControls = false
+        panelCore = true
+        if (!panelOpen) openPanel(core = true) else panelFirst?.let { runCatching { it.requestFocus() } }
     }
 
     /** [f] on the whole of player.json (this game's settings on or off, or reset). */
@@ -684,7 +732,7 @@ class PlayerActivity : ComponentActivity() {
         running = true
     }
 
-    /** The menu and the quick settings side by side (Settings → Built-in player → Menu button). */
+    /** The menu and the quick settings side by side (Settings → Emulation → Menu button). */
     internal val together get() = settings.menuTogether
     /** Side by side, which one takes focus when they open: 0 the menu, 1 the quick settings. */
     internal var startSide by mutableStateOf(0)
@@ -697,6 +745,7 @@ class PlayerActivity : ComponentActivity() {
         if (together) {
             startSide = side
             panelControls = false
+            panelCore = false
             readDevice()
             panelOpen = true
         }
@@ -709,8 +758,9 @@ class PlayerActivity : ComponentActivity() {
         if (together) closePanel() else resumeGame()
     }
 
-    internal fun openPanel() {
+    internal fun openPanel(core: Boolean = false) {
         if (loadError != null) return
+        panelCore = core
         if (together) {
             // Already beside the menu: just go there.
             if (menuOpen) panelFirst?.let { runCatching { it.requestFocus() } } else openMenu(side = 1)
@@ -725,6 +775,7 @@ class PlayerActivity : ComponentActivity() {
 
     internal fun closePanel() {
         panelOpen = false
+        panelCore = false
         menuOpen = false
         capturing = null
         capturingShortcut = null
@@ -848,7 +899,7 @@ class PlayerActivity : ComponentActivity() {
             }
             Shortcut.ScreenFilter -> {
                 cycleFilter()
-                show(Popup(null, "Screen filter", filter.label, filter.about, short = true))
+                show(Popup(null, "Shader", filter.label, filter.about, short = true))
             }
             Shortcut.QuickSettings -> openPanel()
             Shortcut.Reset -> {
@@ -911,7 +962,7 @@ class PlayerActivity : ComponentActivity() {
                     Native.setRewinding(false)
                     if (speedNote == "Rewind") speedNote = if (fastForwardOn) "Fast-forward ${settings.fastForwardSpeed}×" else null
                 }
-                !settings.rewind -> show(Popup(null, "Rewind is off", "Settings → Built-in player turns it on", null, short = true))
+                !settings.rewind -> show(Popup(null, "Rewind is off", "Settings → Emulation turns it on", null, short = true))
                 raHardcore -> show(Popup(null, "No rewind in hardcore", "RetroAchievements' rules", null, short = true))
                 else -> {
                     Native.setRewinding(true)
@@ -922,7 +973,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun fastForwardIsOff() =
-        show(Popup(null, "Fast-forward is off", "Settings → Built-in player turns it on", null, short = true))
+        show(Popup(null, "Fast-forward is off", "Settings → Emulation turns it on", null, short = true))
 
     private fun stopSpeed() {
         fastForwardOn = false
@@ -1102,6 +1153,16 @@ class PlayerActivity : ComponentActivity() {
                         "Quick settings", { openPanel() },
                         subtitle = (if (isDs) "Screens, " else "Screen, ") + "controls, brightness and volume" +
                             if (profileOn) " · this game's own" else "",
+                        icon = Icons.Rounded.Tune, showCheck = false,
+                    )
+                    if (isDs) OptionCard(
+                        "Move and resize screens", { menuOpen = false; editScreens() },
+                        subtitle = if (dsLayout == DsLayout.Custom) "Where the Custom layout puts the DS's screens" else "Switches to the Custom layout",
+                        icon = Icons.Rounded.OpenWith, showCheck = false,
+                    )
+                    OptionCard(
+                        "Emulator settings", { openCoreOptions() },
+                        subtitle = "$coreName's own settings, for every game on it",
                         icon = Icons.Rounded.Tune, showCheck = false,
                     )
                     OptionCard("Reset", { Native.reset(); closeMenu() }, subtitle = "Restarts the game", icon = Icons.Rounded.RestartAlt, showCheck = false)

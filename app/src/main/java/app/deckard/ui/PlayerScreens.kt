@@ -43,7 +43,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.material.icons.rounded.RadioButtonChecked
 import kotlinx.coroutines.delay
 
-/** Settings → Built-in player: fast-forward, rewind, controls, and where the screen options are. */
+/** Settings → Emulation: fast-forward, rewind, controls, and where the screen options are. */
 @Composable
 fun PlayerSection(
     vm: AppViewModel,
@@ -105,7 +105,7 @@ fun PlayerSection(
     )
     OptionCard(
         title = "Screen",
-        subtitle = "Filter, scaling and bezel for each system, brightness, rotation, the DS's screens and the Super Game Boy border",
+        subtitle = "Shader, scaling and bezel for each system, brightness, rotation, the DS's screens and the Super Game Boy border",
         icon = Icons.Rounded.AspectRatio, showCheck = false,
         onClick = openScreen,
         requester = screenRequester,
@@ -151,7 +151,7 @@ fun PlayerSection(
     )
 }
 
-/** Settings → Built-in player → Games with their own settings: on or off, or forgotten. */
+/** Settings → Emulation → Games with their own settings: on or off, or forgotten. */
 @Composable
 fun GameProfilesScreen(vm: AppViewModel) {
     val p = vm.player
@@ -200,7 +200,7 @@ fun GameProfilesScreen(vm: AppViewModel) {
     }
 }
 
-/** Settings → Built-in player → Screen: each built-in system's filter, scaling and bezel, and the SGB borders. */
+/** Settings → Emulation → Screen: each built-in system's filter, scaling and bezel, and the SGB borders. */
 @Composable
 fun ScreenOptionsScreen(vm: AppViewModel) {
     val p = vm.player
@@ -211,7 +211,7 @@ fun ScreenOptionsScreen(vm: AppViewModel) {
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
         Text("Screen", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
         Text(
-            "For every game in the built-in player. A changes a system's filter, X its scaling, Y its bezel. " +
+            "For every game in the built-in player. A changes a system's shader, X its scaling, Y its bezel. " +
                 "In a game, menu button + Y opens its quick settings, where a game can also get its own.",
             style = Type.body, color = Palette.Dim,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
@@ -257,7 +257,7 @@ fun ScreenOptionsScreen(vm: AppViewModel) {
                 )
                 if (systems.any { it.id == "nds" }) OptionCard(
                     title = "Nintendo DS screens",
-                    subtitle = p.dsLayout.about + if (p.dsLayout == app.deckard.data.DsLayout.Custom) " · placed from a game's quick settings" else "",
+                    subtitle = p.dsLayout.about + if (p.dsLayout == app.deckard.data.DsLayout.Custom) " · Emulation → Move and resize screens places them" else "",
                     icon = Icons.Rounded.ViewAgenda, showCheck = false, modifier = focusNone,
                     onClick = { vm.cycleDsLayout() },
                     trailing = { Tag(p.dsLayout.label) },
@@ -277,11 +277,11 @@ fun ScreenOptionsScreen(vm: AppViewModel) {
                 Spacer(Modifier.height(12.dp))
             }
         }
-        HintBar("A" to "Filter", "X" to "Scaling", "Y" to "Bezel", "B" to "Back")
+        HintBar("A" to "Shader", "X" to "Scaling", "Y" to "Bezel", "B" to "Back")
     }
 }
 
-/** Settings → Built-in player → Controls: press A on a row, then the button it should be. */
+/** Settings → Emulation → Controls: press A on a row, then the button it should be. */
 @Composable
 fun ControlsScreen(vm: AppViewModel) {
     val first = remember { FocusRequester() }
@@ -377,7 +377,7 @@ private fun ControlsLabel(title: String) {
     )
 }
 
-/** Settings → Look and feel: the menu button's side panels on Deckard's own screens (games have their own, in Built-in player). */
+/** Settings → Look and feel: the menu button's side panels on Deckard's own screens (games have their own, in Emulation). */
 @Composable
 fun HomePanelSection(vm: AppViewModel) {
     val p = vm.player
@@ -394,7 +394,7 @@ fun HomePanelSection(vm: AppViewModel) {
     if (!p.homeTogether) OptionCard(
         title = "Quick settings",
         subtitle = when {
-            quickKey == null -> "Give the quick settings a button first (Built-in player)"
+            quickKey == null -> "Give the quick settings a button first (Emulation)"
             p.quickOnHome -> "Menu button + ${keyName(quickKey)} opens them here too"
             else -> "Off: only in games"
         },

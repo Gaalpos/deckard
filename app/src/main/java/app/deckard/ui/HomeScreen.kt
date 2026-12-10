@@ -91,7 +91,6 @@ fun HomeScreen(vm: AppViewModel) {
             else if (shelf) HintBar("A" to "Play", "Y" to "Details", "X" to "Favorite", "Start" to "Options", "Select" to "Search", "Menu" to "Menu")
             else HintBar("DPad" to "Move", "A" to "Open", "Select" to "Search", "Start" to "Settings")
         }
-        if (shelf) ShelfMenu(vm)
     }
 }
 

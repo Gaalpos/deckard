@@ -1,6 +1,8 @@
 package app.deckard.ui
 
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.OpenWith
+import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.BookmarkAdded
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -77,7 +79,7 @@ import app.deckard.data.Storage
 /** Settings' sections: each has its own page, listed on the first one with what's in it. */
 private enum class SettingsPage(val title: String, val about: String) {
     Library("Library", "ROM folder, rescan, new games on start, collections and the Search keyboard"),
-    Player("Built-in player", "Speed, rewind, controls, screen and bezels, the menu button and quick settings"),
+    Emulation("Emulation", "Each system's emulator and its settings, shaders, screen and bezels, the DS's screens, controls and the menu button"),
     Look("Look and feel", "Home screen, the shelf's rows, side menu, rotation, accent color and side panels"),
     Artwork("Artwork", "Where covers come from, and downloading missing ones"),
     Achievements("RetroAchievements", "Sign-in, Want to Play and achievements in the built-in player"),
@@ -185,14 +187,16 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
 
                 }
 
-                if (page == SettingsPage.Player) PlayerSection(
-                    vm,
-                    firstRequester = first,
-                    controlsRequester = req(Screen.Controls),
-                    screenRequester = req(Screen.ScreenOptions),
-                    openScreen = { go(Screen.ScreenOptions) },
-                    openControls = { go(Screen.Controls) },
-                )
+                if (page == SettingsPage.Emulation) {
+                    EmulationSystems(vm, first, ::req, ::go)
+                    PlayerSection(
+                        vm,
+                        controlsRequester = req(Screen.Controls),
+                        screenRequester = req(Screen.ScreenOptions),
+                        openScreen = { go(Screen.ScreenOptions) },
+                        openControls = { go(Screen.Controls) },
+                    )
+                }
 
                 if (page == SettingsPage.Look) {
                 OptionCard(
@@ -442,7 +446,70 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
     }
 }
 
-/** The first page: each section with what's in it. Emulators has a page of its own already. */
+/**
+ * Settings → Emulation's first part: each system's emulator (A changes it), each
+ * built-in emulator's own settings, and the DS's screens.
+ */
+@Composable
+private fun EmulationSystems(vm: AppViewModel, first: FocusRequester, req: (Screen) -> FocusRequester?, go: (Screen) -> Unit) {
+    val systems = vm.systems
+    Section("Systems")
+    if (systems.isEmpty()) Text("No systems yet: pick a ROM folder in Library.", style = Type.body, color = Palette.Dim)
+    systems.forEachIndexed { i, sg ->
+        val o = remember(sg.system.id, vm.emulatorTick, vm.resumeTick) { vm.launchOption(sg.system.id) }
+        val builtIn = o?.builtIn != null
+        OptionCard(
+            title = sg.system.name,
+            subtitle = (o?.label ?: "No emulator installed") +
+                if (builtIn) " · " + vm.player.filter(sg.system.id).label + " · " + vm.player.scaling(sg.system.id).label else "",
+            icon = Icons.Rounded.Memory, showCheck = false,
+            requester = req(Screen.Emulator(sg.system.id)) ?: if (i == 0) first else null,
+            onClick = { vm.emulatorFocus = sg.system.id; go(Screen.Emulator(sg.system.id)) },
+            trailing = if (o == null) { { Tag("Missing", Palette.Error) } } else null,
+        )
+    }
+    Section("Emulator settings")
+    val used = remember(systems, vm.emulatorTick, vm.resumeTick) {
+        val ids = systems.mapNotNull { vm.launchOption(it.system.id)?.builtIn }.toSet()
+        app.deckard.player.BuiltInCores.all.filter { it.id in ids }.ifEmpty { app.deckard.player.BuiltInCores.all }
+    }
+    used.forEachIndexed { i, core ->
+        val changed = vm.player.coreOptions[core.id]?.size ?: 0
+        val known = remember(core.id, vm.player) { vm.coreOptionList(core.id) != null }
+        OptionCard(
+            title = core.name,
+            subtitle = when {
+                !known -> "Its own settings show here once a game has run on it"
+                changed == 0 -> "Its own settings, as it comes"
+                else -> "$changed changed from how it comes"
+            },
+            icon = Icons.Rounded.Tune, showCheck = false,
+            requester = req(Screen.CoreOptions(core.id)) ?: if (systems.isEmpty() && i == 0) first else null,
+            onClick = { go(Screen.CoreOptions(core.id)) },
+            trailing = if (changed > 0) { { Tag("$changed changed") } } else null,
+        )
+    }
+    if (systems.any { it.system.id == "nds" }) {
+        Section("Nintendo DS screens")
+        OptionCard(
+            title = "Screen layout",
+            subtitle = vm.player.dsLayout.about,
+            icon = Icons.Rounded.ViewAgenda, showCheck = false,
+            onClick = { vm.cycleDsLayout() },
+            trailing = { Tag(vm.player.dsLayout.label) },
+        )
+        OptionCard(
+            title = "Move and resize screens",
+            subtitle = if (vm.player.dsLayout == app.deckard.data.DsLayout.Custom) "Where the Custom layout puts them · also in a game's menu"
+            else "Switches to the Custom layout · also in a game's menu",
+            icon = Icons.Rounded.OpenWith, showCheck = false,
+            requester = req(Screen.DsLayoutEdit),
+            onClick = { go(Screen.DsLayoutEdit) },
+        )
+    }
+}
+
+/** The first page: each section with what's in it. */
 @Composable
 private fun SectionList(vm: AppViewModel, first: FocusRequester, last: FocusRequester, returning: FocusRequester, returnTo: Screen?) {
     fun open(p: SettingsPage) { vm.settingsSectionReturn = p.name; vm.open(Screen.SettingsSection(p.name)) }
@@ -458,15 +525,7 @@ private fun SectionList(vm: AppViewModel, first: FocusRequester, last: FocusRequ
             onClick = { open(p) }, requester = req(p, requester), modifier = modifier, trailing = trailing,
         )
     card(SettingsPage.Library, Icons.Rounded.Folder, first, Modifier.wrapFocus(up = last))
-    OptionCard(
-        title = "Emulators",
-        subtitle = "How each of your ${vm.systems.size} systems runs its games" + if (missing > 0) " · $missing without one" else "",
-        icon = Icons.Rounded.Memory, showCheck = false,
-        onClick = { vm.settingsSectionReturn = "Emulators"; vm.open(Screen.Emulators) },
-        requester = if (returnTo == Screen.SettingsSection("Emulators")) returning else null,
-        trailing = if (missing > 0) { { Tag("$missing missing", Palette.Error) } } else null,
-    )
-    card(SettingsPage.Player, Icons.Rounded.SportsEsports)
+    card(SettingsPage.Emulation, Icons.Rounded.SportsEsports, trailing = if (missing > 0) { { Tag("$missing missing", Palette.Error) } } else null)
     card(SettingsPage.Look, Icons.Rounded.Palette)
     card(SettingsPage.Artwork, Icons.Rounded.Image)
     card(SettingsPage.Achievements, Icons.Rounded.EmojiEvents, trailing = vm.raUser?.let { u -> { Tag(u) } })

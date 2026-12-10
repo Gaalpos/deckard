@@ -570,7 +570,7 @@ fun ShelfMenu(vm: AppViewModel) {
                         item.label,
                         {
                             when (item) {
-                                MenuItem.Home -> vm.homeMenu = false
+                                MenuItem.Home -> if (vm.screen == Screen.Home) vm.homeMenu = false else vm.goHome()
                                 MenuItem.Search -> go(Screen.Search)
                                 MenuItem.Library -> go(Screen.Library)
                                 MenuItem.Favorites -> go(Screen.Games(FAVORITES))
@@ -578,7 +578,7 @@ fun ShelfMenu(vm: AppViewModel) {
                                 MenuItem.Achievements -> { vm.homeMenu = false; vm.openAchievements() }
                                 MenuItem.PlayTime -> go(Screen.PlayTime)
                                 MenuItem.Apps -> go(Screen.Apps)
-                                MenuItem.Settings -> go(Screen.Settings)
+                                MenuItem.Settings -> if (vm.screen == Screen.Settings) vm.homeMenu = false else go(Screen.Settings)
                             }
                         },
                         stay.then(

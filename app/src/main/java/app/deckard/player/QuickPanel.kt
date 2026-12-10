@@ -38,6 +38,7 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.Wifi
@@ -99,7 +100,13 @@ internal fun QuickPanel(a: PlayerActivity) {
         ) {
             androidx.compose.runtime.CompositionLocalProvider(
                 LocalPanelLeft provides if (a.menuOpen) { { a.menuFirst?.let { runCatching { it.requestFocus() } }; Unit } } else null,
-            ) { if (a.panelControls) ControlsPage(a) else MainPage(a) }
+            ) {
+                when {
+                    a.panelControls -> ControlsPage(a)
+                    a.panelCore -> CorePage(a)
+                    else -> MainPage(a)
+                }
+            }
         }
     }
 }
@@ -173,7 +180,7 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
                 Icons.Rounded.OpenWith, { a.editScreens() },
             ))
         }
-        add(PanelItem("Screen filter", "Filter", a.filter.label, a.filter.about, Icons.Rounded.Tv, { a.cycleFilter() }))
+        add(PanelItem("Shader", "Shader", a.filter.label, a.filter.about, Icons.Rounded.Tv, { a.cycleFilter() }))
         add(PanelItem(
             "Scaling", "Scaling", a.scaling.label,
             if (a.isDs && a.dsLayout == DsLayout.Custom) "Not for the Custom layout" else a.scaling.about,
@@ -329,6 +336,63 @@ private fun ColumnScope.ControlsPage(a: PlayerActivity) {
         Spacer(Modifier.height(8.dp))
     }
     HintBar("A" to "Change", "X" to "Turn off", "B" to "Back")
+}
+
+/**
+ * The core's own options (mGBA's, melonDS DS's…), for every game on it.
+ * A or right: the next value; left: the one before; X: back to the core's own.
+ */
+@Composable
+private fun ColumnScope.CorePage(a: PlayerActivity) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { requestFocusWhenReady(first) }
+    var confirmReset by remember { mutableStateOf(false) }
+    LaunchedEffect(confirmReset) { if (confirmReset) { delay(4_000); confirmReset = false } }
+    val groups = a.coreOptions.grouped()
+    PanelHeader("Emulator settings", "${a.coreName} · every game on it")
+    Column(
+        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (groups.isEmpty()) Text(
+            "${a.coreName} has no settings of its own to change.",
+            style = Type.body, color = Palette.Dim, modifier = Modifier.padding(8.dp),
+        )
+        var firstDone = false
+        groups.forEach { (name, opts) ->
+            if (name.isNotEmpty()) PanelLabel(name)
+            opts.forEach { o ->
+                val req = if (!firstDone) first.also { firstDone = true } else null
+                OptionCard(
+                    o.label, { a.cycleCoreOption(o) },
+                    subtitle = o.info.lineSequence().firstOrNull()?.takeIf { it.isNotBlank() }?.let { if (it.length > 120) it.take(117) + "…" else it }
+                        ?: if (o.value == o.def) "The emulator's own" else "Its own: ${o.labelOf(o.def)}",
+                    icon = Icons.Rounded.Tune, showCheck = false, compact = true, requester = req,
+                    modifier = Modifier.leftToMenu().onPreviewKeyEvent { e ->
+                        if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        when (e.key.nativeKeyCode) {
+                            KeyEvent.KEYCODE_DPAD_RIGHT -> { a.cycleCoreOption(o, 1); true }
+                            KeyEvent.KEYCODE_DPAD_LEFT -> { a.cycleCoreOption(o, -1); true }   // beside the menu, left goes there first
+                            KeyEvent.KEYCODE_BUTTON_X -> { if (o.value != o.def) a.cycleCoreOptionTo(o, o.def); true }
+                            else -> false
+                        }
+                    },
+                    trailing = { Tag(o.valueLabel, if (o.value == o.def) Palette.Dim else Palette.Accent) },
+                )
+            }
+        }
+        if (groups.isNotEmpty()) OptionCard(
+            "Back to the emulator's own", { if (confirmReset) { confirmReset = false; a.resetCoreOptions() } else confirmReset = true },
+            subtitle = if (confirmReset) "Press A again: every setting here goes back" else "Every setting on this page",
+            icon = Icons.Rounded.RestartAlt, showCheck = false, compact = true, modifier = Modifier.leftToMenu(),
+        )
+        Text(
+            "Some take effect after Reset or the next start.",
+            style = Type.label, color = Palette.Dim, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+        )
+        Spacer(Modifier.height(8.dp))
+    }
+    HintBar("A" to "Change", "←→" to "Change", "X" to "Emulator's own", "B" to "Back")
 }
 
 /** X on this row. */

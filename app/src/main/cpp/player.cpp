@@ -33,6 +33,87 @@
 
 /** Core options Deckard sets (key → value); any other option keeps the core's default. */
 static std::map<std::string, std::string> coreOptions;
+
+/** What the core says its options are (any of libretro's ways of saying it), for Deckard's own pages. */
+struct OptionDef {
+    std::string key, label, info, category;
+    std::vector<std::pair<std::string, std::string>> values;   // value, label
+    std::string def;
+    bool visible = true;
+};
+static std::vector<OptionDef> optionDefs;
+static std::map<std::string, std::string> optionCategories;   // key → label
+static retro_core_options_update_display_callback_t optionsDisplayUpdate = nullptr;
+
+static std::string str(const char *s) { return s ? s : ""; }
+
+static void defineOption(const char *key, const char *label, const char *info, const char *category,
+                         const retro_core_option_value *values, const char *def) {
+    if (!key) return;
+    OptionDef d;
+    d.key = key; d.label = str(label); d.info = str(info); d.category = str(category); d.def = str(def);
+    for (int i = 0; i < RETRO_NUM_CORE_OPTION_VALUES_MAX && values[i].value; i++)
+        d.values.emplace_back(values[i].value, values[i].label ? values[i].label : values[i].value);
+    if (d.def.empty() && !d.values.empty()) d.def = d.values[0].first;
+    for (auto &o : optionDefs) if (o.key == d.key) { o = d; return; }
+    optionDefs.push_back(d);
+}
+
+static void defineOptionsV1(const retro_core_option_definition *defs) {
+    optionDefs.clear();
+    for (; defs && defs->key; defs++) defineOption(defs->key, defs->desc, defs->info, nullptr, defs->values, defs->default_value);
+}
+
+static void defineOptionsV2(const retro_core_options_v2 *o) {
+    optionDefs.clear();
+    optionCategories.clear();
+    if (!o) return;
+    for (auto *c = o->categories; c && c->key; c++) optionCategories[c->key] = str(c->desc);
+    for (auto *d = o->definitions; d && d->key; d++)
+        defineOption(d->key, d->desc_categorized ? d->desc_categorized : d->desc, d->info_categorized ? d->info_categorized : d->info,
+                     d->category_key, d->values, d->default_value);
+}
+
+/** The oldest way: "Label; first|second|third", the first being the default. */
+static void defineVariables(const retro_variable *v) {
+    optionDefs.clear();
+    for (; v && v->key; v++) {
+        std::string all = str(v->value);
+        auto semi = all.find("; ");
+        if (semi == std::string::npos) continue;
+        std::vector<retro_core_option_value> values;
+        std::vector<std::string> parts;
+        std::string rest = all.substr(semi + 2);
+        size_t at = 0;
+        while (true) {
+            size_t bar = rest.find('|', at);
+            parts.push_back(rest.substr(at, bar == std::string::npos ? std::string::npos : bar - at));
+            if (bar == std::string::npos) break;
+            at = bar + 1;
+        }
+        for (auto &p : parts) values.push_back({p.c_str(), nullptr});
+        values.push_back({nullptr, nullptr});
+        std::string label = all.substr(0, semi);
+        defineOption(v->key, label.c_str(), nullptr, nullptr, values.data(), parts.empty() ? nullptr : parts[0].c_str());
+    }
+}
+
+static void jsonStr(std::string &out, const std::string &s) {
+    out += '"';
+    for (char c : s) {
+        switch (c) {
+            case '"': out += "\\\""; break;
+            case '\\': out += "\\\\"; break;
+            case '\n': out += "\\n"; break;
+            case '\t': out += "\\t"; break;
+            case '\r': break;
+            default:
+                if (static_cast<unsigned char>(c) < 0x20) break;
+                out += c;
+        }
+    }
+    out += '"';
+}
 /** An option changed while the game runs: the core is told on its next look (GET_VARIABLE_UPDATE). */
 static std::atomic<bool> optionsChanged{false};
 
@@ -161,7 +242,7 @@ unsigned frameW = 0, frameH = 0;
 bool frameDirty = false;
 
 struct Program { GLuint id = 0; GLint aPos = -1, aUv = -1, uTex = -1, uTexSize = -1, uOutSize = -1; };
-Program programs[4];
+Program programs[8];
 GLuint texture = 0;
 std::atomic<int> filter{0};    // ScreenFilter's ordinal
 std::atomic<int> scaling{0};   // Scaling's ordinal: fit, integer, stretch
@@ -299,6 +380,31 @@ bool environment(unsigned cmd, void *data) {
         case RETRO_ENVIRONMENT_GET_LOG_INTERFACE:
             static_cast<retro_log_callback *>(data)->log = coreLog;
             return true;
+        case RETRO_ENVIRONMENT_GET_CORE_OPTIONS_VERSION:
+            *static_cast<unsigned *>(data) = 2;
+            return true;
+        case RETRO_ENVIRONMENT_SET_CORE_OPTIONS:
+            defineOptionsV1(static_cast<const retro_core_option_definition *>(data));
+            return true;
+        case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_INTL:
+            defineOptionsV1(static_cast<const retro_core_options_intl *>(data)->us);
+            return true;
+        case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2:
+            defineOptionsV2(static_cast<const retro_core_options_v2 *>(data));
+            return true;
+        case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2_INTL:
+            defineOptionsV2(static_cast<const retro_core_options_v2_intl *>(data)->us);
+            return true;
+        case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY: {
+            auto *d = static_cast<const retro_core_option_display *>(data);
+            if (d && d->key) for (auto &o : optionDefs) if (o.key == d->key) o.visible = d->visible;
+            return true;
+        }
+        case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_UPDATE_DISPLAY_CALLBACK: {
+            auto *c = static_cast<const retro_core_options_update_display_callback *>(data);
+            optionsDisplayUpdate = c ? c->callback : nullptr;
+            return true;
+        }
         case RETRO_ENVIRONMENT_GET_VARIABLE: {
             auto *v = static_cast<retro_variable *>(data);
             auto it = v->key ? coreOptions.find(v->key) : coreOptions.end();
@@ -312,6 +418,8 @@ bool environment(unsigned cmd, void *data) {
             *static_cast<uint64_t *>(data) = (1 << RETRO_DEVICE_JOYPAD) | (1 << RETRO_DEVICE_ANALOG) | (1 << RETRO_DEVICE_POINTER);
             return true;
         case RETRO_ENVIRONMENT_SET_VARIABLES:
+            defineVariables(static_cast<const retro_variable *>(data));
+            return true;
         case RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS:
         case RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME:
         case RETRO_ENVIRONMENT_SET_CONTROLLER_INFO:
@@ -542,7 +650,7 @@ vec3 sharp(vec2 texel) {
 }
 )";
 
-// Indexed like ScreenFilter in Kotlin: Sharp, Smooth, CRT, LCD.
+// Indexed like ScreenFilter in Kotlin: Sharp, Smooth, CRT, LCD, Curved CRT, Dot matrix, Pocket, Vivid.
 const char *kFilters[] = {
     // Sharp
     R"(void main() { gl_FragColor = vec4(sharp(vUv * uTexSize), 1.0); })",
@@ -570,8 +678,61 @@ const char *kFilters[] = {
         c *= mix(0.72, 1.0, smoothstep(0.0, max(px.x * 0.12, 0.8), line));
         gl_FragColor = vec4(c, 1.0);
     })",
+    // Curved CRT: the CRT's lines on a bulging tube, darker towards the corners
+    R"(void main() {
+        vec2 p = vUv * 2.0 - 1.0;
+        p *= 1.0 + 0.045 * (p.yx * p.yx);
+        vec2 uv = p * 0.5 + 0.5;
+        if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+        vec2 texel = uv * uTexSize;
+        vec3 c = sharp(texel);
+        float d = abs(fract(texel.y) - 0.5) * 2.0;
+        float lum = dot(c, vec3(0.3, 0.6, 0.1));
+        c *= 1.0 - mix(0.5, 0.2, lum) * d * d;
+        float m = mod(gl_FragCoord.x, 3.0);
+        c *= m < 1.0 ? vec3(1.0, 0.92, 0.92) : m < 2.0 ? vec3(0.92, 1.0, 0.92) : vec3(0.92, 0.92, 1.0);
+        vec2 e = uv * (1.0 - uv.yx);
+        float vig = clamp(pow(e.x * e.y * 18.0, 0.22), 0.0, 1.0);
+        float edge = smoothstep(0.0, 0.006, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
+        gl_FragColor = vec4(min(c * 1.2 * vig * edge, 1.0), 1.0);
+    })",
+    // Dot matrix: the original Game Boy's four greens, with gaps between the dots
+    R"(void main() {
+        vec2 texel = vUv * uTexSize;
+        vec3 c = sharp(texel);
+        float l = dot(c, vec3(0.3, 0.59, 0.11));
+        vec3 g0 = vec3(0.06, 0.22, 0.06), g1 = vec3(0.19, 0.38, 0.19), g2 = vec3(0.55, 0.67, 0.06), g3 = vec3(0.61, 0.74, 0.06);
+        vec3 col = l < 0.25 ? mix(g0, g1, l / 0.25) : l < 0.6 ? mix(g1, g2, (l - 0.25) / 0.35) : mix(g2, g3, (l - 0.6) / 0.4);
+        vec2 px = uOutSize / uTexSize;
+        vec2 g = fract(texel);
+        vec2 edge = min(g, 1.0 - g) * px;
+        float line = min(edge.x, edge.y);
+        col = mix(g3 * 0.92, col, smoothstep(0.0, max(px.x * 0.14, 0.8), line));
+        gl_FragColor = vec4(col, 1.0);
+    })",
+    // Pocket: the Game Boy Pocket's grays, with gaps between the dots
+    R"(void main() {
+        vec2 texel = vUv * uTexSize;
+        vec3 c = sharp(texel);
+        float l = dot(c, vec3(0.3, 0.59, 0.11));
+        vec3 col = mix(vec3(0.12, 0.13, 0.11), vec3(0.78, 0.8, 0.72), l);
+        vec2 px = uOutSize / uTexSize;
+        vec2 g = fract(texel);
+        vec2 edge = min(g, 1.0 - g) * px;
+        float line = min(edge.x, edge.y);
+        col = mix(vec3(0.74, 0.76, 0.69), col, smoothstep(0.0, max(px.x * 0.14, 0.8), line));
+        gl_FragColor = vec4(col, 1.0);
+    })",
+    // Vivid: crisp pixels with richer color and a touch more contrast
+    R"(void main() {
+        vec3 c = sharp(vUv * uTexSize);
+        float l = dot(c, vec3(0.3, 0.59, 0.11));
+        c = mix(vec3(l), c, 1.3);
+        c = (c - 0.5) * 1.08 + 0.5;
+        gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+    })",
 };
-constexpr int FILTERS = 4;
+constexpr int FILTERS = 8;
 
 GLuint compile(GLenum type, const char *src) {
     GLuint s = glCreateShader(type);
@@ -1024,6 +1185,46 @@ JNIEXPORT void JNICALL Java_app_deckard_player_Native_setOption(JNIEnv *env, jcl
     }
     env->ReleaseStringUTFChars(key, k);
     env->ReleaseStringUTFChars(value, v);
+}
+
+/**
+ * The core's options as JSON: [{key, label, info, category, def, value, visible, values: [[value, label]…]}],
+ * and the categories' names. Empty until a game is loaded.
+ */
+JNIEXPORT jstring JNICALL Java_app_deckard_player_Native_coreOptions(JNIEnv *env, jclass) {
+    std::string out = "{\"options\":[";
+    {
+        std::lock_guard<std::recursive_mutex> lock(coreLock);
+        if (optionsDisplayUpdate) optionsDisplayUpdate();
+        bool firstOpt = true;
+        for (auto &o : optionDefs) {
+            if (!firstOpt) out += ',';
+            firstOpt = false;
+            out += "{\"key\":"; jsonStr(out, o.key);
+            out += ",\"label\":"; jsonStr(out, o.label);
+            out += ",\"info\":"; jsonStr(out, o.info);
+            out += ",\"category\":"; jsonStr(out, o.category);
+            out += ",\"def\":"; jsonStr(out, o.def);
+            auto it = coreOptions.find(o.key);
+            out += ",\"value\":"; jsonStr(out, it == coreOptions.end() ? o.def : it->second);
+            out += o.visible ? ",\"visible\":true" : ",\"visible\":false";
+            out += ",\"values\":[";
+            for (size_t i = 0; i < o.values.size(); i++) {
+                if (i) out += ',';
+                out += '['; jsonStr(out, o.values[i].first); out += ','; jsonStr(out, o.values[i].second); out += ']';
+            }
+            out += "]}";
+        }
+        out += "],\"categories\":{";
+        bool firstCat = true;
+        for (auto &c : optionCategories) {
+            if (!firstCat) out += ',';
+            firstCat = false;
+            jsonStr(out, c.first); out += ':'; jsonStr(out, c.second);
+        }
+        out += "}}";
+    }
+    return env->NewStringUTF(out.c_str());
 }
 
 /** [filterIndex]: ScreenFilter's ordinal. [scalingIndex]: Scaling's. */

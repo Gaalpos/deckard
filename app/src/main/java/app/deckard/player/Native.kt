@@ -32,6 +32,8 @@ object Native {
     @JvmStatic external fun setRewindEnabled(on: Boolean)
     /** A core option (e.g. "mgba_sgb_borders" to "OFF"); set before [load]. */
     @JvmStatic external fun setOption(key: String, value: String)
+    /** The core's options as JSON (see player.cpp): what they are and what they're set to. */
+    @JvmStatic external fun coreOptions(): String
     /** ScreenFilter's and Scaling's ordinals. */
     @JvmStatic external fun setScreen(filter: Int, scaling: Int)
 

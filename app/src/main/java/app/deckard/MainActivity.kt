@@ -49,7 +49,6 @@ import app.deckard.ui.RaPageWorker
 import app.deckard.ui.DeckardTheme
 import app.deckard.ui.EditCollectionScreen
 import app.deckard.ui.EmulatorScreen
-import app.deckard.ui.EmulatorsScreen
 import app.deckard.ui.AchievementsScreen
 import app.deckard.ui.PlayTimeScreen
 import app.deckard.ui.BackupScreen
@@ -137,6 +136,14 @@ class MainActivity : ComponentActivity() {
      * (the pad shows up as two devices) is dropped.
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // Moving the DS's screens: every button is the editor's; the menu button (like B) is done.
+        if (vm.screen == Screen.DsLayoutEdit) {
+            if (isMenuButton(event)) {
+                if (event.action == KeyEvent.ACTION_UP) vm.back()
+                return true
+            }
+            return super.dispatchKeyEvent(event)
+        }
         // The round menu button sends Android's Back: here it opens the shelf's menu (or Settings), not B.
         // With quick settings on home, it's held with another button for them, so a press
         // on its own counts when it's let go.
@@ -168,6 +175,14 @@ class MainActivity : ComponentActivity() {
             }
             return true
         }
+        // The side menu on its own takes A, B and the D-pad; the screen under it gets nothing.
+        if (vm.homeMenu && !vm.homePanel) {
+            return when (event.keyCode) {
+                KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_X,
+                KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1 -> true
+                else -> super.dispatchKeyEvent(event)
+            }
+        }
         // The panel takes the buttons it uses (A, B, the D-pad) and nothing else reaches the screen under it.
         if (vm.homePanel) {
             // Menu and quick settings side by side: L1 and R1 go from one to the other.
@@ -193,7 +208,7 @@ class MainActivity : ComponentActivity() {
                 ch.isLetterOrDigit() && !KeyEvent.isGamepadButton(event.keyCode) -> { vm.searchType(ch.lowercase()); return true }
             }
         }
-        // Settings → Built-in player → Controls waiting for a button: the next one pressed is it.
+        // Settings → Emulation → Controls waiting for a button: the next one pressed is it.
         val code = event.keyCode
         if (event.action == KeyEvent.ACTION_DOWN && KeyEvent.isGamepadButton(code) && vm.captureKey(code)) {
             capturedKey = code
@@ -288,7 +303,8 @@ private fun App(vm: AppViewModel) {
                 Screen.Search -> SearchScreen(vm)
                 is Screen.Conflicts -> ConflictsScreen(vm, s)
                 is Screen.Emulator -> EmulatorScreen(vm, s)
-                Screen.Emulators -> EmulatorsScreen(vm)
+                is Screen.CoreOptions -> app.deckard.ui.CoreOptionsScreen(vm, s)
+                Screen.DsLayoutEdit -> app.deckard.ui.DsLayoutEditScreen(vm)
                 Screen.Achievements -> AchievementsScreen(vm)
                 Screen.PlayTime -> PlayTimeScreen(vm)
                 Screen.Apps -> app.deckard.ui.AppsScreen(vm)
@@ -302,6 +318,8 @@ private fun App(vm: AppViewModel) {
                 Screen.RaWebSignIn -> RaWebSignInScreen(vm)
             }
         }
+        // The side menu, over whichever screen is showing.
+        if (vm.screen != Screen.Setup) app.deckard.ui.ShelfMenu(vm)
         androidx.compose.animation.AnimatedVisibility(
             visible = vm.homePanel,
             enter = androidx.compose.animation.slideInHorizontally { it / 2 } + fadeIn(),

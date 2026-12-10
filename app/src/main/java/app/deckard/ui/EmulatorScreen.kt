@@ -28,50 +28,6 @@ import app.deckard.data.Emulators
 import app.deckard.data.Storage
 import app.deckard.data.Systems
 
-/** Settings → Emulators: every system with the emulator it uses; A on one to change it. */
-@Composable
-fun EmulatorsScreen(vm: AppViewModel) {
-    val systems = vm.systems
-    val requesters = remember(systems.size) { List(systems.size) { FocusRequester() } }
-    // Back from a system's choice, focus returns to that system.
-    LaunchedEffect(systems.size) {
-        if (systems.isNotEmpty()) {
-            val i = systems.indexOfFirst { it.system.id == vm.emulatorFocus }.coerceAtLeast(0)
-            requestFocusWhenReady(requesters[i])
-        }
-    }
-    Column(Modifier.fillMaxSize().background(Palette.Bg)) {
-        Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 8.dp)) {
-            Text("Emulators", style = Type.headline, color = Palette.Text)
-            Text("How each system's games run: Deckard's built-in player, RetroArch or a standalone app", style = Type.body, color = Palette.Dim)
-        }
-        Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (systems.isEmpty()) Text("No systems yet: pick a ROM folder in Settings.", style = Type.body, color = Palette.Dim)
-                systems.forEachIndexed { i, sg ->
-                    val o = remember(sg.system.id, vm.emulatorTick, vm.resumeTick) { vm.launchOption(sg.system.id) }
-                    OptionCard(
-                        title = sg.system.name,
-                        subtitle = o?.label ?: "No emulator installed",
-                        icon = Icons.Rounded.Memory, showCheck = false,
-                        requester = requesters[i],
-                        onClick = {
-                            vm.emulatorFocus = sg.system.id
-                            vm.open(Screen.Emulator(sg.system.id))
-                        },
-                        trailing = if (o == null) { { Tag("Missing", Palette.Error) } } else null,
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-            }
-        }
-        HintBar("DPad" to "Move", "A" to "Change", "B" to "Back")
-    }
-}
-
 /** Pick how a system's games run: a RetroArch core or a standalone emulator. */
 @Composable
 fun EmulatorScreen(vm: AppViewModel, s: Screen.Emulator) {

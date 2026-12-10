@@ -85,13 +85,13 @@ sealed interface Screen {
     data object RaPlaySignIn : Screen
     /** Settings → Syncthing's API key. */
     data object SyncKey : Screen
-    /** Settings → Built-in player → Controls: remap the built-in player's buttons. */
+    /** Settings → Emulation → Controls: remap the built-in player's buttons. */
     data object Controls : Screen
     /** Find a game by name. */
     data object Search : Screen
-    /** Settings → Built-in player → Screen: filter and scaling per system, brightness, rotation, the DS's layout. */
+    /** Settings → Emulation → Screen: filter and scaling per system, brightness, rotation, the DS's layout. */
     data object ScreenOptions : Screen
-    /** Settings → Built-in player → Games with their own settings. */
+    /** Settings → Emulation → Games with their own settings. */
     data object GameProfiles : Screen
     /** Settings → Look → Side menu: the shelf menu's order and what shows. */
     data object MenuOptions : Screen
@@ -103,8 +103,11 @@ sealed interface Screen {
     data class Conflicts(val path: String?) : Screen
     /** Pick the emulator for a system. */
     data class Emulator(val systemId: String) : Screen
-    /** Settings → Emulators: every system and how it runs. */
-    data object Emulators : Screen
+    /** Settings → Emulation: every system and how it runs. */
+    /** A built-in emulator's own settings. */
+    data class CoreOptions(val core: String) : Screen
+    /** Moving and resizing the DS's screens for the Custom layout, without a game. */
+    data object DsLayoutEdit : Screen
     /** The signed-in user's achievements across every game. */
     data object Achievements : Screen
     /** Time played, per game, most first. */
@@ -562,7 +565,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun launchOption(systemId: String): LaunchOption? =
         Emulators.resolve(getApplication(), systemId, prefs.emulator(systemId), esDeChoices[systemId])
 
-    /** The system last opened from Settings → Emulators, focused again on the way back. */
+    /** The system last opened from Settings → Emulation, focused again on the way back. */
     var emulatorFocus: String? = null
 
     fun chooseEmulator(systemId: String, option: LaunchOption) {
@@ -1412,6 +1415,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleRewind() = updatePlayer { it.copy(rewind = !it.rewind) }
     fun toggleResume() = updatePlayer { it.copy(resume = !it.resume) }
     fun toggleSgbBorders() = updatePlayer { it.copy(sgbBorders = !it.sgbBorders) }
+
+    /** A built-in emulator's own settings as last seen in a game, with Deckard's choices; null before any game ran on it. */
+    fun coreOptionList(core: String) = app.deckard.data.CoreOptions.cached(getApplication(), core, player.coreOptions[core].orEmpty())
+    fun setCoreOption(core: String, o: app.deckard.data.CoreOption, value: String) =
+        updatePlayer { it.withCoreOption(core, o.key, value, o.def) }
+    fun resetCoreOptions(core: String) = updatePlayer { it.copy(coreOptions = it.coreOptions - core) }
+
+    /** The Custom DS layout from Settings: for wide or tall views ([tall]), and Custom from now on. */
+    fun saveDsScreens(d: app.deckard.data.DsScreens, tall: Boolean) =
+        updatePlayer { (if (tall) it.copy(dsScreensTall = d) else it.copy(dsScreens = d)).copy(dsLayout = app.deckard.data.DsLayout.Custom) }
     fun cycleSystemFilter(id: String) = updatePlayer {
         val f = it.filter(id)
         it.copy(filters = it.filters + (id to ScreenFilter.entries[(f.ordinal + 1) % ScreenFilter.entries.size]))
@@ -1446,10 +1459,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** A game's own settings gone: it goes back to every game's. */
     fun forgetGameProfile(key: String) = updatePlayer { it.copy(profiles = it.profiles - key) }
 
-    /** The game focused on Settings → Built-in player → Games with their own settings (X forgets it). */
+    /** The game focused on Settings → Emulation → Games with their own settings (X forgets it). */
     var profileFocus: String? = null
 
-    /** The system focused on Settings → Built-in player → Screen (X changes its scaling). */
+    /** The system focused on Settings → Emulation → Screen (X changes its scaling). */
     var screenFocus: String? = null
 
     /** Systems the built-in player can run: the library's, or all of them before a scan. */
@@ -2150,20 +2163,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         open(Screen.Settings)
     }
 
-    /** The round menu button under a Retroid Classic's screen: the shelf's menu, or Settings. */
+    /** The round menu button under a Retroid Classic's screen: the side menu, on any of Deckard's screens. */
     fun onMenuButton() {
+        if (screen == Screen.Setup) return
         if (player.homeTogether) {
-            // The menu and the quick settings side by side (just the quick settings where there's no side menu).
+            // The menu and the quick settings side by side.
             if (homeMenu || homePanel) { homeMenu = false; homePanel = false; return }
-            if (screen == Screen.Setup) return
-            if (screen == Screen.Home && homeLayout == HomeLayout.Shelf) { menuPending = 0; homeMenu = true }
+            menuPending = 0
+            homeMenu = true
             homePanel = true
             return
         }
-        when {
-            screen == Screen.Home && homeLayout == HomeLayout.Shelf -> { menuPending = 0; homeMenu = !homeMenu }
-            screen != Screen.Setup && screen != Screen.Settings -> open(Screen.Settings)
-        }
+        menuPending = 0
+        homeMenu = !homeMenu
     }
 }
 
