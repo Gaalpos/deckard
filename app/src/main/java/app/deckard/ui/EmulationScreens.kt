@@ -90,11 +90,13 @@ fun CoreOptionsScreen(vm: AppViewModel, s: Screen.CoreOptions) {
                                 when (e.key.nativeKeyCode) {
                                     KeyEvent.KEYCODE_DPAD_RIGHT -> { vm.setCoreOption(s.core, o, o.next(1)); true }
                                     KeyEvent.KEYCODE_DPAD_LEFT -> { vm.setCoreOption(s.core, o, o.next(-1)); true }
+                                    KeyEvent.KEYCODE_BUTTON_X -> { vm.setCoreOption(s.core, o, o.def); true }
                                     else -> false
                                 }
                             },
                             onClick = { vm.setCoreOption(s.core, o, o.next(1)) },
-                            trailing = { Tag(o.valueLabel, if (o.value == o.def) Palette.Dim else Palette.Accent) },
+                            onDefault = { vm.setCoreOption(s.core, o, o.def) },
+                            trailing = { Tag(o.valueLabel, if (o.value == o.def) Palette.Dim else Palette.Accent, default = o.value == o.def) },
                         )
                     }
                 }
@@ -107,18 +109,18 @@ fun CoreOptionsScreen(vm: AppViewModel, s: Screen.CoreOptions) {
                 Spacer(Modifier.height(12.dp))
             }
         }
-        HintBar("A" to "Change", "←→" to "Change", "B" to "Back")
+        HintBar("A" to "Change", "←→" to "Change", "X" to "Default", "B" to "Back")
     }
 }
 
 /**
- * Settings → Emulation → Move and resize screens: the Custom DS layout, edited
+ * Settings → Emulation → Custom 1, 2 or 3: that custom DS layout, edited
  * on the whole screen without a game (placeholders stand in for the DS's
  * screens). Wide and tall views each keep their own; this edits the one the
  * device is in. Kept on leaving (B or the menu button).
  */
 @Composable
-fun DsLayoutEditScreen(vm: AppViewModel) {
+fun DsLayoutEditScreen(vm: AppViewModel, slot: Int) {
     val activity = LocalContext.current as? android.app.Activity
     // The whole screen, as in a game.
     DisposableEffect(activity) {
@@ -131,10 +133,10 @@ fun DsLayoutEditScreen(vm: AppViewModel) {
     val (w, h) = size
     val tall = h > w
     LaunchedEffect(size) {
-        if (w > 0 && h > 0) screens = (if (tall) vm.player.dsScreensTall else vm.player.dsScreens) ?: DsScreens.stacked(w.toFloat(), h.toFloat())
+        if (w > 0 && h > 0) screens = vm.player.customScreens(slot, tall) ?: DsScreens.stacked(w.toFloat(), h.toFloat())
     }
     DisposableEffect(Unit) {
-        onDispose { screens?.let { vm.saveDsScreens(it, size.second > size.first) } }
+        onDispose { screens?.let { vm.saveDsScreens(slot, it, size.second > size.first) } }
     }
     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black).onSizeChanged { size = it.width to it.height }) {
         val d = screens

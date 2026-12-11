@@ -21,6 +21,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.material.icons.rounded.Tune
+import kotlinx.coroutines.delay
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.OpenWith
 import app.deckard.ui.wrapFocus
 import android.opengl.GLSurfaceView
@@ -155,6 +157,12 @@ class PlayerActivity : ComponentActivity() {
     internal var panelControls by mutableStateOf(false)
     /** The quick settings show the core's own options (Emulator settings). */
     internal var panelCore by mutableStateOf(false)
+    /** The quick settings show the game's achievements (pin one to keep it over the game). */
+    internal var panelAch by mutableStateOf(false)
+    /** The game's achievements, read when that page opens, and every moment while one is pinned. */
+    internal var raList by mutableStateOf<List<RaAchievement>>(emptyList())
+    /** This game's pinned achievements. */
+    internal var raPins by mutableStateOf<List<Int>>(emptyList())
     /** The core's options, read from it when that page opens and after each change. */
     internal var coreOptions by mutableStateOf(app.deckard.data.CoreOptionList(emptyList(), emptyMap()))
     internal val coreId: String get() = intent.getStringExtra(EXTRA_CORE).orEmpty()
@@ -169,9 +177,9 @@ class PlayerActivity : ComponentActivity() {
     // RetroAchievements
     private var raMode = RaMode.Off
     private var raHardcore by mutableStateOf(false)
-    private var raGame by mutableStateOf<String?>(null)
-    private var raUnlocked by mutableStateOf(0)
-    private var raTotal by mutableStateOf(0)
+    internal var raGame by mutableStateOf<String?>(null)
+    internal var raUnlocked by mutableStateOf(0)
+    internal var raTotal by mutableStateOf(0)
     private val popups = mutableStateListOf<Popup>()
     private val trackers = mutableStateMapOf<Int, String>()
 
@@ -256,6 +264,7 @@ class PlayerActivity : ComponentActivity() {
         gameKey = PlayerSettings.gameKey(system, intent.getStringExtra(EXTRA_ROM).orEmpty())
         windowManager.currentWindowMetrics.bounds.let { viewW = it.width().toFloat(); viewH = it.height().toFloat() }
         raw = PlayerSettings.load(this)
+        raPins = raw.raPins[gameKey].orEmpty()
         // The core's own options as chosen in Deckard; then the ones Deckard sets itself.
         raw.coreOptions[coreId]?.forEach { (k, v) -> if (!app.deckard.data.CoreOptions.managed(k)) Native.setOption(k, v) }
         // mGBA draws a Super Game Boy border around SGB games unless told not to.
@@ -284,6 +293,7 @@ class PlayerActivity : ComponentActivity() {
             editingScreens -> finishEditingScreens()
             panelOpen && panelControls -> panelControls = false
             panelOpen && panelCore -> { panelCore = false; if (menuOpen) menuFirst?.let { runCatching { it.requestFocus() } } }
+            panelOpen && panelAch -> { panelAch = false; if (menuOpen) menuFirst?.let { runCatching { it.requestFocus() } } }
             panelOpen -> closePanel()
             menuOpen -> closeMenu()
             else -> openMenu()
@@ -358,21 +368,74 @@ class PlayerActivity : ComponentActivity() {
         change { it.copy(bezels = it.bezels + (sys to b)) }
     }
 
+    /** The DS's screens swapped (the Swap shortcut): for this time playing only. */
+    private var dsSwapped = false
+
+    /** [dsLayout] as the core draws it: swapped, Large top and Large touch (and Top only and Touch only) trade. */
+    private fun coreLayout(): DsLayout = if (!dsSwapped) dsLayout else when (dsLayout) {
+        DsLayout.LargeTop -> DsLayout.LargeBottom
+        DsLayout.LargeBottom -> DsLayout.LargeTop
+        DsLayout.TopOnly -> DsLayout.BottomOnly
+        DsLayout.BottomOnly -> DsLayout.TopOnly
+        else -> dsLayout
+    }
+
+    /** Deckard draws the screens itself: the custom layouts, and Stacked or Side by side swapped. */
+    private val selfDrawn get() = dsLayout.isCustom || (dsSwapped && (dsLayout == DsLayout.Stacked || dsLayout == DsLayout.SideBySide))
+
     private fun applyDsLayout() {
         val changed = dsLayout != settings.dsLayout
         dsLayout = settings.dsLayout
-        Native.setOption("melonds_screen_layout1", dsLayout.value)
-        if (dsLayout == DsLayout.Custom) Native.setOption("melonds_screen_gap", "0")
-        dsScreens = (if (tallView) settings.dsScreensTall else settings.dsScreens) ?: DsScreens.stacked(viewW, viewH)
+        Native.setOption("melonds_screen_layout1", if (selfDrawn) "top-bottom" else coreLayout().value)
+        if (selfDrawn) Native.setOption("melonds_screen_gap", "0")
+        val base = when {
+            dsLayout.isCustom -> settings.customScreens(dsLayout.slot, tallView) ?: DsScreens.stacked(viewW, viewH)
+            dsLayout == DsLayout.SideBySide -> sideBySide(viewW, viewH)
+            else -> DsScreens.stacked(viewW, viewH)
+        }
+        dsScreens = if (dsSwapped && selfDrawn) DsScreens(base.bottom, base.top) else base
         sendDsScreens()
         // Paused, the core hasn't drawn the new layout yet: a few frames show it.
         if (changed && paused) nudge()
     }
 
+    /** Side by side, as big as fits, for the swapped view (the core's own does the usual one). */
+    private fun sideBySide(w: Float, h: Float): DsScreens {
+        val sw = minOf(w / 2, h / 0.75f)
+        val sh = sw * 0.75f
+        val x = (w - 2 * sw) / 2
+        val y = (h - sh) / 2 / h
+        return DsScreens(app.deckard.data.ScreenRect(x / w, y, sw / w), app.deckard.data.ScreenRect((x + sw) / w, y, sw / w))
+    }
+
     internal fun sendDsScreens() {
         val d = dsScreens
-        if (dsLayout != DsLayout.Custom || d == null) Native.setDsScreens(false, 0f, 0f, 0f, 0f, 0f, 0f)
+        if (!selfDrawn || d == null) Native.setDsScreens(false, 0f, 0f, 0f, 0f, 0f, 0f)
         else Native.setDsScreens(true, d.top.x, d.top.y, d.top.w, d.bottom.x, d.bottom.y, d.bottom.w)
+    }
+
+    /** The Swap shortcut: the top and touch screens trade places (not for Hybrid). */
+    internal fun swapScreens() {
+        if (!isDs) return
+        if (dsLayout == DsLayout.Hybrid) {
+            show(Popup(null, "Swap screens", "Not for the Hybrid layout", null, short = true))
+            return
+        }
+        dsSwapped = !dsSwapped
+        val was = dsLayout
+        applyDsLayout()
+        if (paused || was == dsLayout) nudge()
+        show(Popup(null, "Swap screens", if (dsSwapped) "Swapped" else "Back as they were", null, short = true))
+    }
+
+    /** The Next layout shortcut: Custom 1, 2 and 3 in turn (from any other layout, Custom 1). */
+    internal fun nextCustomLayout() {
+        if (!isDs) return
+        val next = DsLayout.custom(if (dsLayout.isCustom) dsLayout.slot % 3 + 1 else 1)
+        change { it.copy(dsLayout = next) }
+        nudge()
+        val set = settings.customScreens(next.slot, tallView) != null
+        show(Popup(null, "Screen layout", next.label, if (set) null else "Not placed yet: as Stacked until it is", short = true))
     }
 
     /** Runs the game for a moment, so a paused picture shows a change only the core can draw. */
@@ -426,6 +489,32 @@ class PlayerActivity : ComponentActivity() {
         if (!panelOpen) openPanel(core = true) else panelFirst?.let { runCatching { it.requestFocus() } }
     }
 
+    internal fun readAchievements() {
+        raList = RaAchievement.parse(Native.raAchievements())
+    }
+
+    /** The quick settings on the Achievements page. */
+    internal fun openAchievements() {
+        readAchievements()
+        panelControls = false
+        panelCore = false
+        panelAch = true
+        if (!panelOpen) openPanel(ach = true) else panelFirst?.let { runCatching { it.requestFocus() } }
+    }
+
+    /** Pins [id] over the game, or unpins it. Up to three; a fourth replaces the oldest. */
+    internal fun togglePin(id: Int) {
+        val next = if (id in raPins) raPins - id else (raPins + id).takeLast(3)
+        setPins(next)
+    }
+
+    private fun setPins(next: List<Int>) {
+        raPins = next
+        val game = gameKey
+        raw = raw.copy(raPins = if (next.isEmpty()) raw.raPins - game else raw.raPins + (game to next))
+        io.execute { PlayerSettings.update(this) { it.copy(raPins = if (next.isEmpty()) it.raPins - game else it.raPins + (game to next)) } }
+    }
+
     /** [f] on the whole of player.json (this game's settings on or off, or reset). */
     private fun changeAll(f: (PlayerSettings) -> PlayerSettings) {
         raw = f(raw)
@@ -454,7 +543,8 @@ class PlayerActivity : ComponentActivity() {
 
     /** Opens the Custom layout's editor, switching to Custom first. */
     internal fun editScreens() {
-        if (dsLayout != DsLayout.Custom) change { it.copy(dsLayout = DsLayout.Custom) }
+        if (dsSwapped) dsSwapped = false
+        if (!dsLayout.isCustom) change { it.copy(dsLayout = DsLayout.Custom) } else applyDsLayout()
         panelOpen = false
         editingScreens = true
     }
@@ -463,7 +553,9 @@ class PlayerActivity : ComponentActivity() {
     internal fun finishEditingScreens() {
         editingScreens = false
         val d = dsScreens ?: return
-        if (tallView) change { it.copy(dsScreensTall = d) } else change { it.copy(dsScreens = d) }
+        val slot = dsLayout.slot.coerceAtLeast(1)
+        val tall = tallView
+        change { it.withCustomScreens(slot, tall, d) }
         resumeGame()
     }
 
@@ -634,6 +726,9 @@ class PlayerActivity : ComponentActivity() {
                     return
                 }
                 raUnlocked += 1
+                // Pinned and now earned: its job is done.
+                if (e.id in raPins) setPins(raPins - e.id)
+                if (raList.isNotEmpty()) readAchievements()
                 val pts = e.extra?.toIntOrNull()
                 show(Popup(e.badge, "Achievement unlocked", e.title.orEmpty(),
                     listOfNotNull(pts?.let { if (it == 1) "1 point" else "$it points" }, e.description).joinToString(" · ")))
@@ -746,6 +841,7 @@ class PlayerActivity : ComponentActivity() {
             startSide = side
             panelControls = false
             panelCore = false
+            panelAch = false
             readDevice()
             panelOpen = true
         }
@@ -758,9 +854,10 @@ class PlayerActivity : ComponentActivity() {
         if (together) closePanel() else resumeGame()
     }
 
-    internal fun openPanel(core: Boolean = false) {
+    internal fun openPanel(core: Boolean = false, ach: Boolean = false) {
         if (loadError != null) return
         panelCore = core
+        panelAch = ach
         if (together) {
             // Already beside the menu: just go there.
             if (menuOpen) panelFirst?.let { runCatching { it.requestFocus() } } else openMenu(side = 1)
@@ -776,6 +873,7 @@ class PlayerActivity : ComponentActivity() {
     internal fun closePanel() {
         panelOpen = false
         panelCore = false
+        panelAch = false
         menuOpen = false
         capturing = null
         capturingShortcut = null
@@ -902,6 +1000,8 @@ class PlayerActivity : ComponentActivity() {
                 show(Popup(null, "Shader", filter.label, filter.about, short = true))
             }
             Shortcut.QuickSettings -> openPanel()
+            Shortcut.SwapScreens -> swapScreens()
+            Shortcut.NextLayout -> nextCustomLayout()
             Shortcut.Reset -> {
                 Native.reset()
                 show(Popup(null, "Reset", title, null, short = true))
@@ -1059,7 +1159,16 @@ class PlayerActivity : ComponentActivity() {
                 popup = popups.firstOrNull(),
                 onPopupDone = { if (popups.isNotEmpty()) popups.removeAt(0) },
                 trackers = trackers.values.toList(),
+                pinned = if (menuOpen || panelOpen || editingScreens) emptyList()
+                else raPins.mapNotNull { id -> raList.firstOrNull { it.id == id } },
             )
+            // Pinned achievements keep their progress up to date.
+            if (loadError == null && raGame != null && raPins.isNotEmpty()) LaunchedEffect(raPins) {
+                while (true) {
+                    readAchievements()
+                    delay(1_500)
+                }
+            }
             speedNote?.let {
                 Text(
                     it, style = Type.label, color = Palette.Text,
@@ -1157,8 +1266,14 @@ class PlayerActivity : ComponentActivity() {
                     )
                     if (isDs) OptionCard(
                         "Move and resize screens", { menuOpen = false; editScreens() },
-                        subtitle = if (dsLayout == DsLayout.Custom) "Where the Custom layout puts the DS's screens" else "Switches to the Custom layout",
+                        subtitle = if (dsLayout.isCustom) "Where ${dsLayout.label} puts the DS's screens" else "Switches to Custom 1",
                         icon = Icons.Rounded.OpenWith, showCheck = false,
+                    )
+                    if (raGame != null) OptionCard(
+                        "Achievements", { openAchievements() },
+                        subtitle = (if (raTotal > 0) "$raUnlocked of $raTotal" else "None yet") +
+                            if (raPins.isNotEmpty()) " · ${raPins.size} pinned over the game" else " · pin one to see it while playing",
+                        icon = Icons.Rounded.EmojiEvents, showCheck = false,
                     )
                     OptionCard(
                         "Emulator settings", { openCoreOptions() },

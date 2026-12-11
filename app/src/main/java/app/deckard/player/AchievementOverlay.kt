@@ -28,8 +28,40 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.deckard.ui.Palette
 import app.deckard.ui.Type
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
+
+/** One of the game's achievements, as the player's RetroAchievements client has it. */
+data class RaAchievement(
+    val id: Int,
+    val title: String,
+    val description: String,
+    val badge: String,
+    val lockedBadge: String,
+    val points: Int,
+    val unlocked: Boolean,
+    /** "3/10" and so on, when the achievement counts something; else empty. */
+    val progress: String,
+    val percent: Float,
+) {
+    companion object {
+        fun parse(json: String): List<RaAchievement> = runCatching {
+            val arr = org.json.JSONArray(json)
+            (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                RaAchievement(
+                    o.getInt("id"), o.optString("title"), o.optString("description"), o.optString("badge"),
+                    o.optString("locked"), o.optInt("points"), o.optBoolean("unlocked"), o.optString("progress"),
+                    o.optDouble("percent", 0.0).toFloat(),
+                )
+            }
+        }.getOrDefault(emptyList())
+    }
+}
 
 /** One message at the top of the game: an unlock, the game's start, a leaderboard, an error. */
 data class Popup(
@@ -50,6 +82,8 @@ fun AchievementOverlay(
     popup: Popup?,
     onPopupDone: () -> Unit,
     trackers: List<String>,
+    /** Achievements pinned to stay on screen while playing (top left). */
+    pinned: List<RaAchievement> = emptyList(),
 ) {
     Box(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = 36.dp)) {
         AnimatedVisibility(
@@ -63,6 +97,14 @@ fun AchievementOverlay(
                 delay(if (popup.short) 2_500 else 4_500)
                 onPopupDone()
             }
+        }
+
+        // As wide as the widest card, so they line up.
+        Column(
+            Modifier.align(Alignment.TopStart).width(androidx.compose.foundation.layout.IntrinsicSize.Max),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            pinned.forEach { PinnedCard(it) }
         }
 
         Column(Modifier.align(Alignment.BottomStart), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -94,8 +136,34 @@ private fun PopupCard(p: Popup) {
     }
 }
 
+/** A pinned achievement: small, see-through, with its progress when it counts something. */
 @Composable
-private fun Badge(url: String?, size: Int) {
+private fun PinnedCard(a: RaAchievement) {
+    Row(
+        Modifier.widthIn(max = 300.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Palette.Surface.copy(alpha = 0.78f))
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Badge(if (a.unlocked) a.badge else a.lockedBadge.ifBlank { a.badge }, 36)
+        Column {
+            Text(a.title, style = Type.label, color = Palette.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                a.description, style = Type.label, color = Palette.Dim, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            )
+            if (a.progress.isNotBlank()) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Box(Modifier.width(110.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Palette.Track)) {
+                        Box(Modifier.fillMaxHeight().fillMaxWidth((a.percent / 100f).coerceIn(0f, 1f)).background(Palette.Accent))
+                    }
+                    Text(a.progress, style = Type.label, color = Palette.Accent)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun Badge(url: String?, size: Int) {
     val m = Modifier.size(size.dp).clip(RoundedCornerShape((size / 4).dp))
     if (url.isNullOrBlank()) {
         Box(m.background(Palette.SurfaceHi), contentAlignment = Alignment.Center) {

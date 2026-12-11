@@ -54,6 +54,10 @@ class Prefs(context: Context) {
         get() = sp.getString("homeCollection", null)
         set(v) = sp.edit().putString("homeCollection", v).apply()
 
+    var launcherCrt: String?
+        get() = sp.getString("launcherCrt", null)
+        set(v) = sp.edit().putString("launcherCrt", v).apply()
+
     var accent: String?
         get() = sp.getString("accent", null)
         set(v) = sp.edit().putString("accent", v).apply()

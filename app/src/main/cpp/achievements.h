@@ -53,6 +53,12 @@ void loadProgress(const std::string &path);
 /** A server request finished (any thread). [status] < 0: no answer. */
 void response(int id, const char *body, size_t len, int status);
 
+/**
+ * The game's achievements as JSON: [{id, title, description, badge, locked,
+ * points, unlocked, progress, percent}…]; "[]" without a game.
+ */
+std::string listJson();
+
 /** "rcheevos/x.y" for the User-Agent. */
 std::string userAgentClause();
 

@@ -306,6 +306,52 @@ void stop() {
 
 bool active() { return client && rc_client_get_game_info(client) != nullptr; }
 
+static void jsonEsc(std::string &out, const char *s) {
+    out += '"';
+    for (; s && *s; s++) {
+        char c = *s;
+        if (c == '"') out += "\\\"";
+        else if (c == '\\') out += "\\\\";
+        else if (c == '\n') out += "\\n";
+        else if (static_cast<unsigned char>(c) >= 0x20) out += c;
+    }
+    out += '"';
+}
+
+std::string listJson() {
+    if (!active()) return "[]";
+    rc_client_achievement_list_t *list = rc_client_create_achievement_list(
+        client, RC_CLIENT_ACHIEVEMENT_CATEGORY_CORE, RC_CLIENT_ACHIEVEMENT_LIST_GROUPING_LOCK_STATE);
+    if (!list) return "[]";
+    std::string out = "[";
+    bool first = true;
+    for (uint32_t b = 0; b < list->num_buckets; b++) {
+        const rc_client_achievement_bucket_t &bucket = list->buckets[b];
+        for (uint32_t i = 0; i < bucket.num_achievements; i++) {
+            const rc_client_achievement_t *a = bucket.achievements[i];
+            if (!first) out += ',';
+            first = false;
+            char badge[256] = {0}, locked[256] = {0};
+            badgeUrl(a, badge, sizeof badge);
+            if (a->badge_locked_url) snprintf(locked, sizeof locked, "%s", a->badge_locked_url);
+            else rc_client_achievement_get_image_url(a, RC_CLIENT_ACHIEVEMENT_STATE_ACTIVE, locked, sizeof locked);
+            char nums[96];
+            snprintf(nums, sizeof nums, ",\"id\":%u,\"points\":%u,\"unlocked\":%s,\"percent\":%.1f",
+                     a->id, a->points, a->state == RC_CLIENT_ACHIEVEMENT_STATE_UNLOCKED ? "true" : "false", double(a->measured_percent));
+            out += "{\"title\":"; jsonEsc(out, a->title);
+            out += ",\"description\":"; jsonEsc(out, a->description);
+            out += ",\"badge\":"; jsonEsc(out, badge);
+            out += ",\"locked\":"; jsonEsc(out, locked);
+            out += ",\"progress\":"; jsonEsc(out, a->measured_progress);
+            out += nums;
+            out += '}';
+        }
+    }
+    out += ']';
+    rc_client_destroy_achievement_list(list);
+    return out;
+}
+
 bool hardcore() { return client && rc_client_get_hardcore_enabled(client); }
 
 void leaveHardcore() {

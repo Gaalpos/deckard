@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.CollectionsBookmark
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.EmojiEvents
@@ -151,14 +152,16 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     else "Off: only Rescan library finds new games",
                     icon = Icons.Rounded.Refresh, showCheck = false,
                     onClick = { vm.toggleAutoScan() },
-                    trailing = { if (vm.autoScan) Tag("On") else Tag("Off", Palette.Dim) },
+                    onDefault = { vm.chooseAutoScan(true) },
+                    trailing = { if (vm.autoScan) Tag("On", default = true) else Tag("Off", Palette.Dim) },
                 )
                 OptionCard(
                     title = "D-pad keyboard on Search",
                     subtitle = if (vm.searchKeys) "On-screen keys beside Android's keyboard" else "Off: Search types with Android's keyboard",
                     icon = Icons.Rounded.Keyboard, showCheck = false,
                     onClick = { vm.toggleSearchKeys() },
-                    trailing = { if (vm.searchKeys) Tag("On") else Tag("Off", Palette.Dim) },
+                    onDefault = { vm.chooseSearchKeys(false) },
+                    trailing = { if (vm.searchKeys) Tag("On") else Tag("Off", Palette.Dim, default = true) },
                 )
 
                 Section("Collections")
@@ -217,7 +220,8 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                         val all = HomeLayout.entries
                         vm.chooseHomeLayout(all[(vm.homeLayout.ordinal + 1) % all.size])
                     },
-                    trailing = { Tag(vm.homeLayout.label) },
+                    onDefault = { vm.chooseHomeLayout(HomeLayout.Carousel) },
+                    trailing = { Tag(vm.homeLayout.label, default = vm.homeLayout == HomeLayout.Carousel) },
                 )
                 OptionCard(
                     title = "Pinned",
@@ -242,7 +246,8 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     subtitle = if (vm.homeLayout == HomeLayout.Shelf) "The games in the shelf's row" else "The tile home opens on",
                     icon = Icons.Rounded.Bookmark, showCheck = false,
                     onClick = { vm.cycleHomeCollection() },
-                    trailing = { Tag(vm.startChoiceName(vm.homeCollection)) },
+                    onDefault = { vm.chooseHomeCollection(RECENT) },
+                    trailing = { Tag(vm.startChoiceName(vm.homeCollection), default = vm.homeCollection == RECENT) },
                 )
                 val autoRotate = rememberAutoRotate()
                 val context = androidx.compose.ui.platform.LocalContext.current
@@ -261,12 +266,24 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                         val all = AccentColor.entries
                         vm.chooseAccent(all[(Palette.accent.ordinal + 1) % all.size])
                     },
+                    onDefault = { vm.chooseAccent(AccentColor.Deckard) },
                     trailing = {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(Palette.accent.label, style = Type.label, color = Palette.Text)
+                            Text(Palette.accent.label + if (Palette.accent == AccentColor.Deckard) " (default)" else "", style = Type.label, color = Palette.Text)
                             Box(Modifier.size(18.dp).clip(CircleShape).background(Palette.Accent))
                         }
                     },
+                )
+                if (LauncherCrt.supported) OptionCard(
+                    title = "Screen effect",
+                    subtitle = vm.launcherCrt.about,
+                    icon = Icons.Rounded.Tv, showCheck = false,
+                    onClick = {
+                        val all = LauncherCrt.entries
+                        vm.chooseLauncherCrt(all[(vm.launcherCrt.ordinal + 1) % all.size])
+                    },
+                    onDefault = { vm.chooseLauncherCrt(LauncherCrt.Off) },
+                    trailing = { Tag(vm.launcherCrt.label, if (vm.launcherCrt == LauncherCrt.Off) Palette.Dim else Palette.Accent, default = vm.launcherCrt == LauncherCrt.Off) },
                 )
                 HomePanelSection(vm)
 
@@ -286,7 +303,8 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                         val all = MediaSource.entries
                         vm.chooseMediaSource(all[(vm.mediaSource.ordinal + 1) % all.size])
                     },
-                    trailing = { Tag(vm.mediaSource.label) },
+                    onDefault = { vm.chooseMediaSource(MediaSource.EsDe) },
+                    trailing = { Tag(vm.mediaSource.label, default = vm.mediaSource == MediaSource.EsDe) },
                 )
                 if (vm.mediaSource != MediaSource.None) {
                     val ap = vm.artProgress
@@ -376,7 +394,8 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                         },
                         icon = Icons.Rounded.Tune, showCheck = false,
                         onClick = { vm.cycleRaMode() },
-                        trailing = { Tag(vm.raMode.label) },
+                        onDefault = { vm.chooseRaMode(RaMode.Casual) },
+                        trailing = { Tag(vm.raMode.label, default = vm.raMode == RaMode.Casual) },
                     )
                     if (vm.raWaiting > 0 || vm.raSendResult != null) {
                         OptionCard(
@@ -442,7 +461,8 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                 Spacer(Modifier.height(12.dp))
             }
         }
-        HintBar("DPad" to "Move", "A" to if (page == null) "Open" else "Change", "B" to "Back")
+        if (DefaultAction.action != null) HintBar("DPad" to "Move", "A" to if (page == null) "Open" else "Change", "X" to "Default", "B" to "Back")
+        else HintBar("DPad" to "Move", "A" to if (page == null) "Open" else "Change", "B" to "Back")
     }
 }
 
@@ -457,10 +477,12 @@ private fun EmulationSystems(vm: AppViewModel, first: FocusRequester, req: (Scre
     if (systems.isEmpty()) Text("No systems yet: pick a ROM folder in Library.", style = Type.body, color = Palette.Dim)
     systems.forEachIndexed { i, sg ->
         val o = remember(sg.system.id, vm.emulatorTick, vm.resumeTick) { vm.launchOption(sg.system.id) }
+        val isDefault = remember(sg.system.id, vm.emulatorTick, vm.resumeTick) { o != null && vm.defaultLaunchOption(sg.system.id)?.id == o.id }
         val builtIn = o?.builtIn != null
         OptionCard(
             title = sg.system.name,
-            subtitle = (o?.label ?: "No emulator installed") +
+            onDefault = { vm.resetEmulator(sg.system.id) },
+            subtitle = (o?.label?.let { if (isDefault) withDefault(it) else it } ?: "No emulator installed") +
                 if (builtIn) " · " + vm.player.filter(sg.system.id).label + " · " + vm.player.scaling(sg.system.id).label else "",
             icon = Icons.Rounded.Memory, showCheck = false,
             requester = req(Screen.Emulator(sg.system.id)) ?: if (i == 0) first else null,
@@ -496,16 +518,23 @@ private fun EmulationSystems(vm: AppViewModel, first: FocusRequester, req: (Scre
             subtitle = vm.player.dsLayout.about,
             icon = Icons.Rounded.ViewAgenda, showCheck = false,
             onClick = { vm.cycleDsLayout() },
-            trailing = { Tag(vm.player.dsLayout.label) },
+            onDefault = { vm.playerDefault { it.copy(dsLayout = app.deckard.data.DsLayout.Stacked) } },
+            trailing = { Tag(vm.player.dsLayout.label, default = vm.player.dsLayout == app.deckard.data.DsLayout.Stacked) },
         )
-        OptionCard(
-            title = "Move and resize screens",
-            subtitle = if (vm.player.dsLayout == app.deckard.data.DsLayout.Custom) "Where the Custom layout puts them · also in a game's menu"
-            else "Switches to the Custom layout · also in a game's menu",
-            icon = Icons.Rounded.OpenWith, showCheck = false,
-            requester = req(Screen.DsLayoutEdit),
-            onClick = { go(Screen.DsLayoutEdit) },
-        )
+        for (slot in 1..3) {
+            val layout = app.deckard.data.DsLayout.custom(slot)
+            val placed = vm.player.customScreens(slot, false) != null || vm.player.customScreens(slot, true) != null
+            OptionCard(
+                title = "${layout.label}: move and resize screens",
+                subtitle = (if (placed) "Your placement" else "Not placed yet") +
+                    (if (vm.player.dsLayout == layout) " · in use" else " · A edits it and puts it in use") +
+                    if (slot == 1) " · also in a game's menu" else "",
+                icon = Icons.Rounded.OpenWith, showCheck = false,
+                requester = req(Screen.DsLayoutEdit(slot)),
+                onClick = { go(Screen.DsLayoutEdit(slot)) },
+                trailing = if (vm.player.dsLayout == layout) { { Tag("In use") } } else null,
+            )
+        }
     }
 }
 

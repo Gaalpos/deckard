@@ -42,7 +42,17 @@ enum class DsLayout(val label: String, val about: String, val value: String) {
     TopOnly("Top only", "Just the top screen; touch needs another layout", "top"),
     BottomOnly("Touch only", "Just the touch screen", "bottom"),
     /** Deckard draws the two screens itself, where [DsScreens] puts them (the core gives them stacked). */
-    Custom("Custom", "Both screens where you put them", "top-bottom"),
+    Custom("Custom 1", "Both screens where you put them", "top-bottom"),
+    Custom2("Custom 2", "Your second placement of the screens", "top-bottom"),
+    Custom3("Custom 3", "Your third placement of the screens", "top-bottom");
+
+    /** 1, 2 or 3 for the custom layouts, else 0. */
+    val slot: Int get() = when (this) { Custom -> 1; Custom2 -> 2; Custom3 -> 3; else -> 0 }
+    val isCustom: Boolean get() = slot > 0
+
+    companion object {
+        fun custom(slot: Int) = when (slot) { 2 -> Custom2; 3 -> Custom3; else -> Custom }
+    }
 }
 
 /**
@@ -121,6 +131,8 @@ enum class Shortcut(val label: String, val about: String, val defaultKey: Int?) 
     FastForward("Fast-forward", "On, and again for off", KeyEvent.KEYCODE_BUTTON_R2),
     Rewind("Rewind", "While both are held", KeyEvent.KEYCODE_BUTTON_L2),
     ScreenFilter("Next shader", "Sharp, Smooth, CRT, LCD and the rest", KeyEvent.KEYCODE_BUTTON_X),
+    SwapScreens("Swap the DS's screens", "The top and touch screens trade places", KeyEvent.KEYCODE_BUTTON_SELECT),
+    NextLayout("Next custom DS layout", "Custom 1, 2 and 3 in turn", KeyEvent.KEYCODE_BUTTON_START),
     QuickSettings("Quick settings", "Brightness, volume and this game's settings", KeyEvent.KEYCODE_BUTTON_Y),
     Reset("Reset", "Restarts the game", null),
     Quit("Quit", "Back to Deckard", null),
@@ -192,6 +204,8 @@ data class PlayerSettings(
     val dsScreens: DsScreens? = null,
     /** The same for a tall view (portrait). */
     val dsScreensTall: DsScreens? = null,
+    /** Custom 2 and 3: "2", "2t" (tall), "3", "3t". Custom 1 is [dsScreens] and [dsScreensTall]. */
+    val dsMore: Map<String, DsScreens> = emptyMap(),
     /** The player's screen brightness, 0..1; null follows the system's. */
     val brightness: Float? = null,
     /** The picture turns with the device (portrait suits the DS's stacked screens). */
@@ -213,6 +227,8 @@ data class PlayerSettings(
     val profiles: Map<String, GameProfile> = emptyMap(),
     /** Each built-in core's own options that were changed from the core's default: core id → key → value. */
     val coreOptions: Map<String, Map<String, String>> = emptyMap(),
+    /** Achievements pinned over each game while playing: game key → achievement ids (up to 3). */
+    val raPins: Map<String, List<Int>> = emptyMap(),
 ) {
     /** [core]'s option [key] set to [value] (the default [def] isn't kept). */
     fun withCoreOption(core: String, key: String, value: String, def: String): PlayerSettings {
@@ -228,7 +244,7 @@ data class PlayerSettings(
             rewind = p.rewind, keys = p.keys, shortcuts = p.shortcuts,
             filters = filters + (system to p.filter(system)), scalings = scalings + (system to p.scaling(system)),
             bezels = bezels + (system to p.bezel(system)),
-            dsLayout = p.dsLayout, dsScreens = p.dsScreens, dsScreensTall = p.dsScreensTall, brightness = p.brightness, rotate = p.rotate,
+            dsLayout = p.dsLayout, dsScreens = p.dsScreens, dsScreensTall = p.dsScreensTall, dsMore = p.dsMore, brightness = p.brightness, rotate = p.rotate,
         )
     }
 
@@ -257,7 +273,7 @@ data class PlayerSettings(
     /** Just what a game's own settings keep. */
     private fun trimmed(system: String) = copy(
         filters = mapOf(system to filter(system)), scalings = mapOf(system to scaling(system)),
-        bezels = mapOf(system to bezel(system)), profiles = emptyMap(), coreOptions = emptyMap(),
+        bezels = mapOf(system to bezel(system)), profiles = emptyMap(), coreOptions = emptyMap(), raPins = emptyMap(),
     )
 
 
@@ -265,6 +281,14 @@ data class PlayerSettings(
 
     /** The shortcut on [code], if any. */
     fun shortcutFor(code: Int): Shortcut? = Shortcut.entries.firstOrNull { shortcutKey(it) == code }
+
+    /** Where custom layout [slot] (1–3) puts the screens, for a wide or [tall] view; null until it's set up. */
+    fun customScreens(slot: Int, tall: Boolean): DsScreens? =
+        if (slot <= 1) (if (tall) dsScreensTall else dsScreens) else dsMore["$slot" + if (tall) "t" else ""]
+
+    fun withCustomScreens(slot: Int, tall: Boolean, d: DsScreens): PlayerSettings =
+        if (slot <= 1) (if (tall) copy(dsScreensTall = d) else copy(dsScreens = d))
+        else copy(dsMore = dsMore + (("$slot" + if (tall) "t" else "") to d))
 
     /** [s] on [code]; the shortcut that had [code] takes [s]'s old button. */
     fun assignShortcut(s: Shortcut, code: Int): PlayerSettings {
@@ -308,6 +332,7 @@ data class PlayerSettings(
         .put("dsLayout", dsLayout.name)
         .apply { dsScreens?.let { put("dsScreens", it.toJson()) } }
         .apply { dsScreensTall?.let { put("dsScreensTall", it.toJson()) } }
+        .put("dsMore", JSONObject().apply { dsMore.forEach { (k, d) -> put(k, d.toJson()) } })
         .apply { brightness?.let { put("brightness", it.toDouble()) } }
         .put("rotate", rotate)
         .put("panelTiles", panelTiles)
@@ -316,6 +341,7 @@ data class PlayerSettings(
         .put("homeTogether", homeTogether)
         .put("homeTiles", homeTiles)
         .put("profiles", JSONObject().apply { profiles.forEach { (g, p) -> put(g, JSONObject().put("on", p.on).put("s", p.s.toJson())) } })
+        .put("raPins", JSONObject().apply { raPins.forEach { (g, ids) -> put(g, org.json.JSONArray(ids)) } })
         .put("coreOptions", JSONObject().apply { coreOptions.forEach { (c, m) -> put(c, JSONObject().apply { m.forEach { (k, v) -> put(k, v) } }) } })
 
     companion object {
@@ -347,6 +373,9 @@ data class PlayerSettings(
                 dsLayout = DsLayout.entries.firstOrNull { it.name == j.optString("dsLayout") } ?: DsLayout.Stacked,
                 dsScreens = DsScreens.from(j.optJSONObject("dsScreens")),
                 dsScreensTall = DsScreens.from(j.optJSONObject("dsScreensTall")),
+                dsMore = j.optJSONObject("dsMore")?.let { o ->
+                    o.keys().asSequence().mapNotNull { k -> DsScreens.from(o.optJSONObject(k))?.let { k to it } }.toMap()
+                } ?: emptyMap(),
                 brightness = j.optDouble("brightness").takeIf { !it.isNaN() }?.toFloat()?.coerceIn(0.02f, 1f),
                 rotate = j.optBoolean("rotate", false),
                 panelTiles = j.optBoolean("panelTiles", false),
@@ -359,6 +388,11 @@ data class PlayerSettings(
                     o.keys().asSequence().mapNotNull { g ->
                         o.optJSONObject(g)?.let { p -> g to GameProfile(p.optBoolean("on", true), parse(p.optJSONObject("s") ?: JSONObject())) }
                     }.toMap()
+                } ?: emptyMap(),
+                raPins = j.optJSONObject("raPins")?.let { o ->
+                    o.keys().asSequence().mapNotNull { g ->
+                        o.optJSONArray(g)?.let { a -> g to (0 until a.length()).map { a.optInt(it) }.filter { it > 0 } }
+                    }.filter { it.second.isNotEmpty() }.toMap()
                 } ?: emptyMap(),
                 coreOptions = j.optJSONObject("coreOptions")?.let { o ->
                     o.keys().asSequence().mapNotNull { c ->

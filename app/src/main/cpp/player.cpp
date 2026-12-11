@@ -1227,6 +1227,16 @@ JNIEXPORT jstring JNICALL Java_app_deckard_player_Native_coreOptions(JNIEnv *env
     return env->NewStringUTF(out.c_str());
 }
 
+/** The game's achievements (see ach::listJson). */
+JNIEXPORT jstring JNICALL Java_app_deckard_player_Native_raAchievements(JNIEnv *env, jclass) {
+    std::string out;
+    {
+        std::lock_guard<std::recursive_mutex> lock(coreLock);
+        out = ach::listJson();
+    }
+    return env->NewStringUTF(out.c_str());
+}
+
 /** [filterIndex]: ScreenFilter's ordinal. [scalingIndex]: Scaling's. */
 JNIEXPORT void JNICALL Java_app_deckard_player_Native_setScreen(JNIEnv *, jclass, jint filterIndex, jint scalingIndex) {
     filter = filterIndex;

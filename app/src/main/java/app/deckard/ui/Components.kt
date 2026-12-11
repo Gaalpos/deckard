@@ -1,5 +1,10 @@
 package app.deckard.ui
 
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.nativeKeyCode
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
@@ -206,10 +211,26 @@ fun OptionCard(
     requester: FocusRequester? = null,
     /** Tighter, for lists that should show more at once (the shelf's menu). */
     compact: Boolean = false,
+    /** Back to the default value: X while the row is focused. */
+    onDefault: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    val latest by androidx.compose.runtime.rememberUpdatedState(onDefault)
+    val token = remember { Any() }
+    val defaultable = if (onDefault == null) Modifier else Modifier
+        .onFocusChanged { f ->
+            if (f.isFocused) DefaultAction.offer(token) { latest?.invoke() } else DefaultAction.withdraw(token)
+        }
+        // In a game's panels, X reaches the row itself (Deckard's own screens ask DefaultAction instead).
+        .onPreviewKeyEvent { e ->
+            if (e.key.nativeKeyCode == android.view.KeyEvent.KEYCODE_BUTTON_X) {
+                if (e.type == KeyEventType.KeyDown) latest?.invoke()
+                true
+            } else false
+        }
+    androidx.compose.runtime.DisposableEffect(token) { onDispose { DefaultAction.withdraw(token) } }
     FocusCard(
-        onClick, modifier.fillMaxWidth(), requester = requester, enabled = enabled, selected = selected,
+        onClick, modifier.then(defaultable).fillMaxWidth(), requester = requester, enabled = enabled, selected = selected,
         padding = if (compact) PaddingValues(horizontal = 14.dp, vertical = 9.dp) else PaddingValues(horizontal = 16.dp, vertical = 14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 14.dp)) {
@@ -248,11 +269,15 @@ fun CheckDot(on: Boolean) {
     }
 }
 
-/** Small tinted label, e.g. "Found" or "ES-DE". */
+/** "[label] (default)"; a label already ending in parentheses takes it inside them: "mGBA (Built-in, default)". */
+fun withDefault(label: String): String =
+    if (label.endsWith(")")) label.dropLast(1) + ", default)" else "$label (default)"
+
+/** Small tinted label, e.g. "Found" or "ES-DE"; [default] adds "(default)". */
 @Composable
-fun Tag(label: String, color: Color = Palette.Accent) {
+fun Tag(label: String, color: Color = Palette.Accent, default: Boolean = false) {
     Text(
-        label,
+        if (default) "$label (default)" else label,
         color = color,
         fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
@@ -432,4 +457,17 @@ fun HintBar(vararg hints: Pair<String, String>) {
             }
         }
     }
+}
+
+/**
+ * The focused option's way back to its default value (X). Deckard's own
+ * screens take X before any view sees it, so the view model asks here.
+ */
+object DefaultAction {
+    private var owner: Any? = null
+    var action by mutableStateOf<(() -> Unit)?>(null)
+        private set
+
+    fun offer(who: Any, a: () -> Unit) { owner = who; action = a }
+    fun withdraw(who: Any) { if (owner === who) { owner = null; action = null } }
 }

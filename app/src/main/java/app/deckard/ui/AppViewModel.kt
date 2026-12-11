@@ -107,7 +107,7 @@ sealed interface Screen {
     /** A built-in emulator's own settings. */
     data class CoreOptions(val core: String) : Screen
     /** Moving and resizing the DS's screens for the Custom layout, without a game. */
-    data object DsLayoutEdit : Screen
+    data class DsLayoutEdit(val slot: Int) : Screen
     /** The signed-in user's achievements across every game. */
     data object Achievements : Screen
     /** Time played, per game, most first. */
@@ -622,6 +622,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         mediaSource = m
         viewModelScope.launch { reindexArt() }
     }
+    /** The CRT shader over Deckard's own screens. */
+    var launcherCrt by mutableStateOf(prefs.launcherCrt?.let { n -> LauncherCrt.entries.firstOrNull { it.name == n } } ?: LauncherCrt.Off)
+        private set
+    fun chooseLauncherCrt(c: LauncherCrt) { launcherCrt = c; prefs.launcherCrt = c.name }
+
     fun chooseAccent(a: AccentColor) { prefs.accent = a.name; Palette.accent = a }
     fun chooseRomRoot(path: String) { prefs.romRoot = path; romRoot = path }
 
@@ -1422,9 +1427,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         updatePlayer { it.withCoreOption(core, o.key, value, o.def) }
     fun resetCoreOptions(core: String) = updatePlayer { it.copy(coreOptions = it.coreOptions - core) }
 
-    /** The Custom DS layout from Settings: for wide or tall views ([tall]), and Custom from now on. */
-    fun saveDsScreens(d: app.deckard.data.DsScreens, tall: Boolean) =
-        updatePlayer { (if (tall) it.copy(dsScreensTall = d) else it.copy(dsScreens = d)).copy(dsLayout = app.deckard.data.DsLayout.Custom) }
+    /** Custom DS layout [slot] from Settings: for wide or tall views ([tall]), and the layout in use from now on. */
+    fun saveDsScreens(slot: Int, d: app.deckard.data.DsScreens, tall: Boolean) =
+        updatePlayer { it.withCustomScreens(slot, tall, d).copy(dsLayout = app.deckard.data.DsLayout.custom(slot)) }
     fun cycleSystemFilter(id: String) = updatePlayer {
         val f = it.filter(id)
         it.copy(filters = it.filters + (id to ScreenFilter.entries[(f.ordinal + 1) % ScreenFilter.entries.size]))
@@ -1491,6 +1496,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var hotkeyFocus by mutableStateOf<PlayerAction?>(null)
 
     /** Takes a hotkey off its button, so it's off until one is set again. */
+    /** The focused row on Controls (any button). */
+    var controlFocus by mutableStateOf<PlayerAction?>(null)
+
     fun clearHotkey(a: PlayerAction) = updatePlayer { it.copy(keys = PlayerAction.entries.associateWith { x -> it.key(x) } + (a to null)) }
 
     /** Takes a shortcut off its button. */
@@ -1518,6 +1526,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         updatePlayer { it.assign(a, code) }
         return true
     }
+
+    fun chooseRaMode(m: RaMode) { raMode = m; prefs.raMode = m }
+    fun chooseHomeCollection(key: String) { homeCollection = key; prefs.homeCollection = key; homeKey = key }
+    fun chooseSearchKeys(on: Boolean) { searchKeys = on; prefs.searchKeys = on }
+    fun chooseAutoScan(on: Boolean) { autoScan = on; prefs.autoScan = on }
+    /** A player setting back to its default ([f] puts it there). */
+    fun playerDefault(f: (PlayerSettings) -> PlayerSettings) = updatePlayer(f)
+    /** A system's emulator back to Deckard's pick (or ES-DE's). */
+    fun resetEmulator(systemId: String) { prefs.setEmulator(systemId, null); emulatorTick++ }
+    /** What the system would run on without a choice made in Deckard. */
+    fun defaultLaunchOption(systemId: String): LaunchOption? =
+        Emulators.resolve(getApplication(), systemId, null, esDeChoices[systemId])
+    /** A system's shader, scaling and bezel back to the defaults. */
+    fun resetSystemScreen(id: String) = updatePlayer { it.copy(filters = it.filters - id, scalings = it.scalings - id, bezels = it.bezels - id) }
 
     fun cycleRaMode() {
         val all = RaMode.entries
@@ -1844,6 +1866,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
 
     fun onX() {
+        // The focused option back to its default, where it has one.
+        DefaultAction.action?.let { it(); return }
         when (val s = screen) {
             is Screen.Games -> focusedGame?.let { toggleFavorite(it.path) }
             Screen.Home -> shelfTarget?.let { toggleFavorite(it.path) }
@@ -2124,6 +2148,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             Screen.PlayTime -> togglePlayTimeView()
             Screen.Apps -> appsFocus?.let { openAppInfo(getApplication(), it) }
             Screen.ScreenOptions -> screenFocus?.let { cycleSystemBezel(it) }
+            Screen.Controls -> shortcutFocus?.let { s -> updatePlayer { it.copy(shortcuts = it.shortcuts - s) } }
+                ?: controlFocus?.let { a -> updatePlayer { it.copy(keys = it.keys - a) } }
             Screen.MenuOptions -> menuFocus?.let { menuMoving = if (menuMoving == it) null else it }
             Screen.PinOptions -> pinFocus?.takeIf { it in pinKeys }?.let { pinMoving = if (pinMoving == it) null else it }
             is Screen.Games -> focusedGame?.let { openDetails(it) }
@@ -2150,6 +2176,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Start: the focused game's options; with no game focused, Settings. */
     fun onStart() {
+        // Settings → Shaders and scaling: the focused system back to the defaults.
+        if (screen == Screen.ScreenOptions) { screenFocus?.let { resetSystemScreen(it) }; return }
         // On the shelf's Pinned row: what's pinned.
         if (screen == Screen.Home && homeLayout == HomeLayout.Shelf && !homeMenu && onPins) { open(Screen.PinOptions); return }
         startTarget?.let { open(Screen.GameMenu(it)); return }

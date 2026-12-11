@@ -55,10 +55,11 @@ fun EmulatorScreen(vm: AppViewModel, s: Screen.Emulator) {
                 if (options.isEmpty()) {
                     Text("Deckard doesn't know an emulator for this system yet.", style = Type.body, color = Palette.Dim)
                 }
+                val defaultId = remember(s.systemId) { vm.defaultLaunchOption(s.systemId)?.id }
                 sorted.forEachIndexed { i, o ->
                     val ok = installed[o.id] == true
                     OptionCard(
-                        title = o.label,
+                        title = if (o.id == defaultId) withDefault(o.label) else o.label,
                         subtitle = when {
                             !ok -> "Not installed"
                             o.builtIn != null -> "Runs inside Deckard: no other app needed, earns achievements here"

@@ -66,6 +66,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.deckard.data.Bezel
+import app.deckard.data.Scaling
+import app.deckard.data.ScreenFilter
 import app.deckard.data.DsLayout
 import app.deckard.data.PlayerAction
 import app.deckard.data.Shortcut
@@ -104,6 +106,7 @@ internal fun QuickPanel(a: PlayerActivity) {
                 when {
                     a.panelControls -> ControlsPage(a)
                     a.panelCore -> CorePage(a)
+                    a.panelAch -> AchievementsPage(a)
                     else -> MainPage(a)
                 }
             }
@@ -138,6 +141,10 @@ internal class PanelItem(
     /** Shown lit as a tile: on. */
     val lit: Boolean = false,
     val dim: Boolean = false,
+    /** [value] is the default one: shown with "(default)". */
+    val isDefault: Boolean = false,
+    /** X: back to the default. */
+    val onDefault: (() -> Unit)? = null,
 )
 
 @Composable
@@ -173,32 +180,43 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
     val game = buildList {
         if (!tiles) add(rotation)
         if (a.isDs) {
-            add(PanelItem("Screen layout", "Layout", a.dsLayout.label, a.dsLayout.about, Icons.Rounded.ViewAgenda, { a.cycleDsLayout() }))
             add(PanelItem(
-                "Move and resize screens", "Move screens", if (a.dsLayout == DsLayout.Custom) "" else "Switches to Custom",
-                if (a.dsLayout == DsLayout.Custom) "Where the Custom layout puts them" else "Switches to the Custom layout",
+                "Screen layout", "Layout", a.dsLayout.label, a.dsLayout.about, Icons.Rounded.ViewAgenda, { a.cycleDsLayout() },
+                isDefault = a.dsLayout == DsLayout.Stacked, onDefault = { a.change { it.copy(dsLayout = DsLayout.Stacked) } },
+            ))
+            add(PanelItem(
+                "Move and resize screens", "Move screens", "",
+                if (a.dsLayout.isCustom) "Where ${a.dsLayout.label} puts them" else "Switches to Custom 1",
                 Icons.Rounded.OpenWith, { a.editScreens() },
             ))
         }
-        add(PanelItem("Shader", "Shader", a.filter.label, a.filter.about, Icons.Rounded.Tv, { a.cycleFilter() }))
+        add(PanelItem(
+            "Shader", "Shader", a.filter.label, a.filter.about, Icons.Rounded.Tv, { a.cycleFilter() },
+            isDefault = a.filter == ScreenFilter.Sharp, onDefault = { val sys = a.system; a.change { it.copy(filters = it.filters - sys) } },
+        ))
         add(PanelItem(
             "Scaling", "Scaling", a.scaling.label,
-            if (a.isDs && a.dsLayout == DsLayout.Custom) "Not for the Custom layout" else a.scaling.about,
+            if (a.isDs && a.dsLayout.isCustom) "Not for the custom layouts" else a.scaling.about,
             Icons.Rounded.AspectRatio, { a.cycleScaling() },
+            isDefault = a.scaling == Scaling.Fit, onDefault = { val sys = a.system; a.change { it.copy(scalings = it.scalings - sys) } },
         ))
         add(PanelItem(
             "Bezel", "Bezel", a.bezel.label, a.bezelNote.ifEmpty { a.bezel.about },
             Icons.Rounded.Wallpaper, { a.cycleBezel() }, lit = a.bezel != Bezel.Off, dim = a.bezel == Bezel.Off,
+            isDefault = a.bezel == Bezel.Off, onDefault = { val sys = a.system; a.change { it.copy(bezels = it.bezels - sys) } },
         ))
         add(PanelItem(
             "Fast-forward", "Speed", if (s.fastForward) "${s.fastForwardSpeed}×" else "Off",
             if (s.fastForward) "Speed while it's on" else "Off: its button and shortcut do nothing",
             Icons.Rounded.FastForward, { a.cycleFastForward() }, lit = s.fastForward, dim = !s.fastForward,
+            isDefault = s.fastForward && s.fastForwardSpeed == 3,
+            onDefault = { a.change { it.copy(fastForward = true, fastForwardSpeed = 3) } },
         ))
         add(PanelItem(
             "Rewind", "Rewind", if (s.rewind) "On" else "Off",
             if (s.rewind) "Hold ${keyName(s.key(PlayerAction.Rewind))} to go back · not in hardcore" else "Off",
             Icons.Rounded.FastRewind, { a.toggleRewind() }, lit = s.rewind, dim = !s.rewind,
+            isDefault = s.rewind, onDefault = { if (!s.rewind) a.toggleRewind() },
         ))
         add(PanelItem("Controls and shortcuts", "Controls", "", "Which button does what · " + scope.lowercase(), Icons.Rounded.Gamepad, { a.panelControls = true }))
         if (a.profileOn) add(PanelItem(
@@ -222,7 +240,7 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
         SliderCard(
             "Brightness", Icons.Rounded.BrightnessMedium,
             value = s.brightness ?: a.systemBrightness,
-            valueLabel = s.brightness?.let { "${Math.round(it * 100)}%" } ?: "System",
+            valueLabel = s.brightness?.let { "${Math.round(it * 100)}%" } ?: "System (default)",
             subtitle = scope + if (s.brightness == null) " · follows the system's" else " · A follows the system's",
             onStep = { a.stepBrightness(it) },
             onSet = { a.setBrightness(it) },
@@ -241,8 +259,8 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
         else game.forEach { ListRow(it) }
         Spacer(Modifier.height(8.dp))
     }
-    if (a.menuOpen) HintBar("A" to "Change", "←→" to "Adjust", "L1" to "Menu", "B" to "Close")
-    else HintBar("A" to "Change", "←→" to "Adjust", "B" to "Close")
+    if (a.menuOpen) HintBar("A" to "Change", "X" to "Default", "L1" to "Menu", "B" to "Close")
+    else HintBar("A" to "Change", "←→" to "Adjust", "X" to "Default", "B" to "Close")
 }
 
 @Composable
@@ -251,8 +269,9 @@ internal fun ListRow(item: PanelItem, requester: FocusRequester? = null) {
         item.title, item.onClick, subtitle = item.subtitle,
         icon = item.icon, showCheck = false, compact = true, requester = requester,
         modifier = Modifier.leftToMenu(),
+        onDefault = item.onDefault,
         trailing = if (item.value.isEmpty() || item.subtitle.startsWith(item.value)) null else {
-            { if (item.dim) Tag(item.value, Palette.Dim) else Tag(item.value) }
+            { Tag(item.value, if (item.dim) Palette.Dim else Palette.Accent, default = item.isDefault) }
         },
     )
 }
@@ -264,7 +283,8 @@ internal fun TileRow(items: List<PanelItem>, firstRequester: FocusRequester? = n
         items.forEachIndexed { i, item ->
             FocusCard(
                 item.onClick,
-                Modifier.weight(1f).aspectRatio(1f).then(if (i == 0) Modifier.leftToMenu() else Modifier),
+                Modifier.weight(1f).aspectRatio(1f).then(if (i == 0) Modifier.leftToMenu() else Modifier)
+                    .then(item.onDefault?.let { d -> Modifier.onX(d) } ?: Modifier),
                 requester = if (i == 0) firstRequester else null,
                 selected = item.lit,
                 padding = androidx.compose.foundation.layout.PaddingValues(12.dp),
@@ -273,6 +293,7 @@ internal fun TileRow(items: List<PanelItem>, firstRequester: FocusRequester? = n
                 Spacer(Modifier.weight(1f))
                 Text(item.tile, style = Type.label, color = Palette.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (item.value.isNotEmpty()) Text(item.value, style = Type.label, color = if (item.lit) Palette.Accent else Palette.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (item.isDefault) Text("(default)", style = Type.label, color = Palette.Dim, maxLines = 1)
             }
         }
         repeat(3 - items.size) { Spacer(Modifier.weight(1f)) }
@@ -298,7 +319,8 @@ private fun ColumnScope.ControlsPage(a: PlayerActivity) {
                 subtitle = if (waiting) "Press the button for ${act.label}…" else null,
                 icon = Icons.Rounded.SportsEsports, showCheck = false, compact = true,
                 requester = if (i == 0) first else null,
-                trailing = { Tag(if (waiting) "…" else keyName(s.key(act)), if (s.key(act) == null && !waiting) Palette.Dim else Palette.Accent) },
+                modifier = Modifier.onY { a.change { it.copy(keys = it.keys - act) } },
+                trailing = { Tag(if (waiting) "…" else keyName(s.key(act)), if (s.key(act) == null && !waiting) Palette.Dim else Palette.Accent, default = !waiting && s.key(act) == act.defaultKey) },
             )
         }
         PanelLabel("Player")
@@ -313,8 +335,8 @@ private fun ColumnScope.ControlsPage(a: PlayerActivity) {
                     else -> "X turns it off"
                 },
                 icon = Icons.Rounded.Gamepad, showCheck = false, compact = true,
-                modifier = Modifier.onX { a.change { it.copy(keys = it.keys + (act to null)) } },
-                trailing = { Tag(if (waiting) "…" else if (key == null) "Off" else keyName(key), if (key == null && !waiting) Palette.Dim else Palette.Accent) },
+                modifier = Modifier.onX { a.change { it.copy(keys = it.keys + (act to null)) } }.onY { a.change { it.copy(keys = it.keys - act) } },
+                trailing = { Tag(if (waiting) "…" else if (key == null) "Off" else keyName(key), if (key == null && !waiting) Palette.Dim else Palette.Accent, default = !waiting && key == act.defaultKey) },
             )
         }
         PanelLabel("Menu button shortcuts")
@@ -329,13 +351,13 @@ private fun ColumnScope.ControlsPage(a: PlayerActivity) {
                     else -> sc.about
                 },
                 icon = Icons.Rounded.RadioButtonChecked, showCheck = false, compact = true,
-                modifier = Modifier.onX { a.change { it.copy(shortcuts = it.shortcuts + (sc to null)) } },
-                trailing = { Tag(if (waiting) "…" else if (key == null) "Off" else "Menu + ${keyName(key)}", if (key == null && !waiting) Palette.Dim else Palette.Accent) },
+                modifier = Modifier.onX { a.change { it.copy(shortcuts = it.shortcuts + (sc to null)) } }.onY { a.change { it.copy(shortcuts = it.shortcuts - sc) } },
+                trailing = { Tag(if (waiting) "…" else if (key == null) "Off" else "Menu + ${keyName(key)}", if (key == null && !waiting) Palette.Dim else Palette.Accent, default = !waiting && key == sc.defaultKey) },
             )
         }
         Spacer(Modifier.height(8.dp))
     }
-    HintBar("A" to "Change", "X" to "Turn off", "B" to "Back")
+    HintBar("A" to "Change", "X" to "Turn off", "Y" to "Default", "B" to "Back")
 }
 
 /**
@@ -377,7 +399,7 @@ private fun ColumnScope.CorePage(a: PlayerActivity) {
                             else -> false
                         }
                     },
-                    trailing = { Tag(o.valueLabel, if (o.value == o.def) Palette.Dim else Palette.Accent) },
+                    trailing = { Tag(o.valueLabel, if (o.value == o.def) Palette.Dim else Palette.Accent, default = o.value == o.def) },
                 )
             }
         }
@@ -392,12 +414,64 @@ private fun ColumnScope.CorePage(a: PlayerActivity) {
         )
         Spacer(Modifier.height(8.dp))
     }
-    HintBar("A" to "Change", "←→" to "Change", "X" to "Emulator's own", "B" to "Back")
+    HintBar("A" to "Change", "←→" to "Change", "X" to "Default", "B" to "Back")
+}
+
+/**
+ * The game's achievements: pinned first, then the ones still to earn, then
+ * the earned. A pins one over the game (up to three) or unpins it.
+ */
+@Composable
+private fun ColumnScope.AchievementsPage(a: PlayerActivity) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { requestFocusWhenReady(first) }
+    val pins = a.raPins
+    // The order is set when the page opens, so pinning or unpinning doesn't move the rows under the cursor.
+    val order = remember { a.raList.sortedWith(compareBy({ it.id !in a.raPins }, { it.unlocked })).map { it.id } }
+    val byId = a.raList.associateBy { it.id }
+    val list = order.mapNotNull { byId[it] } + a.raList.filter { it.id !in order }
+    PanelHeader("Achievements", "${a.raUnlocked} of ${a.raTotal} · A pins one over the game")
+    Column(
+        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (list.isEmpty()) Text("No achievements for this game yet.", style = Type.body, color = Palette.Dim, modifier = Modifier.padding(8.dp))
+        list.forEachIndexed { i, ach ->
+            val pinned = ach.id in pins
+            FocusCard(
+                { a.togglePin(ach.id) },
+                Modifier.fillMaxWidth().leftToMenu(),
+                requester = if (i == 0) first else null,
+                selected = pinned,
+                padding = androidx.compose.foundation.layout.PaddingValues(10.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Badge(if (ach.unlocked) ach.badge else ach.lockedBadge.ifBlank { ach.badge }, 48)
+                    Column(Modifier.weight(1f)) {
+                        Text(ach.title, style = Type.title, color = if (ach.unlocked) Palette.Dim else Palette.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(ach.description, style = Type.label, color = Palette.Dim, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        if (ach.progress.isNotBlank() && !ach.unlocked) Text(ach.progress, style = Type.label, color = Palette.Accent)
+                    }
+                    when {
+                        pinned -> Tag("Pinned")
+                        ach.unlocked -> Tag("Earned", Palette.Dim)
+                        else -> Tag(if (ach.points == 1) "1 pt" else "${ach.points} pts", Palette.Dim)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+    HintBar("A" to "Pin or unpin", "B" to "Back")
 }
 
 /** X on this row. */
 private fun Modifier.onX(action: () -> Unit) = onPreviewKeyEvent {
     if (it.type == KeyEventType.KeyDown && it.key.nativeKeyCode == KeyEvent.KEYCODE_BUTTON_X) { action(); true } else false
+}
+
+private fun Modifier.onY(action: () -> Unit) = onPreviewKeyEvent {
+    if (it.type == KeyEventType.KeyDown && it.key.nativeKeyCode == KeyEvent.KEYCODE_BUTTON_Y) { action(); true } else false
 }
 
 @Composable

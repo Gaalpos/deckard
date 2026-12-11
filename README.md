@@ -282,11 +282,12 @@ A turns one on or off, X forgets it.
   A small cursor shows the last touch for a moment.
 - **Screen layout**, in the quick settings (or Settings → Emulation →
   Nintendo DS screens): Stacked (like the DS), Side by side, Large top,
-  Large touch, Hybrid, Top only, Touch only or Custom.
-- **Custom:** "Move and resize screens" puts each screen where you want it,
+  Large touch, Hybrid, Top only, Touch only, or Custom 1, 2 and 3.
+- **Custom 1, 2 and 3:** three placements of your own, kept apart.
+  "Move and resize screens" puts each screen where you want it,
   in a game (its menu, or the quick settings) over the game, or in
-  Settings → Emulation → Nintendo DS screens on the whole screen with stand-ins
-  for the two screens. A picks the other screen, the D-pad moves it, L1 and
+  Settings → Emulation → Nintendo DS screens (a row for each of the three) on
+  the whole screen with stand-ins for the two screens. A picks the other screen, the D-pad moves it, L1 and
   R1 snap it to the next whole multiple of the DS's 256 × 192 (1×, 2×, 3×…
   as far as it fits), L2 and R2 resize it a little, Select centers it
   across and Start up and down, X hides or shows it, Y hides or shows the
@@ -296,6 +297,10 @@ A turns one on or off, X forgets it.
   multiples when close, and tap an empty spot to hide or show the guide.
   Each screen shows its size in pixels and as a multiple. Wide and tall (rotated) views each keep their
   own placement, and touches follow the touch screen wherever it is.
+- **Swap screens** (menu button + Select) trades the top and touch screens
+  in any layout but Hybrid, until it's pressed again or the game is closed.
+  **Next custom layout** (menu button + Start) goes through Custom 1, 2 and 3;
+  one not placed yet shows as Stacked.
 - **No BIOS needed:** melonDS's own BIOS and firmware replacements are
   used, so games start straight away (no DS boot screen).
 
@@ -335,10 +340,26 @@ A turns one on or off, X forgets it.
   The D-pad isn't remappable.
 - **Menu button shortcuts:** hold the menu button and press another
   button: R1 save state, L1 load state, R2 fast-forward on/off, L2 rewind
-  (while held), X next shader, Y quick settings; Reset and Quit can be given a
+  (while held), X next shader, Y quick settings, and for the DS Select swap
+  screens and Start next custom layout; Reset and Quit can be given a
   button too. Change them in Settings → Emulation → Controls and shortcuts
-  (A to set, X to turn a shortcut off). The game never sees the second
-  button.
+  (A to set, X to turn a shortcut off, Y back to its default). The game never
+  sees the second button.
+
+### Screen effect
+
+Settings → Look and feel → Screen effect puts the built-in player's CRT
+or Curved CRT shader over all of Deckard's own screens (Off by default):
+a line every 4 pixels, the same color mask, and for Curved CRT the same
+bulging tube and darker corners. It needs Android 13 or later.
+
+### Defaults
+
+Every setting with a choice of values marks the default one "(default)":
+in Settings, the game's quick settings, the emulator settings and the
+emulator picker. X on a setting puts it back to its default (Y on Controls
+and shortcuts, where X turns a button off, and Start in Shaders and
+scaling, where X changes the scaling).
 
 These settings live in `files/player.json`. The player runs in its own
 process and both processes write to the file, so it's read fresh each time.
@@ -365,7 +386,11 @@ back. Then pick a mode:
   hardcore session says so and carries on in casual.
 
 Unlocks, leaderboards, challenge and progress indicators show over the
-game; the pause menu shows the mode and your count. Achievements use
+game; the pause menu shows the mode and your count. **Achievements** in the
+pause menu lists the game's: pinned first, then the ones still to earn
+(with their progress), then the earned. A pins one (up to three) so it stays
+in the top-left corner while playing, with its progress kept up to date;
+it unpins itself once earned. Achievements use
 [rcheevos](https://github.com/RetroAchievements/rcheevos) (MIT), bundled
 in `app/src/main/cpp/rcheevos/`.
 

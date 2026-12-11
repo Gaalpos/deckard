@@ -63,7 +63,8 @@ fun PlayerSection(
         subtitle = if (p.resume) "Closing a game keeps its place · not in hardcore" else "Off: games start from the beginning",
         icon = Icons.Rounded.History, showCheck = false,
         onClick = { vm.toggleResume() },
-        trailing = { if (p.resume) Tag("On") else Tag("Off", Palette.Dim) },
+        onDefault = { vm.playerDefault { it.copy(resume = true) } },
+        trailing = { if (p.resume) Tag("On", default = true) else Tag("Off", Palette.Dim) },
     )
     OptionCard(
         title = "Fast-forward",
@@ -75,14 +76,16 @@ fun PlayerSection(
         },
         icon = Icons.Rounded.FastForward, showCheck = false,
         onClick = { vm.cycleFastForwardSpeed() },
-        trailing = { if (p.fastForward) Tag("${p.fastForwardSpeed}×") else Tag("Off", Palette.Dim) },
+        onDefault = { vm.playerDefault { it.copy(fastForward = true, fastForwardSpeed = 3) } },
+        trailing = { if (p.fastForward) Tag("${p.fastForwardSpeed}×", default = p.fastForwardSpeed == 3) else Tag("Off", Palette.Dim) },
     )
     OptionCard(
         title = "Fast-forward button",
         subtitle = if (p.fastForwardToggle) "Press once to start, again to stop" else "Fast only while it's held",
         icon = Icons.Rounded.TouchApp, showCheck = false,
         onClick = { vm.toggleFastForwardMode() },
-        trailing = { Tag(if (p.fastForwardToggle) "Toggle" else "Hold") },
+        onDefault = { vm.playerDefault { it.copy(fastForwardToggle = false) } },
+        trailing = { Tag(if (p.fastForwardToggle) "Toggle" else "Hold", default = !p.fastForwardToggle) },
     )
     OptionCard(
         title = "Rewind",
@@ -93,7 +96,8 @@ fun PlayerSection(
         },
         icon = Icons.Rounded.FastRewind, showCheck = false,
         onClick = { vm.toggleRewind() },
-        trailing = { if (p.rewind) Tag("On") else Tag("Off", Palette.Dim) },
+        onDefault = { vm.playerDefault { it.copy(rewind = true) } },
+        trailing = { if (p.rewind) Tag("On", default = true) else Tag("Off", Palette.Dim) },
     )
     Section("Controls and screen")
     OptionCard(
@@ -119,7 +123,8 @@ fun PlayerSection(
         else "Opens the pause menu; the quick settings have their own button",
         icon = Icons.Rounded.Tune, showCheck = false,
         onClick = { vm.toggleMenuTogether() },
-        trailing = { Tag(if (p.menuTogether) "Together" else "Separate") },
+        onDefault = { vm.playerDefault { it.copy(menuTogether = false) } },
+        trailing = { Tag(if (p.menuTogether) "Together" else "Separate", default = !p.menuTogether) },
     )
     OptionCard(
         title = "Quick settings button",
@@ -130,8 +135,10 @@ fun PlayerSection(
         },
         icon = Icons.Rounded.Tune, showCheck = false,
         onClick = { vm.startShortcutCapture(app.deckard.data.Shortcut.QuickSettings) },
+        onDefault = { vm.playerDefault { it.copy(shortcuts = it.shortcuts - app.deckard.data.Shortcut.QuickSettings) } },
         trailing = {
-            if (quickWaiting) Tag("…") else if (quickKey == null) Tag("Off", Palette.Dim) else Tag("Menu + ${keyName(quickKey)}")
+            if (quickWaiting) Tag("…") else if (quickKey == null) Tag("Off", Palette.Dim)
+            else Tag("Menu + ${keyName(quickKey)}", default = quickKey == app.deckard.data.Shortcut.QuickSettings.defaultKey)
         },
     )
     OptionCard(
@@ -139,7 +146,8 @@ fun PlayerSection(
         subtitle = "A game's quick settings as " + if (p.panelTiles) "square tiles" else "a list",
         icon = Icons.Rounded.Tune, showCheck = false,
         onClick = { vm.togglePanelTiles() },
-        trailing = { Tag(if (p.panelTiles) "Tiles" else "List") },
+        onDefault = { vm.playerDefault { it.copy(panelTiles = false) } },
+        trailing = { Tag(if (p.panelTiles) "Tiles" else "List", default = !p.panelTiles) },
     )
     val own = p.profiles.size
     OptionCard(
@@ -234,7 +242,12 @@ fun ScreenOptionsScreen(vm: AppViewModel) {
                             .onFocusChanged { if (it.isFocused) vm.screenFocus = sys.id }
                             .then(if (i == 0) Modifier.wrapFocus(up = last) else Modifier),
                         onClick = { vm.cycleSystemFilter(sys.id) },
-                        trailing = { Tag("${f.label} · ${sc.label}" + if (bz != app.deckard.data.Bezel.Off) " · ${bz.label}" else "") },
+                        trailing = {
+                            Tag(
+                                "${f.label} · ${sc.label}" + if (bz != app.deckard.data.Bezel.Off) " · ${bz.label}" else "",
+                                default = f == app.deckard.data.ScreenFilter.Sharp && sc == app.deckard.data.Scaling.Fit && bz == app.deckard.data.Bezel.Off,
+                            )
+                        },
                     )
                 }
                 Spacer(Modifier.height(6.dp))
@@ -244,7 +257,8 @@ fun ScreenOptionsScreen(vm: AppViewModel) {
                     subtitle = p.brightness?.let { "While playing · A changes it" } ?: "The system's · A sets one for playing",
                     icon = Icons.Rounded.BrightnessMedium, showCheck = false, modifier = focusNone,
                     onClick = { vm.cyclePlayerBrightness() },
-                    trailing = { Tag(p.brightness?.let { "${Math.round(it * 100)}%" } ?: "System") },
+                    onDefault = { vm.playerDefault { it.copy(brightness = null) } },
+                    trailing = { Tag(p.brightness?.let { "${Math.round(it * 100)}%" } ?: "System", default = p.brightness == null) },
                 )
                 val autoRotate = rememberAutoRotate()
                 val context = androidx.compose.ui.platform.LocalContext.current
@@ -257,10 +271,11 @@ fun ScreenOptionsScreen(vm: AppViewModel) {
                 )
                 if (systems.any { it.id == "nds" }) OptionCard(
                     title = "Nintendo DS screens",
-                    subtitle = p.dsLayout.about + if (p.dsLayout == app.deckard.data.DsLayout.Custom) " · Emulation → Move and resize screens places them" else "",
+                    subtitle = p.dsLayout.about + if (p.dsLayout.isCustom) " · placed in Emulation → Nintendo DS screens" else "",
                     icon = Icons.Rounded.ViewAgenda, showCheck = false, modifier = focusNone,
                     onClick = { vm.cycleDsLayout() },
-                    trailing = { Tag(p.dsLayout.label) },
+                    onDefault = { vm.playerDefault { it.copy(dsLayout = app.deckard.data.DsLayout.Stacked) } },
+                    trailing = { Tag(p.dsLayout.label, default = p.dsLayout == app.deckard.data.DsLayout.Stacked) },
                 )
                 OptionCard(
                     title = "Super Game Boy borders",
@@ -272,12 +287,15 @@ fun ScreenOptionsScreen(vm: AppViewModel) {
                         .onFocusChanged { if (it.isFocused) vm.screenFocus = null }
                         .wrapFocus(down = if (systems.isEmpty()) null else first),
                     onClick = { vm.toggleSgbBorders() },
-                    trailing = { if (p.sgbBorders) Tag("On") else Tag("Off", Palette.Dim) },
+                    onDefault = { vm.playerDefault { it.copy(sgbBorders = false) } },
+                    trailing = { if (p.sgbBorders) Tag("On") else Tag("Off", Palette.Dim, default = true) },
                 )
                 Spacer(Modifier.height(12.dp))
             }
         }
-        HintBar("A" to "Shader", "X" to "Scaling", "Y" to "Bezel", "B" to "Back")
+        if (vm.screenFocus != null) HintBar("A" to "Shader", "X" to "Scaling", "Y" to "Bezel", "Start" to "Default", "B" to "Back")
+        else if (DefaultAction.action != null) HintBar("A" to "Change", "X" to "Default", "B" to "Back")
+        else HintBar("A" to "Change", "B" to "Back")
     }
 }
 
@@ -325,7 +343,7 @@ fun ControlsScreen(vm: AppViewModel) {
                 Spacer(Modifier.height(12.dp))
             }
         }
-        HintBar("A" to "Change", "X" to "Turn off", "B" to "Back")
+        HintBar("A" to "Change", "X" to "Turn off", "Y" to "Default", "B" to "Back")
     }
 }
 
@@ -345,9 +363,12 @@ private fun ControlRow(vm: AppViewModel, a: PlayerAction, requester: FocusReques
         },
         icon = if (a.hotkey) Icons.Rounded.Gamepad else Icons.Rounded.SportsEsports, showCheck = false,
         requester = requester,
-        modifier = if (a.hotkey) Modifier.onFocusChanged { if (it.isFocused) vm.hotkeyFocus = a else if (vm.hotkeyFocus == a) vm.hotkeyFocus = null } else Modifier,
+        modifier = Modifier.onFocusChanged {
+            if (it.isFocused) vm.controlFocus = a else if (vm.controlFocus == a) vm.controlFocus = null
+            if (a.hotkey) { if (it.isFocused) vm.hotkeyFocus = a else if (vm.hotkeyFocus == a) vm.hotkeyFocus = null }
+        },
         onClick = { vm.startCapture(a) },
-        trailing = { Tag(if (waiting) "…" else if (key == null && a.hotkey) "Off" else keyName(key), if (key == null && !waiting) Palette.Dim else Palette.Accent) },
+        trailing = { Tag(if (waiting) "…" else if (key == null && a.hotkey) "Off" else keyName(key), if (key == null && !waiting) Palette.Dim else Palette.Accent, default = !waiting && key == a.defaultKey) },
     )
 }
 
@@ -365,7 +386,7 @@ private fun ShortcutRow(vm: AppViewModel, s: Shortcut) {
         icon = Icons.Rounded.RadioButtonChecked, showCheck = false,
         modifier = Modifier.onFocusChanged { if (it.isFocused) vm.shortcutFocus = s else if (vm.shortcutFocus == s) vm.shortcutFocus = null },
         onClick = { vm.startShortcutCapture(s) },
-        trailing = { Tag(if (waiting) "…" else if (key == null) "Off" else "Menu + ${keyName(key)}", if (key == null && !waiting) Palette.Dim else Palette.Accent) },
+        trailing = { Tag(if (waiting) "…" else if (key == null) "Off" else "Menu + ${keyName(key)}", if (key == null && !waiting) Palette.Dim else Palette.Accent, default = !waiting && key == s.defaultKey) },
     )
 }
 
@@ -389,7 +410,8 @@ fun HomePanelSection(vm: AppViewModel) {
         else "Opens the side menu; the quick settings have their own button",
         icon = Icons.Rounded.Tune, showCheck = false,
         onClick = { vm.toggleHomeTogether() },
-        trailing = { Tag(if (p.homeTogether) "Together" else "Separate") },
+        onDefault = { vm.playerDefault { it.copy(homeTogether = false) } },
+        trailing = { Tag(if (p.homeTogether) "Together" else "Separate", default = !p.homeTogether) },
     )
     if (!p.homeTogether) OptionCard(
         title = "Quick settings",
@@ -400,13 +422,15 @@ fun HomePanelSection(vm: AppViewModel) {
         },
         icon = Icons.Rounded.Tune, showCheck = false,
         onClick = { vm.toggleQuickOnHome() },
-        trailing = { if (p.quickOnHome) Tag("On") else Tag("Off", Palette.Dim) },
+        onDefault = { vm.playerDefault { it.copy(quickOnHome = false) } },
+        trailing = { if (p.quickOnHome) Tag("On") else Tag("Off", Palette.Dim, default = true) },
     )
     OptionCard(
         title = "Quick settings look",
         subtitle = "Wi-Fi, Bluetooth, rotation, brightness and volume as " + if (p.homeTiles) "square tiles" else "a list",
         icon = Icons.Rounded.Tune, showCheck = false,
         onClick = { vm.toggleHomeTiles() },
-        trailing = { Tag(if (p.homeTiles) "Tiles" else "List") },
+        onDefault = { vm.playerDefault { it.copy(homeTiles = false) } },
+        trailing = { Tag(if (p.homeTiles) "Tiles" else "List", default = !p.homeTiles) },
     )
 }

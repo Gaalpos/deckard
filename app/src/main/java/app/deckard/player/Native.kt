@@ -42,6 +42,8 @@ object Native {
     @JvmStatic external fun raResponse(id: Int, body: ByteArray?, status: Int)
     @JvmStatic external fun raUserAgentClause(): String
     @JvmStatic external fun raHardcore(): Boolean
+    /** The game's achievements as JSON (see achievements.cpp's listJson). */
+    @JvmStatic external fun raAchievements(): String
     @JvmStatic external fun raLeaveHardcore()
 
     /** A touch at view pixels ([x], [y]), or let go. */

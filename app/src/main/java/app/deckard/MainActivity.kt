@@ -47,6 +47,7 @@ import app.deckard.ui.RaCheckScreen
 import app.deckard.ui.RaWebSignInScreen
 import app.deckard.ui.RaPageWorker
 import app.deckard.ui.DeckardTheme
+import app.deckard.ui.launcherCrt
 import app.deckard.ui.EditCollectionScreen
 import app.deckard.ui.EmulatorScreen
 import app.deckard.ui.AchievementsScreen
@@ -137,7 +138,7 @@ class MainActivity : ComponentActivity() {
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // Moving the DS's screens: every button is the editor's; the menu button (like B) is done.
-        if (vm.screen == Screen.DsLayoutEdit) {
+        if (vm.screen is Screen.DsLayoutEdit) {
             if (isMenuButton(event)) {
                 if (event.action == KeyEvent.ACTION_UP) vm.back()
                 return true
@@ -276,7 +277,7 @@ private fun App(vm: AppViewModel) {
     }
     // Last, so it comes first: B closes the quick settings.
     BackHandler(enabled = vm.homePanel) { vm.homePanel = false }
-    Box(Modifier.fillMaxSize().background(Palette.Bg).systemBarsPadding()) {
+    Box(Modifier.fillMaxSize().background(Palette.Bg).systemBarsPadding().launcherCrt(vm.launcherCrt)) {
         // Under the screens, which cover it: it has to be a real, drawn page to pass the site's browser check.
         RaPageWorker(vm)
         AnimatedContent(
@@ -304,7 +305,7 @@ private fun App(vm: AppViewModel) {
                 is Screen.Conflicts -> ConflictsScreen(vm, s)
                 is Screen.Emulator -> EmulatorScreen(vm, s)
                 is Screen.CoreOptions -> app.deckard.ui.CoreOptionsScreen(vm, s)
-                Screen.DsLayoutEdit -> app.deckard.ui.DsLayoutEditScreen(vm)
+                is Screen.DsLayoutEdit -> app.deckard.ui.DsLayoutEditScreen(vm, s.slot)
                 Screen.Achievements -> AchievementsScreen(vm)
                 Screen.PlayTime -> PlayTimeScreen(vm)
                 Screen.Apps -> app.deckard.ui.AppsScreen(vm)
