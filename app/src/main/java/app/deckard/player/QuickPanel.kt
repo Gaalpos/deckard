@@ -1,5 +1,6 @@
 package app.deckard.player
 
+import androidx.compose.ui.focus.onFocusChanged
 import android.view.KeyEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -504,10 +505,21 @@ internal fun SliderCard(
     onStep: (Int) -> Unit,
     onSet: (Float) -> Unit,
     onClick: () -> Unit = {},
+    /** Settings' size, like an OptionCard (the panels use the compact one). */
+    roomy: Boolean = false,
+    /** Back to the default level: X while it's focused. */
+    onDefault: (() -> Unit)? = null,
 ) {
+    val latest by androidx.compose.runtime.rememberUpdatedState(onDefault)
+    val token = remember { Any() }
+    androidx.compose.runtime.DisposableEffect(token) { onDispose { app.deckard.ui.DefaultAction.withdraw(token) } }
     FocusCard(
         onClick,
-        Modifier.fillMaxWidth().onPreviewKeyEvent {
+        Modifier.fillMaxWidth().then(
+            if (onDefault == null) Modifier else Modifier.onFocusChanged { f ->
+                if (f.isFocused) app.deckard.ui.DefaultAction.offer(token) { latest?.invoke() } else app.deckard.ui.DefaultAction.withdraw(token)
+            },
+        ).onPreviewKeyEvent {
             if (it.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             when (it.key.nativeKeyCode) {
                 KeyEvent.KEYCODE_DPAD_LEFT -> { onStep(-1); true }
@@ -515,16 +527,17 @@ internal fun SliderCard(
                 else -> false
             }
         },
-        padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+        padding = if (roomy) androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 14.dp)
+        else androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 10.dp),
     ) { focused ->
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (roomy) 14.dp else 12.dp)) {
             Box(
-                Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(Palette.Track),
+                Modifier.size(if (roomy) 40.dp else 34.dp).clip(RoundedCornerShape(if (roomy) 12.dp else 10.dp)).background(Palette.Track),
                 contentAlignment = Alignment.Center,
-            ) { Icon(icon, contentDescription = null, tint = Palette.Accent, modifier = Modifier.size(19.dp)) }
+            ) { Icon(icon, contentDescription = null, tint = Palette.Accent, modifier = Modifier.size(if (roomy) 22.dp else 19.dp)) }
             Column(Modifier.weight(1f)) {
-                Text(title, style = Type.body, color = Palette.Text)
-                Text(subtitle, style = Type.label, color = Palette.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, style = if (roomy) Type.title else Type.body, color = Palette.Text)
+                Text(subtitle, style = if (roomy) Type.body else Type.label, color = Palette.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(valueLabel, style = Type.label, color = if (focused) Palette.Accent else Palette.Dim)
         }

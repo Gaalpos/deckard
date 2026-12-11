@@ -28,6 +28,8 @@ import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.CollectionsBookmark
 import androidx.compose.material.icons.rounded.Download
@@ -284,6 +286,28 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     },
                     onDefault = { vm.chooseLauncherCrt(LauncherCrt.Off) },
                     trailing = { Tag(vm.launcherCrt.label, if (vm.launcherCrt == LauncherCrt.Off) Palette.Dim else Palette.Accent, default = vm.launcherCrt == LauncherCrt.Off) },
+                )
+                OptionCard(
+                    title = "Sounds",
+                    subtitle = vm.soundPack.about,
+                    icon = Icons.Rounded.MusicNote, showCheck = false,
+                    onClick = {
+                        val all = SoundPack.entries
+                        vm.chooseSoundPack(all[(vm.soundPack.ordinal + 1) % all.size])
+                    },
+                    onDefault = { vm.chooseSoundPack(SoundPack.Off) },
+                    trailing = { Tag(vm.soundPack.label, if (vm.soundPack == SoundPack.Off) Palette.Dim else Palette.Accent, default = vm.soundPack == SoundPack.Off) },
+                )
+                if (vm.soundPack != SoundPack.Off) app.deckard.player.SliderCard(
+                    "Sound volume", Icons.AutoMirrored.Rounded.VolumeUp,
+                    value = vm.soundVolume / 100f,
+                    valueLabel = "${vm.soundVolume}%" + if (vm.soundVolume == 50) " (default)" else "",
+                    subtitle = "Of the media volume · left and right change it, A plays a sound",
+                    onStep = { vm.chooseSoundVolume((vm.soundVolume / 5 + it) * 5) },
+                    onSet = { vm.chooseSoundVolume(Math.round(it * 20) * 5) },
+                    onClick = { vm.chooseSoundVolume(vm.soundVolume, sample = true) },
+                    roomy = true,
+                    onDefault = { vm.chooseSoundVolume(50, sample = true) },
                 )
                 HomePanelSection(vm)
 

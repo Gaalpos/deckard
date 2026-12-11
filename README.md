@@ -346,6 +346,17 @@ A turns one on or off, X forgets it.
   (A to set, X to turn a shortcut off, Y back to its default). The game never
   sees the second button.
 
+### Sounds
+
+Settings → Look and feel → Sounds picks a pack of interface sounds (Off by
+default): Classic, Futuristic, Robotic, Arcade or Neon Noir (Blade
+Runner-inspired: warm synth brass, long echoes, rain under the game-start
+sound). Each has a sound for moving (D-pad, L1, R1), A, B, the menu button
+and starting a game; the Sound volume slider (5% steps, or touch the bar)
+sets them against the media volume.
+The sounds are synthesized by `tools/make_sounds.py` (no samples), which
+writes `app/src/main/res/raw/ui_*.ogg`.
+
 ### Screen effect
 
 Settings → Look and feel → Screen effect puts the built-in player's CRT

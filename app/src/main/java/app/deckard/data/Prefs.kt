@@ -54,6 +54,15 @@ class Prefs(context: Context) {
         get() = sp.getString("homeCollection", null)
         set(v) = sp.edit().putString("homeCollection", v).apply()
 
+    var soundPack: String?
+        get() = sp.getString("soundPack", null)
+        set(v) = sp.edit().putString("soundPack", v).apply()
+
+    /** Interface sounds' volume, percent of the media volume. */
+    var soundVolume: Int
+        get() = sp.getInt("soundVolume", 50)
+        set(v) = sp.edit().putInt("soundVolume", v).apply()
+
     var launcherCrt: String?
         get() = sp.getString("launcherCrt", null)
         set(v) = sp.edit().putString("launcherCrt", v).apply()

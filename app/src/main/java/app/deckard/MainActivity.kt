@@ -48,6 +48,8 @@ import app.deckard.ui.RaWebSignInScreen
 import app.deckard.ui.RaPageWorker
 import app.deckard.ui.DeckardTheme
 import app.deckard.ui.launcherCrt
+import app.deckard.ui.UiSound
+import app.deckard.ui.UiSounds
 import app.deckard.ui.EditCollectionScreen
 import app.deckard.ui.EmulatorScreen
 import app.deckard.ui.AchievementsScreen
@@ -72,6 +74,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        UiSounds.use(this, vm.soundPack, vm.soundVolume / 100f)
         setContent {
             DeckardTheme { App(vm) }
             // A backup was restored: start over, so every setting is read again.
@@ -137,6 +140,7 @@ class MainActivity : ComponentActivity() {
      * (the pad shows up as two devices) is dropped.
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) uiSoundFor(event)?.let { UiSounds.play(it) }
         // Moving the DS's screens: every button is the editor's; the menu button (like B) is done.
         if (vm.screen is Screen.DsLayoutEdit) {
             if (isMenuButton(event)) {
@@ -250,6 +254,18 @@ class MainActivity : ComponentActivity() {
             if (!duplicate) action()
         }
         return true
+    }
+
+    /** The interface sound for a press: the D-pad and shoulders move, A selects, B goes back, the menu button opens. */
+    private fun uiSoundFor(e: KeyEvent): UiSound? = when {
+        isMenuButton(e) -> if (e.repeatCount == 0) UiSound.Menu else null
+        e.keyCode == KeyEvent.KEYCODE_DPAD_UP || e.keyCode == KeyEvent.KEYCODE_DPAD_DOWN ||
+            e.keyCode == KeyEvent.KEYCODE_DPAD_LEFT || e.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT ||
+            e.keyCode == KeyEvent.KEYCODE_BUTTON_L1 || e.keyCode == KeyEvent.KEYCODE_BUTTON_R1 -> UiSound.Move
+        e.repeatCount != 0 -> null
+        e.keyCode == KeyEvent.KEYCODE_BUTTON_A || e.keyCode == KeyEvent.KEYCODE_DPAD_CENTER -> UiSound.Select
+        e.keyCode == KeyEvent.KEYCODE_BUTTON_B -> UiSound.Back
+        else -> null
     }
 }
 

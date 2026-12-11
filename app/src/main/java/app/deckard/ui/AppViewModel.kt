@@ -602,6 +602,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         when (val r = Emulators.launch(getApplication(), option, game, File(sg.folder))) {
             is Emulators.LaunchResult.Started -> {
+                UiSounds.play(UiSound.Launch)
                 launchError = null
                 endSession()
                 val old = ownPlayed[game.path]
@@ -622,6 +623,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         mediaSource = m
         viewModelScope.launch { reindexArt() }
     }
+    /** Interface sounds: the pack and its volume (percent). */
+    var soundPack by mutableStateOf(prefs.soundPack?.let { n -> SoundPack.entries.firstOrNull { it.name == n } } ?: SoundPack.Off)
+        private set
+    var soundVolume by mutableStateOf(prefs.soundVolume)
+        private set
+    fun chooseSoundPack(p: SoundPack) {
+        soundPack = p
+        prefs.soundPack = p.name
+        UiSounds.use(getApplication(), p, soundVolume / 100f, UiSound.Menu)
+    }
+    /** [sample]: play a sound at the new level (A on the slider; a press or drag doesn't, it has its own). */
+    fun chooseSoundVolume(v: Int, sample: Boolean = false) {
+        soundVolume = v.coerceIn(0, 100)
+        prefs.soundVolume = soundVolume
+        UiSounds.use(getApplication(), soundPack, soundVolume / 100f, if (sample) UiSound.Select else null)
+    }
+
     /** The CRT shader over Deckard's own screens. */
     var launcherCrt by mutableStateOf(prefs.launcherCrt?.let { n -> LauncherCrt.entries.firstOrNull { it.name == n } } ?: LauncherCrt.Off)
         private set
