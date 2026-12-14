@@ -1132,7 +1132,9 @@ class PlayerActivity : ComponentActivity() {
                     factory = { ctx ->
                         val refresh = ctx.display?.refreshRate ?: 60f
                         GLSurfaceView(ctx).apply {
-                            setEGLContextClientVersion(2)
+                            // OpenGL ES 3: a core may draw with it (melonDS's upscaling); keep it while paused.
+                            setEGLContextClientVersion(3)
+                            preserveEGLContextOnPause = true
                             setRenderer(object : GLSurfaceView.Renderer {
                                 override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) = Native.surfaceCreated()
                                 override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) = Native.surfaceChanged(width, height)

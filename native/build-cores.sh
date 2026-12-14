@@ -24,7 +24,7 @@ CORES=(
   "fceumm      libretro-fceumm     fb919fb"
   "mgba        mgba                1cf9aba"
   "mesens      Mesen-S             9e4fdeb"
-  "melondsds   JesseTG/melonds-ds  f394adba"
+  "melondsds   Rodrigo14090/melonds-es3  f1bcafeb"
 )
 
 fetch() {  # repo dir commit
@@ -63,14 +63,17 @@ build_mgba() {
 
 # Software rendering (no OpenGL on Android); the JIT stays on. melonDS and
 # its other dependencies are fetched by CMake at configure time.
+# melonDS DS with OpenGL ES 3 rendering (melonDS ES3, same 1.4.0 base): the
+# software renderer stays the default; OpenGL (Classic or Compute) scales the
+# 3D up to 8x. Its GL calls come through the player's get_proc_address.
 build_melondsds() {
-  local b="$SRC/melonds-ds/build-android"
-  "$CMAKE" -S "$SRC/melonds-ds" -B "$b" -G Ninja -DCMAKE_MAKE_PROGRAM="$(dirname "$CMAKE")/ninja" \
+  local b="$SRC/melonds-es3/build-android"
+  "$CMAKE" -S "$SRC/melonds-es3" -B "$b" -G Ninja -DCMAKE_MAKE_PROGRAM="$(dirname "$CMAKE")/ninja" \
     -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
     -DANDROID_ABI=$ABI -DANDROID_PLATFORM=$API -DCMAKE_BUILD_TYPE=Release \
-    -DENABLE_OPENGL=OFF -DBUILD_TESTING=OFF >&2
+    -DENABLE_OPENGL=ON -DOPENGL_PROFILE=OpenGLES32 -DENABLE_COMPUTE_RENDERER=ON -DBUILD_TESTING=OFF >&2
   "$CMAKE" --build "$b" -j"$JOBS" >&2
-  echo "$b/src/libretro/melondsds_libretro_android.so"
+  find "$b/src/libretro" -maxdepth 1 -name '*_libretro*.so' | head -1
 }
 
 mkdir -p "$SRC" "$OUT"

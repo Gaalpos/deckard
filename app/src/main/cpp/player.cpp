@@ -10,15 +10,27 @@
 //
 // Every call into the core holds coreLock, so saving from the UI thread
 // never overlaps a running frame.
+//
+// A core may draw with OpenGL ES itself (melonDS at a higher internal
+// resolution): it renders into a framebuffer of ours on the GL thread, and
+// each shown frame is copied from there into the same texture a software
+// frame would be uploaded to, so the filters, bezels and DS layouts work the
+// same. Calls that may touch the core's GL objects (reset, loading a state)
+// then run on the GL thread too.
 
 #include <jni.h>
 #include <dlfcn.h>
-#include <GLES2/gl2.h>
+#include <EGL/egl.h>
+#include <GLES3/gl3.h>
 #include <aaudio/AAudio.h>
 #include <android/log.h>
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <functional>
+#include <thread>
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
@@ -239,6 +251,24 @@ RewindRing rewindRing;
 
 std::vector<uint32_t> frame;    // RGBA8888
 unsigned frameW = 0, frameH = 0;
+
+// ---- a core that draws with OpenGL ES ----
+retro_hw_render_callback hw{};
+bool hwRequested = false;   // the core asked to draw with OpenGL ES
+bool hwReady = false;       // our framebuffer exists and the core has had context_reset
+bool hwStarted = false;     // ...and it has run a frame since (melonDS starts the console only then)
+bool hwFrame = false;       // the last frame is in hwFbo, not in [frame]
+bool hwFrameNew = false;    // ...and not yet copied to the texture
+GLuint hwFbo = 0, hwColor = 0, hwDepth = 0, copyFbo = 0;
+unsigned hwFboW = 0, hwFboH = 0;
+std::thread::id glThread;
+
+/** Work for the GL thread (with a core that draws with OpenGL ES), run at its next frame. */
+std::mutex glTaskLock;
+std::condition_variable glTaskDone;
+std::vector<std::function<void()>> glTasks;
+uint64_t glTasksQueued = 0, glTasksRun = 0;
+void runGlTasks();
 bool frameDirty = false;
 
 struct Program { GLuint id = 0; GLint aPos = -1, aUv = -1, uTex = -1, uTexSize = -1, uOutSize = -1; };
@@ -360,6 +390,18 @@ void coreLog(enum retro_log_level level, const char *fmt, ...) {
     __android_log_write(prio, "DeckardCore", buf);
 }
 
+uintptr_t hwCurrentFramebuffer() { return hwFbo; }
+
+retro_proc_address_t hwProcAddress(const char *sym) {
+    static void *gles = dlopen("libGLESv3.so", RTLD_NOW | RTLD_LOCAL);
+    void *p = gles ? dlsym(gles, sym) : nullptr;
+    if (!p) p = reinterpret_cast<void *>(eglGetProcAddress(sym));
+    return reinterpret_cast<retro_proc_address_t>(p);
+}
+
+/** The DS's two screens stacked: 256 × 384, or a multiple drawn at a higher internal resolution. */
+bool dsStacked() { return frameW >= 256 && frameW % 256 == 0 && frameW * 3 == frameH * 2; }
+
 bool environment(unsigned cmd, void *data) {
     switch (cmd & ~RETRO_ENVIRONMENT_EXPERIMENTAL) {
         case RETRO_ENVIRONMENT_GET_CAN_DUPE & 0xFFFF:
@@ -447,6 +489,31 @@ bool environment(unsigned cmd, void *data) {
         case RETRO_ENVIRONMENT_GET_TARGET_REFRESH_RATE & 0xFFFF:
             *static_cast<float *>(data) = 60.0f;
             return true;
+        case RETRO_ENVIRONMENT_GET_PREFERRED_HW_RENDER:
+            *static_cast<unsigned *>(data) = RETRO_HW_CONTEXT_OPENGLES3;
+            return true;
+        case RETRO_ENVIRONMENT_SET_HW_SHARED_CONTEXT & 0xFFFF:
+            return true;   // it shares ours anyway: one context, the GL thread's
+        case RETRO_ENVIRONMENT_SET_HW_RENDER: {
+            auto *cb = static_cast<retro_hw_render_callback *>(data);
+            switch (cb->context_type) {
+                case RETRO_HW_CONTEXT_OPENGLES2:
+                case RETRO_HW_CONTEXT_OPENGLES3:
+                    break;
+                case RETRO_HW_CONTEXT_OPENGLES_VERSION:
+                    if (cb->version_major > 3 || (cb->version_major == 3 && cb->version_minor > 2)) return false;
+                    break;
+                default:
+                    return false;   // desktop OpenGL, Vulkan…: not on Android
+            }
+            cb->get_current_framebuffer = hwCurrentFramebuffer;
+            cb->get_proc_address = hwProcAddress;
+            hw = *cb;
+            hwRequested = true;
+            hwReady = hwStarted = false;
+            LOGI("the core draws with OpenGL ES (%u.%u)", cb->version_major, cb->version_minor);
+            return true;
+        }
         case RETRO_ENVIRONMENT_SET_GEOMETRY: {
             auto *g = static_cast<const retro_game_geometry *>(data);
             av.geometry = *g;
@@ -465,7 +532,16 @@ bool environment(unsigned cmd, void *data) {
 
 /** Converts the core's frame (any of its three formats) to RGBA. NULL data repeats the last one. */
 void videoRefresh(const void *data, unsigned w, unsigned h, size_t pitch) {
+    if (data == RETRO_HW_FRAME_BUFFER_VALID) {   // drawn into hwFbo
+        if (w == 0 || h == 0) return;
+        frameW = w;
+        frameH = h;
+        hwFrame = true;
+        hwFrameNew = true;
+        return;
+    }
     if (!data || w == 0 || h == 0) return;
+    hwFrame = false;
     if (frame.size() < size_t(w) * h) frame.resize(size_t(w) * h);
     frameW = w;
     frameH = h;
@@ -617,6 +693,17 @@ void unload() {
         loaded = false;
     }
     rewindRing.clear();
+    // On the GL thread the core can let go of its GL objects; elsewhere
+    // there's no context, and they go with the GL view.
+    if (hwReady && std::this_thread::get_id() == glThread && hw.context_destroy) hw.context_destroy();
+    hwRequested = hwReady = hwStarted = hwFrame = hwFrameNew = false;
+    {   // anything still queued was for this game
+        std::lock_guard<std::mutex> lock(glTaskLock);
+        glTasks.clear();
+        glTasksRun = glTasksQueued;
+    }
+    glTaskDone.notify_all();
+    hw = retro_hw_render_callback{};
     core.deinit();
     dlclose(core.handle);
     core = Core();
@@ -748,7 +835,93 @@ GLuint compile(GLenum type, const char *src) {
     return s;
 }
 
+/** Our framebuffer for a core that draws with OpenGL ES, as big as its largest frame. */
+void hwMakeFbo() {
+    unsigned w = std::max(av.geometry.max_width, 1u), h = std::max(av.geometry.max_height, 1u);
+    if (!hwFbo) glGenFramebuffers(1, &hwFbo);
+    if (!hwColor) glGenTextures(1, &hwColor);
+    glBindTexture(GL_TEXTURE_2D, hwColor);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, GLsizei(w), GLsizei(h), 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glBindFramebuffer(GL_FRAMEBUFFER, hwFbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, hwColor, 0);
+    if (hw.depth || hw.stencil) {
+        if (!hwDepth) glGenRenderbuffers(1, &hwDepth);
+        glBindRenderbuffer(GL_RENDERBUFFER, hwDepth);
+        glRenderbufferStorage(GL_RENDERBUFFER, hw.stencil ? GL_DEPTH24_STENCIL8 : GL_DEPTH_COMPONENT24, GLsizei(w), GLsizei(h));
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, hw.stencil ? GL_DEPTH_STENCIL_ATTACHMENT : GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, hwDepth);
+        glBindRenderbuffer(GL_RENDERBUFFER, 0);
+    }
+    GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+    if (status != GL_FRAMEBUFFER_COMPLETE) LOGE("hw framebuffer %ux%u incomplete: 0x%x", w, h, status);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    hwFboW = w;
+    hwFboH = h;
+}
+
+/** Before a frame of the core's (GL thread, coreLock held): its framebuffer ready, and the core told. */
+void hwPrepare() {
+    if (!hwRequested) return;
+    if (!hwReady) {
+        hwMakeFbo();
+        if (hw.context_reset) hw.context_reset();
+        hwReady = true;
+    } else if (av.geometry.max_width != hwFboW || av.geometry.max_height != hwFboH) {
+        hwMakeFbo();   // a new internal resolution
+    }
+}
+
+/** Puts back what our drawing expects, whatever the core left bound or on. */
+void hwRestoreState() {
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glBindVertexArray(0);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+    glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+    glActiveTexture(GL_TEXTURE0);
+    glBindSampler(0, 0);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_STENCIL_TEST);
+    glDisable(GL_SCISSOR_TEST);
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_BLEND);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+}
+
+/** The core's last frame, from its framebuffer into [texture], the right way up. */
+void hwCopyFrame() {
+    if (!copyFbo) glGenFramebuffers(1, &copyFbo);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    if (texW != frameW || texH != frameH) {
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, GLsizei(frameW), GLsizei(frameH), 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        texW = frameW;
+        texH = frameH;
+    }
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, hwFbo);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, copyFbo);
+    glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
+    GLint w = GLint(frameW), h = GLint(frameH);
+    // Row 0 of our texture is the picture's top; a GL core's top is usually its last row.
+    if (hw.bottom_left_origin) glBlitFramebuffer(0, 0, w, h, 0, h, w, 0, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    else glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+}
+
 void glSetup() {
+    glThread = std::this_thread::get_id();
+    // A new context: the core's GL objects went with the old one. It forgets
+    // them now, before anything of ours is made, so no name of theirs can be ours.
+    {
+        std::lock_guard<std::recursive_mutex> lock(coreLock);
+        if (hwReady && hw.context_destroy) hw.context_destroy();
+        hwReady = false;
+        hwFbo = hwColor = hwDepth = copyFbo = 0;
+        hwFboW = hwFboH = 0;
+        hwFrameNew = hwFrame;   // copy it again once there's a frame
+    }
     GLuint vs = compile(GL_VERTEX_SHADER, kVertex);
     for (int i = 0; i < FILTERS; i++) {
         Program &p = programs[i];
@@ -828,12 +1001,17 @@ void drawDsScreens() {
 }
 
 void glDraw() {
+    if (hwRequested) hwRestoreState();
+    if (hwFrame && hwFrameNew && hwReady) {
+        hwCopyFrame();
+        hwFrameNew = false;
+    }
     glViewport(0, 0, viewW, viewH);
     glClearColor(0, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
     if (frameW == 0) return;
     glBindTexture(GL_TEXTURE_2D, texture);
-    if (frameDirty) {
+    if (frameDirty && !hwFrame) {
         glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
         if (texW != frameW || texH != frameH) {
             glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, GLsizei(frameW), GLsizei(frameH), 0, GL_RGBA, GL_UNSIGNED_BYTE, frame.data());
@@ -844,7 +1022,7 @@ void glDraw() {
         }
         frameDirty = false;
     }
-    if (dsCustom.load() && frameW == 256 && frameH == 384) {
+    if (dsCustom.load() && dsStacked()) {
         drawDsScreens();
         return;
     }
@@ -889,9 +1067,11 @@ void glDraw() {
         case 2:   // stretch: the whole screen (or window)
             break;
         case 1: {   // integer: the largest whole multiple of the game's height that fits, in its shape
-            int k = int(std::min(areaH / float(frameH), areaW / (float(frameH) * a)));
+            // Drawn at a higher internal resolution: multiples of the console's own height.
+            float baseH = float(frameH) / float(hwFrame && dsStacked() ? frameW / 256 : 1);
+            int k = int(std::min(areaH / baseH, areaW / (baseH * a)));
             if (k >= 1) {
-                h = float(k * frameH);
+                h = float(k) * baseH;
                 w = h * a;
                 break;
             }
@@ -942,6 +1122,10 @@ void runFrames(int n, double fps, bool fast) {
     for (int i = 0; i < n; i++) {
         muted = fast && i < n - 1;
         core.run();
+        if (hwReady && !hwStarted) {
+            hwStarted = true;
+            runGlTasks();   // what waited for the core to start (a resume point)
+        }
         ach::frame();
         if (keep) rewindRing.capture(fps);
     }
@@ -981,6 +1165,58 @@ void step(int64_t now, float refresh) {
         n++;
     }
     if (n > 0) runFrames(n, fps, ff > 1);
+}
+
+/**
+ * Runs [f] under coreLock: here, or with a core that draws with OpenGL ES on
+ * the GL thread at its next frame (waiting up to two seconds for one).
+ */
+void onGlThread(const std::function<void()> &f) {
+    if (!hwRequested || std::this_thread::get_id() == glThread) {
+        std::lock_guard<std::recursive_mutex> lock(coreLock);
+        f();
+        return;
+    }
+    // The core hasn't run yet (the game is opening and the GL view may not
+    // exist yet: it needs this thread to make it): after its first frame,
+    // which is when melonDS starts the console (a state loaded sooner would be reset).
+    if (!hwStarted) {
+        std::lock_guard<std::mutex> lock(glTaskLock);
+        glTasks.push_back(f);
+        ++glTasksQueued;
+        return;
+    }
+    bool done;
+    {
+        std::unique_lock<std::mutex> lock(glTaskLock);
+        glTasks.push_back(f);
+        uint64_t mine = ++glTasksQueued;
+        done = glTaskDone.wait_for(lock, std::chrono::seconds(2), [&] { return glTasksRun >= mine; });
+        if (!done) {   // no frames coming (the view stopped): drop it from the queue
+            glTasks.pop_back();
+            glTasksQueued--;
+        }
+    }
+    if (!done) {   // ...and run it here, rather than not at all
+        std::lock_guard<std::recursive_mutex> lock(coreLock);
+        f();
+    }
+}
+
+/** The GL thread's queued work (coreLock held). */
+void runGlTasks() {
+    std::vector<std::function<void()>> tasks;
+    {
+        std::lock_guard<std::mutex> lock(glTaskLock);
+        if (glTasks.empty()) return;
+        tasks.swap(glTasks);
+    }
+    for (auto &t : tasks) t();
+    {
+        std::lock_guard<std::mutex> lock(glTaskLock);
+        glTasksRun += tasks.size();
+    }
+    glTaskDone.notify_all();
 }
 
 std::string str(JNIEnv *env, jstring s) {
@@ -1075,8 +1311,11 @@ JNIEXPORT void JNICALL Java_app_deckard_player_Native_surfaceChanged(JNIEnv *, j
 /** Runs the core for this screen refresh (unless [paused]) and draws. */
 JNIEXPORT void JNICALL
 Java_app_deckard_player_Native_drawFrame(JNIEnv *, jclass, jlong nowNanos, jfloat refresh, jboolean paused) {
+    glThread = std::this_thread::get_id();
     {
         std::lock_guard<std::recursive_mutex> lock(coreLock);
+        if (loaded) hwPrepare();
+        if (!hwRequested || hwStarted) runGlTasks();
         ach::pump();
         if (loaded && !paused) step(nowNanos, refresh);
         if (paused) {
@@ -1116,23 +1355,38 @@ JNIEXPORT jboolean JNICALL Java_app_deckard_player_Native_saveState(JNIEnv *env,
 }
 
 JNIEXPORT jboolean JNICALL Java_app_deckard_player_Native_loadState(JNIEnv *env, jclass, jstring path) {
-    std::lock_guard<std::recursive_mutex> lock(coreLock);
-    if (!loaded || ach::hardcore()) return false;   // hardcore: no going back
-    std::vector<uint8_t> buf;
     std::string p = str(env, path);
-    if (!readFile(p, buf) || !core.unserialize(buf.data(), buf.size())) return false;
-    ach::loadProgress(p + ".ach");
-    rewindRing.forget();
-    return true;
+    std::vector<uint8_t> buf;
+    if (!readFile(p, buf)) return false;
+    if (hwRequested && !hwStarted) {
+        // Loaded just after the first frame (see onGlThread): taken as done.
+        if (!loaded || ach::hardcore()) return false;
+        onGlThread([p, buf] {
+            if (!loaded || ach::hardcore()) return;
+            if (!core.unserialize(buf.data(), buf.size())) { LOGE("couldn't load %s", p.c_str()); return; }
+            ach::loadProgress(p + ".ach");
+            rewindRing.forget();
+        });
+        return true;
+    }
+    bool ok = false;
+    onGlThread([&] {
+        if (!loaded || ach::hardcore()) return;   // hardcore: no going back
+        if (!core.unserialize(buf.data(), buf.size())) return;
+        ach::loadProgress(p + ".ach");
+        rewindRing.forget();
+        ok = true;
+    });
+    return ok;
 }
 
 JNIEXPORT void JNICALL Java_app_deckard_player_Native_reset(JNIEnv *, jclass) {
-    std::lock_guard<std::recursive_mutex> lock(coreLock);
-    if (loaded) {
+    onGlThread([] {
+        if (!loaded) return;
         core.reset();
         ach::reset();
         rewindRing.forget();
-    }
+    });
 }
 
 /**
@@ -1248,7 +1502,7 @@ JNIEXPORT void JNICALL Java_app_deckard_player_Native_setScreen(JNIEnv *, jclass
  * Placed relative to the picture as last drawn; outside it counts as no touch.
  */
 JNIEXPORT void JNICALL Java_app_deckard_player_Native_setPointer(JNIEnv *, jclass, jfloat x, jfloat y, jboolean down) {
-    if (dsCustom.load() && frameW == 256 && frameH == 384) {
+    if (dsCustom.load() && dsStacked()) {
         // Only the touch screen takes touches: its half of the stacked frame.
         float bw = dsBottom[2].load() * float(viewW), bh = bw * 0.75f;
         float u = (x - dsBottom[0].load() * float(viewW)) / std::max(1.0f, bw);

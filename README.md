@@ -215,7 +215,7 @@ default unless you picked another emulator for that system in Deckard
 | NES, FDS | [FCEUmm](https://github.com/libretro/libretro-fceumm) | GPL-2.0 |
 | SNES | [Mesen-S](https://github.com/libretro/Mesen-S) | GPL-3.0 |
 | GB, GBC, GBA | [mGBA](https://github.com/libretro/mgba) | MPL-2.0 |
-| DS | [melonDS DS](https://github.com/JesseTG/melonds-ds) | GPL-3.0 |
+| DS | [melonDS DS](https://github.com/JesseTG/melonds-ds), built from [melonDS ES3](https://github.com/Rodrigo14090/melonds-es3) for OpenGL ES rendering | GPL-3.0 |
 
 In a game, the menu button (the round button under a Retroid Pocket
 Classic's screen, or a pad's Home button) or Select + Start opens the menu: Resume, Save
@@ -301,6 +301,12 @@ A turns one on or off, X forgets it.
   in any layout but Hybrid, until it's pressed again or the game is closed.
   **Next custom layout** (menu button + Start) goes through Custom 1, 2 and 3;
   one not placed yet shows as Stacked.
+- **Sharper 3D:** in the game's core options (its menu, or Settings →
+  Emulation), Video → Render Mode OpenGL draws the 3D on the GPU, and
+  Internal Resolution scales it up to 8×, so models and edges look smooth
+  instead of blocky. Software (1×) stays the default. On a Retroid Pocket
+  Classic, OpenGL (Classic) at 2× runs at full speed in Mario Kart DS; 3× and
+  4× and OpenGL (Compute) ask more of the GPU than it has.
 - **No BIOS needed:** melonDS's own BIOS and firmware replacements are
   used, so games start straight away (no DS boot screen).
 
