@@ -543,6 +543,7 @@ app/src/main/java/app/deckard/
   ui/Theme.kt            palette, motion, shapes, type
   ui/Components.kt       focus cards, pill buttons, wavy progress, loading, hint bar
   ui/Art.kt              cover image with a system-colored placeholder
+  ui/BrandIcons.kt       the About links' logos (Simple Icons, CC0)
   ui/CoverSearchScreen.kt a game's Find a cover page
   ui/GamepadTestScreen.kt Settings → Emulation → Gamepad test
   ui/SetupScreen.kt      first-run wizard

@@ -205,6 +205,8 @@ fun OptionCard(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     icon: ImageVector? = null,
+    /** A picture in the icon's place, shown in full color (a site's own icon). */
+    image: androidx.compose.ui.graphics.painter.Painter? = null,
     selected: Boolean = false,
     showCheck: Boolean = true,
     enabled: Boolean = true,
@@ -234,7 +236,13 @@ fun OptionCard(
         padding = if (compact) PaddingValues(horizontal = 14.dp, vertical = 9.dp) else PaddingValues(horizontal = 16.dp, vertical = 14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 14.dp)) {
-            if (icon != null) {
+            if (image != null) {
+                androidx.compose.foundation.Image(
+                    image, contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.size(if (compact) 34.dp else 40.dp).clip(RoundedCornerShape(if (compact) 10.dp else 12.dp)),
+                )
+            } else if (icon != null) {
                 Box(
                     Modifier.size(if (compact) 34.dp else 40.dp).clip(RoundedCornerShape(if (compact) 10.dp else 12.dp))
                         .background(if (selected) Palette.Accent else Palette.Track),

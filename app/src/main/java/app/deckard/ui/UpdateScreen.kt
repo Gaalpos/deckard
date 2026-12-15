@@ -13,11 +13,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AlternateEmail
 import androidx.compose.material.icons.rounded.Autorenew
-import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.InstallMobile
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -62,12 +59,13 @@ fun AboutSection(last: FocusRequester, first: FocusRequester) {
             title = title,
             subtitle = if (opened.value == url) "No browser to open it: $url" else shown,
             icon = when (title) {
-                "Source code" -> Icons.Rounded.Code
-                "Website" -> Icons.Rounded.Language
-                "Bluesky" -> Icons.Rounded.AlternateEmail
-                "Codeberg" -> Icons.Rounded.Code
-                else -> Icons.Rounded.LocalCafe
+                "Source code" -> BrandIcons.GitHub
+                "Bluesky" -> BrandIcons.Bluesky
+                "Codeberg" -> BrandIcons.Codeberg
+                "Ko-fi" -> BrandIcons.KoFi
+                else -> Icons.Rounded.Language
             },
+            image = if (title == "Website") androidx.compose.ui.res.painterResource(app.deckard.R.drawable.about_website) else null,
             showCheck = false,
             onClick = {
                 val ok = runCatching {
