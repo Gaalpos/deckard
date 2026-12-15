@@ -1,5 +1,8 @@
 package app.deckard.ui
 
+import app.deckard.data.movePanelRow
+import app.deckard.data.togglePanelRow
+
 import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -95,6 +98,7 @@ sealed interface Screen {
     data object GameProfiles : Screen
     /** Settings → Look → Side menu: the shelf menu's order and what shows. */
     data object MenuOptions : Screen
+    data object PanelOptions : Screen
     /** Settings → Look → Pinned: what the shelf's Pinned row shows, in order. */
     data object PinOptions : Screen
     /** A new Deckard: its release notes, download and install. */
@@ -143,6 +147,8 @@ const val FAVORITES = "fav"
 const val RECENT = "recent"
 /** Every game in the library, A to Z. */
 const val ALL = "all"
+/** [AppViewModel.profileFocus] for a built-in core, not a game: this, then its id. */
+const val CORE_FOCUS = "core:"
 /** The signed-in user's RetroAchievements Want to Play list (the games of it that are in the library). */
 const val WANT = "want"
 
@@ -1468,6 +1474,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         it.copy(brightness = steps[(i + 1) % steps.size])
     }
     fun togglePanelTiles() = updatePlayer { it.copy(panelTiles = !it.panelTiles) }
+    fun toggleXboxLayout() = updatePlayer { it.copy(xboxLayout = !it.xboxLayout) }
     fun toggleQuickOnHome() = updatePlayer { it.copy(quickOnHome = !it.quickOnHome) }
     fun toggleMenuTogether() = updatePlayer { it.copy(menuTogether = !it.menuTogether) }
     fun toggleHomeTogether() = updatePlayer { it.copy(homeTogether = !it.homeTogether) }
@@ -1482,7 +1489,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** A game's own settings gone: it goes back to every game's. */
     fun forgetGameProfile(key: String) = updatePlayer { it.copy(profiles = it.profiles - key) }
 
-    /** The game focused on Settings → Emulation → Games with their own settings (X forgets it). */
+    /** A built-in core's own settings on or off (the first time: a copy of every game's). */
+    fun toggleCoreProfile(core: String) = updatePlayer { it.withCoreProfile(core, !it.hasCoreProfile(core)) }
+
+    /** A core's own settings gone: its games go back to every game's. */
+    fun forgetCoreProfile(core: String) = updatePlayer { it.copy(coreProfiles = it.coreProfiles - core) }
+
+    /** The game (or "core:" and a core id) focused on Settings → Emulation → Own settings (X forgets it). */
     var profileFocus: String? = null
 
     /** The system focused on Settings → Emulation → Screen (X changes its scaling). */
@@ -1892,7 +1905,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             is Screen.Details -> toggleFavorite(s.path)
             Screen.Controls -> shortcutFocus?.let { clearShortcut(it) } ?: hotkeyFocus?.let { clearHotkey(it) }
             Screen.ScreenOptions -> screenFocus?.let { cycleSystemScaling(it) }
-            Screen.GameProfiles -> profileFocus?.let { forgetGameProfile(it) }
+            Screen.GameProfiles -> profileFocus?.let { if (it.startsWith(CORE_FOCUS)) forgetCoreProfile(it.removePrefix(CORE_FOCUS)) else forgetGameProfile(it) }
             Screen.Search -> if (searchOnKeys) searchDelete() else focusedGame?.let { toggleFavorite(it.path) }
             Screen.Update -> cancelUpdate()
             // Twice: the first press asks.
@@ -2077,12 +2090,32 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         prefs.menuHidden = menuHidden.map { it.name }.toSet()
     }
 
-    fun moveMenuItem(item: MenuItem, by: Int) {
+    fun moveMenuItem(item: MenuItem, by: Int): Boolean {
         val i = menuOrder.indexOf(item)
         val j = (i + by).coerceIn(0, menuOrder.lastIndex)
-        if (i < 0 || i == j) return
+        if (i < 0 || i == j) return false
         menuOrder = menuOrder.toMutableList().apply { removeAt(i); add(j, item) }
         prefs.menuOrder = menuOrder.joinToString(",") { it.name }
+        return true
+    }
+
+    // ---- quick settings' rows (home's and games') ----
+
+    /** Settings → Quick settings: the focused row, and the one picked up to move. */
+    var panelFocus: app.deckard.data.PanelRow? = null
+    var panelMoving by mutableStateOf<app.deckard.data.PanelRow?>(null)
+
+    fun togglePanelRow(row: app.deckard.data.PanelRow) = updatePlayer { it.togglePanelRow(row) }
+
+    fun movePanelRow(row: app.deckard.data.PanelRow, by: Int): Boolean {
+        val moved = player.movePanelRow(row, by) ?: return false
+        updatePlayer { moved }
+        return true
+    }
+
+    fun resetPanelRows() {
+        panelMoving = null
+        updatePlayer { it.copy(panelRowOrder = emptyList(), panelRowsHidden = emptySet()) }
     }
 
     fun resetMenu() {
@@ -2169,6 +2202,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             Screen.Controls -> shortcutFocus?.let { s -> updatePlayer { it.copy(shortcuts = it.shortcuts - s) } }
                 ?: controlFocus?.let { a -> updatePlayer { it.copy(keys = it.keys - a) } }
             Screen.MenuOptions -> menuFocus?.let { menuMoving = if (menuMoving == it) null else it }
+            Screen.PanelOptions -> panelFocus?.let { panelMoving = if (panelMoving == it) null else it }
             Screen.PinOptions -> pinFocus?.takeIf { it in pinKeys }?.let { pinMoving = if (pinMoving == it) null else it }
             is Screen.Games -> focusedGame?.let { openDetails(it) }
             Screen.Home -> shelfTarget?.let { openDetails(it) }

@@ -150,10 +150,14 @@ fun PlayerSection(
         trailing = { Tag(if (p.panelTiles) "Tiles" else "List", default = !p.panelTiles) },
     )
     val own = p.profiles.size
+    val cores = p.coreProfiles.count { it.value.on }
     OptionCard(
-        title = "Games with their own settings",
-        subtitle = if (own == 0) "None yet · a game's quick settings (menu button + Y) can give it its own"
-        else gameCount(own) + " · instead of these, while they're on",
+        title = "Emulators and games with their own settings",
+        subtitle = listOfNotNull(
+            cores.takeIf { it > 0 }?.let { if (it == 1) "1 emulator" else "$it emulators" },
+            own.takeIf { it > 0 }?.let { gameCount(it) },
+        ).joinToString(", ").ifEmpty { "None yet · in a game, the quick settings (menu button + Y) can give it or its emulator their own" } +
+            if (own + cores > 0) " · instead of these, while they're on" else "",
         icon = Icons.Rounded.Person, showCheck = false,
         onClick = { vm.open(Screen.GameProfiles) },
     )
@@ -167,22 +171,41 @@ fun GameProfilesScreen(vm: AppViewModel) {
     LaunchedEffect(Unit) { requestFocusWhenReady(first) }
     val games = p.profiles.entries.sortedBy { it.key.substringAfter('/').lowercase() }
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
-        Text("Games with their own settings", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
+        Text("Emulators and games with their own settings", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
         Text(
-            "While a game's own settings are on, its screen, controls, speed, brightness and rotation are its own instead of every game's. " +
-                "Change them in the game: menu button + Y opens its quick settings.",
+            "While they're on, a game's or an emulator's own screen, controls, speed, brightness and rotation are used instead of every game's: " +
+                "a game's own first, then its emulator's. Change them in a game: menu button + Y opens its quick settings.",
             style = Type.body, color = Palette.Dim,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
         )
-        if (games.isEmpty()) {
-            EmptyView("No game has its own settings yet")
-            return@Column
-        }
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ControlsLabel("Built-in emulators")
+                app.deckard.player.BuiltInCores.all.forEachIndexed { i, core ->
+                    val profile = p.coreProfiles[core.id]
+                    val key = CORE_FOCUS + core.id
+                    OptionCard(
+                        title = core.name,
+                        subtitle = core.plays + when {
+                            profile == null -> " · plays with every game's settings"
+                            profile.on -> " · its own settings"
+                            else -> " · its own settings, kept while off"
+                        },
+                        icon = Icons.Rounded.SportsEsports, showCheck = false,
+                        requester = if (i == 0) first else null,
+                        modifier = Modifier.onFocusChanged { if (it.isFocused) vm.profileFocus = key else if (vm.profileFocus == key) vm.profileFocus = null },
+                        onClick = { vm.toggleCoreProfile(core.id) },
+                        trailing = { if (profile?.on == true) Tag("On") else Tag("Off", Palette.Dim, default = profile == null) },
+                    )
+                }
+                ControlsLabel("Games")
+                if (games.isEmpty()) Text(
+                    "No game has its own settings yet", style = Type.body, color = Palette.Dim,
+                    modifier = Modifier.padding(start = 6.dp, top = 4.dp),
+                )
                 games.forEachIndexed { i, (key, profile) ->
                     val sys = app.deckard.data.Systems.byId(key.substringBefore('/'))
                     val g = profile.s
@@ -195,7 +218,6 @@ fun GameProfilesScreen(vm: AppViewModel) {
                             g.dsLayout.label.takeIf { key.startsWith("nds/") },
                         ).joinToString(" · "),
                         icon = Icons.Rounded.Person, showCheck = false,
-                        requester = if (i == 0) first else null,
                         modifier = Modifier.onFocusChanged { if (it.isFocused) vm.profileFocus = key else if (vm.profileFocus == key) vm.profileFocus = null },
                         onClick = { vm.toggleGameProfile(key) },
                         trailing = { if (profile.on) Tag("On") else Tag("Off", Palette.Dim) },
@@ -320,9 +342,18 @@ fun ControlsScreen(vm: AppViewModel) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OptionCard(
+                    title = "Button layout",
+                    subtitle = if (p.xboxLayout) app.deckard.data.ButtonSwap.ABOUT_XBOX + " · the buttons below are after the swap"
+                    else app.deckard.data.ButtonSwap.ABOUT_RETRO + " · Xbox swaps A with B and X with Y in Deckard",
+                    icon = Icons.Rounded.SportsEsports, showCheck = false, requester = first,
+                    onClick = { vm.toggleXboxLayout() },
+                    onDefault = { vm.playerDefault { it.copy(xboxLayout = false) } },
+                    trailing = { Tag(if (p.xboxLayout) "Xbox" else "Retro", default = !p.xboxLayout) },
+                )
                 ControlsLabel("Game buttons")
-                PlayerAction.entries.filter { !it.hotkey }.forEachIndexed { i, a ->
-                    ControlRow(vm, a, if (i == 0) first else null)
+                PlayerAction.entries.filter { !it.hotkey }.forEach { a ->
+                    ControlRow(vm, a, null)
                 }
                 ControlsLabel("Player")
                 PlayerAction.entries.filter { it.hotkey }.forEach { ControlRow(vm, it, null) }

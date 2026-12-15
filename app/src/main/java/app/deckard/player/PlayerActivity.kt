@@ -197,6 +197,15 @@ class PlayerActivity : ComponentActivity() {
     /** This game's key for its own settings. */
     private var gameKey = ""
     internal var profileOn by mutableStateOf(false)
+    /** The core has its own settings switched on (a game's own still come first). */
+    internal var coreProfileOn by mutableStateOf(false)
+
+    /** Whose settings a change here goes to: "This game", "mGBA games" or "Every game". */
+    internal val scope: String get() = when {
+        profileOn -> "This game"
+        coreProfileOn -> "$coreName games"
+        else -> "Every game"
+    }
     private var keyBits: Map<Int, Int> = dpadBits
     internal var system = "other"
     internal var filter by mutableStateOf(ScreenFilter.Sharp)
@@ -313,8 +322,9 @@ class PlayerActivity : ComponentActivity() {
 
     /** The settings in effect, worked out again and put to use: after loading and after every change. */
     private fun applySettings() {
-        settings = raw.forGame(system, gameKey)
+        settings = raw.forGame(system, gameKey, coreId)
         profileOn = raw.hasProfile(gameKey)
+        coreProfileOn = raw.hasCoreProfile(coreId)
         keyBits = dpadBits + settings.keyBits()
         filter = settings.filter(system)
         scaling = settings.scaling(system)
@@ -444,13 +454,17 @@ class PlayerActivity : ComponentActivity() {
         handler.postDelayed({ if (paused) running = false }, 80)
     }
 
-    /** [f] on this game's own settings when they're on, otherwise on the all-games ones; kept in player.json. */
+    /**
+     * [f] on this game's own settings when they're on, else on the core's own
+     * when those are on, otherwise on the all-games ones; kept in player.json.
+     */
     internal fun change(f: (PlayerSettings) -> PlayerSettings) {
         val game = gameKey
         val sys = system
-        raw = raw.edit(sys, game, f)
+        val core = coreId
+        raw = raw.edit(sys, game, f, core)
         applySettings()
-        io.execute { PlayerSettings.update(this) { it.edit(sys, game, f) } }
+        io.execute { PlayerSettings.update(this) { it.edit(sys, game, f, core) } }
     }
 
     /** The core's options, as it has them now. */
@@ -527,13 +541,32 @@ class PlayerActivity : ComponentActivity() {
         val sys = system
         val game = gameKey
         val on = !profileOn
-        changeAll { it.withProfile(sys, game, on) }
+        val core = coreId
+        changeAll { it.withProfile(sys, game, on, core) }
     }
 
+    /** This game's own settings back to a copy of its core's (when on) or every game's. */
     internal fun resetProfile() {
         val sys = system
         val game = gameKey
-        changeAll { it.resetProfile(sys, game) }
+        val core = coreId
+        changeAll { it.resetProfile(sys, game, core) }
+    }
+
+    /** The Xbox button layout on or off (for Deckard as a whole, not a game's own). */
+    internal fun toggleXboxLayout() = changeAll { it.copy(xboxLayout = !it.xboxLayout) }
+
+    /** The core's own settings on or off: every game it plays, unless a game has its own. */
+    internal fun toggleCoreProfile() {
+        val core = coreId
+        val on = !coreProfileOn
+        changeAll { it.withCoreProfile(core, on) }
+    }
+
+    /** The core's own settings back to a copy of every game's. */
+    internal fun resetCoreProfile() {
+        val core = coreId
+        changeAll { it.resetCoreProfile(core) }
     }
 
     internal fun cycleDsLayout() {
@@ -882,7 +915,12 @@ class PlayerActivity : ComponentActivity() {
 
     // ---- controls ----
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    /** The Xbox button layout, when it's on: the game and the menus get A and B, X and Y swapped. */
+    private val buttonSwap = app.deckard.data.ButtonSwap()
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = buttonSwap.dispatch(event, raw.xboxLayout, ::handleKey)
+
+    private fun handleKey(event: KeyEvent): Boolean {
         if (isMenuButton(event)) {
             menuButton(event)
             return true
@@ -1263,7 +1301,7 @@ class PlayerActivity : ComponentActivity() {
                     if (!beside) OptionCard(
                         "Quick settings", { openPanel() },
                         subtitle = (if (isDs) "Screens, " else "Screen, ") + "controls, brightness and volume" +
-                            if (profileOn) " · this game's own" else "",
+                            when { profileOn -> " · this game's own"; coreProfileOn -> " · $coreName games' own"; else -> "" },
                         icon = Icons.Rounded.Tune, showCheck = false,
                     )
                     if (isDs) OptionCard(

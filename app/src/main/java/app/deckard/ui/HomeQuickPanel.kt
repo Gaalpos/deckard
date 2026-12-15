@@ -28,6 +28,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.Gamepad
+import app.deckard.data.PanelRow
+import app.deckard.data.panelRows
+import app.deckard.player.PanelRows
 import androidx.compose.material.icons.rounded.BrightnessMedium
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.Settings
@@ -135,7 +139,13 @@ fun HomeQuickPanel(vm: AppViewModel) {
         if (d.rotation) "Android's auto-rotate: the screen turns with the device" else "Android's auto-rotate is off",
         Icons.Rounded.ScreenRotation, { d.toggleRotation() }, lit = d.rotation, dim = !d.rotation,
     )
-    val settings = PanelItem("Settings", "Settings", "", "Deckard's settings", Icons.Rounded.Settings, { vm.homePanel = false; vm.homeMenu = false; vm.open(Screen.Settings) })
+    val xbox = vm.player.xboxLayout
+    val buttons = PanelItem(
+        "Button layout", "Buttons", if (xbox) "Xbox" else "Retro",
+        if (xbox) app.deckard.data.ButtonSwap.ABOUT_XBOX else app.deckard.data.ButtonSwap.ABOUT_RETRO,
+        Icons.Rounded.Gamepad, { vm.toggleXboxLayout() }, lit = xbox, dim = !xbox,
+        isDefault = !xbox, onDefault = { if (xbox) vm.toggleXboxLayout() },
+    )
 
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         // Beside the side menu (300dp), the panel takes what's left of a narrow screen.
@@ -160,32 +170,38 @@ fun HomeQuickPanel(vm: AppViewModel) {
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (tiles) TileRow(listOf(wifi, bluetooth, rotation), first)
-                else {
-                    ListRow(wifi, first)
-                    ListRow(bluetooth)
+                // As Settings → Right side menu orders them. Settings is in the left side menu.
+                PanelRows(
+                    vm.player.panelRows, tiles, first,
+                    item = {
+                        when (it) {
+                            PanelRow.Wifi -> wifi
+                            PanelRow.Bluetooth -> bluetooth
+                            PanelRow.Rotation -> rotation
+                            PanelRow.Buttons -> buttons
+                            else -> null
+                        }
+                    },
+                ) { row, rq ->
+                    if (row == PanelRow.Brightness) SliderCard(
+                        "Brightness", Icons.Rounded.BrightnessMedium,
+                        value = d.brightness,
+                        valueLabel = "${Math.round(d.brightness * 100)}%",
+                        subtitle = if (d.canWrite) "The screen's, everywhere" else "A lets Deckard change it",
+                        onStep = { d.changeBrightness(d.brightness + it * 0.05f) },
+                        onSet = { d.changeBrightness(it) },
+                        onClick = { if (!d.canWrite) d.askToWrite() },
+                        requester = rq,
+                    ) else SliderCard(
+                        "Volume", Icons.AutoMirrored.Rounded.VolumeUp,
+                        value = if (d.volumeMax > 0) d.volume.toFloat() / d.volumeMax else 0f,
+                        valueLabel = if (d.volumeMax > 0) "${d.volume * 100 / d.volumeMax}%" else "",
+                        subtitle = "For every app",
+                        onStep = { d.changeVolume(d.volume + it) },
+                        onSet = { d.changeVolume(Math.round(it * d.volumeMax)) },
+                        requester = rq,
+                    )
                 }
-                SliderCard(
-                    "Brightness", Icons.Rounded.BrightnessMedium,
-                    value = d.brightness,
-                    valueLabel = "${Math.round(d.brightness * 100)}%",
-                    subtitle = if (d.canWrite) "The screen's, everywhere" else "A lets Deckard change it",
-                    onStep = { d.changeBrightness(d.brightness + it * 0.05f) },
-                    onSet = { d.changeBrightness(it) },
-                    onClick = { if (!d.canWrite) d.askToWrite() },
-                )
-                SliderCard(
-                    "Volume", Icons.AutoMirrored.Rounded.VolumeUp,
-                    value = if (d.volumeMax > 0) d.volume.toFloat() / d.volumeMax else 0f,
-                    valueLabel = if (d.volumeMax > 0) "${d.volume * 100 / d.volumeMax}%" else "",
-                    subtitle = "For every app",
-                    onStep = { d.changeVolume(d.volume + it) },
-                    onSet = { d.changeVolume(Math.round(it * d.volumeMax)) },
-                )
-                // Beside the side menu, its own Settings item is enough.
-                if (!tiles || !beside) PanelLabel("Deckard")
-                if (!tiles) ListRow(rotation)
-                if (!beside) ListRow(settings)
                 Spacer(Modifier.height(8.dp))
             }
             }

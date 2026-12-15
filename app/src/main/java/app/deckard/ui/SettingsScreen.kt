@@ -1,5 +1,8 @@
 package app.deckard.ui
 
+import app.deckard.data.PanelRow
+import app.deckard.data.isHidden
+
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.OpenWith
 import androidx.compose.material.icons.rounded.ViewAgenda
@@ -234,14 +237,24 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     requester = req(Screen.PinOptions),
                 )
                 OptionCard(
-                    title = "Side menu",
+                    title = "Left side menu",
                     subtitle = run {
                         val hidden = vm.menuHidden.size
-                        "The shelf's menu: order and what shows" + if (hidden > 0) " · $hidden hidden" else ""
+                        "Home, Library, Settings…: order and what shows" + if (hidden > 0) " · $hidden hidden" else ""
                     },
                     icon = Icons.Rounded.Menu, showCheck = false,
                     onClick = { go(Screen.MenuOptions) },
                     requester = req(Screen.MenuOptions),
+                )
+                OptionCard(
+                    title = "Right side menu",
+                    subtitle = run {
+                        val hidden = PanelRow.entries.count { vm.player.isHidden(it) }
+                        "Quick settings, on home and in games: order and what shows" + if (hidden > 0) " · $hidden hidden" else ""
+                    },
+                    icon = Icons.Rounded.Tune, showCheck = false,
+                    onClick = { go(Screen.PanelOptions) },
+                    requester = req(Screen.PanelOptions),
                 )
                 OptionCard(
                     title = "Start on",

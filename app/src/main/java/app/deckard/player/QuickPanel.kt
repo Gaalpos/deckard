@@ -67,6 +67,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.deckard.data.Bezel
+import app.deckard.data.panelRows
 import app.deckard.data.Scaling
 import app.deckard.data.ScreenFilter
 import app.deckard.data.DsLayout
@@ -160,7 +161,7 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
     var confirmReset by remember { mutableStateOf(false) }
     LaunchedEffect(confirmReset) { if (confirmReset) { delay(4_000); confirmReset = false } }
     val s = a.settings
-    val scope = if (a.profileOn) "This game" else "Every game"
+    val scope = a.scope
     val tiles = s.panelTiles
 
     val wifi = PanelItem("Wi-Fi", "Wi-Fi", a.wifiState, a.wifiState, Icons.Rounded.Wifi, { a.openWifi() }, lit = a.wifiState != "Off")
@@ -175,11 +176,27 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
     )
     val profile = PanelItem(
         "This game's settings", "This game", if (a.profileOn) "On" else "Off",
-        if (a.profileOn) "Changes here are for this game only" else "Changes here are for every game",
+        if (a.profileOn) "Changes here are for this game only"
+        else if (a.coreProfileOn) "Off: it plays with every ${a.coreName} game's"
+        else "Changes here are for every game",
         Icons.Rounded.Person, { a.toggleProfile() }, lit = a.profileOn, dim = !a.profileOn,
     )
+    val buttons = PanelItem(
+        "Button layout", "Buttons", if (a.settings.xboxLayout) "Xbox" else "Retro",
+        if (a.settings.xboxLayout) app.deckard.data.ButtonSwap.ABOUT_XBOX else app.deckard.data.ButtonSwap.ABOUT_RETRO,
+        Icons.Rounded.Gamepad, { a.toggleXboxLayout() }, lit = a.settings.xboxLayout, dim = !a.settings.xboxLayout,
+        isDefault = !a.settings.xboxLayout, onDefault = { if (a.settings.xboxLayout) a.toggleXboxLayout() },
+    )
+    val coreProfile = PanelItem(
+        "${a.coreName} games' settings", "${a.coreName} games", if (a.coreProfileOn) "On" else "Off",
+        when {
+            a.coreProfileOn && a.profileOn -> "For every ${a.coreName} game without its own"
+            a.coreProfileOn -> "Changes here are for every ${a.coreName} game"
+            else -> "Off: ${a.coreName} games play with every game's"
+        },
+        Icons.Rounded.SportsEsports, { a.toggleCoreProfile() }, lit = a.coreProfileOn, dim = !a.coreProfileOn,
+    )
     val game = buildList {
-        if (!tiles) add(rotation)
         if (a.isDs) {
             add(PanelItem(
                 "Screen layout", "Layout", a.dsLayout.label, a.dsLayout.about, Icons.Rounded.ViewAgenda, { a.cycleDsLayout() },
@@ -219,11 +236,15 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
             Icons.Rounded.FastRewind, { a.toggleRewind() }, lit = s.rewind, dim = !s.rewind,
             isDefault = s.rewind, onDefault = { if (!s.rewind) a.toggleRewind() },
         ))
-        add(PanelItem("Controls and shortcuts", "Controls", "", "Which button does what · " + scope.lowercase(), Icons.Rounded.Gamepad, { a.panelControls = true }))
-        if (a.profileOn) add(PanelItem(
-            "Start again from every game's", "Start again", if (confirmReset) "A again" else "",
-            if (confirmReset) "Press A again: this game's settings become a copy of every game's" else "This game's settings, copied from every game's",
-            Icons.Rounded.RestartAlt, { if (confirmReset) { confirmReset = false; a.resetProfile() } else confirmReset = true },
+        add(PanelItem("Controls and shortcuts", "Controls", "", "Which button does what · " + if (a.coreProfileOn && !a.profileOn) scope else scope.lowercase(), Icons.Rounded.Gamepad, { a.panelControls = true }))
+        // Start again: the settings changes go to, copied from the ones under them.
+        val from = if (a.profileOn && a.coreProfileOn) "${a.coreName} games'" else "every game's"
+        val whose = if (a.profileOn) "this game's" else "${a.coreName} games'"
+        if (a.profileOn || a.coreProfileOn) add(PanelItem(
+            "Start again from $from", "Start again", if (confirmReset) "A again" else "",
+            if (confirmReset) "Press A again: $whose settings become a copy of $from" else "${whose.replaceFirstChar { it.uppercase() }} settings, copied from $from",
+            Icons.Rounded.RestartAlt,
+            { if (confirmReset) { confirmReset = false; if (a.profileOn) a.resetProfile() else a.resetCoreProfile() } else confirmReset = true },
         ))
     }
 
@@ -233,28 +254,39 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         ListRow(profile, first)
-        if (tiles) TileRow(listOf(wifi, bluetooth, rotation))
-        else {
-            ListRow(wifi)
-            ListRow(bluetooth)
+        ListRow(coreProfile)
+        // Its own rows, as Settings → Right side menu orders them.
+        PanelRows(
+            s.panelRows, tiles, null,
+            item = {
+                when (it) {
+                    app.deckard.data.PanelRow.Wifi -> wifi
+                    app.deckard.data.PanelRow.Bluetooth -> bluetooth
+                    app.deckard.data.PanelRow.Rotation -> rotation
+                    app.deckard.data.PanelRow.Buttons -> buttons
+                    else -> null
+                }
+            },
+        ) { row, rq ->
+            if (row == app.deckard.data.PanelRow.Brightness) SliderCard(
+                "Brightness", Icons.Rounded.BrightnessMedium,
+                value = s.brightness ?: a.systemBrightness,
+                valueLabel = s.brightness?.let { "${Math.round(it * 100)}%" } ?: "System (default)",
+                subtitle = scope + if (s.brightness == null) " · follows the system's" else " · A follows the system's",
+                onStep = { a.stepBrightness(it) },
+                onSet = { a.setBrightness(it) },
+                onClick = { a.followSystemBrightness() },
+                requester = rq,
+            ) else SliderCard(
+                "Volume", Icons.AutoMirrored.Rounded.VolumeUp,
+                value = if (a.volumeMax > 0) a.volume.toFloat() / a.volumeMax else 0f,
+                valueLabel = if (a.volumeMax > 0) "${a.volume * 100 / a.volumeMax}%" else "",
+                subtitle = "For every app",
+                onStep = { a.changeVolume(a.volume + it) },
+                onSet = { a.changeVolume(Math.round(it * a.volumeMax)) },
+                requester = rq,
+            )
         }
-        SliderCard(
-            "Brightness", Icons.Rounded.BrightnessMedium,
-            value = s.brightness ?: a.systemBrightness,
-            valueLabel = s.brightness?.let { "${Math.round(it * 100)}%" } ?: "System (default)",
-            subtitle = scope + if (s.brightness == null) " · follows the system's" else " · A follows the system's",
-            onStep = { a.stepBrightness(it) },
-            onSet = { a.setBrightness(it) },
-            onClick = { a.followSystemBrightness() },
-        )
-        SliderCard(
-            "Volume", Icons.AutoMirrored.Rounded.VolumeUp,
-            value = if (a.volumeMax > 0) a.volume.toFloat() / a.volumeMax else 0f,
-            valueLabel = if (a.volumeMax > 0) "${a.volume * 100 / a.volumeMax}%" else "",
-            subtitle = "For every app",
-            onStep = { a.changeVolume(a.volume + it) },
-            onSet = { a.changeVolume(Math.round(it * a.volumeMax)) },
-        )
         PanelLabel(scope)
         if (tiles) game.chunked(3).forEach { TileRow(it) }
         else game.forEach { ListRow(it) }
@@ -301,13 +333,51 @@ internal fun TileRow(items: List<PanelItem>, firstRequester: FocusRequester? = n
     }
 }
 
+/**
+ * The quick settings' own rows ([PanelRow]) in the chosen order: [item] gives
+ * a row's button (null for the sliders, which [slider] draws). As tiles, the
+ * buttons between two wide rows go three to a row. [first] is the top one's.
+ */
+@Composable
+internal fun PanelRows(
+    rows: List<app.deckard.data.PanelRow>,
+    tiles: Boolean,
+    first: FocusRequester?,
+    item: (app.deckard.data.PanelRow) -> PanelItem?,
+    slider: @Composable (app.deckard.data.PanelRow, FocusRequester?) -> Unit,
+) {
+    val blocks = buildList<Any> {
+        var run = mutableListOf<PanelItem>()
+        fun flush() { run.chunked(3).forEach { add(it) }; run = mutableListOf() }
+        for (r in rows) {
+            val it = item(r)
+            when {
+                it == null -> { flush(); add(r) }
+                // The button layout's words don't fit a tile: a row of its own, like the sliders.
+                tiles && r != app.deckard.data.PanelRow.Buttons -> run.add(it)
+                else -> { flush(); add(it) }
+            }
+        }
+        flush()
+    }
+    blocks.forEachIndexed { i, b ->
+        val rq = if (i == 0) first else null
+        @Suppress("UNCHECKED_CAST")
+        when (b) {
+            is List<*> -> TileRow(b as List<PanelItem>, rq)
+            is PanelItem -> ListRow(b, rq)
+            is app.deckard.data.PanelRow -> slider(b, rq)
+        }
+    }
+}
+
 /** The panel's Controls page: A on a row, then the button for it. X turns a hotkey or shortcut off. */
 @Composable
 private fun ColumnScope.ControlsPage(a: PlayerActivity) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { requestFocusWhenReady(first) }
     val s = a.settings
-    PanelHeader("Controls", if (a.profileOn) "For this game" else "For every game")
+    PanelHeader("Controls", when { a.profileOn -> "For this game"; a.coreProfileOn -> "For ${a.coreName} games"; else -> "For every game" })
     Column(
         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -509,6 +579,7 @@ internal fun SliderCard(
     roomy: Boolean = false,
     /** Back to the default level: X while it's focused. */
     onDefault: (() -> Unit)? = null,
+    requester: FocusRequester? = null,
 ) {
     val latest by androidx.compose.runtime.rememberUpdatedState(onDefault)
     val token = remember { Any() }
@@ -527,6 +598,7 @@ internal fun SliderCard(
                 else -> false
             }
         },
+        requester = requester,
         padding = if (roomy) androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 14.dp)
         else androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 10.dp),
     ) { focused ->

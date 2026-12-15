@@ -1,0 +1,138 @@
+package app.deckard.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.BrightnessMedium
+import androidx.compose.material.icons.rounded.Gamepad
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.ScreenRotation
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import app.deckard.data.PanelRow
+import app.deckard.data.isHidden
+import app.deckard.data.panelOrder
+
+/** A quick settings row's icon, the same here and in the panels. */
+fun panelIcon(row: PanelRow): ImageVector = when (row) {
+    PanelRow.Wifi -> Icons.Rounded.Wifi
+    PanelRow.Bluetooth -> Icons.Rounded.Bluetooth
+    PanelRow.Rotation -> Icons.Rounded.ScreenRotation
+    PanelRow.Buttons -> Icons.Rounded.Gamepad
+    PanelRow.Brightness -> Icons.Rounded.BrightnessMedium
+    PanelRow.Volume -> Icons.AutoMirrored.Rounded.VolumeUp
+}
+
+/**
+ * Settings → Look and feel → Right side menu: the quick settings' own rows,
+ * on home and in games. A shows or hides one, Y picks it up (up and down move
+ * it), or hold it and drag it.
+ */
+@Composable
+fun PanelOptionsScreen(vm: AppViewModel) {
+    val first = remember { FocusRequester() }
+    val last = remember { FocusRequester() }
+    LaunchedEffect(Unit) { requestFocusWhenReady(first) }
+    DisposableEffect(Unit) { onDispose { vm.panelMoving = null } }
+    BackHandler(enabled = vm.panelMoving != null) { vm.panelMoving = null }
+    val moving = vm.panelMoving
+    val drag = remember { DragState() }
+    val gap = with(LocalDensity.current) { 10.dp.toPx() }
+    val p = vm.player
+    Column(Modifier.fillMaxSize().background(Palette.Bg)) {
+        Text("Right side menu", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
+        Text(
+            "The quick settings on the right, on Deckard's screens and in games (a game's own settings come after " +
+                "these). A shows or hides a row; Y picks it up to move it with up and down, or hold it and drag it.",
+            style = Type.body, color = Palette.Dim,
+            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
+        )
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                p.panelOrder.forEachIndexed { i, row ->
+                    // Keyed, so the row keeps its focus while it moves.
+                    key(row) {
+                        val hidden = p.isHidden(row)
+                        val isMoving = moving == row
+                        OptionCard(
+                            title = row.label,
+                            subtitle = when {
+                                drag.dragging == row -> "Drag it up or down, then let go"
+                                isMoving -> "Up and down to move · A to put it down"
+                                else -> row.about
+                            },
+                            icon = panelIcon(row), showCheck = false,
+                            selected = isMoving,
+                            requester = if (i == 0) first else null,
+                            modifier = Modifier
+                                .dragToReorder(row, drag, gap) { vm.movePanelRow(row, it) }
+                                .onFocusChanged { if (it.isFocused) vm.panelFocus = row }
+                                .onPreviewKeyEvent { e ->
+                                    if (!isMoving || e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                                    when (e.key) {
+                                        Key.DirectionUp -> { vm.movePanelRow(row, -1); true }
+                                        Key.DirectionDown -> { vm.movePanelRow(row, 1); true }
+                                        Key.DirectionLeft, Key.DirectionRight -> true
+                                        else -> false
+                                    }
+                                }
+                                .then(if (i == 0) Modifier.wrapFocus(up = last) else Modifier),
+                            onClick = { if (isMoving) vm.panelMoving = null else vm.togglePanelRow(row) },
+                            trailing = {
+                                when {
+                                    isMoving -> Tag("Moving")
+                                    hidden -> Tag("Hidden", Palette.Dim)
+                                    else -> Tag("Shown")
+                                }
+                            },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                OptionCard(
+                    title = "Default right side menu",
+                    subtitle = "Every row, in the original order",
+                    icon = Icons.Rounded.RestartAlt, showCheck = false,
+                    requester = last,
+                    modifier = Modifier.onFocusChanged { if (it.isFocused) vm.panelFocus = null }.wrapFocus(down = first),
+                    onClick = { vm.resetPanelRows() },
+                )
+                Spacer(Modifier.height(12.dp))
+            }
+        }
+        if (moving != null) HintBar("DPad" to "Move it", "A" to "Put down")
+        else HintBar("DPad" to "Move", "A" to "Show/Hide", "Y" to "Pick up", "B" to "Back")
+    }
+}

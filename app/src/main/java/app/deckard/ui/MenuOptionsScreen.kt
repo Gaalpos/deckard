@@ -55,7 +55,7 @@ fun menuIcon(item: MenuItem): ImageVector = when (item) {
 }
 
 /**
- * Settings → Look → Side menu: A shows or hides an item, Y picks it up,
+ * Settings → Look → Left side menu: A shows or hides an item, Y picks it up,
  * up and down move it, A, Y or B put it down.
  */
 @Composable
@@ -67,11 +67,13 @@ fun MenuOptionsScreen(vm: AppViewModel) {
     DisposableEffect(Unit) { onDispose { vm.menuMoving = null } }
     BackHandler(enabled = vm.menuMoving != null) { vm.menuMoving = null }
     val moving = vm.menuMoving
+    val drag = remember { DragState() }
+    val gap = with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.toPx() }
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
-        Text("Side menu", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
+        Text("Left side menu", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
         Text(
-            "The shelf's menu, opened with the menu button. A shows or hides an item; Y picks it up to move it with " +
-                "up and down. Favorites or Recently played stays out while it's the shelf's own row.",
+            "The menu on the left, opened with the menu button. A shows or hides an item; Y picks it up to move it with " +
+                "up and down, or hold it and drag it. Favorites or Recently played stays out while it's the shelf's own row.",
             style = Type.body, color = Palette.Dim,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
         )
@@ -88,6 +90,7 @@ fun MenuOptionsScreen(vm: AppViewModel) {
                         OptionCard(
                             title = item.label,
                             subtitle = when {
+                                drag.dragging == item -> "Drag it up or down, then let go"
                                 isMoving -> "Up and down to move · A to put it down"
                                 item == MenuItem.Settings -> "Always shown · Start opens it too"
                                 else -> null
@@ -96,6 +99,7 @@ fun MenuOptionsScreen(vm: AppViewModel) {
                             selected = isMoving,
                             requester = if (i == 0) first else null,
                             modifier = Modifier
+                                .dragToReorder(item, drag, gap) { vm.moveMenuItem(item, it) }
                                 .onFocusChanged { if (it.isFocused) vm.menuFocus = item }
                                 .onPreviewKeyEvent { e ->
                                     if (!isMoving || e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false

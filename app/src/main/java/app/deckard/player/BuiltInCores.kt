@@ -4,15 +4,15 @@ import android.os.Environment
 import java.io.File
 
 /** A libretro core shipped inside Deckard (built by native/build-cores.sh). */
-data class BuiltInCore(val id: String, val name: String, val license: String) {
+data class BuiltInCore(val id: String, val name: String, val license: String, val plays: String = "") {
     val lib: String get() = "libcore_$id.so"
 }
 
 object BuiltInCores {
-    val fceumm = BuiltInCore("fceumm", "FCEUmm", "GPL-2.0")
-    val mgba = BuiltInCore("mgba", "mGBA", "MPL-2.0")
-    val mesens = BuiltInCore("mesens", "Mesen-S", "GPL-3.0")
-    val melondsds = BuiltInCore("melondsds", "melonDS DS", "GPL-3.0")
+    val fceumm = BuiltInCore("fceumm", "FCEUmm", "GPL-2.0", "NES")
+    val mgba = BuiltInCore("mgba", "mGBA", "MPL-2.0", "Game Boy, Game Boy Color and GBA")
+    val mesens = BuiltInCore("mesens", "Mesen-S", "GPL-3.0", "SNES")
+    val melondsds = BuiltInCore("melondsds", "melonDS DS", "GPL-3.0", "Nintendo DS")
 
     val all = listOf(fceumm, mgba, mesens, melondsds)
 

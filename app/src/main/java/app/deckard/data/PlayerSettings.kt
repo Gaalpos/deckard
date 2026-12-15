@@ -92,9 +92,10 @@ data class DsScreens(val top: ScreenRect, val bottom: ScreenRect) {
 }
 
 /**
- * A game's own settings: when [on], they replace the all-games ones for
- * that game. Kept while off, so turning it back on brings them back.
- * [s] holds only what a game can change (see [PlayerSettings.forGame]).
+ * A game's (or a built-in core's) own settings: when [on], they replace the
+ * all-games ones for that game (or every game that core plays). Kept while
+ * off, so turning them back on brings them back. [s] holds only what they
+ * can change (see [PlayerSettings.forGame] and [PlayerSettings.forCore]).
  */
 data class GameProfile(val on: Boolean, val s: PlayerSettings)
 
@@ -210,6 +211,12 @@ data class PlayerSettings(
     val brightness: Float? = null,
     /** The picture turns with the device (portrait suits the DS's stacked screens). */
     val rotate: Boolean = false,
+    /** The face buttons in Deckard: Xbox swaps A with B and X with Y (see [ButtonSwap]). Every game's, never a game's own. */
+    val xboxLayout: Boolean = false,
+    /** The quick settings' own rows in the chosen order, by [PanelRow] name (see [panelOrder]). Every game's. */
+    val panelRowOrder: List<String> = emptyList(),
+    /** The quick settings' rows that are hidden, by [PanelRow] name. Every game's. */
+    val panelRowsHidden: Set<String> = emptySet(),
     /** The quick settings panel as square tiles instead of a list. Every game's, never a game's own. */
     val panelTiles: Boolean = false,
     /** The quick settings shortcut also works on Deckard's own screens (Wi-Fi, Bluetooth, brightness, volume). */
@@ -225,6 +232,8 @@ data class PlayerSettings(
     val homeTiles: Boolean = false,
     /** Games with their own settings, by [gameKey]. */
     val profiles: Map<String, GameProfile> = emptyMap(),
+    /** Built-in cores with their own settings (every game they play), by core id. A game's own come before them. */
+    val coreProfiles: Map<String, GameProfile> = emptyMap(),
     /** Each built-in core's own options that were changed from the core's default: core id → key → value. */
     val coreOptions: Map<String, Map<String, String>> = emptyMap(),
     /** Achievements pinned over each game while playing: game key → achievement ids (up to 3). */
@@ -236,14 +245,32 @@ data class PlayerSettings(
         return copy(coreOptions = if (m.isEmpty()) coreOptions - core else coreOptions + (core to m))
     }
 
-    /** These settings with [game]'s own in place of the all-games ones, when it has them switched on. */
-    fun forGame(system: String, game: String): PlayerSettings {
-        val p = profiles[game]?.takeIf { it.on }?.s ?: return this
+    /** These settings with [core]'s own in place of the all-games ones, when it has them switched on. */
+    fun forCore(core: String?): PlayerSettings {
+        val p = core?.let { coreProfiles[it] }?.takeIf { it.on }?.s ?: return this
         return copy(
             fastForward = p.fastForward, fastForwardSpeed = p.fastForwardSpeed, fastForwardToggle = p.fastForwardToggle,
             rewind = p.rewind, keys = p.keys, shortcuts = p.shortcuts,
-            filters = filters + (system to p.filter(system)), scalings = scalings + (system to p.scaling(system)),
-            bezels = bezels + (system to p.bezel(system)),
+            // A core plays several systems (mGBA: Game Boy and GBA): each keeps its own.
+            filters = filters + p.filters, scalings = scalings + p.scalings, bezels = bezels + p.bezels,
+            dsLayout = p.dsLayout, dsScreens = p.dsScreens, dsScreensTall = p.dsScreensTall, dsMore = p.dsMore, brightness = p.brightness, rotate = p.rotate,
+        )
+    }
+
+    fun hasCoreProfile(core: String?) = core != null && coreProfiles[core]?.on == true
+
+    /**
+     * The settings [game] plays with: its own when it has them on, else its
+     * [core]'s when that has them on, else every game's.
+     */
+    fun forGame(system: String, game: String, core: String? = null): PlayerSettings {
+        val base = forCore(core)
+        val p = profiles[game]?.takeIf { it.on }?.s ?: return base
+        return base.copy(
+            fastForward = p.fastForward, fastForwardSpeed = p.fastForwardSpeed, fastForwardToggle = p.fastForwardToggle,
+            rewind = p.rewind, keys = p.keys, shortcuts = p.shortcuts,
+            filters = base.filters + (system to p.filter(system)), scalings = base.scalings + (system to p.scaling(system)),
+            bezels = base.bezels + (system to p.bezel(system)),
             dsLayout = p.dsLayout, dsScreens = p.dsScreens, dsScreensTall = p.dsScreensTall, dsMore = p.dsMore, brightness = p.brightness, rotate = p.rotate,
         )
     }
@@ -252,29 +279,45 @@ data class PlayerSettings(
 
     /**
      * [change] applied where it belongs: to [game]'s own settings when they're
-     * on, otherwise to the all-games ones. [change] sees the settings in effect.
+     * on, else to its [core]'s when those are on, otherwise to the all-games
+     * ones. [change] sees the settings in effect.
      */
-    fun edit(system: String, game: String, change: (PlayerSettings) -> PlayerSettings): PlayerSettings {
+    fun edit(system: String, game: String, change: (PlayerSettings) -> PlayerSettings, core: String? = null): PlayerSettings {
         val p = profiles[game]
-        if (p == null || !p.on) return change(this)
-        return copy(profiles = profiles + (game to p.copy(s = change(forGame(system, game)).trimmed(system))))
+        if (p != null && p.on) return copy(profiles = profiles + (game to p.copy(s = change(forGame(system, game, core)).trimmed(system))))
+        val c = core?.let { coreProfiles[it] }
+        if (core != null && c != null && c.on) return copy(coreProfiles = coreProfiles + (core to c.copy(s = change(forCore(core)).trimmedCore())))
+        return change(this)
     }
 
-    /** [game]'s own settings on or off; the first time, they start as a copy of the all-games ones. */
-    fun withProfile(system: String, game: String, on: Boolean): PlayerSettings {
-        val p = profiles[game] ?: if (on) GameProfile(true, trimmed(system)) else return this
+    /** [game]'s own settings on or off; the first time, they start as a copy of the ones it plays with now. */
+    fun withProfile(system: String, game: String, on: Boolean, core: String? = null): PlayerSettings {
+        val p = profiles[game] ?: if (on) GameProfile(true, forCore(core).trimmed(system)) else return this
         return copy(profiles = profiles + (game to p.copy(on = on)))
     }
 
-    /** [game]'s own settings back to a copy of the all-games ones. */
-    fun resetProfile(system: String, game: String): PlayerSettings =
-        if (profiles.containsKey(game)) copy(profiles = profiles + (game to GameProfile(true, trimmed(system)))) else this
+    /** [game]'s own settings back to a copy of its [core]'s (when on) or every game's. */
+    fun resetProfile(system: String, game: String, core: String? = null): PlayerSettings =
+        if (profiles.containsKey(game)) copy(profiles = profiles + (game to GameProfile(true, forCore(core).trimmed(system)))) else this
+
+    /** [core]'s own settings on or off; the first time, they start as a copy of the all-games ones. */
+    fun withCoreProfile(core: String, on: Boolean): PlayerSettings {
+        val p = coreProfiles[core] ?: if (on) GameProfile(true, trimmedCore()) else return this
+        return copy(coreProfiles = coreProfiles + (core to p.copy(on = on)))
+    }
+
+    /** [core]'s own settings back to a copy of the all-games ones. */
+    fun resetCoreProfile(core: String): PlayerSettings =
+        if (coreProfiles.containsKey(core)) copy(coreProfiles = coreProfiles + (core to GameProfile(true, trimmedCore()))) else this
 
     /** Just what a game's own settings keep. */
     private fun trimmed(system: String) = copy(
         filters = mapOf(system to filter(system)), scalings = mapOf(system to scaling(system)),
-        bezels = mapOf(system to bezel(system)), profiles = emptyMap(), coreOptions = emptyMap(), raPins = emptyMap(),
+        bezels = mapOf(system to bezel(system)), profiles = emptyMap(), coreProfiles = emptyMap(), coreOptions = emptyMap(), raPins = emptyMap(),
     )
+
+    /** Just what a core's own settings keep (the screen settings of every system, as a core may play several). */
+    private fun trimmedCore() = copy(profiles = emptyMap(), coreProfiles = emptyMap(), coreOptions = emptyMap(), raPins = emptyMap())
 
 
     fun shortcutKey(s: Shortcut): Int? = if (shortcuts.containsKey(s)) shortcuts[s] else s.defaultKey
@@ -335,12 +378,16 @@ data class PlayerSettings(
         .put("dsMore", JSONObject().apply { dsMore.forEach { (k, d) -> put(k, d.toJson()) } })
         .apply { brightness?.let { put("brightness", it.toDouble()) } }
         .put("rotate", rotate)
+        .put("xbox", xboxLayout)
+        .put("panelOrder", org.json.JSONArray(panelRowOrder))
+        .put("panelHidden", org.json.JSONArray(panelRowsHidden.toList()))
         .put("panelTiles", panelTiles)
         .put("quickOnHome", quickOnHome)
         .put("menuTogether", menuTogether)
         .put("homeTogether", homeTogether)
         .put("homeTiles", homeTiles)
         .put("profiles", JSONObject().apply { profiles.forEach { (g, p) -> put(g, JSONObject().put("on", p.on).put("s", p.s.toJson())) } })
+        .put("coreProfiles", JSONObject().apply { coreProfiles.forEach { (c, p) -> put(c, JSONObject().put("on", p.on).put("s", p.s.toJson())) } })
         .put("raPins", JSONObject().apply { raPins.forEach { (g, ids) -> put(g, org.json.JSONArray(ids)) } })
         .put("coreOptions", JSONObject().apply { coreOptions.forEach { (c, m) -> put(c, JSONObject().apply { m.forEach { (k, v) -> put(k, v) } }) } })
 
@@ -378,6 +425,9 @@ data class PlayerSettings(
                 } ?: emptyMap(),
                 brightness = j.optDouble("brightness").takeIf { !it.isNaN() }?.toFloat()?.coerceIn(0.02f, 1f),
                 rotate = j.optBoolean("rotate", false),
+                xboxLayout = j.optBoolean("xbox", false),
+                panelRowOrder = j.optJSONArray("panelOrder")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(),
+                panelRowsHidden = j.optJSONArray("panelHidden")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet(),
                 panelTiles = j.optBoolean("panelTiles", false),
                 quickOnHome = j.optBoolean("quickOnHome", false),
                 menuTogether = j.optBoolean("menuTogether", false),
@@ -387,6 +437,11 @@ data class PlayerSettings(
                 profiles = j.optJSONObject("profiles")?.let { o ->
                     o.keys().asSequence().mapNotNull { g ->
                         o.optJSONObject(g)?.let { p -> g to GameProfile(p.optBoolean("on", true), parse(p.optJSONObject("s") ?: JSONObject())) }
+                    }.toMap()
+                } ?: emptyMap(),
+                coreProfiles = j.optJSONObject("coreProfiles")?.let { o ->
+                    o.keys().asSequence().mapNotNull { c ->
+                        o.optJSONObject(c)?.let { p -> c to GameProfile(p.optBoolean("on", true), parse(p.optJSONObject("s") ?: JSONObject())) }
                     }.toMap()
                 } ?: emptyMap(),
                 raPins = j.optJSONObject("raPins")?.let { o ->

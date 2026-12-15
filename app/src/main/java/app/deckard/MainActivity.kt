@@ -139,7 +139,12 @@ class MainActivity : ComponentActivity() {
      * back). Only the first press counts; the duplicate some handhelds send
      * (the pad shows up as two devices) is dropped.
      */
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    /** The Xbox button layout, when it's on (Settings → Controls, or the quick settings). */
+    private val buttonSwap = app.deckard.data.ButtonSwap()
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = buttonSwap.dispatch(event, vm.player.xboxLayout, ::handleKey)
+
+    private fun handleKey(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN) uiSoundFor(event)?.let { UiSounds.play(it) }
         // Moving the DS's screens: every button is the editor's; the menu button (like B) is done.
         if (vm.screen is Screen.DsLayoutEdit) {
@@ -316,6 +321,7 @@ private fun App(vm: AppViewModel) {
                 Screen.GameProfiles -> app.deckard.ui.GameProfilesScreen(vm)
                 Screen.Update -> UpdateScreen(vm)
                 Screen.MenuOptions -> MenuOptionsScreen(vm)
+                Screen.PanelOptions -> app.deckard.ui.PanelOptionsScreen(vm)
                 Screen.PinOptions -> PinOptionsScreen(vm)
                 Screen.Search -> SearchScreen(vm)
                 is Screen.Conflicts -> ConflictsScreen(vm, s)

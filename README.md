@@ -73,9 +73,12 @@ any custom collection or All games.
   All games first. The menu (the round button) also has Achievements (your points, the
   last 30 days' unlocks and every game you've earned in, A for its
   details), Play time, Search and Apps. Menus wrap around: up from the top
-  item goes to the bottom one. Settings → Look and feel → Side menu reorders the
-  menu (Y picks an item up, up and down move it) and hides items (A);
-  Settings always stays. The menu button opens the side menu on every one of
+  item goes to the bottom one. Settings → Look and feel → Left side menu reorders the
+  menu (hold an item and drag it, or Y picks it up and up and down move it)
+  and hides items (A); Settings always stays, and only the left side menu
+  has it. Settings → Look and feel → Right side menu does the same for the
+  quick settings on the right (Wi-Fi, Bluetooth, Rotation, Button layout,
+  Brightness, Volume), on home and in games. The menu button opens the side menu on every one of
   Deckard's screens, not just home (Home in it goes back to home).
 - **Pinned** is the shelf's bottom row: collections, systems and parts of
   Deckard (Achievements, Play time, Search, Library, Apps, Settings) a press
@@ -103,7 +106,8 @@ comes back to the list with the same section focused.
 - **Nintendo DS screens:** the layout, and Move and resize screens (below).
 - Playing (resume, fast-forward, rewind), controls, Screen (shader, scaling
   and bezel per system, brightness, rotation, the Super Game Boy border),
-  the menu button and quick settings, and games with their own settings.
+  the menu button and quick settings, and emulators and games with their
+  own settings.
 
 ## Starting up
 
@@ -234,14 +238,23 @@ The first time a game runs here, a `<game>.sav` next to it (left by
 another emulator, e.g. DraStic or melonDS) becomes its starting save. It's
 copied, so the other emulator keeps its own file.
 
-### Quick settings and a game's own settings
+### Quick settings, and a game's or an emulator's own settings
 
 Menu button + Y (or Y in the game's menu) opens a panel on the right over
 the paused game, like SteamOS's quick access menu:
 
 - **This game's settings**, first: on, the changes below are for this game
-  only (they start as a copy of every game's and are kept if it's turned
-  off again); off, they're for every game.
+  only (they start as a copy of the ones it plays with and are kept if it's
+  turned off again); off, they're for every game.
+- **The emulator's settings** (mGBA's, melonDS DS's…), next: on, the
+  changes below are for every game that emulator plays (they start as a
+  copy of every game's), so all your GBA games can share a shader without
+  changing NES ones. A game's own still come first.
+- **Button layout**: Retro (the default) keeps the face buttons as the
+  device sends them; Xbox swaps A with B and X with Y in Deckard's menus and
+  its games, like the Retroid's own Controller style switch (which Android
+  doesn't let other apps change) but just for Deckard. Also on home's quick
+  settings and in Settings → Emulation → Controls.
 - **Wi-Fi** and **Bluetooth** with their state. Apps can't switch them
   on or off themselves, so A opens Android's Wi-Fi panel over the game, or
   the Bluetooth settings (Back comes back to the game).
@@ -273,7 +286,7 @@ Rotation is Android's auto-rotate there too (and in Settings → Look and
 feel → Rotation): every Rotation switch in Deckard is that one. Brightness
 and rotation need Android's "Modify system settings" for Deckard once: A
 on either opens that page. Quick settings
-look, on each page, shows the panel as a list or as square tiles. Settings → Emulation → Games with their own settings lists them:
+look, on each page, shows the panel as a list or as square tiles. Settings → Emulation → Emulators and games with their own settings lists them:
 A turns one on or off, X forgets it.
 
 ### Nintendo DS
@@ -519,7 +532,8 @@ app/src/main/java/app/deckard/
   ui/AchievementsScreen.kt your RetroAchievements: points, recent unlocks, every game
   ui/PlayTimeScreen.kt   time played per game, as a list or a grid
   ui/UpdateScreen.kt     new version page, Settings' update row and About links
-  ui/MenuOptionsScreen.kt Settings → Side menu: order and hidden items
+  ui/MenuOptionsScreen.kt Settings → Left side menu: order and hidden items
+  ui/PanelOptionsScreen.kt Settings → Right side menu: the quick settings' order and hidden rows
   ui/PinOptionsScreen.kt Settings → Pinned: what the shelf's Pinned row shows
   ui/SearchScreen.kt     Search: query field, optional D-pad keyboard, results
   ui/BackupScreen.kt     Settings → Backups: folder, automatic backups, restore
