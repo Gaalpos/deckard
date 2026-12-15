@@ -424,20 +424,20 @@ private fun LayoutStep(vm: AppViewModel, onNext: () -> Unit) {
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             LayoutChoice(
+                "Shelf", "Like a game console: your games in a row, ready to play",
+                Icons.Rounded.ViewDay, vm.homeLayout == HomeLayout.Shelf,
+                { vm.chooseHomeLayout(HomeLayout.Shelf) }, Modifier.weight(1f), first,
+            ) { ShelfPreview() }
+            LayoutChoice(
                 "Carousel", "Systems side by side, like ES-DE",
                 Icons.Rounded.ViewCarousel, vm.homeLayout == HomeLayout.Carousel,
-                { vm.chooseHomeLayout(HomeLayout.Carousel) }, Modifier.weight(1f), first,
+                { vm.chooseHomeLayout(HomeLayout.Carousel) }, Modifier.weight(1f), null,
             ) { CarouselPreview() }
             LayoutChoice(
                 "Grid", "A grid of systems, like Onion OS",
                 Icons.Rounded.GridView, vm.homeLayout == HomeLayout.Grid,
                 { vm.chooseHomeLayout(HomeLayout.Grid) }, Modifier.weight(1f), null,
             ) { GridPreview() }
-            LayoutChoice(
-                "Shelf", "Your games in a row, like SteamOS",
-                Icons.Rounded.ViewDay, vm.homeLayout == HomeLayout.Shelf,
-                { vm.chooseHomeLayout(HomeLayout.Shelf) }, Modifier.weight(1f), null,
-            ) { ShelfPreview() }
         }
     }
 }

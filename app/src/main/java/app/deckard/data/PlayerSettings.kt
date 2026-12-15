@@ -211,6 +211,8 @@ data class PlayerSettings(
     val brightness: Float? = null,
     /** The picture turns with the device (portrait suits the DS's stacked screens). */
     val rotate: Boolean = false,
+    /** Two menu buttons (left: the side menu, Home: the quick settings); null follows the controller (see [MenuButtons]). */
+    val twoMenuButtons: Boolean? = null,
     /** The face buttons in Deckard: Xbox swaps A with B and X with Y (see [ButtonSwap]). Every game's, never a game's own. */
     val xboxLayout: Boolean = false,
     /** The quick settings' own rows in the chosen order, by [PanelRow] name (see [panelOrder]). Every game's. */
@@ -218,7 +220,7 @@ data class PlayerSettings(
     /** The quick settings' rows that are hidden, by [PanelRow] name. Every game's. */
     val panelRowsHidden: Set<String> = emptySet(),
     /** The quick settings panel as square tiles instead of a list. Every game's, never a game's own. */
-    val panelTiles: Boolean = false,
+    val panelTiles: Boolean = true,
     /** The quick settings shortcut also works on Deckard's own screens (Wi-Fi, Bluetooth, brightness, volume). */
     val quickOnHome: Boolean = false,
     /**
@@ -229,7 +231,7 @@ data class PlayerSettings(
     val menuTogether: Boolean = false,
     /** The same two on Deckard's own screens (Settings → Look and feel), apart from games'. */
     val homeTogether: Boolean = false,
-    val homeTiles: Boolean = false,
+    val homeTiles: Boolean = true,
     /** Games with their own settings, by [gameKey]. */
     val profiles: Map<String, GameProfile> = emptyMap(),
     /** Built-in cores with their own settings (every game they play), by core id. A game's own come before them. */
@@ -379,13 +381,15 @@ data class PlayerSettings(
         .apply { brightness?.let { put("brightness", it.toDouble()) } }
         .put("rotate", rotate)
         .put("xbox", xboxLayout)
+        .apply { twoMenuButtons?.let { put("twoButtons", it) } }
         .put("panelOrder", org.json.JSONArray(panelRowOrder))
         .put("panelHidden", org.json.JSONArray(panelRowsHidden.toList()))
-        .put("panelTiles", panelTiles)
+        // Saved under new names since tiles became the default (0.17): the old "false" was the old default, not a choice.
+        .put("tilesGame", panelTiles)
         .put("quickOnHome", quickOnHome)
         .put("menuTogether", menuTogether)
         .put("homeTogether", homeTogether)
-        .put("homeTiles", homeTiles)
+        .put("tilesHome", homeTiles)
         .put("profiles", JSONObject().apply { profiles.forEach { (g, p) -> put(g, JSONObject().put("on", p.on).put("s", p.s.toJson())) } })
         .put("coreProfiles", JSONObject().apply { coreProfiles.forEach { (c, p) -> put(c, JSONObject().put("on", p.on).put("s", p.s.toJson())) } })
         .put("raPins", JSONObject().apply { raPins.forEach { (g, ids) -> put(g, org.json.JSONArray(ids)) } })
@@ -426,14 +430,15 @@ data class PlayerSettings(
                 brightness = j.optDouble("brightness").takeIf { !it.isNaN() }?.toFloat()?.coerceIn(0.02f, 1f),
                 rotate = j.optBoolean("rotate", false),
                 xboxLayout = j.optBoolean("xbox", false),
+                twoMenuButtons = if (j.has("twoButtons")) j.optBoolean("twoButtons") else null,
                 panelRowOrder = j.optJSONArray("panelOrder")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(),
                 panelRowsHidden = j.optJSONArray("panelHidden")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet(),
-                panelTiles = j.optBoolean("panelTiles", false),
+                panelTiles = j.optBoolean("tilesGame", true),
                 quickOnHome = j.optBoolean("quickOnHome", false),
                 menuTogether = j.optBoolean("menuTogether", false),
                 // Until home had its own: as games had them.
                 homeTogether = j.optBoolean("homeTogether", j.optBoolean("menuTogether", false)),
-                homeTiles = j.optBoolean("homeTiles", j.optBoolean("panelTiles", false)),
+                homeTiles = j.optBoolean("tilesHome", true),
                 profiles = j.optJSONObject("profiles")?.let { o ->
                     o.keys().asSequence().mapNotNull { g ->
                         o.optJSONObject(g)?.let { p -> g to GameProfile(p.optBoolean("on", true), parse(p.optJSONObject("s") ?: JSONObject())) }

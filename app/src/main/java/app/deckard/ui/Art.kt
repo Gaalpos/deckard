@@ -98,6 +98,9 @@ data class CoverTrim(val left: Float, val top: Float, val right: Float, val bott
 
         fun cached(file: File): CoverTrim? = cache[file.path]
 
+        /** Measured again next time (the file now holds another picture). */
+        fun forget(file: File) { cache.remove(file.path) }
+
         /** Worked out once per file, from a small copy of it. */
         fun of(file: File): CoverTrim = cache.getOrPut(file.path) { measure(file) }
 

@@ -53,7 +53,8 @@ A game taken off Recently played comes back the next time it's played.
 
 ## Home screens
 
-Settings → Look and feel → Home screen picks one of three. "Start on" picks the
+Settings → Look and feel → Home screen picks one of three: Shelf (the default,
+a home like a game console's), Carousel or Grid. "Start on" picks the
 collection the app opens on: Recently played (the default), Favorites,
 any custom collection or All games.
 
@@ -78,8 +79,15 @@ any custom collection or All games.
   and hides items (A); Settings always stays, and only the left side menu
   has it. Settings → Look and feel → Right side menu does the same for the
   quick settings on the right (Wi-Fi, Bluetooth, Rotation, Button layout,
-  Brightness, Volume), on home and in games. The menu button opens the side menu on every one of
-  Deckard's screens, not just home (Home in it goes back to home).
+  Brightness, Volume), on home and in games. The menu button opens the side
+  menu on every one of Deckard's screens, not just home (Home in it goes
+  back to home).
+- **Two buttons under the screen** (Retroid Pocket 6): each opens the menu
+  on its side. Home (left) opens the left side menu (in games, the game's
+  menu) and the menu button (right) the right side menu, the quick
+  settings, on Deckard's screens and in games. Deckard finds them on
+  its own; Settings → Emulation or Look and feel → Menu buttons sets One or
+  Two by hand. With one button (Retroid Pocket Classic) nothing changes.
 - **Pinned** is the shelf's bottom row: collections, systems and parts of
   Deckard (Achievements, Play time, Search, Library, Apps, Settings) a press
   away. Its tiles keep one size; the game rows share the rest of the
@@ -286,7 +294,9 @@ Rotation is Android's auto-rotate there too (and in Settings → Look and
 feel → Rotation): every Rotation switch in Deckard is that one. Brightness
 and rotation need Android's "Modify system settings" for Deckard once: A
 on either opens that page. Quick settings
-look, on each page, shows the panel as a list or as square tiles. Settings → Emulation → Emulators and games with their own settings lists them:
+look, on each page, shows the panel as square tiles (the default) or as a list.
+Deckard runs full screen, with Android's status bar hidden (a swipe from the
+top shows it); Settings → Look and feel → Full screen turns that off. Settings → Emulation → Emulators and games with their own settings lists them:
 A turns one on or off, X forgets it.
 
 ### Nintendo DS
@@ -476,6 +486,14 @@ matched by No-Intro file name, falling back to the title in the game's
 region, and saved in Deckard's own app folder with the same layout as
 ES-DE's.
 
+To choose a game's cover yourself, open its Options (Start) → **Find a
+cover**. It shows every close match in libretro-thumbnails (box art, plus
+the title screen and an in-game shot), RetroAchievements' box art, title
+screen and in-game shot for that ROM (when signed in), and the lead picture
+of matching Wikipedia articles. A on one makes it the cover, ahead of ES-DE's
+and the downloaded one; "Search for" tries other words (another title, or
+the name in another region), and **Automatic cover** goes back.
+
 Bezels for the built-in player come from [The Bezel Project](https://github.com/thebezelproject)
 (see Emulation → Bezel).
 
@@ -500,7 +518,9 @@ app/src/main/java/app/deckard/
   data/Prefs.kt          settings
   data/RaAccount.kt      RetroAchievements username + Web API key check
   data/Emulators.kt      emulator catalog (after ES-DE's Android rules) and launching
-  data/Artwork.kt        covers: ES-DE media, libretro-thumbnails downloads
+  data/Artwork.kt        covers: ES-DE media, libretro-thumbnails downloads, picked covers
+  data/CoverSearch.kt    Find a cover: libretro-thumbnails and Wikipedia lookups
+  data/MenuButtons.kt    one or two buttons under the screen (Retroid Pocket 6's Home)
   data/Collections.kt    favorites and custom collections, ES-DE import
   data/RaApi.kt          RetroAchievements Web API (game, leaderboards, friends, unlocks)
   data/RaMatch.kt        ROM → RetroAchievements game: RA hash, then title
@@ -515,6 +535,7 @@ app/src/main/java/app/deckard/
   ui/Theme.kt            palette, motion, shapes, type
   ui/Components.kt       focus cards, pill buttons, wavy progress, loading, hint bar
   ui/Art.kt              cover image with a system-colored placeholder
+  ui/CoverSearchScreen.kt a game's Find a cover page
   ui/SetupScreen.kt      first-run wizard
   ui/HomeScreen.kt       system carousel and grid, Library screen
   ui/ShelfScreen.kt      shelf home: game rows, backdrop, side menu

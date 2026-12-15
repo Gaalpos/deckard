@@ -24,6 +24,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ImageSearch
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CollectionsBookmark
 import androidx.compose.material.icons.rounded.Delete
@@ -121,6 +122,16 @@ fun GameMenuScreen(vm: AppViewModel, s: Screen.GameMenu) {
                         icon = Icons.Rounded.Add, showCheck = false,
                         onClick = { vm.open(Screen.NewCollection(game.path)) },
                     )
+                    if (vm.mediaSource != MediaSource.None) {
+                        MenuSection("Cover")
+                        OptionCard(
+                            title = "Find a cover",
+                            subtitle = if (vm.hasPickedCover(game)) "Picked by you · look for another"
+                            else "Box art, title screens and more from libretro, RetroAchievements and Wikipedia",
+                            icon = Icons.Rounded.ImageSearch, showCheck = false,
+                            onClick = { vm.openCoverSearch(game) },
+                        )
+                    }
                     if (vm.inRecent(game.path)) {
                         MenuSection("Recently played")
                         OptionCard(

@@ -47,6 +47,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RestartAlt
@@ -213,7 +214,7 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     subtitle = when (vm.homeLayout) {
                         HomeLayout.Carousel -> "Systems side by side, like ES-DE"
                         HomeLayout.Grid -> "A grid of systems, like Onion OS"
-                        HomeLayout.Shelf -> "Your games in a row, like SteamOS. The menu button opens the library"
+                        HomeLayout.Shelf -> "Like a game console: your games in a row, ready to play. The menu button opens the library"
                     },
                     icon = when (vm.homeLayout) {
                         HomeLayout.Carousel -> Icons.Rounded.ViewCarousel
@@ -225,8 +226,8 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                         val all = HomeLayout.entries
                         vm.chooseHomeLayout(all[(vm.homeLayout.ordinal + 1) % all.size])
                     },
-                    onDefault = { vm.chooseHomeLayout(HomeLayout.Carousel) },
-                    trailing = { Tag(vm.homeLayout.label, default = vm.homeLayout == HomeLayout.Carousel) },
+                    onDefault = { vm.chooseHomeLayout(HomeLayout.Shelf) },
+                    trailing = { Tag(vm.homeLayout.label, default = vm.homeLayout == HomeLayout.Shelf) },
                 )
                 OptionCard(
                     title = "Pinned",
@@ -272,6 +273,15 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     icon = Icons.Rounded.ScreenRotation, showCheck = false,
                     onClick = { autoRotate.value = app.deckard.data.SystemRotation.toggle(context) },
                     trailing = { if (autoRotate.value) Tag("On") else Tag("Off", Palette.Dim) },
+                )
+                OptionCard(
+                    title = "Full screen",
+                    subtitle = if (vm.fullscreen) "Android's status bar is hidden · a swipe from the top shows it"
+                    else "Android's status bar (time, battery) shows at the top",
+                    icon = Icons.Rounded.Fullscreen, showCheck = false,
+                    onClick = { vm.toggleFullscreen() },
+                    onDefault = { if (!vm.fullscreen) vm.toggleFullscreen() },
+                    trailing = { if (vm.fullscreen) Tag("On", default = true) else Tag("Off", Palette.Dim) },
                 )
                 OptionCard(
                     title = "Accent color",

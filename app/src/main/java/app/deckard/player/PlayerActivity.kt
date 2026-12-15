@@ -129,6 +129,8 @@ class PlayerActivity : ComponentActivity() {
     companion object {
         const val EXTRA_CORE = "app.deckard.player.CORE"
         const val EXTRA_ROM = "app.deckard.player.ROM"
+        /** Brought back by the Home button under the screen (two menu buttons): the menu. */
+        const val EXTRA_HOME_BUTTON = "homeButton"
         const val EXTRA_TITLE = "app.deckard.player.TITLE"
         const val EXTRA_SYSTEM = "app.deckard.player.SYSTEM"
 
@@ -861,7 +863,31 @@ class PlayerActivity : ComponentActivity() {
     }
 
     /** The menu and the quick settings side by side (Settings → Emulation → Menu button). */
-    internal val together get() = settings.menuTogether
+    internal val together get() = settings.menuTogether && !twoButtons
+    /** Two buttons under the screen: Home opens the menu, the menu button (Back) the quick settings (see [app.deckard.data.MenuButtons]). */
+    private val twoButtons get() = app.deckard.data.MenuButtons.two(raw)
+
+    // Home leaves the game: with two menu buttons, Deckard brings it back with the menu open.
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (twoButtons && loadError == null) app.deckard.data.MenuButtons.noteLeft(this)
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_HOME_BUTTON, false)) homeButton()
+    }
+
+    /** Home, the left of two buttons: the menu, or closes whatever is open. */
+    private fun homeButton() {
+        if (loadError != null) return
+        when {
+            editingScreens -> finishEditingScreens()
+            menuOpen -> closeMenu()
+            panelOpen -> { closePanel(); openMenu() }
+            else -> openMenu()
+        }
+    }
     /** Side by side, which one takes focus when they open: 0 the menu, 1 the quick settings. */
     internal var startSide by mutableStateOf(0)
     internal var menuFirst: FocusRequester? = null
@@ -923,6 +949,11 @@ class PlayerActivity : ComponentActivity() {
     private fun handleKey(event: KeyEvent): Boolean {
         if (isMenuButton(event)) {
             menuButton(event)
+            return true
+        }
+        // Home under the screen (two buttons): the menu, or closes whatever is open.
+        if (app.deckard.data.MenuButtons.isHomeButton(event)) {
+            if (twoButtons && event.action == KeyEvent.ACTION_UP) homeButton()
             return true
         }
         if (rewindShortcutKey != 0 && event.keyCode == rewindShortcutKey && event.action == KeyEvent.ACTION_UP) {
@@ -1012,8 +1043,9 @@ class PlayerActivity : ComponentActivity() {
                     capturing != null || capturingShortcut != null -> { capturing = null; capturingShortcut = null }
                     editingScreens -> finishEditingScreens()
                     panelOpen -> closePanel()
-                    menuOpen -> closeMenu()
-                    else -> openMenu()
+                    // Two buttons: this one (the right) is the quick settings'.
+                    menuOpen -> if (twoButtons) { closeMenu(); openPanel() } else closeMenu()
+                    else -> if (twoButtons) openPanel() else openMenu()
                 }
             }
         }

@@ -77,6 +77,8 @@ class MainActivity : ComponentActivity() {
         UiSounds.use(this, vm.soundPack, vm.soundVolume / 100f)
         setContent {
             DeckardTheme { App(vm) }
+            // Full screen turned on or off in Settings: the status bar follows at once.
+            androidx.compose.runtime.LaunchedEffect(vm.fullscreen) { hideNavigationBar() }
             // A backup was restored: start over, so every setting is read again.
             androidx.compose.runtime.LaunchedEffect(vm.restartRequested) {
                 if (vm.restartRequested) {
@@ -91,10 +93,33 @@ class MainActivity : ComponentActivity() {
         hideNavigationBar()
     }
 
-    // With Deckard as the home app, the Home button comes here: go to home.
+    /** Deckard is on the screen (between onStart and onStop). */
+    private var shown = false
+
+    override fun onStart() {
+        super.onStart()
+        shown = true
+    }
+
+    // With Deckard as the home app, the Home button comes here: go to home. With two
+    // menu buttons, Home is the left one: the left side menu (a game's menu, when it came from one).
     override fun onNewIntent(intent: android.content.Intent) {
+        val wasShown = shown
         super.onNewIntent(intent)
-        if (intent.hasCategory(android.content.Intent.CATEGORY_HOME)) vm.goHome()
+        if (!intent.hasCategory(android.content.Intent.CATEGORY_HOME)) return
+        val two = app.deckard.data.MenuButtons.two(vm.player)
+        when {
+            two && app.deckard.data.MenuButtons.leftJustNow(this) -> runCatching {
+                startActivity(
+                    android.content.Intent(this, app.deckard.player.PlayerActivity::class.java)
+                        .putExtra(app.deckard.player.PlayerActivity.EXTRA_HOME_BUTTON, true)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                    android.app.ActivityOptions.makeCustomAnimation(this, 0, 0).toBundle(),
+                )
+            }
+            two && wasShown -> vm.onHomeButton()
+            else -> vm.goHome()
+        }
     }
 
     override fun onResume() {
@@ -105,6 +130,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        shown = false
         vm.onHidden()
     }
 
@@ -113,11 +139,15 @@ class MainActivity : ComponentActivity() {
         if (hasFocus) hideNavigationBar()
     }
 
-    /** Hides Android's navigation bar; B goes back. A swipe from the bottom shows it briefly. */
+    /**
+     * Hides Android's navigation bar (B goes back), and in full screen (the default)
+     * the status bar too. A swipe from the edge shows them briefly.
+     */
     private fun hideNavigationBar() {
         WindowCompat.getInsetsController(window, window.decorView).apply {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             hide(WindowInsetsCompat.Type.navigationBars())
+            if (vm.fullscreen) hide(WindowInsetsCompat.Type.statusBars()) else show(WindowInsetsCompat.Type.statusBars())
         }
     }
 
@@ -157,7 +187,12 @@ class MainActivity : ComponentActivity() {
         // The round menu button sends Android's Back: here it opens the shelf's menu (or Settings), not B.
         // With quick settings on home, it's held with another button for them, so a press
         // on its own counts when it's let go.
-        val together = vm.player.homeTogether
+        val together = vm.player.homeTogether && !vm.twoMenuButtons
+        // Two buttons under the screen: Home opens the left side menu.
+        if (app.deckard.data.MenuButtons.isHomeButton(event)) {
+            if (vm.twoMenuButtons && event.action == KeyEvent.ACTION_UP) vm.onHomeButton()
+            return true
+        }
         val quickKey = vm.player.takeIf { it.quickOnHome && !together }?.shortcutKey(Shortcut.QuickSettings)
         if (isMenuButton(event)) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
@@ -333,6 +368,7 @@ private fun App(vm: AppViewModel) {
                 Screen.Apps -> app.deckard.ui.AppsScreen(vm)
                 Screen.Backups -> BackupScreen(vm)
                 is Screen.GameMenu -> GameMenuScreen(vm, s)
+                is Screen.CoverSearch -> app.deckard.ui.CoverSearchScreen(vm, s)
                 is Screen.NewCollection -> NewCollectionScreen(vm, s)
                 is Screen.EditCollection -> EditCollectionScreen(vm, s)
                 is Screen.Details -> DetailsScreen(vm, s)

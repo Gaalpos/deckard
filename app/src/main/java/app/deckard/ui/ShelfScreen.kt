@@ -505,7 +505,7 @@ private fun LibraryCard(vm: AppViewModel, width: Dp, height: Dp, size: () -> Flo
 fun ShelfMenu(vm: AppViewModel) {
     BackHandler(enabled = vm.homeMenu) { vm.homeMenu = false }
     // Opened together with the quick settings: they close with it.
-    LaunchedEffect(vm.homeMenu) { if (!vm.homeMenu && vm.player.homeTogether) vm.homePanel = false }
+    LaunchedEffect(vm.homeMenu) { if (!vm.homeMenu && vm.player.homeTogether && !vm.twoMenuButtons) vm.homePanel = false }
     AnimatedVisibility(vm.homeMenu, enter = fadeIn(), exit = fadeOut()) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).clickable { vm.homeMenu = false })
     }

@@ -1,5 +1,8 @@
 package app.deckard.ui
 
+import app.deckard.data.CoverCandidate
+import app.deckard.data.CoverSearch
+
 import app.deckard.data.movePanelRow
 import app.deckard.data.togglePanelRow
 
@@ -74,6 +77,8 @@ sealed interface Screen {
     data class Games(val systemId: String) : Screen
     /** Options for one game (Select): favorite, collections, emulator. */
     data class GameMenu(val path: String) : Screen
+    /** A game's Options → Find a cover: pictures from libretro-thumbnails, RetroAchievements and Wikipedia. */
+    data class CoverSearch(val path: String) : Screen
     /** Name a new collection, optionally adding a game to it right away. */
     data class NewCollection(val addPath: String? = null) : Screen
     /** Rename or delete a collection. */
@@ -990,6 +995,96 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         artResult = "Download stopped."
     }
 
+    // ---- finding a cover by hand ----
+
+    private val coverSearcher by lazy { CoverSearch(artwork) }
+
+    /** The open Find a cover page: what's searched for, and what each source found. */
+    class CoverSearchState(val path: String, query: String) {
+        var query by mutableStateOf(query)
+        var libretro by mutableStateOf<List<CoverCandidate>?>(null)
+        var ra by mutableStateOf<List<CoverCandidate>?>(null)
+        var wikipedia by mutableStateOf<List<CoverCandidate>?>(null)
+        /** The picture being saved, and what went wrong with the last one. */
+        var saving by mutableStateOf<String?>(null)
+        var error by mutableStateOf<String?>(null)
+        val busy get() = libretro == null || ra == null || wikipedia == null
+    }
+
+    var coverSearch by mutableStateOf<CoverSearchState?>(null)
+        private set
+    private var coverJob: Job? = null
+
+    fun openCoverSearch(game: Game) {
+        coverSearch = CoverSearchState(game.path, game.title)
+        open(Screen.CoverSearch(game.path))
+        searchCovers()
+    }
+
+    /** Looks in every source again, for the page's current words. */
+    fun searchCovers(query: String? = null) {
+        val st = coverSearch ?: return
+        val game = gameAt(st.path) ?: return
+        val system = systemOf(game)
+        if (query != null) st.query = query.trim().ifEmpty { game.title }
+        val q = st.query
+        st.libretro = null; st.ra = null; st.wikipedia = null; st.error = null
+        coverJob?.cancel()
+        coverJob = viewModelScope.launch {
+            launch { st.libretro = runCatching { coverSearcher.libretro(game.systemId, q, game.file.nameWithoutExtension) }.getOrDefault(emptyList()) }
+            launch { st.wikipedia = runCatching { coverSearcher.wikipedia(q, system?.name) }.getOrDefault(emptyList()) }
+            launch {
+                // RetroAchievements knows the game by its ROM, not by the words searched.
+                st.ra = runCatching {
+                    val a = api ?: return@runCatching emptyList()
+                    val id = raIdFor(game) ?: return@runCatching emptyList()
+                    val g = a.game(id)
+                    listOfNotNull(
+                        g.boxArtUrl?.let { CoverCandidate(it, "RetroAchievements", "Box art · ${g.title}") },
+                        g.titleImageUrl?.let { CoverCandidate(it, "RetroAchievements", "Title screen · ${g.title}") },
+                        g.ingameImageUrl?.let { CoverCandidate(it, "RetroAchievements", "In game · ${g.title}") },
+                    )
+                }.getOrDefault(emptyList())
+            }
+        }
+    }
+
+    /** A game has a cover picked by hand. */
+    fun hasPickedCover(game: Game): Boolean {
+        val sg = systems.firstOrNull { it.system.id == game.systemId } ?: return false
+        return artwork.picked(sg, game) != null
+    }
+
+    /** Saves [c] as the game's cover and goes back. */
+    fun pickCover(c: CoverCandidate) {
+        val st = coverSearch ?: return
+        val game = gameAt(st.path) ?: return
+        val sg = systems.firstOrNull { it.system.id == game.systemId } ?: return
+        if (st.saving != null) return
+        st.saving = c.url
+        st.error = null
+        viewModelScope.launch {
+            val old = artwork.picked(sg, game)
+            val ok = artwork.pick(sg, game, c.url)
+            st.saving = null
+            if (!ok) { st.error = "That picture couldn't be downloaded. Try another one."; return@launch }
+            // The same file name may now hold another picture.
+            old?.let { CoverTrim.forget(it) }
+            artwork.picked(sg, game)?.let { CoverTrim.forget(it) }
+            reindexArt()
+            if (screen == Screen.CoverSearch(game.path)) back()
+        }
+    }
+
+    /** Back to the cover found by itself. */
+    fun unpickCover(game: Game) {
+        val sg = systems.firstOrNull { it.system.id == game.systemId } ?: return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { artwork.picked(sg, game)?.let { CoverTrim.forget(it) }; artwork.unpick(sg, game) }
+            reindexArt()
+        }
+    }
+
     // ---- RetroAchievements ----
 
     var raBusy by mutableStateOf(false)
@@ -1478,7 +1573,17 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleQuickOnHome() = updatePlayer { it.copy(quickOnHome = !it.quickOnHome) }
     fun toggleMenuTogether() = updatePlayer { it.copy(menuTogether = !it.menuTogether) }
     fun toggleHomeTogether() = updatePlayer { it.copy(homeTogether = !it.homeTogether) }
+
+    /** Menu buttons: as found → one → two → as found. */
+    fun cycleMenuButtons() = updatePlayer {
+        it.copy(twoMenuButtons = when (it.twoMenuButtons) { null -> false; false -> true; true -> null })
+    }
     fun toggleHomeTiles() = updatePlayer { it.copy(homeTiles = !it.homeTiles) }
+
+    /** Android's status bar hidden on Deckard's screens (Settings → Look and feel → Full screen). */
+    var fullscreen by mutableStateOf(prefs.fullscreen)
+        private set
+    fun toggleFullscreen() { fullscreen = !fullscreen; prefs.fullscreen = fullscreen }
     fun cycleDsLayout() = updatePlayer { it.copy(dsLayout = DsLayout.entries[(it.dsLayout.ordinal + 1) % DsLayout.entries.size]) }
 
     /** A game's own settings on or off (they're kept while off). */
@@ -2243,9 +2348,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         open(Screen.Settings)
     }
 
+    /** Two buttons under the screen (Retroid Pocket 6): Home opens the left side menu, the menu button (Back) the right one. */
+    val twoMenuButtons: Boolean get() = app.deckard.data.MenuButtons.two(player)
+
+    /** Home, with two menu buttons: the left side menu (the quick settings close). */
+    fun onHomeButton() {
+        if (screen == Screen.Setup) return
+        menuPending = 0
+        homePanel = false
+        homeMenu = !homeMenu
+    }
+
     /** The round menu button under a Retroid Classic's screen: the side menu, on any of Deckard's screens. */
     fun onMenuButton() {
         if (screen == Screen.Setup) return
+        if (twoMenuButtons) {
+            // The right button of two: the right side menu, the quick settings.
+            menuPending = 0
+            if (homePanel) { homePanel = false; return }
+            homeMenu = false
+            homePanel = true
+            return
+        }
         if (player.homeTogether) {
             // The menu and the quick settings side by side.
             if (homeMenu || homePanel) { homeMenu = false; homePanel = false; return }

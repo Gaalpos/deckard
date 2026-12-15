@@ -46,7 +46,7 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putString("esdeMedia", v).apply()
 
     var homeLayout: HomeLayout
-        get() = sp.getString("homeLayout", null)?.let { runCatching { HomeLayout.valueOf(it) }.getOrNull() } ?: HomeLayout.Carousel
+        get() = sp.getString("homeLayout", null)?.let { runCatching { HomeLayout.valueOf(it) }.getOrNull() } ?: HomeLayout.Shelf
         set(v) = sp.edit().putString("homeLayout", v.name).apply()
 
     /** The collection the app starts on: the shelf's games, or the tile focused first (Favorites, Recent, "c:<id>", "all"). */
@@ -147,6 +147,11 @@ class Prefs(context: Context) {
         set(v) = sp.edit().putBoolean("autoScan", v).apply()
 
     /** Play time as a grid of covers instead of a list. */
+    /** Deckard's screens without Android's status bar (a swipe from the top shows it). */
+    var fullscreen: Boolean
+        get() = sp.getBoolean("fullscreen", true)
+        set(v) = sp.edit().putBoolean("fullscreen", v).apply()
+
     var playTimeGrid: Boolean
         get() = sp.getBoolean("playTimeGrid", false)
         set(v) = sp.edit().putBoolean("playTimeGrid", v).apply()

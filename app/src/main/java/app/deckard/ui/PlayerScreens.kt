@@ -117,7 +117,8 @@ fun PlayerSection(
     val quickKey = p.shortcutKey(app.deckard.data.Shortcut.QuickSettings)
     val quickWaiting = vm.capturingShortcut == app.deckard.data.Shortcut.QuickSettings
     Section("Side panels in games")
-    OptionCard(
+    MenuButtonsCard(vm)
+    if (!vm.twoMenuButtons) OptionCard(
         title = "Menu button",
         subtitle = if (p.menuTogether) "Opens the pause menu and the quick settings side by side · L1 R1 or the D-pad switch"
         else "Opens the pause menu; the quick settings have their own button",
@@ -146,8 +147,8 @@ fun PlayerSection(
         subtitle = "A game's quick settings as " + if (p.panelTiles) "square tiles" else "a list",
         icon = Icons.Rounded.Tune, showCheck = false,
         onClick = { vm.togglePanelTiles() },
-        onDefault = { vm.playerDefault { it.copy(panelTiles = false) } },
-        trailing = { Tag(if (p.panelTiles) "Tiles" else "List", default = !p.panelTiles) },
+        onDefault = { vm.playerDefault { it.copy(panelTiles = true) } },
+        trailing = { Tag(if (p.panelTiles) "Tiles" else "List", default = p.panelTiles) },
     )
     val own = p.profiles.size
     val cores = p.coreProfiles.count { it.value.on }
@@ -435,7 +436,8 @@ fun HomePanelSection(vm: AppViewModel) {
     val p = vm.player
     val quickKey = p.shortcutKey(app.deckard.data.Shortcut.QuickSettings)
     Section("Side panels on home")
-    OptionCard(
+    MenuButtonsCard(vm)
+    if (!vm.twoMenuButtons) OptionCard(
         title = "Menu button",
         subtitle = if (p.homeTogether) "Opens the side menu and the quick settings side by side · L1 R1 or the D-pad switch"
         else "Opens the side menu; the quick settings have their own button",
@@ -444,7 +446,7 @@ fun HomePanelSection(vm: AppViewModel) {
         onDefault = { vm.playerDefault { it.copy(homeTogether = false) } },
         trailing = { Tag(if (p.homeTogether) "Together" else "Separate", default = !p.homeTogether) },
     )
-    if (!p.homeTogether) OptionCard(
+    if (!p.homeTogether && !vm.twoMenuButtons) OptionCard(
         title = "Quick settings",
         subtitle = when {
             quickKey == null -> "Give the quick settings a button first (Emulation)"
@@ -461,7 +463,35 @@ fun HomePanelSection(vm: AppViewModel) {
         subtitle = "Wi-Fi, Bluetooth, rotation, brightness and volume as " + if (p.homeTiles) "square tiles" else "a list",
         icon = Icons.Rounded.Tune, showCheck = false,
         onClick = { vm.toggleHomeTiles() },
-        onDefault = { vm.playerDefault { it.copy(homeTiles = false) } },
-        trailing = { Tag(if (p.homeTiles) "Tiles" else "List", default = !p.homeTiles) },
+        onDefault = { vm.playerDefault { it.copy(homeTiles = true) } },
+        trailing = { Tag(if (p.homeTiles) "Tiles" else "List", default = p.homeTiles) },
+    )
+}
+
+/**
+ * One or two buttons under the screen. Two (the Retroid Pocket 6's Back-like
+ * Home on the left, Back on the right): each opens the side menu on its side.
+ * Found from the controller unless set here.
+ */
+@Composable
+private fun MenuButtonsCard(vm: AppViewModel) {
+    val set = vm.player.twoMenuButtons
+    val found = app.deckard.data.MenuButtons.detected()
+    val two = vm.twoMenuButtons
+    OptionCard(
+        title = "Menu buttons",
+        subtitle = (if (two) "Two: Home (left) opens the left side menu, the menu button (right) the quick settings"
+        else "One: the menu button opens the menus") +
+            if (set == null) " · found on this device" else " · found: " + if (found) "two" else "one",
+        icon = Icons.Rounded.Tune, showCheck = false,
+        onClick = { vm.cycleMenuButtons() },
+        onDefault = { vm.playerDefault { it.copy(twoMenuButtons = null) } },
+        trailing = {
+            when (set) {
+                null -> Tag(if (found) "Two" else "One", default = true)
+                true -> Tag("Two")
+                false -> Tag("One")
+            }
+        },
     )
 }

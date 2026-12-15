@@ -19,8 +19,9 @@ import java.net.URLEncoder
 data class ArtProgress(val system: String, val done: Int, val total: Int, val found: Int)
 
 /**
- * Game artwork. Covers come from two places, laid out the same way
+ * Game artwork. Covers come from three places, laid out the same way
  * (<media>/<system folder>/covers/<path in the system folder>.png):
+ *  - covers picked by hand (a game's Options → Find a cover), before anything else;
  *  - ES-DE's downloaded_media folder, when ES-DE scraped this library;
  *  - Deckard's own media folder, filled from the libretro-thumbnails
  *    collection (no account needed; matched by No-Intro file name).
@@ -40,7 +41,7 @@ class Artwork(private val context: Context) {
         val folder = File(sg.folder).name
         val es = esdeMedia?.let { dir -> coverTypes.map { File(dir, "$folder/$it") } }.orEmpty()
         val own = listOf(File(ownDir, "${sg.system.id}/covers"))
-        val dirs = if (preferOwn) own + es else es + own
+        val dirs = listOf(pickedDir(sg.system.id)) + if (preferOwn) own + es else es + own
         val out = HashMap<String, File>()
         // Later folders only fill gaps, so walk them from last to first and let earlier ones overwrite.
         dirs.asReversed().forEach { dir -> collect(dir, "", out) }
@@ -155,6 +156,52 @@ class Artwork(private val context: Context) {
         found
     }
 
+    // ---- covers picked by hand ----
+
+    private fun pickedDir(systemId: String) = File(ownDir, "$systemId/picked")
+
+    /** The cover picked for [g], if there is one. */
+    fun picked(sg: SystemGames, g: Game): File? {
+        val rel = g.path.removePrefix(sg.folder + "/").substringBeforeLast('.')
+        return imageExts.map { File(pickedDir(sg.system.id), "$rel.$it") }.firstOrNull { it.isFile }
+    }
+
+    /** Saves the picture at [url] as [g]'s cover, in place of any other. False when it couldn't be downloaded. */
+    suspend fun pick(sg: SystemGames, g: Game, url: String): Boolean = withContext(Dispatchers.IO) {
+        val rel = g.path.removePrefix(sg.folder + "/").substringBeforeLast('.')
+        val tmp = File(pickedDir(sg.system.id), "$rel.part")
+        runCatching {
+            val c = URL(url).openConnection() as HttpURLConnection
+            c.connectTimeout = 10_000
+            c.readTimeout = 30_000
+            c.setRequestProperty("User-Agent", USER_AGENT)
+            try {
+                if (c.responseCode != 200) return@withContext false
+                tmp.parentFile?.mkdirs()
+                c.inputStream.use { input -> tmp.outputStream().use { input.copyTo(it) } }
+            } finally {
+                c.disconnect()
+            }
+            // What the bytes are, not what the address says.
+            val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeFile(tmp.path, o)
+            val ext = when (o.outMimeType) {
+                "image/png" -> "png"
+                "image/jpeg" -> "jpg"
+                "image/webp" -> "webp"
+                else -> { tmp.delete(); return@withContext false }
+            }
+            unpick(sg, g)
+            tmp.renameTo(File(pickedDir(sg.system.id), "$rel.$ext"))
+        }.getOrElse { tmp.delete(); false }
+    }
+
+    /** Back to the cover found by itself. */
+    fun unpick(sg: SystemGames, g: Game) {
+        val rel = g.path.removePrefix(sg.folder + "/").substringBeforeLast('.')
+        imageExts.forEach { File(pickedDir(sg.system.id), "$rel.$it").delete() }
+    }
+
     private fun ownFile(sg: SystemGames, g: Game): File {
         val rel = g.path.removePrefix(sg.folder + "/").substringBeforeLast('.')
         return File(ownDir, "${sg.system.id}/covers/$rel.png")
@@ -181,10 +228,20 @@ class Artwork(private val context: Context) {
      * The collection's box art names for [repo] (without ".png"), from
      * GitHub's file list. Kept for a month; null when it can't be loaded.
      */
-    private fun boxartNames(repo: String): List<String>? {
-        val cache = File(context.cacheDir, "thumbs/$repo.txt")
-        if (cache.isFile && System.currentTimeMillis() - cache.lastModified() < 30L * 24 * 3600 * 1000) {
-            return cache.readLines().filter { it.isNotEmpty() }
+    private fun boxartNames(repo: String): List<String>? = thumbNames(repo)?.get(BOXARTS)
+
+    /**
+     * The collection's names for [repo] in each of its folders ([BOXARTS],
+     * [TITLES], [SNAPS]), without ".png". Kept for a month; null when they
+     * can't be loaded.
+     */
+    fun thumbNames(repo: String): Map<String, List<String>>? {
+        val folders = listOf(BOXARTS, TITLES, SNAPS)
+        // Box art keeps its old file name, so a list loaded before still counts.
+        fun cache(folder: String) = File(context.cacheDir, if (folder == BOXARTS) "thumbs/$repo.txt" else "thumbs/$repo.$folder.txt")
+        val month = 30L * 24 * 3600 * 1000
+        if (folders.all { cache(it).isFile && System.currentTimeMillis() - cache(it).lastModified() < month }) {
+            return folders.associateWith { f -> cache(f).readLines().filter { it.isNotEmpty() } }
         }
         val names = runCatching {
             val c = URL("https://api.github.com/repos/libretro-thumbnails/$repo/git/trees/master?recursive=1").openConnection() as HttpURLConnection
@@ -194,7 +251,7 @@ class Artwork(private val context: Context) {
             c.setRequestProperty("Accept", "application/vnd.github+json")
             try {
                 if (c.responseCode != 200) return@runCatching null
-                val out = mutableListOf<String>()
+                val out = folders.associateWith { mutableListOf<String>() }
                 JsonReader(c.inputStream.bufferedReader()).use { r ->
                     r.beginObject()
                     while (r.hasNext()) {
@@ -205,8 +262,9 @@ class Artwork(private val context: Context) {
                             while (r.hasNext()) {
                                 if (r.nextName() == "path") {
                                     val p = r.nextString()
-                                    if (p.startsWith("Named_Boxarts/") && p.endsWith(".png")) {
-                                        out += p.removePrefix("Named_Boxarts/").removeSuffix(".png")
+                                    val slash = p.indexOf('/')
+                                    if (slash > 0 && p.endsWith(".png")) {
+                                        out[p.substring(0, slash)]?.add(p.substring(slash + 1).removeSuffix(".png"))
                                     }
                                 } else r.skipValue()
                             }
@@ -220,17 +278,22 @@ class Artwork(private val context: Context) {
             } finally {
                 c.disconnect()
             }
-        }.getOrNull() ?: return cache.takeIf { it.isFile }?.readLines()
-        cache.parentFile?.mkdirs()
-        cache.writeText(names.joinToString("\n"))
+        }.getOrNull() ?: return folders.associateWith { f -> cache(f).takeIf { it.isFile }?.readLines()?.filter { it.isNotEmpty() }.orEmpty() }
+            .takeIf { m -> m.values.any { it.isNotEmpty() } }
+        folders.forEach { f -> cache(f).also { it.parentFile?.mkdirs() }.writeText(names[f].orEmpty().joinToString("\n")) }
         return names
     }
+
+    /** A picture in the collection, by folder and name (without ".png"). */
+    fun thumbUrl(repo: String, folder: String, name: String): String =
+        "https://raw.githubusercontent.com/libretro-thumbnails/$repo/master/$folder/" +
+            URLEncoder.encode("$name.png", "UTF-8").replace("+", "%20")
 
     /**
      * Finds the best box art name for a ROM: its exact No-Intro name, or else
      * the same title in the ROM's region, the USA, the world, Europe or Japan.
      */
-    private class Matcher(names: List<String>) {
+    internal class Matcher(names: List<String>) {
         private val exact = names.associateBy { it.lowercase() }
         private val byTitle: Map<String, List<String>> = names.groupBy { norm(Library.cleanName(it).first) }
 
@@ -258,7 +321,14 @@ class Artwork(private val context: Context) {
     }
 
     companion object {
-        private val imageExts = setOf("png", "jpg", "jpeg", "webp")
+        private val imageExts = listOf("png", "jpg", "jpeg", "webp")
+
+        const val BOXARTS = "Named_Boxarts"
+        const val TITLES = "Named_Titles"
+        const val SNAPS = "Named_Snaps"
+
+        /** Wikipedia asks apps to say who they are. */
+        const val USER_AGENT = "Deckard/1.0 (Android retro launcher)"
 
         /** libretro-thumbnails replaces these characters in file names with "_". */
         fun safeName(name: String): String = name.replace(Regex("""[&*/:`<>?\\|"]"""), "_")
