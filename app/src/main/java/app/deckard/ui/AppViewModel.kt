@@ -95,6 +95,8 @@ sealed interface Screen {
     data object SyncKey : Screen
     /** Settings → Emulation → Controls: remap the built-in player's buttons. */
     data object Controls : Screen
+    /** Settings → Emulation → Gamepad test: every press, stick and trigger, live. */
+    data object GamepadTest : Screen
     /** Find a game by name. */
     data object Search : Screen
     /** Settings → Emulation → Screen: filter and scaling per system, brightness, rotation, the DS's layout. */

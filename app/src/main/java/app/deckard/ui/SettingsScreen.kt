@@ -86,7 +86,7 @@ import app.deckard.data.Storage
 /** Settings' sections: each has its own page, listed on the first one with what's in it. */
 private enum class SettingsPage(val title: String, val about: String) {
     Library("Library", "ROM folder, rescan, new games on start, collections and the Search keyboard"),
-    Emulation("Emulation", "Each system's emulator and its settings, shaders, screen and bezels, the DS's screens, controls and the menu button"),
+    Emulation("Emulation", "Each system's emulator and its settings, shaders, screen and bezels, the DS's screens, controls, the gamepad test and the menu button"),
     Look("Look and feel", "Home screen, the shelf's rows, side menu, rotation, accent color and side panels"),
     Artwork("Artwork", "Where covers come from, and downloading missing ones"),
     Achievements("RetroAchievements", "Sign-in, Want to Play and achievements in the built-in player"),
@@ -204,6 +204,8 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                         screenRequester = req(Screen.ScreenOptions),
                         openScreen = { go(Screen.ScreenOptions) },
                         openControls = { go(Screen.Controls) },
+                        gamepadTestRequester = req(Screen.GamepadTest),
+                        openGamepadTest = { go(Screen.GamepadTest) },
                     )
                 }
 

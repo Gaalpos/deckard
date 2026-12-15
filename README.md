@@ -374,6 +374,11 @@ A turns one on or off, X forgets it.
   button too. Change them in Settings → Emulation → Controls and shortcuts
   (A to set, X to turn a shortcut off, Y back to its default). The game never
   sees the second button.
+- **Gamepad test:** Settings → Emulation → Gamepad test shows every button,
+  the D-pad, both sticks and the triggers as Android reports them (before the
+  Xbox swap). Each part lights up while it's held and stays tinted once it has
+  worked; analog L2 and R2 fill as far as they're pulled. The device's name and
+  the last button's key and scan codes show at the bottom. Hold B to leave.
 
 ### Sounds
 
@@ -477,6 +482,9 @@ downloads the APK, checks it's Deckard and newer, and opens Android's
 installer, which asks before installing. The first time, Android asks you
 to allow Deckard to install apps.
 
+Settings → About links here (Source code), along with the maker's website,
+Bluesky, Codeberg and Ko-fi.
+
 ## Artwork
 
 Covers come from ES-DE's `downloaded_media` folder when ES-DE has scraped
@@ -536,6 +544,7 @@ app/src/main/java/app/deckard/
   ui/Components.kt       focus cards, pill buttons, wavy progress, loading, hint bar
   ui/Art.kt              cover image with a system-colored placeholder
   ui/CoverSearchScreen.kt a game's Find a cover page
+  ui/GamepadTestScreen.kt Settings → Emulation → Gamepad test
   ui/SetupScreen.kt      first-run wizard
   ui/HomeScreen.kt       system carousel and grid, Library screen
   ui/ShelfScreen.kt      shelf home: game rows, backdrop, side menu

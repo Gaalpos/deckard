@@ -44,6 +44,7 @@ import java.util.Locale
 
 /** Deckard's maker, for Settings → About: title, address shown, link. */
 private val aboutLinks = listOf(
+    Triple("Source code", "Deckard on GitHub · github.com/Gaalpos/deckard", "https://github.com/Gaalpos/deckard"),
     Triple("Website", "gaalpos.dev", "https://gaalpos.dev"),
     Triple("Bluesky", "@gaalpos.com", "https://bsky.app/profile/gaalpos.com"),
     Triple("Codeberg", "codeberg.org/gaalpos", "https://codeberg.org/gaalpos"),
@@ -61,6 +62,7 @@ fun AboutSection(last: FocusRequester, first: FocusRequester) {
             title = title,
             subtitle = if (opened.value == url) "No browser to open it: $url" else shown,
             icon = when (title) {
+                "Source code" -> Icons.Rounded.Code
                 "Website" -> Icons.Rounded.Language
                 "Bluesky" -> Icons.Rounded.AlternateEmail
                 "Codeberg" -> Icons.Rounded.Code

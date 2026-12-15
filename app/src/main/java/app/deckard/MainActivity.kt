@@ -107,6 +107,8 @@ class MainActivity : ComponentActivity() {
         val wasShown = shown
         super.onNewIntent(intent)
         if (!intent.hasCategory(android.content.Intent.CATEGORY_HOME)) return
+        // The system's Home button on the gamepad test: it shows there instead.
+        if (wasShown && vm.screen == Screen.GamepadTest) { app.deckard.ui.GamepadTest.home(); return }
         val two = app.deckard.data.MenuButtons.two(vm.player)
         when {
             two && app.deckard.data.MenuButtons.leftJustNow(this) -> runCatching {
@@ -172,7 +174,19 @@ class MainActivity : ComponentActivity() {
     /** The Xbox button layout, when it's on (Settings → Controls, or the quick settings). */
     private val buttonSwap = app.deckard.data.ButtonSwap()
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean = buttonSwap.dispatch(event, vm.player.xboxLayout, ::handleKey)
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // The gamepad test takes every key as Android sends it, before the Xbox swap (volume stays the system's).
+        if (vm.screen == Screen.GamepadTest && event.keyCode != KeyEvent.KEYCODE_VOLUME_UP && event.keyCode != KeyEvent.KEYCODE_VOLUME_DOWN) {
+            app.deckard.ui.GamepadTest.key(event)
+            return true
+        }
+        return buttonSwap.dispatch(event, vm.player.xboxLayout, ::handleKey)
+    }
+
+    override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean {
+        if (vm.screen == Screen.GamepadTest && app.deckard.ui.GamepadTest.motion(event)) return true
+        return super.dispatchGenericMotionEvent(event)
+    }
 
     private fun handleKey(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN) uiSoundFor(event)?.let { UiSounds.play(it) }
@@ -352,6 +366,7 @@ private fun App(vm: AppViewModel) {
                 Screen.RaPlaySignIn -> RaPlaySignInScreen(vm)
                 Screen.SyncKey -> SyncKeyScreen(vm)
                 Screen.Controls -> ControlsScreen(vm)
+                Screen.GamepadTest -> app.deckard.ui.GamepadTestScreen(vm)
                 Screen.ScreenOptions -> ScreenOptionsScreen(vm)
                 Screen.GameProfiles -> app.deckard.ui.GameProfilesScreen(vm)
                 Screen.Update -> UpdateScreen(vm)

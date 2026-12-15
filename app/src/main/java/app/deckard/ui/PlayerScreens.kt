@@ -52,6 +52,8 @@ fun PlayerSection(
     screenRequester: FocusRequester? = null,
     openScreen: () -> Unit = { vm.open(Screen.ScreenOptions) },
     openControls: () -> Unit = { vm.open(Screen.Controls) },
+    gamepadTestRequester: FocusRequester? = null,
+    openGamepadTest: () -> Unit = { vm.open(Screen.GamepadTest) },
 ) {
     val p = vm.player
     val ffKey = p.key(PlayerAction.FastForward)
@@ -106,6 +108,13 @@ fun PlayerSection(
         icon = Icons.Rounded.Gamepad, showCheck = false,
         onClick = openControls,
         requester = controlsRequester,
+    )
+    OptionCard(
+        title = "Gamepad test",
+        subtitle = "Check every button, stick and trigger: each lights up as you press it",
+        icon = Icons.Rounded.SportsEsports, showCheck = false,
+        onClick = openGamepadTest,
+        requester = gamepadTestRequester,
     )
     OptionCard(
         title = "Screen",
