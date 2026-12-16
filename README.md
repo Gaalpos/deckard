@@ -176,6 +176,24 @@ backup of each other device, so nothing counts twice. Game paths under the
 ROM folder are stored relative to it, so devices with their games in
 different places still match.
 
+### RetroShelf
+
+Settings → Your data → RetroShelf links Deckard to a [retroshelf.org](https://www.retroshelf.org)
+profile: A shows a six-letter code and a QR code, you approve it at
+retroshelf.org/link on a phone or computer, and the handheld shows up there
+(Deckard sends Android's maker and model, and a hashed `ANDROID_ID` so a
+reinstall reconnects to the same entry). From then on, every game started
+from Deckard is sent when Deckard is back on screen: the file's path and
+name, the game's name and system, an MD5 of the file (up to 256 MB), when it
+started and for how long. Sessions wait in a queue until retroshelf
+acknowledges them, so playing offline loses nothing. Unlink there stops
+sending and removes the handheld on retroshelf. The token stays in
+Deckard's private files and is never backed up.
+
+The row only shows in builds made with Deckard's retroshelf client ID
+(`-PretroshelfClientId=…` or `retroshelfClientId` in
+`~/.gradle/gradle.properties`).
+
 
 ## Want to Play
 
@@ -533,6 +551,7 @@ app/src/main/java/app/deckard/
   data/RaApi.kt          RetroAchievements Web API (game, leaderboards, friends, unlocks)
   data/RaMatch.kt        ROM → RetroAchievements game: RA hash, then title
   data/RaWeb.kt          retroachievements.org scripts: a game's page, Want to Play changes
+  data/RetroShelf.kt     retroshelf.org: linking with a code, the play session queue and sending it
   data/RaConnect.kt      player's RetroAchievements connection, offline cache and unlock queue
   data/Syncthing.kt      Syncthing-Fork: start/follow broadcasts, local REST API
   data/SyncAround.kt     Sync around play (start on show, hand back later)
@@ -558,6 +577,7 @@ app/src/main/java/app/deckard/
   ui/DetailsScreen.kt    details page (Y), achievement page, hidden page reader
   ui/SettingsScreen.kt   settings, emulators per system, RetroAchievements sign-in
   ui/SyncScreens.kt      Settings → Sync, API key, save conflict picker
+  ui/RetroShelfScreen.kt Settings → Your data → RetroShelf: the code, QR code and link
   ui/PlayerScreens.kt    Settings → Emulation, Controls (remapping, menu-button shortcuts), Screen,
                          games with their own settings
   ui/AchievementsScreen.kt your RetroAchievements: points, recent unlocks, every game

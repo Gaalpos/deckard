@@ -13,9 +13,12 @@ android {
     defaultConfig {
         applicationId = "app.deckard"
         minSdk = 30          // "All files access" (MANAGE_EXTERNAL_STORAGE) is Android 11+
+        // retroshelf.org's client ID for Deckard: -PretroshelfClientId=… or ~/.gradle/gradle.properties.
+        // Empty (RetroShelf hidden in Settings) until one is set.
+        buildConfigField("String", "RETROSHELF_CLIENT_ID", "\"" + (project.findProperty("retroshelfClientId") as String? ?: "") + "\"")
         targetSdk = 36
-        versionCode = 18
-        versionName = "0.18"
+        versionCode = 19
+        versionName = "0.18.1"
         // The built-in player and its cores are 64-bit ARM only (handhelds).
         ndk { abiFilters += "arm64-v8a" }
     }
@@ -48,6 +51,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -80,5 +84,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("io.coil-kt.coil3:coil-compose:3.3.0")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.3.0")
+    // QR code for linking retroshelf from a phone.
+    implementation("com.google.zxing:core:3.5.3")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

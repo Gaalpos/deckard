@@ -123,6 +123,7 @@ fun FocusCard(
             focused -> Palette.SurfaceHi
             else -> Palette.Surface
         },
+        Motion.tint(),
         label = "cardBg",
     )
     val shape = RoundedCornerShape(radius)
@@ -139,7 +140,7 @@ fun FocusCard(
             .clip(shape)
             .background(bg)
             .border(2.dp, if (focused) Palette.Accent else Color.Transparent, shape)
-            .clickable(enabled = enabled, onClick = onClick)
+            .pressable(enabled, onClick)
             .padding(padding),
     ) { content(focused) }
 }
@@ -180,7 +181,7 @@ fun PillButton(
             .clip(shape)
             .background(bg)
             .border(2.dp, if (focused) (if (primary) Palette.Text else Palette.Accent) else Color.Transparent, shape)
-            .clickable(enabled = enabled, onClick = onClick)
+            .pressable(enabled, onClick)
             .padding(horizontal = 20.dp, vertical = 11.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -479,3 +480,21 @@ object DefaultAction {
     fun offer(who: Any, a: () -> Unit) { owner = who; action = a }
     fun withdraw(who: Any) { if (owner === who) { owner = null; action = null } }
 }
+
+/**
+ * [clickable], but A (or the D-pad's center, Enter) acts when it goes down rather than
+ * when it comes back up, like a console menu: the press is answered at once. Touch
+ * still clicks on release. The matching release is swallowed, so it can't reach
+ * whatever the press opened.
+ */
+fun Modifier.pressable(enabled: Boolean = true, onClick: () -> Unit): Modifier = this
+    .onPreviewKeyEvent { e ->
+        if (!enabled) return@onPreviewKeyEvent false
+        val code = e.nativeKeyEvent.keyCode
+        if (code != android.view.KeyEvent.KEYCODE_BUTTON_A && code != android.view.KeyEvent.KEYCODE_DPAD_CENTER &&
+            code != android.view.KeyEvent.KEYCODE_ENTER && code != android.view.KeyEvent.KEYCODE_NUMPAD_ENTER
+        ) return@onPreviewKeyEvent false
+        if (e.type == KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount == 0) onClick()
+        true
+    }
+    .clickable(enabled = enabled, onClick = onClick)

@@ -1,6 +1,7 @@
 package app.deckard.ui
 
 import app.deckard.data.CoverCandidate
+import app.deckard.data.RetroShelf
 import app.deckard.data.CoverSearch
 
 import app.deckard.data.movePanelRow
@@ -95,6 +96,8 @@ sealed interface Screen {
     data object SyncKey : Screen
     /** Settings → Emulation → Controls: remap the built-in player's buttons. */
     data object Controls : Screen
+    /** Settings → Your data → RetroShelf: linking (the code to approve) and the link's state. */
+    data object RetroShelfLink : Screen
     /** Settings → Emulation → Gamepad test: every press, stick and trigger, live. */
     data object GamepadTest : Screen
     /** Find a game by name. */
@@ -319,6 +322,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         autoBackup()
         resumeTick++
         sendQueuedUnlocks(quiet = true)
+        // Sessions that couldn't be sent yet (no connection): tried again, at most every 10 minutes.
+        if (System.currentTimeMillis() - rsTried > 10 * 60_000L) syncRetroShelf()
         if (System.currentTimeMillis() - wantLoaded > 30 * 60_000L) loadWant()
         cacheForOffline()
         if (prefs.updateAuto && System.currentTimeMillis() - prefs.updateChecked > 20 * 60 * 60_000L) checkUpdate(quiet = true)
@@ -461,7 +466,95 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         prefs.sessionPath = null
         val old = ownPlayed[path] ?: return false
         setOwn(path, old.copy(seconds = old.seconds + secs))
+        val start = prefs.sessionStart
+        gameAt(path)?.let { g ->
+            viewModelScope.launch {
+                RetroShelf.enqueue(getApplication(), g, start, secs)
+                refreshRetroShelf()
+                syncRetroShelf()
+            }
+        }
         return true
+    }
+
+    // ---- retroshelf ----
+
+    var rsLink by mutableStateOf(RetroShelf.link(getApplication()))
+        private set
+    /** Sessions waiting to be sent, and the last sync (ms) with its error, if any. */
+    var rsQueued by mutableStateOf(RetroShelf.queue(getApplication()).size)
+        private set
+    var rsLastSync by mutableStateOf(RetroShelf.lastSync(getApplication()))
+        private set
+    var rsSyncing by mutableStateOf(false)
+        private set
+    /** Linking: the code being shown, and what went wrong (denied, expired, no connection). */
+    var rsCode by mutableStateOf<RetroShelf.DeviceCode?>(null)
+        private set
+    var rsMessage by mutableStateOf<String?>(null)
+        private set
+    private var rsPolling: kotlinx.coroutines.Job? = null
+    private var rsTried = 0L
+
+    private fun refreshRetroShelf() {
+        val c = getApplication<android.app.Application>()
+        rsLink = RetroShelf.link(c)
+        rsQueued = RetroShelf.queue(c).size
+        rsLastSync = RetroShelf.lastSync(c)
+    }
+
+    /** Asks retroshelf for a code and waits (polling at its pace) until the player approves it. */
+    fun startRetroShelfLink() {
+        if (!RetroShelf.available || rsPolling?.isActive == true) return
+        rsMessage = null
+        rsCode = null
+        rsPolling = viewModelScope.launch {
+            val code = RetroShelf.requestCode().getOrElse {
+                rsMessage = if (it is RetroShelf.Refused) "retroshelf said no: ${it.message}" else "Couldn't reach retroshelf · check the Wi-Fi and press A again"
+                return@launch
+            }
+            rsCode = code
+            var interval = code.interval * 1000L
+            while (System.currentTimeMillis() < code.expiresAt) {
+                delay(interval)
+                when (val p = RetroShelf.poll(getApplication(), code)) {
+                    RetroShelf.Poll.Pending -> Unit
+                    RetroShelf.Poll.SlowDown -> interval += 5_000
+                    RetroShelf.Poll.Denied -> { rsCode = null; rsMessage = "The link was declined on retroshelf"; return@launch }
+                    RetroShelf.Poll.Expired -> { rsCode = null; rsMessage = "The code expired · A for a new one"; return@launch }
+                    is RetroShelf.Poll.Failed -> { rsMessage = p.message; interval = maxOf(interval, 15_000) }
+                    is RetroShelf.Poll.Linked -> { rsCode = null; rsMessage = null; refreshRetroShelf(); return@launch }
+                }
+            }
+            rsCode = null
+            rsMessage = "The code expired · A for a new one"
+        }
+    }
+
+    /** Leaving the link page stops waiting for approval (the code stays valid on retroshelf for a day). */
+    fun stopRetroShelfLink() {
+        rsPolling?.cancel()
+        rsPolling = null
+        rsCode = null
+        rsMessage = null
+    }
+
+    fun syncRetroShelf() {
+        if (rsLink == null || rsSyncing) return
+        rsTried = System.currentTimeMillis()
+        rsSyncing = true
+        viewModelScope.launch {
+            RetroShelf.sync(getApplication())
+            rsSyncing = false
+            refreshRetroShelf()
+        }
+    }
+
+    fun unlinkRetroShelf() {
+        viewModelScope.launch {
+            RetroShelf.unlink(getApplication())
+            refreshRetroShelf()
+        }
     }
 
     // ---- backups ----

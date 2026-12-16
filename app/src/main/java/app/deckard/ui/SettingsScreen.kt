@@ -49,6 +49,7 @@ import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.ViewCarousel
@@ -91,7 +92,7 @@ private enum class SettingsPage(val title: String, val about: String) {
     Artwork("Artwork", "Where covers come from, and downloading missing ones"),
     Achievements("RetroAchievements", "Sign-in, Want to Play and achievements in the built-in player"),
     Sync("Sync", "Syncthing-Fork around play, and how your folders are doing"),
-    Data("Your data", "Backups and play time"),
+    Data("Your data", "Backups, play time and RetroShelf"),
     Deckard("Deckard", "Updates, the home app, running setup again, and links"),
 }
 
@@ -481,6 +482,16 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     icon = Icons.Rounded.Timer, showCheck = false,
                     onClick = { go(Screen.PlayTime) },
                     requester = req(Screen.PlayTime),
+                )
+                if (app.deckard.data.RetroShelf.available) OptionCard(
+                    title = "RetroShelf",
+                    subtitle = vm.rsLink?.let { l ->
+                        "Linked as " + (l.deviceName ?: "this handheld") + if (vm.rsQueued > 0) " · ${vm.rsQueued} waiting" else ""
+                    } ?: "Your play time on retroshelf.org · A to link",
+                    icon = Icons.Rounded.Public, showCheck = false,
+                    onClick = { go(Screen.RetroShelfLink) },
+                    requester = req(Screen.RetroShelfLink),
+                    trailing = if (vm.rsLink != null) { { Tag("Linked") } } else null,
                 )
 
                 }

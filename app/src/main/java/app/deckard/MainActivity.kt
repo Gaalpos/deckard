@@ -269,7 +269,8 @@ class MainActivity : ComponentActivity() {
         }
         // Settings → Emulation → Controls waiting for a button: the next one pressed is it.
         val code = event.keyCode
-        if (event.action == KeyEvent.ACTION_DOWN && KeyEvent.isGamepadButton(code) && vm.captureKey(code)) {
+        // A fresh press only: A acts as it goes down, so its own repeats (still held) mustn't be taken.
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && KeyEvent.isGamepadButton(code) && vm.captureKey(code)) {
             capturedKey = code
             capturedAt = event.eventTime
             return true
@@ -352,7 +353,7 @@ private fun App(vm: AppViewModel) {
         RaPageWorker(vm)
         AnimatedContent(
             targetState = vm.screen,
-            transitionSpec = { (fadeIn(Motion.settle()) + scaleIn(Motion.settle(), initialScale = 0.96f)) togetherWith fadeOut() },
+            transitionSpec = { (fadeIn(Motion.enter()) + scaleIn(Motion.enter(), initialScale = 0.98f)) togetherWith fadeOut(Motion.exit()) },
             label = "screen",
         ) { s ->
             when (s) {
@@ -367,6 +368,7 @@ private fun App(vm: AppViewModel) {
                 Screen.SyncKey -> SyncKeyScreen(vm)
                 Screen.Controls -> ControlsScreen(vm)
                 Screen.GamepadTest -> app.deckard.ui.GamepadTestScreen(vm)
+                Screen.RetroShelfLink -> app.deckard.ui.RetroShelfScreen(vm)
                 Screen.ScreenOptions -> ScreenOptionsScreen(vm)
                 Screen.GameProfiles -> app.deckard.ui.GameProfilesScreen(vm)
                 Screen.Update -> UpdateScreen(vm)
@@ -396,8 +398,8 @@ private fun App(vm: AppViewModel) {
         if (vm.screen != Screen.Setup) app.deckard.ui.ShelfMenu(vm)
         androidx.compose.animation.AnimatedVisibility(
             visible = vm.homePanel,
-            enter = androidx.compose.animation.slideInHorizontally { it / 2 } + fadeIn(),
-            exit = androidx.compose.animation.slideOutHorizontally { it / 2 } + fadeOut(),
+            enter = androidx.compose.animation.slideInHorizontally(Motion.settle()) { it / 3 } + fadeIn(Motion.enter()),
+            exit = androidx.compose.animation.slideOutHorizontally(Motion.exit()) { it / 3 } + fadeOut(Motion.exit()),
         ) { app.deckard.ui.HomeQuickPanel(vm) }
     }
 }

@@ -277,7 +277,7 @@ private fun SystemTile(
             .clip(shape)
             .background(Brush.linearGradient(listOf(lerp(base, Color.White, 0.12f), lerp(base, Color.Black, 0.35f))))
             .border(3.dp, outline, shape)
-            .clickable(onClick = onClick)
+            .pressable(onClick = onClick)
             .padding(if (big) 20.dp else 14.dp),
     ) {
         // A small fan of covers behind the text, top right.

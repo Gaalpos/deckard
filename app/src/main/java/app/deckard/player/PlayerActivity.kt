@@ -1249,10 +1249,10 @@ class PlayerActivity : ComponentActivity() {
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }
-            AnimatedVisibility(menuOpen, enter = fadeIn() + scaleIn(initialScale = 0.96f), exit = fadeOut()) {
+            AnimatedVisibility(menuOpen, enter = fadeIn(app.deckard.ui.Motion.enter()) + scaleIn(app.deckard.ui.Motion.enter(), initialScale = 0.98f), exit = fadeOut(app.deckard.ui.Motion.exit())) {
                 PauseMenu()
             }
-            AnimatedVisibility(panelOpen, enter = fadeIn() + slideInHorizontally { it / 3 }, exit = fadeOut() + slideOutHorizontally { it / 3 }) {
+            AnimatedVisibility(panelOpen, enter = fadeIn(app.deckard.ui.Motion.enter()) + slideInHorizontally(app.deckard.ui.Motion.settle()) { it / 3 }, exit = fadeOut(app.deckard.ui.Motion.exit()) + slideOutHorizontally(app.deckard.ui.Motion.exit()) { it / 3 }) {
                 QuickPanel(this@PlayerActivity)
             }
             if (editingScreens) DsScreenEditor(this@PlayerActivity)

@@ -51,12 +51,22 @@ object Palette {
     val Error = Color(0xFFFF7A7A)
 }
 
-/** Expressive motion: bouncy springs for shapes and sizes, a softer one for colors and offsets. */
+/**
+ * Expressive but quick motion: a press should look answered within a frame or two.
+ * Bouncy springs for shapes and sizes, a firmer one for offsets, and short tweens
+ * for things that appear ([enter]) and go away ([exit], faster still).
+ */
 object Motion {
     fun <T> bouncy(visibility: T? = null): SpringSpec<T> =
-        spring(dampingRatio = 0.55f, stiffness = 500f, visibilityThreshold = visibility)
+        spring(dampingRatio = 0.6f, stiffness = 1100f, visibilityThreshold = visibility)
     fun <T> settle(visibility: T? = null): SpringSpec<T> =
-        spring(dampingRatio = 0.85f, stiffness = 300f, visibilityThreshold = visibility)
+        spring(dampingRatio = 0.92f, stiffness = 1000f, visibilityThreshold = visibility)
+    fun <T> enter(): androidx.compose.animation.core.TweenSpec<T> =
+        androidx.compose.animation.core.tween(150, easing = androidx.compose.animation.core.LinearOutSlowInEasing)
+    fun <T> exit(): androidx.compose.animation.core.TweenSpec<T> =
+        androidx.compose.animation.core.tween(90, easing = androidx.compose.animation.core.FastOutLinearInEasing)
+    /** Colors that follow focus. */
+    fun <T> tint(): androidx.compose.animation.core.TweenSpec<T> = androidx.compose.animation.core.tween(90)
 }
 
 /** Shapes: round at rest, morphing on focus (see the components). */

@@ -58,7 +58,7 @@ fun Cover(
         }
         val context = LocalContext.current
         val request = remember(file.path, trim) {
-            ImageRequest.Builder(context).data(file).crossfade(true)
+            ImageRequest.Builder(context).data(file).crossfade(110)
                 .apply { if (!trim.whole) transformations(TrimCase(trim)) }
                 .build()
         }

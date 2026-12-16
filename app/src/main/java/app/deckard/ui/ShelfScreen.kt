@@ -341,7 +341,7 @@ fun Backdrop(vm: AppViewModel) {
     // Read here so a focus move only redraws the backdrop, not the screen around it.
     val game = vm.shelfGame
     val hero by produceState<File?>(null, game) { value = game?.let { vm.heroFor(it) } }
-    Crossfade(hero, animationSpec = tween(450), label = "backdrop") { f ->
+    Crossfade(hero, animationSpec = tween(220), label = "backdrop") { f ->
         if (f != null) {
             // Blurred anyway, so a small decode is enough: far less memory and decode time than full size.
             val context = LocalContext.current
@@ -438,7 +438,7 @@ private fun ShelfFocusBox(
                 }
             }
             .background(Palette.Surface)
-            .clickable(onClick = onClick)
+            .pressable(onClick = onClick)
             .drawWithContent {
                 drawContent()
                 val c = outline.value
@@ -506,13 +506,13 @@ fun ShelfMenu(vm: AppViewModel) {
     BackHandler(enabled = vm.homeMenu) { vm.homeMenu = false }
     // Opened together with the quick settings: they close with it.
     LaunchedEffect(vm.homeMenu) { if (!vm.homeMenu && vm.player.homeTogether && !vm.twoMenuButtons) vm.homePanel = false }
-    AnimatedVisibility(vm.homeMenu, enter = fadeIn(), exit = fadeOut()) {
+    AnimatedVisibility(vm.homeMenu, enter = fadeIn(Motion.enter()), exit = fadeOut(Motion.exit())) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).clickable { vm.homeMenu = false })
     }
     AnimatedVisibility(
         vm.homeMenu,
-        enter = slideInHorizontally(Motion.settle()) { -it } + fadeIn(),
-        exit = slideOutHorizontally { -it } + fadeOut(),
+        enter = slideInHorizontally(Motion.settle()) { -it / 2 } + fadeIn(Motion.enter()),
+        exit = slideOutHorizontally(Motion.exit()) { -it / 2 } + fadeOut(Motion.exit()),
     ) {
         val first = remember { FocusRequester() }
         val last = remember { FocusRequester() }
