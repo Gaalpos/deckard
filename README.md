@@ -38,7 +38,7 @@ RetroAchievements and a built-in player for Nintendo's 8- and 16-bit
 consoles and handhelds that earns achievements, offline too, with
 fast-forward, rewind, shaders, each emulator's own settings, remappable buttons and menu-button
 shortcuts, saves synced between devices with Syncthing-Fork, play time
-for every game, an Achievements overview, and backups to a folder that
+for every game, a full RetroAchievements companion (Wasabi) as the Achievements page, and backups to a folder that
 also share play time between devices, and Search. Emulator choices and favorites
 made in ES-DE are picked up automatically.
 
@@ -71,9 +71,8 @@ any custom collection or All games.
   it the big row and the top one small, and moving up swaps them back. A plays, Y opens
   details, X favorites and Start opens the game's options. The row's
   last card, or the menu's Library, opens every collection and system, with
-  All games first. The menu (the round button) also has Achievements (your points, the
-  last 30 days' unlocks and every game you've earned in, A for its
-  details), Play time, Search and Apps. Menus wrap around: up from the top
+  All games first. The menu (the round button) also has Achievements (see
+  [Achievements](#achievements)), Play time, Search and Apps. Menus wrap around: up from the top
   item goes to the bottom one. Settings → Look and feel → Left side menu reorders the
   menu (hold an item and drag it, or Y picks it up and up and down move it)
   and hides items (A); Settings always stays, and only the left side menu
@@ -194,6 +193,28 @@ The row only shows in builds made with Deckard's retroshelf client ID
 (`-PretroshelfClientId=…` or `retroshelfClientId` in
 `~/.gradle/gradle.properties`).
 
+
+## Achievements
+
+The Achievements page is [Wasabi](https://github.com/Gaalpos/wasabi), the
+RetroAchievements companion app, inside Deckard, with your Deckard sign-in
+(Settings → RetroAchievements) and accent color. Tabs, switched with L1/R1:
+
+- **Playing**: your 50 most recently played games, with progress (Y hides one)
+- **For You**: the Achievement of the Week, games you're close to mastering,
+  what people you follow are playing and picks from Want to Play
+- **Want to Play**, **Library** (sort with Y) and **Unlocks** (the last 30 days)
+- **Following**: players you follow or (Y) your followers, with their games and progress
+- **Browse**: search every game with achievements, the most played games, hacks
+  and every system (Y sorts, favorites a system)
+- **Profile**: rank, points, your Awards wall and Stats (points per week,
+  streaks, an unlock calendar)
+- **Settings** (Start): website sign-in, the refresh button, design, browse lists and tabs
+
+A game opens with Play (when it's in your library), Want to Play (X) and your
+progress, and tabs for Achievements (Y filters, A shows who unlocked one and
+its comments), Info, Series, Similar, Compare and Leaderboards. R2 refreshes;
+B on the first screen goes back to Deckard.
 
 ## Want to Play
 
@@ -578,9 +599,9 @@ app/src/main/java/app/deckard/
   ui/SettingsScreen.kt   settings, emulators per system, RetroAchievements sign-in
   ui/SyncScreens.kt      Settings → Sync, API key, save conflict picker
   ui/RetroShelfScreen.kt Settings → Your data → RetroShelf: the code, QR code and link
+  wasabi/                the Achievements page: Wasabi (screens, view model, RA client), hosted by WasabiHost.kt
   ui/PlayerScreens.kt    Settings → Emulation, Controls (remapping, menu-button shortcuts), Screen,
                          games with their own settings
-  ui/AchievementsScreen.kt your RetroAchievements: points, recent unlocks, every game
   ui/PlayTimeScreen.kt   time played per game, as a list or a grid
   ui/UpdateScreen.kt     new version page, Settings' update row and About links
   ui/MenuOptionsScreen.kt Settings → Left side menu: order and hidden items

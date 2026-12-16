@@ -38,7 +38,6 @@ import app.deckard.data.PlayerSettings
 import app.deckard.data.Shortcut
 import androidx.compose.runtime.mutableLongStateOf
 import app.deckard.data.Backup
-import app.deckard.data.RaOverview
 import app.deckard.data.Prefs
 import app.deckard.data.SyncthingApp
 import app.deckard.data.SyncthingApi
@@ -784,7 +783,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var pathIndex: Map<String, Game> = emptyMap()
 
     /** Every game by path, rebuilt when the library changes. */
-    private fun gameAt(path: String): Game? {
+    fun gameAt(path: String): Game? {
         if (pathIndexFor !== systems) {
             pathIndex = systems.flatMap { it.games }.associateBy { it.path }
             pathIndexFor = systems
@@ -1223,48 +1222,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearRaError() { raError = null }
 
-    /** The Achievements screen: null while it first loads. */
-    var raOverview by mutableStateOf<RaOverview?>(null)
-        private set
-    var raOverviewError by mutableStateOf<String?>(null)
-        private set
-    var raOverviewLoading by mutableStateOf(false)
-        private set
-
     fun openAchievements() {
         open(Screen.Achievements)
-        loadOverview()
     }
 
-    fun loadOverview() {
-        val a = api ?: return
-        if (raOverviewLoading) return
-        raOverviewLoading = true
-        raOverviewError = null
-        viewModelScope.launch {
-            runCatching { a.overview() }
-                .onSuccess {
-                    raLocal = withContext(Dispatchers.Default) { matchLocal(it) }
-                    raOverview = it
-                }
-                .onFailure { raOverviewError = RaApi.friendly(it) }
-            raOverviewLoading = false
-        }
-    }
-
-    /** RA game id → its game in the library, for the Achievements screen. */
-    var raLocal by mutableStateOf<Map<Int, Game>>(emptyMap())
-        private set
-
-    /** Each game in [o] that's in the library: one already matched to it, or one of the same title on that console. */
-    private fun matchLocal(o: RaOverview): Map<Int, Game> {
-        val bySystemTitle = allGames().groupBy { it.systemId to RaMatcher.norm(it.title) }
-        val consoles = systems.map { it.system }.groupBy({ it.raConsole }, { it.id })
-        return o.games.mapNotNull { g ->
-            val matched = raMatcher.pathFor(g.id)?.let(::gameAt)
-            val named = matched ?: consoles[g.consoleId]?.firstNotNullOfOrNull { sys -> bySystemTitle[sys to RaMatcher.norm(g.title)]?.firstOrNull() }
-            named?.let { g.id to it }
-        }.toMap()
+    /**
+     * A RetroAchievements game in the library, for the Achievements page's Play
+     * button: the ROM already matched to it, else one of the same title on that console.
+     */
+    fun localForRa(id: Int, title: String, consoleId: Int): Game? {
+        raMatcher.pathFor(id)?.let(::gameAt)?.let { return it }
+        val name = RaMatcher.norm(title)
+        val ids = systems.map { it.system }.filter { it.raConsole == consoleId }.map { it.id }.toSet()
+        if (ids.isEmpty()) return null
+        return allGames().firstOrNull { it.systemId in ids && RaMatcher.norm(it.title) == name }
     }
 
     // ---- Want to Play ----
@@ -1454,6 +1425,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         webSignedIn = v
         prefs.raWebSignedIn = v
     }
+
+    /** Signed in or out of the website from the Achievements page (Wasabi): same cookies, same flag. */
+    fun followWasabiWebSignIn(v: Boolean) = saveWebSignedIn(v)
+
+    /** The Web API key, for the Achievements page (Wasabi). */
+    val raKey: String? get() = prefs.raKey
 
     // ---- Syncthing ----
 

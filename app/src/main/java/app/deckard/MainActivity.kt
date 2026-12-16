@@ -52,7 +52,6 @@ import app.deckard.ui.UiSound
 import app.deckard.ui.UiSounds
 import app.deckard.ui.EditCollectionScreen
 import app.deckard.ui.EmulatorScreen
-import app.deckard.ui.AchievementsScreen
 import app.deckard.ui.PlayTimeScreen
 import app.deckard.ui.BackupScreen
 import app.deckard.ui.GameMenuScreen
@@ -71,12 +70,14 @@ import app.deckard.ui.SetupScreen
 
 class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()
+    /** Wasabi, shown as the Achievements page. */
+    private val wasabi: app.deckard.wasabi.ui.AppViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         UiSounds.use(this, vm.soundPack, vm.soundVolume / 100f)
         setContent {
-            DeckardTheme { App(vm) }
+            DeckardTheme { App(vm, wasabi) }
             // Full screen turned on or off in Settings: the status bar follows at once.
             androidx.compose.runtime.LaunchedEffect(vm.fullscreen) { hideNavigationBar() }
             // A backup was restored: start over, so every setting is read again.
@@ -128,6 +129,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         hideNavigationBar()
         vm.onResume()
+        if (vm.screen == Screen.Achievements) wasabi.onResume()
     }
 
     override fun onStop() {
@@ -292,6 +294,8 @@ class MainActivity : ComponentActivity() {
                 return true
             }
         }
+        // The Achievements page is Wasabi: its buttons (tabs, Want to Play, sort, refresh, its settings) come first.
+        if (vm.screen == Screen.Achievements && !vm.homeMenu && !vm.homePanel && app.deckard.wasabi.WasabiHost.key(wasabi, event)) return true
         val action: (() -> Unit)? = when (event.keyCode) {
             KeyEvent.KEYCODE_BUTTON_START -> vm::onStart
             KeyEvent.KEYCODE_BUTTON_SELECT -> vm::onSelect
@@ -326,7 +330,7 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun App(vm: AppViewModel) {
+private fun App(vm: AppViewModel, wasabi: app.deckard.wasabi.ui.AppViewModel) {
     // Start in keyboard mode so focus shows at once and the first A press
     // selects, instead of only waking up focus as it would in touch mode.
     val inputMode = LocalInputModeManager.current
@@ -380,7 +384,16 @@ private fun App(vm: AppViewModel) {
                 is Screen.Emulator -> EmulatorScreen(vm, s)
                 is Screen.CoreOptions -> app.deckard.ui.CoreOptionsScreen(vm, s)
                 is Screen.DsLayoutEdit -> app.deckard.ui.DsLayoutEditScreen(vm, s.slot)
-                Screen.Achievements -> AchievementsScreen(vm)
+                Screen.Achievements -> {
+                    androidx.compose.runtime.LaunchedEffect(Unit) {
+                        wasabi.onWebSignedIn = { vm.followWasabiWebSignIn(it) }
+                        app.deckard.wasabi.WasabiHost.findLocal = { id, title, console -> vm.localForRa(id, title, console)?.path }
+                        app.deckard.wasabi.WasabiHost.play = { path -> vm.gameAt(path)?.let(vm::play) }
+                        wasabi.followWebSignIn(vm.webSignedIn)
+                        wasabi.start(vm.raUser, vm.raKey)
+                    }
+                    app.deckard.wasabi.WasabiApp(wasabi, Palette.Accent, backEnabled = !vm.homeMenu && !vm.homePanel, onExit = { vm.back() })
+                }
                 Screen.PlayTime -> PlayTimeScreen(vm)
                 Screen.Apps -> app.deckard.ui.AppsScreen(vm)
                 Screen.Backups -> BackupScreen(vm)

@@ -129,33 +129,10 @@ data class AchievementUnlock(val user: String, val date: String?, val hardcore: 
 data class Comment(val user: String, val date: String?, val text: String)
 data class AchievementInfo(val unlocks: Int, val unlocksHardcore: Int, val players: Int, val recent: List<AchievementUnlock>, val comments: List<Comment>)
 
-/** The signed-in user: points, every game with progress, and the last month's unlocks. */
-data class RaOverview(
-    val user: String,
-    val avatarUrl: String?,
-    val points: Int,
-    val softcorePoints: Int,
-    val retroPoints: Int,
-    val games: List<RaProgress>,
-    val recent: List<RaUnlock>,
-)
-
-data class RaProgress(
-    val id: Int, val title: String, val console: String, val consoleId: Int, val iconUrl: String?,
-    val total: Int, val earned: Int, val earnedHardcore: Int, val award: String?, val lastUnlock: String?,
-) {
-    val fraction get() = if (total <= 0) 0f else maxOf(earned, earnedHardcore).toFloat() / total
-}
-
 /** A game on the user's RetroAchievements Want to Play list. */
 data class RaWant(
     val id: Int, val title: String, val console: String, val consoleId: Int, val iconUrl: String?,
     val achievements: Int, val points: Int,
-)
-
-data class RaUnlock(
-    val id: Int, val title: String, val description: String, val points: Int, val badgeUrl: String?,
-    val hardcore: Boolean, val date: String?, val gameId: Int, val gameTitle: String,
 )
 
 class RaException(message: String) : Exception(message)
@@ -300,49 +277,6 @@ class RaApi(val user: String, private val key: String, private val cacheDir: Fil
         val body = get("API_GetUserProgress.php", arrayOf("u" to who, "i" to "$gameId")).trim()
         val p = JSONObject(body).optJSONObject("$gameId") ?: return 0 to 0
         return p.optInt("NumAchieved") to p.optInt("NumAchievedHardcore")
-    }
-
-    // ---- the signed-in user's own overview ----
-
-    suspend fun overview(): RaOverview = coroutineScope {
-        val profile = async { obj("API_GetUserProfile.php", "u" to user) }
-        val progress = async { obj("API_GetUserCompletionProgress.php", "u" to user, "c" to "500") }
-        val recent = async { JSONArray(get("API_GetUserRecentAchievements.php", arrayOf("u" to user, "m" to "${60 * 24 * 30}"))) }
-        val p = profile.await()
-        RaOverview(
-            user = p.str("User") ?: user,
-            avatarUrl = media(p.str("UserPic")),
-            points = p.optInt("TotalPoints"),
-            softcorePoints = p.optInt("TotalSoftcorePoints"),
-            retroPoints = p.optInt("TotalTruePoints"),
-            games = progress.await().optJSONArray("Results")?.objects().orEmpty().map { g ->
-                RaProgress(
-                    id = g.optInt("GameID"),
-                    title = g.str("Title").orEmpty(),
-                    console = g.str("ConsoleName").orEmpty(),
-                    consoleId = g.optInt("ConsoleID"),
-                    iconUrl = media(g.str("ImageIcon")),
-                    total = g.optInt("MaxPossible"),
-                    earned = g.optInt("NumAwarded"),
-                    earnedHardcore = g.optInt("NumAwardedHardcore"),
-                    award = g.str("HighestAwardKind"),
-                    lastUnlock = g.str("MostRecentAwardedDate"),
-                )
-            },
-            recent = recent.await().objects().map { a ->
-                RaUnlock(
-                    id = a.optInt("AchievementID"),
-                    title = a.str("Title").orEmpty(),
-                    description = a.str("Description").orEmpty(),
-                    points = a.optInt("Points"),
-                    badgeUrl = media(a.str("BadgeURL")),
-                    hardcore = a.optInt("HardcoreMode") == 1,
-                    date = a.str("Date"),
-                    gameId = a.optInt("GameID"),
-                    gameTitle = a.str("GameTitle").orEmpty(),
-                )
-            }.sortedByDescending { it.date },
-        )
     }
 
     /** The user's Want to Play list (paged, 500 per call), in the site's order. */
