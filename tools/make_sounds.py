@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """
-Deckard's interface sounds, synthesized from scratch (no samples): five packs,
+Deckard's interface sounds, synthesized from scratch (no samples): eight packs,
 each with the same five events. Writes app/src/main/res/raw/ui_<pack>_<event>.ogg.
 
-    python3 tools/make_sounds.py            # needs ffmpeg with libvorbis
+    python3 tools/make_sounds.py            # all packs; needs ffmpeg with libvorbis
+    python3 tools/make_sounds.py fairy      # just the packs named
 
 Packs: classic, futuristic, robotic, arcade, noir (a Blade Runner-inspired
-synth sound: detuned brass swells, long echoes, rain).
+synth sound: detuned brass swells, long echoes, rain), fairy (tiny bells and
+sparkle dust), princess (music box, harp, a gentle fanfare), flowers (kalimba,
+breathy flute, a breeze).
 Events: move (D-pad), select (A), back (B), menu (menu button), launch (a game starts).
 """
 import math
@@ -313,7 +316,134 @@ def noir():
     }
 
 
-PACKS = {"classic": classic, "futuristic": futuristic, "robotic": robotic, "arcade": arcade, "noir": noir}
+def pluck(freq, sec, damping=0.996, bright=0.5, seed=1):
+    """A plucked string (Karplus-Strong): harp, kalimba-like when short."""
+    r = random.Random(seed)
+    period = max(2, int(SR / freq))
+    buf = [r.uniform(-1, 1) for _ in range(period)]
+    # A softer pluck: smooth the burst a little.
+    for _ in range(int((1 - bright) * 3)):
+        buf = [(buf[i] + buf[i - 1]) / 2 for i in range(period)]
+    out = []
+    for i in range(int(sec * SR)):
+        v = buf[i % period]
+        nxt = buf[(i + 1) % period]
+        buf[i % period] = damping * (v + nxt) / 2
+        out.append(v)
+    return out
+
+
+def bell(freq, sec, tau=None, ratio=3.5, index=2.0):
+    """A small glassy bell: FM with an inharmonic ratio, fading."""
+    return shape(fm(sec, freq, ratio, index, sec * 0.3), expdecay(int(sec * SR), tau or sec * 0.35))
+
+
+def fairy():
+    """Fairy dust: tiny high bells, sparkles scattered on a pentatonic scale, glittering echoes."""
+    penta = [0, 2, 4, 7, 9]
+
+    def sparkle(n, sec=0.18, g=1.0):
+        return gain(bell(note(n), sec, sec * 0.25, 4.2, 1.6), g)
+
+    def dust(start, count, lo, hi, spread, seed):
+        r = random.Random(seed)
+        notes = [12 * o + p for o in range(lo // 12, hi // 12 + 1) for p in penta]
+        notes = [n for n in notes if lo <= n <= hi]
+        return mix(*[at(start + r.uniform(0, spread), sparkle(r.choice(notes), 0.14, r.uniform(0.15, 0.4))) for _ in range(count)])
+
+    def run(notes, step, sec=0.22):
+        return mix(*[at(i * step, sparkle(n, sec, 0.9 - 0.08 * i)) for i, n in enumerate(notes)])
+
+    move = sparkle(100, 0.09)
+    select = echo(mix(run([91, 95, 98, 103], 0.035), dust(0.05, 5, 96, 108, 0.12, 2)), 0.09, 0.35, 3, 9000)
+    back = echo(run([103, 98, 95, 91], 0.035), 0.09, 0.3, 3, 8000)
+    shimmer = shape(highpass(noise(0.6, 4), 6000), env(int(0.6 * SR), 0.15, 0.45))
+    menu = echo(mix(gain(shimmer, 0.12), dust(0.0, 14, 88, 108, 0.45, 5), at(0.1, sparkle(96, 0.5, 0.6))), 0.12, 0.35, 4, 9000)
+    climb = [79 + 12 * (i // 5) + penta[i % 5] for i in range(13)]
+    launch = mix(run(climb, 0.05, 0.35), dust(0.4, 30, 91, 110, 1.0, 9),
+                 at(0.7, mix(sparkle(103, 1.2, 0.6), sparkle(110, 1.2, 0.4), sparkle(98, 1.2, 0.5))))
+    launch = echo(mix(launch, gain(shape(highpass(noise(1.6, 6), 7000), env(int(1.6 * SR), 0.5, 1.0)), 0.08)), 0.14, 0.4, 5, 9000)
+    return {
+        "move": (move, 0.22),
+        "select": (select, 0.45),
+        "back": (back, 0.4),
+        "menu": (menu, 0.45),
+        "launch": (launch, 0.5),
+    }
+
+
+def princess():
+    """A princess's music box: tinkling comb notes, a harp, and a gentle royal fanfare."""
+    def box(n, sec=0.5, g=1.0):
+        f = note(n)
+        t = mix(osc(sec, f), gain(osc(sec, f * 3.01), 0.25), gain(osc(sec, f * 5.4), 0.08))
+        return gain(shape(t, mix(expdecay(int(sec * SR), 0.12), [0] * int(sec * SR))), g)
+
+    def harp(n, sec=0.9, g=1.0, seed=1):
+        return gain(lowpass(pluck(note(n), sec, 0.997, 0.3, seed), 4500), g)
+
+    def horn(n, sec, attack=0.06):
+        f = note(n)
+        t = mix(osc(sec, f * 0.997, "saw"), osc(sec, f * 1.003, "saw", phase=0.4))
+        t = lowpass(t, lambda x: 600 + 1800 * min(1.0, x / attack))
+        return shape(t, env(len(t), attack, sec * 0.4, 0.6, sec * 0.3, sec * 0.2))
+
+    move = box(91, 0.25)
+    select = mix(harp(76, 0.6), at(0.06, harp(79, 0.7, seed=2)), at(0.06, gain(box(91, 0.4), 0.5)))
+    back = mix(harp(79, 0.6), at(0.06, harp(74, 0.7, seed=3)))
+    menu = echo(mix(*[at(i * 0.09, box(n, 0.6, 0.8)) for i, n in enumerate((84, 88, 91, 96))]), 0.18, 0.25, 3, 6000)
+    gliss = mix(*[at(i * 0.03, harp(n, 1.2, 0.5, seed=i + 4)) for i, n in enumerate((60, 62, 64, 67, 69, 72, 74, 76, 79, 81, 84))])
+    fanfare = mix(at(0.35, horn(67, 0.18)), at(0.55, horn(67, 0.12)), at(0.7, horn(72, 0.9)),
+                  at(0.7, gain(horn(76, 0.9), 0.8)), at(0.7, gain(horn(79, 0.9), 0.7)))
+    chimes = mix(at(0.75, box(96, 1.0, 0.6)), at(0.9, box(100, 1.0, 0.5)), at(1.05, box(103, 1.2, 0.5)))
+    launch = echo(mix(gliss, gain(fanfare, 0.35), chimes), 0.2, 0.3, 4, 5000)
+    return {
+        "move": (move, 0.26),
+        "select": (select, 0.5),
+        "back": (back, 0.45),
+        "menu": (menu, 0.45),
+        "launch": (launch, 0.55),
+    }
+
+
+def flowers():
+    """A flower garden: soft wooden kalimba, a breathy flute, a breeze and a bloom."""
+    def kalimba(n, sec=0.5, g=1.0):
+        f = note(n)
+        t = mix(osc(sec, f), gain(osc(sec, f * 4.95), 0.18))
+        knock = shape(lowpass(noise(0.015, n), 2500), expdecay(int(0.015 * SR), 0.003))
+        return gain(mix(shape(t, expdecay(int(sec * SR), 0.16)), gain(knock, 0.3)), g)
+
+    def flute(n0, n1, sec, g=1.0):
+        f0, f1 = note(n0), note(n1)
+        freq = lambda x: f0 * (f1 / f0) ** min(1.0, x / (sec * 0.4)) * (1 + 0.006 * math.sin(TAU * 5 * x))
+        tone = mix(osc(sec, freq), gain(osc(sec, lambda x: 2 * freq(x)), 0.12))
+        breath = lowpass(highpass(noise(sec, n0), 1500), 5000)
+        t = mix(tone, gain(breath, 0.12))
+        return gain(shape(t, env(len(t), sec * 0.25, sec * 0.3, 0.5, sec * 0.4, sec * 0.05)), g)
+
+    def breeze(sec, seed=3):
+        n = noise(sec, seed)
+        return shape(lowpass(highpass(n, 300), lambda x: 600 + 900 * math.sin(math.pi * x / sec)), env(int(sec * SR), sec * 0.45, sec * 0.5))
+
+    move = kalimba(79, 0.22)
+    select = mix(kalimba(76, 0.4), at(0.05, kalimba(83, 0.5, 0.8)), at(0.02, gain(flute(83, 88, 0.3), 0.35)))
+    back = mix(kalimba(83, 0.4), at(0.06, kalimba(76, 0.5, 0.8)))
+    menu = mix(gain(breeze(0.8), 0.5), *[at(0.15 + i * 0.08, kalimba(n, 0.6, 0.7)) for i, n in enumerate((72, 76, 79, 84))])
+    bloom = mix(*[at(i * 0.07, kalimba(n, 0.9, 0.8 - 0.04 * i)) for i, n in enumerate((67, 72, 74, 76, 79, 84, 86, 88))])
+    melody = mix(at(0.45, flute(79, 84, 0.5, 0.55)), at(0.9, flute(84, 88, 0.9, 0.5)))
+    launch = echo(mix(gain(breeze(2.0, 8), 0.45), bloom, melody), 0.17, 0.25, 3, 4500)
+    return {
+        "move": (move, 0.24),
+        "select": (select, 0.45),
+        "back": (back, 0.4),
+        "menu": (menu, 0.42),
+        "launch": (launch, 0.5),
+    }
+
+
+PACKS = {"classic": classic, "futuristic": futuristic, "robotic": robotic, "arcade": arcade, "noir": noir,
+         "fairy": fairy, "princess": princess, "flowers": flowers}
 
 
 def write(name, track, peak):
@@ -332,7 +462,11 @@ def write(name, track, peak):
 
 
 if __name__ == "__main__":
+    import sys
     os.makedirs(OUT, exist_ok=True)
+    wanted = sys.argv[1:] or list(PACKS)   # e.g. make_sounds.py fairy princess
     for pack, make in PACKS.items():
+        if pack not in wanted:
+            continue
         for event, (track, peak) in make().items():
             write(f"{pack}_{event}", track, peak)

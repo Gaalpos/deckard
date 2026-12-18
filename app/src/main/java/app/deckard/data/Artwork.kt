@@ -118,7 +118,7 @@ class Artwork(private val context: Context) {
     // ---- downloading ----
 
     /** Whether Deckard can download artwork for this system. */
-    fun canDownload(systemId: String) = repos.containsKey(systemId)
+    fun canDownload(systemId: String) = repos.containsKey(systemId) || systemId == "droiddeck"
 
     /**
      * Downloads covers for the games in [games] (all of one system) that have
@@ -129,6 +129,7 @@ class Artwork(private val context: Context) {
         games: List<Game>,
         onProgress: (done: Int, found: Int) -> Unit,
     ): Int = withContext(Dispatchers.IO) {
+        if (sg.system.id == "droiddeck") return@withContext steamCovers(sg, games, onProgress)
         val repo = repos[sg.system.id] ?: return@withContext 0
         val names = boxartNames(repo)
         val matcher = names?.let { Matcher(it) }
@@ -207,9 +208,42 @@ class Artwork(private val context: Context) {
         return File(ownDir, "${sg.system.id}/covers/$rel.png")
     }
 
-    private fun fetch(repo: String, name: String, to: File): Boolean = runCatching {
+    /**
+     * DroidDeck's Steam games: Steam's own portrait cover for the app id in
+     * each .steam file. Other stores' games (and added games) have no public cover by id.
+     */
+    private suspend fun steamCovers(sg: SystemGames, games: List<Game>, onProgress: (Int, Int) -> Unit): Int = coroutineScope {
+        val gate = Semaphore(6)
+        var done = 0
+        var found = 0
+        games.map { g ->
+            async {
+                gate.withPermit {
+                    ensureActive()
+                    val id = if (g.file.extension.lowercase() == "steam")
+                        runCatching { g.file.readText().trim().toLong() }.getOrNull()?.takeIf { it in 1..0xFFFFFFFFL }
+                    else null
+                    val base = "https://cdn.cloudflare.steamstatic.com/steam/apps/$id"
+                    val ok = id != null && listOf("library_600x900_2x.jpg", "library_600x900.jpg", "header.jpg")
+                        .any { fetchUrl("$base/$it", ownFile(sg, g)) }
+                    synchronized(this@Artwork) {
+                        done++
+                        if (ok) found++
+                        onProgress(done, found)
+                    }
+                }
+            }
+        }.awaitAll()
+        found
+    }
+
+    private fun fetch(repo: String, name: String, to: File): Boolean {
         val path = "Named_Boxarts/" + URLEncoder.encode("$name.png", "UTF-8").replace("+", "%20")
-        val c = URL("https://raw.githubusercontent.com/libretro-thumbnails/$repo/master/$path").openConnection() as HttpURLConnection
+        return fetchUrl("https://raw.githubusercontent.com/libretro-thumbnails/$repo/master/$path", to)
+    }
+
+    private fun fetchUrl(url: String, to: File): Boolean = runCatching {
+        val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 10_000
         c.readTimeout = 20_000
         c.setRequestProperty("User-Agent", "Deckard")

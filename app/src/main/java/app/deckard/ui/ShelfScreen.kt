@@ -505,7 +505,7 @@ private fun LibraryCard(vm: AppViewModel, width: Dp, height: Dp, size: () -> Flo
 fun ShelfMenu(vm: AppViewModel) {
     BackHandler(enabled = vm.homeMenu) { vm.homeMenu = false }
     // Opened together with the quick settings: they close with it.
-    LaunchedEffect(vm.homeMenu) { if (!vm.homeMenu && vm.player.homeTogether && !vm.twoMenuButtons) vm.homePanel = false }
+    LaunchedEffect(vm.homeMenu) { if (!vm.homeMenu && vm.bothOpen) { vm.homePanel = false; vm.bothOpen = false } }
     AnimatedVisibility(vm.homeMenu, enter = fadeIn(Motion.enter()), exit = fadeOut(Motion.exit())) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).clickable { vm.homeMenu = false })
     }
@@ -562,6 +562,7 @@ fun ShelfMenu(vm: AppViewModel) {
                     val subtitle = when (item) {
                         MenuItem.Library -> gameCount(vm.totalGames)
                         MenuItem.Achievements -> vm.raUser ?: "Sign in to RetroAchievements"
+                        MenuItem.Together -> "Join a game hosted on this Wi-Fi"
                         MenuItem.PlayTime -> if (vm.totalPlaySeconds > 0) playtime(vm.totalPlaySeconds) + " in all" else null
                         MenuItem.Settings -> vm.newRelease?.let { "Deckard ${it.version} is out" }
                         else -> null
@@ -577,6 +578,7 @@ fun ShelfMenu(vm: AppViewModel) {
                                 MenuItem.Recent -> go(Screen.Games(RECENT))
                                 MenuItem.Achievements -> { vm.homeMenu = false; vm.openAchievements() }
                                 MenuItem.PlayTime -> go(Screen.PlayTime)
+                                MenuItem.Together -> go(Screen.Together(null))
                                 MenuItem.Apps -> go(Screen.Apps)
                                 MenuItem.Settings -> if (vm.screen == Screen.Settings) vm.homeMenu = false else go(Screen.Settings)
                             }

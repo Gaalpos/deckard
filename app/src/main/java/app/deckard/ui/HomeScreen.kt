@@ -35,6 +35,15 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BatteryAlert
+import androidx.compose.material.icons.rounded.Battery1Bar
+import androidx.compose.material.icons.rounded.Battery2Bar
+import androidx.compose.material.icons.rounded.Battery3Bar
+import androidx.compose.material.icons.rounded.Battery4Bar
+import androidx.compose.material.icons.rounded.Battery5Bar
+import androidx.compose.material.icons.rounded.Battery6Bar
+import androidx.compose.material.icons.rounded.BatteryFull
+import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.foundation.shape.CircleShape
@@ -50,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -127,7 +137,12 @@ private fun TopBar(vm: AppViewModel) {
 /** Top right of home: the RetroAchievements user, the time and the Settings gear (with a dot when an update is out). */
 @Composable
 fun StatusCluster(vm: AppViewModel) {
-    val time = remember(vm.resumeTick) { LocalTime.now().format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)) }
+    // The time, again every half minute (and on coming back to Deckard).
+    var now by remember { androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(vm.resumeTick) {
+        while (true) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(30_000) }
+    }
+    val time = remember(now) { LocalTime.now().format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)) }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         vm.raUser?.let { user ->
             Row(
@@ -139,6 +154,7 @@ fun StatusCluster(vm: AppViewModel) {
                 Text(user, style = Type.label, color = Palette.Text, maxLines = 1)
             }
         }
+        BatteryIndicator()
         Text(time, style = Type.label, color = Palette.Dim)
         Box {
             Icon(
@@ -345,4 +361,48 @@ private fun SystemName(sg: AppViewModel.HomeItem, big: Boolean) {
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
     )
+}
+
+/** The battery's level, from Android's battery broadcast: an icon and the percentage (red when low, green when charging). */
+@Composable
+fun BatteryIndicator() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var level by remember { androidx.compose.runtime.mutableIntStateOf(-1) }
+    var charging by remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.DisposableEffect(context) {
+        fun read(i: android.content.Intent?) {
+            i ?: return
+            val l = i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1)
+            val scale = i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+            level = if (l < 0) -1 else l * 100 / scale
+            val st = i.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1)
+            charging = st == android.os.BatteryManager.BATTERY_STATUS_CHARGING || st == android.os.BatteryManager.BATTERY_STATUS_FULL
+        }
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: android.content.Context, i: android.content.Intent) = read(i)
+        }
+        read(context.registerReceiver(receiver, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)))
+        onDispose { runCatching { context.unregisterReceiver(receiver) } }
+    }
+    if (level < 0) return
+    val icon = when {
+        charging -> Icons.Rounded.BatteryChargingFull
+        level >= 95 -> Icons.Rounded.BatteryFull
+        level >= 80 -> Icons.Rounded.Battery6Bar
+        level >= 65 -> Icons.Rounded.Battery5Bar
+        level >= 50 -> Icons.Rounded.Battery4Bar
+        level >= 35 -> Icons.Rounded.Battery3Bar
+        level >= 20 -> Icons.Rounded.Battery2Bar
+        level >= 10 -> Icons.Rounded.Battery1Bar
+        else -> Icons.Rounded.BatteryAlert
+    }
+    val tint = when {
+        charging -> Palette.Good
+        level <= 15 -> Palette.Error
+        else -> Palette.Dim
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        Icon(icon, contentDescription = "Battery", tint = tint, modifier = Modifier.size(16.dp).rotate(90f))
+        Text("$level%", style = Type.label, color = if (level <= 15 && !charging) Palette.Error else Palette.Dim)
+    }
 }

@@ -13,7 +13,10 @@ enum class SoundPack(val label: String, val about: String) {
     Futuristic("Futuristic", "Glassy sci-fi blips and sweeps"),
     Robotic("Robotic", "Bit-crushed beeps and servo whirs"),
     Arcade("Arcade", "8-bit chiptune blips and a power-up"),
-    Noir("Neon Noir", "Blade Runner-inspired: warm synth brass, long echoes, rain");
+    Noir("Neon Noir", "Blade Runner-inspired: warm synth brass, long echoes, rain"),
+    Fairy("Fairy", "Tiny bells, sparkle dust and glittering runs"),
+    Princess("Princess", "A music box, harp plucks and a gentle royal fanfare"),
+    Flowers("Flowers", "A soft kalimba, a breathy flute and a breeze that blooms");
 }
 
 /** What a sound is for; the order matches each pack's list. */
@@ -27,6 +30,9 @@ object UiSounds {
         SoundPack.Robotic to listOf(R.raw.ui_robotic_move, R.raw.ui_robotic_select, R.raw.ui_robotic_back, R.raw.ui_robotic_menu, R.raw.ui_robotic_launch),
         SoundPack.Arcade to listOf(R.raw.ui_arcade_move, R.raw.ui_arcade_select, R.raw.ui_arcade_back, R.raw.ui_arcade_menu, R.raw.ui_arcade_launch),
         SoundPack.Noir to listOf(R.raw.ui_noir_move, R.raw.ui_noir_select, R.raw.ui_noir_back, R.raw.ui_noir_menu, R.raw.ui_noir_launch),
+        SoundPack.Fairy to listOf(R.raw.ui_fairy_move, R.raw.ui_fairy_select, R.raw.ui_fairy_back, R.raw.ui_fairy_menu, R.raw.ui_fairy_launch),
+        SoundPack.Princess to listOf(R.raw.ui_princess_move, R.raw.ui_princess_select, R.raw.ui_princess_back, R.raw.ui_princess_menu, R.raw.ui_princess_launch),
+        SoundPack.Flowers to listOf(R.raw.ui_flowers_move, R.raw.ui_flowers_select, R.raw.ui_flowers_back, R.raw.ui_flowers_menu, R.raw.ui_flowers_launch),
     )
 
     private var pool: SoundPool? = null

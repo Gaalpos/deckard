@@ -34,8 +34,8 @@ carousel like ES-DE, grid like Onion OS, a shelf of your games like
 SteamOS), game lists, Settings, launching games with
 RetroArch cores or standalone emulators, box art, Favorites, Recently
 played, custom collections, each game's details page with its
-RetroAchievements and a built-in player for Nintendo's 8- and 16-bit
-consoles and handhelds that earns achievements, offline too, with
+RetroAchievements and a built-in player for Nintendo's consoles and
+handhelds up to the N64 and DS, and the PSP, that earns achievements, offline too, with
 fast-forward, rewind, shaders, each emulator's own settings, remappable buttons and menu-button
 shortcuts, saves synced between devices with Syncthing-Fork, play time
 for every game, a full RetroAchievements companion (Wasabi) as the Achievements page, and backups to a folder that
@@ -216,6 +216,32 @@ progress, and tabs for Achievements (Y filters, A shows who unlocked one and
 its comments), Info, Series, Similar, Compare and Leaderboards. R2 refreshes;
 B on the first screen goes back to Deckard.
 
+## Play together (beta)
+
+Two to four devices on the same Wi-Fi can play one N64 or PSP game together.
+One hosts: the game's menu → **Host this game**, then **Start** once the others
+are in. The others open **Play together** in the left side menu and pick the
+room. Each device needs the same game (Deckard matches it by file name, then
+size, then title).
+
+- **N64**: Joey64's netplay, run by the host's Deckard. Every player is one of
+  the game's controllers; save states, rewind and fast-forward are off while
+  playing together.
+- **PSP**: PPSSPP's Ad Hoc, with the host's Deckard as the Ad Hoc server, for
+  games with local multiplayer (Game Sharing isn't supported).
+
+The **Player name** in Settings → Emulation → PPSSPP is the nickname PSP games
+show (the device's name when empty).
+
+## DroidDeck
+
+[DroidDeck](https://github.com/Droid-Deck/DroidDeck) runs Steam and other PC
+games on Android. Its games show in Deckard as the **DroidDeck** system: in
+DroidDeck's Games page, turn on **Frontend files** and pick `ROMs/droiddeck`
+(or `ROMs/steam`) as the folder. DroidDeck keeps one small file per installed
+game there, and Deckard starts each one in DroidDeck. Settings → Artwork
+downloads Steam's covers for Steam games.
+
 ## Want to Play
 
 With a RetroAchievements sign-in, your RetroAchievements Want to Play list
@@ -256,7 +282,7 @@ folder (e.g. `ROMs/psx`) added once in their own game-folder settings.
 ## Built-in player
 
 NES and Famicom Disk System, SNES, Game Boy, Game Boy Color, Game Boy
-Advance and Nintendo DS games can run inside Deckard, with no other app installed. Each of
+Advance, Nintendo DS, Nintendo 64 and PSP games can run inside Deckard, with no other app installed. Each of
 these systems offers a "(Built-in)" choice in its emulator list; it's the
 default unless you picked another emulator for that system in Deckard
 (ES-DE's choice doesn't override it).
@@ -267,6 +293,14 @@ default unless you picked another emulator for that system in Deckard
 | SNES | [Mesen-S](https://github.com/libretro/Mesen-S) | GPL-3.0 |
 | GB, GBC, GBA | [mGBA](https://github.com/libretro/mgba) | MPL-2.0 |
 | DS | [melonDS DS](https://github.com/JesseTG/melonds-ds), built from [melonDS ES3](https://github.com/Rodrigo14090/melonds-es3) for OpenGL ES rendering | GPL-3.0 |
+| N64 | [joey64-core](https://github.com/JoeysRetroHandhelds/joey64-core), Joey64's Mupen64Plus-Next fork, drawn with GLideN64 on OpenGL ES | GPL-2.0-or-later |
+| PSP | [PPSSPP](https://github.com/hrydgard/ppsspp), on OpenGL ES | GPL-2.0-or-later |
+
+N64 and PSP games read the left stick as an analog stick (on other systems
+it works as the D-pad); on the N64 the right stick is the C buttons and L2 is
+Z. The PSP core's fonts and data are copied to `<BIOS folder>/PPSSPP` the
+first time a PSP game starts. Both use OpenGL ES: the player has no Vulkan
+for cores, so Joey64's parallel-RDP renderer isn't used.
 
 In a game, the menu button (the round button under a Retroid Pocket
 Classic's screen, or a pad's Home button) or Select + Start opens the menu: Resume, Save
@@ -422,9 +456,11 @@ A turns one on or off, X forgets it.
 ### Sounds
 
 Settings → Look and feel → Sounds picks a pack of interface sounds (Off by
-default): Classic, Futuristic, Robotic, Arcade or Neon Noir (Blade
+default): Classic, Futuristic, Robotic, Arcade, Neon Noir (Blade
 Runner-inspired: warm synth brass, long echoes, rain under the game-start
-sound). Each has a sound for moving (D-pad, L1, R1), A, B, the menu button
+sound), Fairy (tiny bells and sparkle dust), Princess (a music box, harp and
+a gentle royal fanfare) or Flowers (a soft kalimba, a breathy flute and a
+breeze). Each has a sound for moving (D-pad, L1, R1), A, B, the menu button
 and starting a game; the Sound volume slider (5% steps, or touch the bar)
 sets them against the media volume.
 The sounds are synthesized by `tools/make_sounds.py` (no samples), which
@@ -481,7 +517,7 @@ in `app/src/main/cpp/rcheevos/`.
 The cores are built from source with the NDK and ship inside the APK:
 
 ```bash
-native/build-cores.sh            # all cores; or name one: fceumm, mgba, mesens, melondsds
+native/build-cores.sh            # all cores; or name one: fceumm, mgba, mesens, melondsds, joey64, ppsspp
 ```
 
 It clones each core's repository into `native/cores/` (pinned

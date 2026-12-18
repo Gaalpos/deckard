@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Text
@@ -52,13 +53,20 @@ import kotlinx.coroutines.delay
 fun CoreOptionsScreen(vm: AppViewModel, s: Screen.CoreOptions) {
     val core = BuiltInCores.byId(s.core)
     val list = remember(s.core, vm.player) { vm.coreOptionList(s.core) }
-    val groups = list?.grouped().orEmpty()
+    val basics = list?.basics(s.core).orEmpty()
+    // A core with a basics list: those first, the rest on their own page (Advanced)
+    val split = basics.isNotEmpty()
+    val groups = when {
+        list == null -> emptyList()
+        split && !s.advanced -> list.basicsGrouped(s.core)
+        else -> list.grouped(s.core, advanced = split)
+    }
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { requestFocusWhenReady(first) }
     var confirmReset by remember { mutableStateOf(false) }
     LaunchedEffect(confirmReset) { if (confirmReset) { delay(4_000); confirmReset = false } }
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
-        Text(core?.name ?: s.core, style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
+        Text((core?.name ?: s.core) + if (s.advanced) " · Advanced" else "", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
         Text(
             "Its own settings, for every game on it. In a game, its menu has them too (Emulator settings).",
             style = Type.body, color = Palette.Dim, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
@@ -76,6 +84,18 @@ fun CoreOptionsScreen(vm: AppViewModel, s: Screen.CoreOptions) {
                     groups.isEmpty() -> Text("${core?.name ?: "It"} has no settings of its own to change.", style = Type.body, color = Palette.Dim)
                 }
                 var firstDone = false
+                if (list?.hasResolution == true && !s.advanced) {
+                    val screen = app.deckard.data.CoreOptions.screenSize(androidx.compose.ui.platform.LocalContext.current)
+                    OptionCard(
+                        title = "Resolution up to the screen",
+                        subtitle = if (vm.player.resolutionToScreen) "For every emulator: choices stop at the first that fills the screen" + (screen?.let { " (${it.first}×${it.second})" } ?: "")
+                        else "Every resolution the emulator has, even past the screen's",
+                        icon = Icons.Rounded.Tune, showCheck = false, requester = first.also { firstDone = true },
+                        onClick = { vm.toggleResolutionToScreen() },
+                        trailing = { Tag(if (vm.player.resolutionToScreen) "On" else "Off", if (vm.player.resolutionToScreen) Palette.Accent else Palette.Dim, default = vm.player.resolutionToScreen) },
+                    )
+                }
+                if (s.core == "ppsspp" && !s.advanced) PlayerNameCard(vm)
                 groups.forEach { (name, opts) ->
                     if (name.isNotEmpty()) Section(name)
                     opts.forEach { o ->
@@ -100,6 +120,12 @@ fun CoreOptionsScreen(vm: AppViewModel, s: Screen.CoreOptions) {
                         )
                     }
                 }
+                if (split && !s.advanced) OptionCard(
+                    title = "Advanced settings",
+                    subtitle = "${list?.grouped(s.core, advanced = true)?.sumOf { it.second.size } ?: 0} more: accuracy, timing, textures, controllers",
+                    icon = Icons.Rounded.Tune, showCheck = false,
+                    onClick = { vm.open(Screen.CoreOptions(s.core, advanced = true)) },
+                )
                 if (groups.isNotEmpty()) OptionCard(
                     title = "Back to how it comes",
                     subtitle = if (confirmReset) "Press A again: every setting here goes back" else "Every setting on this page",
@@ -141,5 +167,27 @@ fun DsLayoutEditScreen(vm: AppViewModel, slot: Int) {
     Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black).onSizeChanged { size = it.width to it.height }) {
         val d = screens
         if (d != null && w > 0 && h > 0) DsLayoutEditor(w.toFloat(), h.toFloat(), d, onChange = { screens = it }, preview = true)
+    }
+}
+
+/** The name games show (the PSP's nickname): A opens a field for it; blank is the device's name. */
+@Composable
+private fun PlayerNameCard(vm: AppViewModel) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val device = remember { app.deckard.data.Together.deviceName(ctx) }
+    var editing by remember { mutableStateOf(false) }
+    var text by remember(vm.player.playerName) { mutableStateOf(vm.player.playerName) }
+    val name = vm.player.playerName
+    OptionCard(
+        title = "Player name",
+        subtitle = if (editing) "Type it, then Done · empty: this device's name" else "The nickname PSP games show you as, and other players see",
+        icon = Icons.Rounded.Person, showCheck = false,
+        onClick = { if (editing) { vm.setPlayerName(text); editing = false } else editing = true },
+        trailing = { Tag(name.ifBlank { device }, if (name.isBlank()) Palette.Dim else Palette.Accent, default = name.isBlank()) },
+    )
+    if (editing) {
+        val rq = remember { FocusRequester() }
+        LaunchedEffect(Unit) { runCatching { rq.requestFocus() } }
+        NameField(text, { text = it.take(32) }, { vm.setPlayerName(text); editing = false }, rq, label = "Player name")
     }
 }

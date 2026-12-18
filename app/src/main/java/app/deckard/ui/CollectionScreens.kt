@@ -1,6 +1,7 @@
 package app.deckard.ui
 
 import androidx.compose.material.icons.rounded.BookmarkAdded
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -166,6 +167,15 @@ fun GameMenuScreen(vm: AppViewModel, s: Screen.GameMenu) {
                             )
                         }
                     }
+                    if (app.deckard.data.Together.supports(game.systemId)) {
+                        MenuSection("Play together")
+                        OptionCard(
+                            title = "Host this game",
+                            subtitle = "Others on the same Wi-Fi join from Play together in the side menu",
+                            icon = Icons.Rounded.Groups, showCheck = false,
+                            onClick = { vm.open(Screen.Together(game.path)) },
+                        )
+                    }
                     MenuSection("Emulator")
                     OptionCard(
                         title = system?.name ?: "Emulator",
@@ -193,7 +203,7 @@ private fun MenuSection(title: String) {
 
 /** A name field in Deckard's colors. */
 @Composable
-private fun NameField(value: String, onValueChange: (String) -> Unit, onDone: () -> Unit, requester: FocusRequester) {
+internal fun NameField(value: String, onValueChange: (String) -> Unit, onDone: () -> Unit, requester: FocusRequester, label: String = "Name") {
     val colors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = Palette.Accent,
         unfocusedBorderColor = Palette.Faint,
@@ -205,7 +215,7 @@ private fun NameField(value: String, onValueChange: (String) -> Unit, onDone: ()
     )
     OutlinedTextField(
         value = value, onValueChange = { onValueChange(it.take(40)) },
-        label = { Text("Name") }, singleLine = true,
+        label = { Text(label) }, singleLine = true,
         shape = RoundedCornerShape(18.dp), colors = colors,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { onDone() }),

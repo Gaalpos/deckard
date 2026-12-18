@@ -9,6 +9,12 @@ object Native {
     /** Loads a core (e.g. "libcore_mgba.so") and a game; null on success, else what went wrong. */
     @JvmStatic external fun load(coreLib: String, rom: String, systemDir: String, saveDir: String, sram: String): String?
     @JvmStatic external fun unload()
+    /** The core asked to stop (Joey64: a room it couldn't join); asking clears it. */
+    @JvmStatic external fun shutdownAsked(): Boolean
+    /** The newest netplay line worth showing, or null; asking clears it. */
+    @JvmStatic external fun netplayNote(): String?
+    /** Leaving a room: ends the core's wait on it at once. */
+    @JvmStatic external fun netplayAbort()
 
     // GL thread
     @JvmStatic external fun surfaceCreated()
@@ -32,6 +38,8 @@ object Native {
     @JvmStatic external fun setRewindEnabled(on: Boolean)
     /** A core option (e.g. "mgba_sgb_borders" to "OFF"); set before [load]. */
     @JvmStatic external fun setOption(key: String, value: String)
+    /** The player's name, for the cores that ask (PPSSPP's nickname). Before the game loads. */
+    @JvmStatic external fun setUsername(name: String)
     /** The core's options as JSON (see player.cpp): what they are and what they're set to. */
     @JvmStatic external fun coreOptions(): String
     /** ScreenFilter's and Scaling's ordinals. */
@@ -49,6 +57,8 @@ object Native {
     /** A touch at view pixels ([x], [y]), or let go. */
     @JvmStatic external fun setPointer(x: Float, y: Float, down: Boolean)
     /** The right stick, -1..1 each way. */
+    /** The left stick as an analog stick (N64, PSP); other systems use it as the D-pad. */
+    @JvmStatic external fun setLeftStick(x: Float, y: Float)
     @JvmStatic external fun setRightStick(x: Float, y: Float)
     /** The DS's Custom layout: on or off, and each screen's left, top and width as fractions of the view (width 0 hides it). */
     @JvmStatic external fun setDsScreens(on: Boolean, tx: Float, ty: Float, tw: Float, bx: Float, by: Float, bw: Float)

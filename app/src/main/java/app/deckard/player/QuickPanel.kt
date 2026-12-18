@@ -68,6 +68,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.deckard.data.Bezel
 import app.deckard.data.panelRows
+import app.deckard.data.isHidden
 import app.deckard.data.Scaling
 import app.deckard.data.ScreenFilter
 import app.deckard.data.DsLayout
@@ -198,45 +199,45 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
     )
     val game = buildList {
         if (a.isDs) {
-            add(PanelItem(
+            if (!s.isHidden(app.deckard.data.GameRow.DsLayout)) add(PanelItem(
                 "Screen layout", "Layout", a.dsLayout.label, a.dsLayout.about, Icons.Rounded.ViewAgenda, { a.cycleDsLayout() },
                 isDefault = a.dsLayout == DsLayout.Stacked, onDefault = { a.change { it.copy(dsLayout = DsLayout.Stacked) } },
             ))
-            add(PanelItem(
+            if (!s.isHidden(app.deckard.data.GameRow.DsMove)) add(PanelItem(
                 "Move and resize screens", "Move screens", "",
                 if (a.dsLayout.isCustom) "Where ${a.dsLayout.label} puts them" else "Switches to Custom 1",
                 Icons.Rounded.OpenWith, { a.editScreens() },
             ))
         }
-        add(PanelItem(
+        if (!s.isHidden(app.deckard.data.GameRow.Shader)) add(PanelItem(
             "Shader", "Shader", a.filter.label, a.filter.about, Icons.Rounded.Tv, { a.cycleFilter() },
             isDefault = a.filter == ScreenFilter.Sharp, onDefault = { val sys = a.system; a.change { it.copy(filters = it.filters - sys) } },
         ))
-        add(PanelItem(
+        if (!s.isHidden(app.deckard.data.GameRow.Scaling)) add(PanelItem(
             "Scaling", "Scaling", a.scaling.label,
             if (a.isDs && a.dsLayout.isCustom) "Not for the custom layouts" else a.scaling.about,
             Icons.Rounded.AspectRatio, { a.cycleScaling() },
             isDefault = a.scaling == Scaling.Fit, onDefault = { val sys = a.system; a.change { it.copy(scalings = it.scalings - sys) } },
         ))
-        add(PanelItem(
+        if (!s.isHidden(app.deckard.data.GameRow.Bezel)) add(PanelItem(
             "Bezel", "Bezel", a.bezel.label, a.bezelNote.ifEmpty { a.bezel.about },
             Icons.Rounded.Wallpaper, { a.cycleBezel() }, lit = a.bezel != Bezel.Off, dim = a.bezel == Bezel.Off,
             isDefault = a.bezel == Bezel.Off, onDefault = { val sys = a.system; a.change { it.copy(bezels = it.bezels - sys) } },
         ))
-        add(PanelItem(
+        if (!s.isHidden(app.deckard.data.GameRow.Speed)) add(PanelItem(
             "Fast-forward", "Speed", if (s.fastForward) "${s.fastForwardSpeed}×" else "Off",
             if (s.fastForward) "Speed while it's on" else "Off: its button and shortcut do nothing",
             Icons.Rounded.FastForward, { a.cycleFastForward() }, lit = s.fastForward, dim = !s.fastForward,
             isDefault = s.fastForward && s.fastForwardSpeed == 3,
             onDefault = { a.change { it.copy(fastForward = true, fastForwardSpeed = 3) } },
         ))
-        add(PanelItem(
+        if (!s.isHidden(app.deckard.data.GameRow.Rewind)) add(PanelItem(
             "Rewind", "Rewind", if (s.rewind) "On" else "Off",
             if (s.rewind) "Hold ${keyName(s.key(PlayerAction.Rewind))} to go back · not in hardcore" else "Off",
             Icons.Rounded.FastRewind, { a.toggleRewind() }, lit = s.rewind, dim = !s.rewind,
             isDefault = s.rewind, onDefault = { if (!s.rewind) a.toggleRewind() },
         ))
-        add(PanelItem("Controls and shortcuts", "Controls", "", "Which button does what · " + if (a.coreProfileOn && !a.profileOn) scope else scope.lowercase(), Icons.Rounded.Gamepad, { a.panelControls = true }))
+        if (!s.isHidden(app.deckard.data.GameRow.Controls)) add(PanelItem("Controls and shortcuts", "Controls", "", "Which button does what · " + if (a.coreProfileOn && !a.profileOn) scope else scope.lowercase(), Icons.Rounded.Gamepad, { a.panelControls = true }))
         // Start again: the settings changes go to, copied from the ones under them.
         val from = if (a.profileOn && a.coreProfileOn) "${a.coreName} games'" else "every game's"
         val whose = if (a.profileOn) "this game's" else "${a.coreName} games'"
@@ -253,11 +254,11 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        ListRow(profile, first)
-        ListRow(coreProfile)
+        if (!s.isHidden(app.deckard.data.GameRow.ThisGame)) ListRow(profile, first)
+        if (!s.isHidden(app.deckard.data.GameRow.CoreGames)) ListRow(coreProfile, if (s.isHidden(app.deckard.data.GameRow.ThisGame)) first else null)
         // Its own rows, as Settings → Right side menu orders them.
         PanelRows(
-            s.panelRows, tiles, null,
+            s.panelRows, tiles, if (s.isHidden(app.deckard.data.GameRow.ThisGame) && s.isHidden(app.deckard.data.GameRow.CoreGames)) first else null,
             item = {
                 when (it) {
                     app.deckard.data.PanelRow.Wifi -> wifi
@@ -287,7 +288,7 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
                 requester = rq,
             )
         }
-        PanelLabel(scope)
+        if (game.isNotEmpty()) PanelLabel(scope)
         if (tiles) game.chunked(3).forEach { TileRow(it) }
         else game.forEach { ListRow(it) }
         Spacer(Modifier.height(8.dp))
@@ -441,8 +442,11 @@ private fun ColumnScope.CorePage(a: PlayerActivity) {
     LaunchedEffect(Unit) { requestFocusWhenReady(first) }
     var confirmReset by remember { mutableStateOf(false) }
     LaunchedEffect(confirmReset) { if (confirmReset) { delay(4_000); confirmReset = false } }
-    val groups = a.coreOptions.grouped()
-    PanelHeader("Emulator settings", "${a.coreName} · every game on it")
+    val basics = a.coreOptions.basics(a.coreId)
+    val split = basics.isNotEmpty()
+    val groups = if (split && !a.panelCoreAdvanced) a.coreOptions.basicsGrouped(a.coreId) else a.coreOptions.grouped(a.coreId, advanced = split)
+    LaunchedEffect(a.panelCoreAdvanced) { requestFocusWhenReady(first) }
+    PanelHeader(if (a.panelCoreAdvanced) "Advanced settings" else "Emulator settings", "${a.coreName} · every game on it")
     Column(
         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -452,6 +456,34 @@ private fun ColumnScope.CorePage(a: PlayerActivity) {
             style = Type.body, color = Palette.Dim, modifier = Modifier.padding(8.dp),
         )
         var firstDone = false
+        if (a.coreId == "ppsspp" && !a.panelCoreAdvanced) {
+            val device = remember { app.deckard.data.Together.deviceName(a) }
+            var editing by remember { mutableStateOf(false) }
+            var text by remember(a.settings.playerName) { mutableStateOf(a.settings.playerName) }
+            val name = a.settings.playerName
+            val rq = if (!firstDone) first.also { firstDone = true } else null
+            OptionCard(
+                "Player name", { if (editing) { a.setPlayerName(text); editing = false } else editing = true },
+                subtitle = if (editing) "Type it, then Done · empty: this device's name" else "The nickname PSP games show · from the next start",
+                icon = Icons.Rounded.Person, showCheck = false, compact = true, requester = rq, modifier = Modifier.leftToMenu(),
+                trailing = { Tag(name.ifBlank { device }, if (name.isBlank()) Palette.Dim else Palette.Accent, default = name.isBlank()) },
+            )
+            if (editing) {
+                val field = remember { FocusRequester() }
+                LaunchedEffect(Unit) { runCatching { field.requestFocus() } }
+                app.deckard.ui.NameField(text, { text = it.take(32) }, { a.setPlayerName(text); editing = false }, field, label = "Player name")
+            }
+        }
+        if (a.coreOptions.hasResolution && !a.panelCoreAdvanced) {
+            val on = a.settings.resolutionToScreen
+            OptionCard(
+                "Resolution up to the screen", { a.toggleResolutionToScreen() },
+                subtitle = if (on) "For every emulator: choices stop at the first that fills the screen" else "Every resolution, even past the screen's",
+                icon = Icons.Rounded.Tune, showCheck = false, compact = true, requester = if (!firstDone) first.also { firstDone = true } else null,
+                modifier = Modifier.leftToMenu(),
+                trailing = { Tag(if (on) "On" else "Off", if (on) Palette.Accent else Palette.Dim, default = on) },
+            )
+        }
         groups.forEach { (name, opts) ->
             if (name.isNotEmpty()) PanelLabel(name)
             opts.forEach { o ->
@@ -474,6 +506,11 @@ private fun ColumnScope.CorePage(a: PlayerActivity) {
                 )
             }
         }
+        if (split && !a.panelCoreAdvanced) OptionCard(
+            "Advanced settings", { a.panelCoreAdvanced = true },
+            subtitle = "${a.coreOptions.grouped(a.coreId, advanced = true).sumOf { it.second.size }} more: accuracy, timing, textures, controllers",
+            icon = Icons.Rounded.Tune, showCheck = false, compact = true, modifier = Modifier.leftToMenu(),
+        )
         if (groups.isNotEmpty()) OptionCard(
             "Back to the emulator's own", { if (confirmReset) { confirmReset = false; a.resetCoreOptions() } else confirmReset = true },
             subtitle = if (confirmReset) "Press A again: every setting here goes back" else "Every setting on this page",

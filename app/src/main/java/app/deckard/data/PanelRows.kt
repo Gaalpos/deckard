@@ -14,6 +14,25 @@ enum class PanelRow(val label: String, val about: String) {
     Volume("Volume", "For every app"),
 }
 
+/** The rows only games have, after the right side menu's own; each can be hidden too. */
+enum class GameRow(val label: String, val about: String) {
+    ThisGame("This game's settings", "Changes for this game only"),
+    CoreGames("An emulator's games' settings", "Changes for every game on that emulator"),
+    DsLayout("Screen layout (DS)", "How the DS's two screens sit"),
+    DsMove("Move and resize screens (DS)", "The custom layouts' editor"),
+    Shader("Shader", "The picture's filter"),
+    Scaling("Scaling", "Fit, fill or whole pixels"),
+    Bezel("Bezel", "A frame around the picture"),
+    Speed("Fast-forward", "Its speed, or off"),
+    Rewind("Rewind", "On or off"),
+    Controls("Controls and shortcuts", "Which button does what"),
+}
+
+fun PlayerSettings.isHidden(row: GameRow) = row.name in gameRowsHidden
+
+fun PlayerSettings.toggleGameRow(row: GameRow): PlayerSettings =
+    copy(gameRowsHidden = if (row.name in gameRowsHidden) gameRowsHidden - row.name else gameRowsHidden + row.name)
+
 /** Every row in the chosen order; rows new in a later version go where they are by default. */
 val PlayerSettings.panelOrder: List<PanelRow>
     get() {

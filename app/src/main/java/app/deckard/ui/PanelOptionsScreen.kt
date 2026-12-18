@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BrightnessMedium
 import androidx.compose.material.icons.rounded.Gamepad
@@ -71,8 +72,8 @@ fun PanelOptionsScreen(vm: AppViewModel) {
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
         Text("Right side menu", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
         Text(
-            "The quick settings on the right, on Deckard's screens and in games (a game's own settings come after " +
-                "these). A shows or hides a row; Y picks it up to move it with up and down, or hold it and drag it.",
+            "The quick settings on the right, on Deckard's screens and in games (a game's own rows come after " +
+                "these, and can be hidden below). A shows or hides a row; Y picks it up to move it with up and down, or hold it and drag it.",
             style = Type.body, color = Palette.Dim,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
         )
@@ -120,10 +121,24 @@ fun PanelOptionsScreen(vm: AppViewModel) {
                         )
                     }
                 }
+                Text(
+                    "IN GAMES", style = Type.label, color = Palette.Accent,
+                    modifier = Modifier.padding(start = 6.dp, top = 10.dp),
+                )
+                app.deckard.data.GameRow.entries.forEach { row ->
+                    val hidden = p.isHidden(row)
+                    OptionCard(
+                        title = row.label, subtitle = row.about,
+                        icon = Icons.Rounded.SportsEsports, showCheck = false,
+                        modifier = Modifier.onFocusChanged { if (it.isFocused) vm.panelFocus = null },
+                        onClick = { vm.toggleGameRow(row) },
+                        trailing = { if (hidden) Tag("Hidden", Palette.Dim) else Tag("Shown") },
+                    )
+                }
                 Spacer(Modifier.height(4.dp))
                 OptionCard(
                     title = "Default right side menu",
-                    subtitle = "Every row, in the original order",
+                    subtitle = "Every row, shown, in the original order",
                     icon = Icons.Rounded.RestartAlt, showCheck = false,
                     requester = last,
                     modifier = Modifier.onFocusChanged { if (it.isFocused) vm.panelFocus = null }.wrapFocus(down = first),

@@ -6,6 +6,7 @@ import app.deckard.data.CoverSearch
 
 import app.deckard.data.movePanelRow
 import app.deckard.data.togglePanelRow
+import app.deckard.data.toggleGameRow
 
 import android.app.Application
 import androidx.compose.runtime.getValue
@@ -118,7 +119,7 @@ sealed interface Screen {
     data class Emulator(val systemId: String) : Screen
     /** Settings → Emulation: every system and how it runs. */
     /** A built-in emulator's own settings. */
-    data class CoreOptions(val core: String) : Screen
+    data class CoreOptions(val core: String, val advanced: Boolean = false) : Screen
     /** Moving and resizing the DS's screens for the Custom layout, without a game. */
     data class DsLayoutEdit(val slot: Int) : Screen
     /** The signed-in user's achievements across every game. */
@@ -127,6 +128,8 @@ sealed interface Screen {
     data object PlayTime : Screen
     /** The device's apps, and making Deckard the home app. */
     data object Apps : Screen
+    /** Playing together on the same Wi-Fi: hosting [path], or (null) the games hosted nearby. */
+    data class Together(val path: String?) : Screen
     /** Backups: where to, how often, and restoring one. */
     data object Backups : Screen
     /** A game's details (Y): achievements, info, series, similar games, friends, leaderboards. */
@@ -173,6 +176,7 @@ enum class MenuItem(val label: String) {
     Recent("Recently played"),
     Achievements("Achievements"),
     PlayTime("Play time"),
+    Together("Play together"),
     Apps("Apps"),
     Settings("Settings"),
 }
@@ -706,19 +710,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         when (val r = Emulators.launch(getApplication(), option, game, File(sg.folder))) {
-            is Emulators.LaunchResult.Started -> {
-                UiSounds.play(UiSound.Launch)
-                launchError = null
-                endSession()
-                val old = ownPlayed[game.path]
-                val now = System.currentTimeMillis()
-                setOwn(game.path, old?.copy(last = now, count = old.count + 1) ?: PlayRecord(now, 1))
-                prefs.sessionPath = game.path
-                prefs.sessionStart = now
-            }
+            is Emulators.LaunchResult.Started -> noteLaunch(game)
             is Emulators.LaunchResult.Failed -> launchError = r.message
         }
     }
+
+    /** A game just started: the sound, its play count, and the session whose time is counted on return. */
+    fun noteLaunch(game: Game) {
+        UiSounds.play(UiSound.Launch)
+        launchError = null
+        endSession()
+        val old = ownPlayed[game.path]
+        val now = System.currentTimeMillis()
+        setOwn(game.path, old?.copy(last = now, count = old.count + 1) ?: PlayRecord(now, 1))
+        prefs.sessionPath = game.path
+        prefs.sessionStart = now
+    }
+
+    /** Playing together on the same Wi-Fi (Play together in the side menu, or a game's options). */
+    val together = TogetherModel(this)
 
     fun clearLaunchError() { launchError = null }
 
@@ -1614,6 +1624,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** A built-in emulator's own settings as last seen in a game, with Deckard's choices; null before any game ran on it. */
     fun coreOptionList(core: String) = app.deckard.data.CoreOptions.cached(getApplication(), core, player.coreOptions[core].orEmpty())
+        ?.cappedTo(if (player.resolutionToScreen) app.deckard.data.CoreOptions.screenSize(getApplication()) else null)
+
+    fun toggleResolutionToScreen() = updatePlayer { it.copy(resolutionToScreen = !it.resolutionToScreen) }
+    fun setPlayerName(name: String) = updatePlayer { it.copy(playerName = name.trim()) }
     fun setCoreOption(core: String, o: app.deckard.data.CoreOption, value: String) =
         updatePlayer { it.withCoreOption(core, o.key, value, o.def) }
     fun resetCoreOptions(core: String) = updatePlayer { it.copy(coreOptions = it.coreOptions - core) }
@@ -1645,6 +1659,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleQuickOnHome() = updatePlayer { it.copy(quickOnHome = !it.quickOnHome) }
     fun toggleMenuTogether() = updatePlayer { it.copy(menuTogether = !it.menuTogether) }
     fun toggleHomeTogether() = updatePlayer { it.copy(homeTogether = !it.homeTogether) }
+    fun toggleTogetherOnHome() = updatePlayer { it.copy(togetherOnHome = !it.togetherOnHome) }
 
     /** Menu buttons: as found → one → two → as found. */
     fun cycleMenuButtons() = updatePlayer {
@@ -2283,6 +2298,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var panelMoving by mutableStateOf<app.deckard.data.PanelRow?>(null)
 
     fun togglePanelRow(row: app.deckard.data.PanelRow) = updatePlayer { it.togglePanelRow(row) }
+    fun toggleGameRow(row: app.deckard.data.GameRow) = updatePlayer { it.toggleGameRow(row) }
 
     fun movePanelRow(row: app.deckard.data.PanelRow, by: Int): Boolean {
         val moved = player.movePanelRow(row, by) ?: return false
@@ -2292,7 +2308,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun resetPanelRows() {
         panelMoving = null
-        updatePlayer { it.copy(panelRowOrder = emptyList(), panelRowsHidden = emptySet()) }
+        updatePlayer { it.copy(panelRowOrder = emptyList(), panelRowsHidden = emptySet(), gameRowsHidden = emptySet()) }
     }
 
     fun resetMenu() {
@@ -2423,9 +2439,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Two buttons under the screen (Retroid Pocket 6): Home opens the left side menu, the menu button (Back) the right one. */
     val twoMenuButtons: Boolean get() = app.deckard.data.MenuButtons.two(player)
 
-    /** Home, with two menu buttons: the left side menu (the quick settings close). */
+    /** Both side menus are open because one press opened them: they close together. */
+    var bothOpen by mutableStateOf(false)
+
+    /** One press: the side menu and the quick settings side by side, or both closed. */
+    private fun toggleBoth() {
+        if (homeMenu || homePanel) { homeMenu = false; homePanel = false; bothOpen = false; return }
+        menuPending = 0
+        homeMenu = true
+        homePanel = true
+        bothOpen = true
+    }
+
+    /** With two menu buttons and "Together": the button that opens both. */
+    private val bothOnHome get() = player.homeTogether && player.togetherOnHome
+    private val bothOnBack get() = player.homeTogether && !player.togetherOnHome
+
+    /** Home, with two menu buttons: the left side menu (the quick settings close), or both if it's the one for both. */
     fun onHomeButton() {
         if (screen == Screen.Setup) return
+        if (bothOnHome) { toggleBoth(); return }
+        bothOpen = false
         menuPending = 0
         homePanel = false
         homeMenu = !homeMenu
@@ -2434,6 +2468,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The round menu button under a Retroid Classic's screen: the side menu, on any of Deckard's screens. */
     fun onMenuButton() {
         if (screen == Screen.Setup) return
+        if (twoMenuButtons && bothOnBack) { toggleBoth(); return }
+        bothOpen = false
         if (twoMenuButtons) {
             // The right button of two: the right side menu, the quick settings.
             menuPending = 0
@@ -2442,14 +2478,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             homePanel = true
             return
         }
-        if (player.homeTogether) {
-            // The menu and the quick settings side by side.
-            if (homeMenu || homePanel) { homeMenu = false; homePanel = false; return }
-            menuPending = 0
-            homeMenu = true
-            homePanel = true
-            return
-        }
+        if (player.homeTogether) { toggleBoth(); return }   // the menu and the quick settings side by side
         menuPending = 0
         homeMenu = !homeMenu
     }

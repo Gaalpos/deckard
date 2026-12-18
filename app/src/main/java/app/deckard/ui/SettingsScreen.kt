@@ -3,6 +3,7 @@ package app.deckard.ui
 import app.deckard.data.PanelRow
 import app.deckard.data.isHidden
 
+import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.OpenWith
 import androidx.compose.material.icons.rounded.ViewAgenda
@@ -551,6 +552,20 @@ private fun EmulationSystems(vm: AppViewModel, first: FocusRequester, req: (Scre
         )
     }
     Section("Emulator settings")
+    run {
+        val on = vm.player.resolutionToScreen
+        val ctx = LocalContext.current
+        val screen = remember { app.deckard.data.CoreOptions.screenSize(ctx) }
+        OptionCard(
+            title = "Resolution up to the screen",
+            subtitle = (if (on) "Every emulator's resolution choices stop at the first that fills the screen" +
+                (screen?.let { " (${it.first}×${it.second})" } ?: "")
+            else "Every resolution each emulator has, even past the screen's") + " · N64, PSP and DS",
+            icon = Icons.Rounded.AspectRatio, showCheck = false,
+            onClick = { vm.toggleResolutionToScreen() },
+            trailing = { Tag(if (on) "On" else "Off", if (on) Palette.Accent else Palette.Dim, default = on) },
+        )
+    }
     val used = remember(systems, vm.emulatorTick, vm.resumeTick) {
         val ids = systems.mapNotNull { vm.launchOption(it.system.id)?.builtIn }.toSet()
         app.deckard.player.BuiltInCores.all.filter { it.id in ids }.ifEmpty { app.deckard.player.BuiltInCores.all }

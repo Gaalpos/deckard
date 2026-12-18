@@ -219,6 +219,12 @@ data class PlayerSettings(
     val panelRowOrder: List<String> = emptyList(),
     /** The quick settings' rows that are hidden, by [PanelRow] name. Every game's. */
     val panelRowsHidden: Set<String> = emptySet(),
+    /** The in-game rows ([GameRow]) hidden from the right side menu. */
+    val gameRowsHidden: Set<String> = emptySet(),
+    /** The emulators' resolution choices stop at the first that fills the screen. */
+    val resolutionToScreen: Boolean = true,
+    /** The name games show (PSP's nickname); blank: the device's name. */
+    val playerName: String = "",
     /** The quick settings panel as square tiles instead of a list. Every game's, never a game's own. */
     val panelTiles: Boolean = true,
     /** The quick settings shortcut also works on Deckard's own screens (Wi-Fi, Bluetooth, brightness, volume). */
@@ -231,6 +237,8 @@ data class PlayerSettings(
     val menuTogether: Boolean = false,
     /** The same two on Deckard's own screens (Settings → Look and feel), apart from games'. */
     val homeTogether: Boolean = false,
+    /** With two menu buttons and [homeTogether]: Home (left) opens both instead of Back (right); the other keeps its own side. */
+    val togetherOnHome: Boolean = false,
     val homeTiles: Boolean = true,
     /** Games with their own settings, by [gameKey]. */
     val profiles: Map<String, GameProfile> = emptyMap(),
@@ -384,11 +392,15 @@ data class PlayerSettings(
         .apply { twoMenuButtons?.let { put("twoButtons", it) } }
         .put("panelOrder", org.json.JSONArray(panelRowOrder))
         .put("panelHidden", org.json.JSONArray(panelRowsHidden.toList()))
+        .put("gameRowsHidden", org.json.JSONArray(gameRowsHidden.toList()))
+        .put("resolutionToScreen", resolutionToScreen)
+        .put("playerName", playerName)
         // Saved under new names since tiles became the default (0.17): the old "false" was the old default, not a choice.
         .put("tilesGame", panelTiles)
         .put("quickOnHome", quickOnHome)
         .put("menuTogether", menuTogether)
         .put("homeTogether", homeTogether)
+        .put("togetherOnHome", togetherOnHome)
         .put("tilesHome", homeTiles)
         .put("profiles", JSONObject().apply { profiles.forEach { (g, p) -> put(g, JSONObject().put("on", p.on).put("s", p.s.toJson())) } })
         .put("coreProfiles", JSONObject().apply { coreProfiles.forEach { (c, p) -> put(c, JSONObject().put("on", p.on).put("s", p.s.toJson())) } })
@@ -433,12 +445,16 @@ data class PlayerSettings(
                 twoMenuButtons = if (j.has("twoButtons")) j.optBoolean("twoButtons") else null,
                 panelRowOrder = j.optJSONArray("panelOrder")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(),
                 panelRowsHidden = j.optJSONArray("panelHidden")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet(),
+                resolutionToScreen = j.optBoolean("resolutionToScreen", true),
+                playerName = j.optString("playerName", ""),
+                gameRowsHidden = j.optJSONArray("gameRowsHidden")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet(),
                 panelTiles = j.optBoolean("tilesGame", true),
                 quickOnHome = j.optBoolean("quickOnHome", false),
                 menuTogether = j.optBoolean("menuTogether", false),
                 // Until home had its own: as games had them.
                 homeTogether = j.optBoolean("homeTogether", j.optBoolean("menuTogether", false)),
                 homeTiles = j.optBoolean("tilesHome", true),
+                togetherOnHome = j.optBoolean("togetherOnHome", false),
                 profiles = j.optJSONObject("profiles")?.let { o ->
                     o.keys().asSequence().mapNotNull { g ->
                         o.optJSONObject(g)?.let { p -> g to GameProfile(p.optBoolean("on", true), parse(p.optJSONObject("s") ?: JSONObject())) }

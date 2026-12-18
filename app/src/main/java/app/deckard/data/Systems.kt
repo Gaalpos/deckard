@@ -40,7 +40,7 @@ object Systems {
         s("nes", "Nintendo Entertainment System", "NES", "Nintendo", 1983, "nes unf unif fds", ra = 7, aliases = "famicom fc", builtIn = true, color = 0xFFE4002B),
         s("fds", "Famicom Disk System", "FDS", "Nintendo", 1986, "fds", ra = 7, builtIn = true, color = 0xFFC8102E),
         s("snes", "Super Nintendo", "SNES", "Nintendo", 1990, "sfc smc fig swc bs st", ra = 3, aliases = "sfc superfamicom snesna", builtIn = true, color = 0xFF7B5CC8),
-        s("n64", "Nintendo 64", "N64", "Nintendo", 1996, "n64 z64 v64 ndd", ra = 2, color = 0xFF009E3D),
+        s("n64", "Nintendo 64", "N64", "Nintendo", 1996, "n64 z64 v64 ndd", ra = 2, builtIn = true, color = 0xFF009E3D),
         s("gc", "GameCube", "GC", "Nintendo", 2001, "iso rvz gcz ciso gcm dol elf m3u", ra = 16, aliases = "gamecube ngc", color = 0xFF6A5ACD, zipped = false),
         s("wii", "Wii", "Wii", "Nintendo", 2006, "iso rvz wbfs wad gcz ciso", ra = 19, color = 0xFF8FA6B8, zipped = false),
         s("wiiu", "Wii U", "Wii U", "Nintendo", 2012, "wua wud wux rpx", aliases = "", color = 0xFF009AC7, zipped = false),
@@ -66,7 +66,7 @@ object Systems {
         // Sony
         s("psx", "PlayStation", "PS1", "Sony", 1994, "chd cue pbp m3u iso img ccd ecm exe", ra = 12, aliases = "ps1 playstation", builtIn = true, color = 0xFF9E9E9E, zipped = false),
         s("ps2", "PlayStation 2", "PS2", "Sony", 2000, "chd iso cso zso gz m3u", ra = 21, color = 0xFF283593, zipped = false),
-        s("psp", "PlayStation Portable", "PSP", "Sony", 2004, "iso cso chd pbp", ra = 41, color = 0xFF212121, zipped = false),
+        s("psp", "PlayStation Portable", "PSP", "Sony", 2004, "iso cso chd pbp", ra = 41, builtIn = true, color = 0xFF212121, zipped = false),
         s("psvita", "PlayStation Vita", "Vita", "Sony", 2011, "vpk psvita", aliases = "vita", color = 0xFF0D47A1, zipped = false),
         // NEC / SNK / Bandai / Atari / others
         s("pcengine", "PC Engine", "PCE", "NEC", 1987, "pce sgx", ra = 8, aliases = "tg16 turbografx16 tg-16 pce", builtIn = true, color = 0xFFEF6C00),
@@ -93,6 +93,10 @@ object Systems {
         // Arcade
         s("arcade", "Arcade", "Arcade", "Various", 1978, "", ra = 27, aliases = "mame fbneo fba cps1 cps2 cps3", builtIn = true, color = 0xFFAD1457),
         s("ports", "Ports", "Ports", "Various", 1990, "sh", color = 0xFF607D8B, zipped = false),
+        // PC games installed in DroidDeck: the files its Games page → Frontend files keeps in this folder.
+        s("droiddeck", "DroidDeck", "DroidDeck", "Steam and PC stores", 2003,
+            "steam epic gog amazon xbox ubisoft ea rockstar battlenet itch gamejolt pcgame droiddeck steamappid url",
+            aliases = "steam windows", color = 0xFF1B2838, zipped = false),
     )
 
     private val byFolder: Map<String, GameSystem> = buildMap {

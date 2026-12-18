@@ -12,6 +12,7 @@ import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import android.bluetooth.BluetoothManager
 import android.provider.Settings
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.type
@@ -133,6 +134,10 @@ class PlayerActivity : ComponentActivity() {
         const val EXTRA_HOME_BUTTON = "homeButton"
         const val EXTRA_TITLE = "app.deckard.player.TITLE"
         const val EXTRA_SYSTEM = "app.deckard.player.SYSTEM"
+        /** Playing together, N64: the room as host:port:player (1-4), for Joey64's core. */
+        const val EXTRA_NETPLAY = "app.deckard.player.NETPLAY"
+        /** Playing together, PSP: "host" (this device runs PPSSPP's ad hoc server) or the host's IPv4 address. */
+        const val EXTRA_ADHOC = "app.deckard.player.ADHOC"
 
         /** The D-pad, which isn't remappable: Android key → RETRO_DEVICE_ID_JOYPAD_* bit. */
         private val dpadBits = mapOf(
@@ -142,9 +147,13 @@ class PlayerActivity : ComponentActivity() {
         private const val SELECT = 2
         private const val START = 3
         private const val DPAD_BITS = (1 shl 4) or (1 shl 5) or (1 shl 6) or (1 shl 7)
+        /** Systems whose games read the left stick as an analog stick. */
+        val ANALOG_SYSTEMS = setOf("n64", "psp")
     }
 
     private val io = Executors.newSingleThreadExecutor()
+    /** In a room with other devices: no resume, save states, rewind, fast-forward or reset (the games must stay in step). */
+    private var playingTogether = false
     private val handler = Handler(Looper.getMainLooper())
 
     internal var title = ""
@@ -159,6 +168,8 @@ class PlayerActivity : ComponentActivity() {
     internal var panelControls by mutableStateOf(false)
     /** The quick settings show the core's own options (Emulator settings). */
     internal var panelCore by mutableStateOf(false)
+    /** The emulator settings' Advanced page (a core with a basics list). */
+    internal var panelCoreAdvanced by mutableStateOf(false)
     /** The quick settings show the game's achievements (pin one to keep it over the game). */
     internal var panelAch by mutableStateOf(false)
     /** The game's achievements, read when that page opens, and every moment while one is pinned. */
@@ -280,11 +291,19 @@ class PlayerActivity : ComponentActivity() {
         raw.coreOptions[coreId]?.forEach { (k, v) -> if (!app.deckard.data.CoreOptions.managed(k)) Native.setOption(k, v) }
         // mGBA draws a Super Game Boy border around SGB games unless told not to.
         Native.setOption("mgba_sgb_borders", if (raw.sgbBorders) "ON" else "OFF")
+        // N64: GLideN64 on the player's OpenGL ES (parallel-RDP needs Vulkan, which the player doesn't give cores).
+        Native.setOption("mupen64plus-rdp-plugin", "gliden64")
+        // PSP: OpenGL ES too (the player gives cores no Vulkan), with its assets in place first.
+        Native.setOption("ppsspp_backend", "opengl")
+        if (coreId == app.deckard.player.BuiltInCores.ppsspp.id) app.deckard.player.BuiltInCores.ensurePpssppAssets(this)
         if (isDs) dsOptions()
+        setUpTogether()
+        Native.setUsername(raw.playerName.ifBlank { app.deckard.data.Together.deviceName(this) })
         applySettings()
         loadError = start()
-        Native.setRewindEnabled(loadError == null && settings.rewind)
-        if (loadError == null) resume()
+        Native.setRewindEnabled(loadError == null && settings.rewind && !playingTogether)
+        if (loadError == null && !playingTogether) resume()
+        if (loadError == null && playingTogether) handler.postDelayed(watchRoom, 500)
         if (loadError == null) startAchievements()
         // What the core's options are, for Settings → Emulation when no game is running.
         if (loadError == null) Native.coreOptions().let { json -> io.execute { app.deckard.data.CoreOptions.saveList(this, coreId, json) } }
@@ -293,7 +312,11 @@ class PlayerActivity : ComponentActivity() {
                 back()
             }
         })
-        setContent { DeckardTheme { PlayerScreen() } }
+        setContent {
+            DeckardTheme {
+                Box(Modifier.fillMaxSize().onFocusChanged { keyFocus.anyFocused = it.hasFocus }) { PlayerScreen() }
+            }
+        }
     }
 
     /** Back (B, or Android's back): one step out of whatever is open. */
@@ -303,6 +326,7 @@ class PlayerActivity : ComponentActivity() {
             capturing != null || capturingShortcut != null -> { capturing = null; capturingShortcut = null }
             editingScreens -> finishEditingScreens()
             panelOpen && panelControls -> panelControls = false
+            panelOpen && panelCore && panelCoreAdvanced -> panelCoreAdvanced = false
             panelOpen && panelCore -> { panelCore = false; if (menuOpen) menuFirst?.let { runCatching { it.requestFocus() } } }
             panelOpen && panelAch -> { panelAch = false; if (menuOpen) menuFirst?.let { runCatching { it.requestFocus() } } }
             panelOpen -> closePanel()
@@ -472,6 +496,7 @@ class PlayerActivity : ComponentActivity() {
     /** The core's options, as it has them now. */
     internal fun readCoreOptions() {
         coreOptions = app.deckard.data.CoreOptions.parse(Native.coreOptions())
+            .cappedTo(if (raw.resolutionToScreen) app.deckard.data.CoreOptions.screenSize(this) else null)
     }
 
     /** One of the core's options to its next value ([step] -1: the one before). Kept for every game on this core. */
@@ -485,6 +510,22 @@ class PlayerActivity : ComponentActivity() {
         readCoreOptions()
         // Paused, the picture only shows the change once the core runs a little.
         if (paused) nudge()
+    }
+
+    /** The name games show (PPSSPP's nickname): kept, and used from the next start. */
+    internal fun setPlayerName(name: String) {
+        val n = name.trim()
+        raw = raw.copy(playerName = n)
+        settings = settings.copy(playerName = n)
+        io.execute { PlayerSettings.update(this) { it.copy(playerName = n) } }
+    }
+
+    /** The resolution choices up to the screen's, or all of them; kept for every core. */
+    internal fun toggleResolutionToScreen() {
+        raw = raw.copy(resolutionToScreen = !raw.resolutionToScreen)
+        settings = settings.copy(resolutionToScreen = raw.resolutionToScreen)
+        io.execute { PlayerSettings.update(this) { it.copy(resolutionToScreen = !it.resolutionToScreen) } }
+        readCoreOptions()
     }
 
     /** Every one of the core's options back to the core's own. */
@@ -501,7 +542,7 @@ class PlayerActivity : ComponentActivity() {
     internal fun openCoreOptions() {
         readCoreOptions()
         panelControls = false
-        panelCore = true
+        panelCore = true; panelCoreAdvanced = false
         if (!panelOpen) openPanel(core = true) else panelFirst?.let { runCatching { it.requestFocus() } }
     }
 
@@ -699,7 +740,7 @@ class PlayerActivity : ComponentActivity() {
 
     /** Keeps where the game is now, for [resume] next time; in hardcore there's nothing to keep. */
     private fun keepResumePoint() {
-        if (!settings.resume) return
+        if (!settings.resume || playingTogether) return
         val path = resumePath
         if (raHardcore) { io.execute { File(path).delete() }; return }
         io.execute { Native.saveState(path) }
@@ -793,6 +834,71 @@ class PlayerActivity : ComponentActivity() {
         popups.add(p)
     }
 
+    /** Playing together: the N64 core's room (an environment variable its emulation thread reads), or PSP ad hoc. */
+    private fun setUpTogether() {
+        val room = intent.getStringExtra(EXTRA_NETPLAY)
+        val adhoc = intent.getStringExtra(EXTRA_ADHOC)
+        runCatching {
+            if (room != null) android.system.Os.setenv("N64_NETPLAY", room, true)
+            else android.system.Os.unsetenv("N64_NETPLAY")
+        }
+        if (adhoc != null) {
+            Native.setOption("ppsspp_enable_wlan", "enabled")
+            // A MAC address of this device's own, the same every time, so games tell the players apart.
+            val id = android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ANDROID_ID).orEmpty()
+            val hex = String.format("%012x", (id.hashCode().toLong() shl 16 xor id.reversed().hashCode().toLong()) and 0xFFFFFFFFFFFFL)
+            hex.forEachIndexed { i, c ->
+                // The first byte: a locally made, single-device address (its low bits 1 0)
+                val d = if (i == 1) "26ae"[c.digitToInt(16) % 4] else c
+                Native.setOption("ppsspp_change_mac_address%02d".format(i + 1), d.toString())
+            }
+            if (adhoc == "host") {
+                Native.setOption("ppsspp_enable_builtin_pro_ad_hoc_server", "enabled")
+                Native.setOption("ppsspp_change_pro_ad_hoc_server_address", "localhost")
+            } else {
+                Native.setOption("ppsspp_enable_builtin_pro_ad_hoc_server", "disabled")
+                Native.setOption("ppsspp_change_pro_ad_hoc_server_address", "IP address")
+                val digits = adhoc.split('.').joinToString("") { it.padStart(3, '0') }
+                digits.forEachIndexed { i, c -> Native.setOption("ppsspp_pro_ad_hoc_server_address%02d".format(i + 1), c.toString()) }
+            }
+        }
+        playingTogether = room != null || adhoc != null
+    }
+
+    /** The room's news while playing together: a player gone, the games apart, or the core giving up. */
+    private val watchRoom = object : Runnable {
+        override fun run() {
+            Native.netplayNote()?.let { show(Popup(null, "Playing together", roomNote(it), null, short = true)) }
+            if (Native.shutdownAsked()) {
+                running = false
+                loadError = "Couldn't play together.\n" + (lastRoomNote ?: "The room closed.")
+                return
+            }
+            handler.postDelayed(this, 500)
+        }
+    }
+    private var lastRoomNote: String? = null
+
+    /** The core's netplay line, in Deckard's words. */
+    private fun roomNote(line: String): String {
+        val text = when {
+            line.startsWith("can't join (4)") -> "The host's game can't be reached. Is it still open, on the same Wi-Fi?"
+            line.startsWith("can't join (5)") -> "That player is taken, or the room is full."
+            line.startsWith("can't join (6)") -> "Your copy of the game isn't the same as the host's."
+            line.contains("de-synced") -> "The games went out of step. Start again from Play together."
+            line.contains("has disconnected") -> "Player " + line.substringAfter("player ").substringBefore(' ') + " left"
+            line.contains("lost connection") || line.contains("connection lost") -> "Lost the connection to the host"
+            line.contains("waiting for player") -> "Waiting for player " + line.substringAfter("player ").trim()
+            line.contains("is back") -> "Player " + line.substringAfter("player ").substringBefore(' ') + " is back"
+            else -> line
+        }
+        lastRoomNote = text
+        return text
+    }
+
+    private fun notTogether(what: String) =
+        show(Popup(null, "$what is off", "Not while playing together", null, short = true))
+
     /** A .zip's game, unpacked to the cache (the largest file that isn't a text or image). */
     private fun unpack(rom: File): File? {
         if (rom.extension.lowercase() != "zip") return rom
@@ -808,8 +914,11 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
+    private val rotationKeeper by lazy { app.deckard.data.SystemRotation.Keeper(this) }
+
     override fun onResume() {
         super.onResume()
+        rotationKeeper.start()
         if (loadError != null) return
         glView?.onResume()
         Native.audioStart()
@@ -820,6 +929,7 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
+        rotationKeeper.stop()
         handler.removeCallbacks(autosave)
         if (loadError != null) return
         running = false
@@ -832,7 +942,9 @@ class PlayerActivity : ComponentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         RaBridge.listener = null
+        handler.removeCallbacks(watchRoom)
         if (isFinishing) {
+            if (playingTogether) Native.netplayAbort()   // a wait on the room ends at once
             // Saves the cartridge, then ends the player's process for a clean next start.
             io.execute {
                 Native.unload()
@@ -915,7 +1027,7 @@ class PlayerActivity : ComponentActivity() {
 
     internal fun openPanel(core: Boolean = false, ach: Boolean = false) {
         if (loadError != null) return
-        panelCore = core
+        panelCore = core; panelCoreAdvanced = false
         panelAch = ach
         if (together) {
             // Already beside the menu: just go there.
@@ -944,7 +1056,45 @@ class PlayerActivity : ComponentActivity() {
     /** The Xbox button layout, when it's on: the game and the menus get A and B, X and Y swapped. */
     private val buttonSwap = app.deckard.data.ButtonSwap()
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean = buttonSwap.dispatch(event, raw.xboxLayout, ::handleKey)
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // In the menu or the panel after a touch: buttons bring the focus (and its highlight) back.
+        val pad = paused && event.action == KeyEvent.ACTION_DOWN && (KeyEvent.isGamepadButton(event.keyCode) || event.keyCode in dpadBits)
+        val afterTouch = pad && (keyFocus.takeTouched() || keyFocus.inputMode?.inputMode != androidx.compose.ui.input.InputMode.Keyboard)
+        if (pad) keyFocus.inputMode?.let { if (it.inputMode != androidx.compose.ui.input.InputMode.Keyboard) it.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) }
+        if (pad && !editingScreens && recoverFocus(event, afterTouch)) return true
+        val handled = buttonSwap.dispatch(event, raw.xboxLayout, ::handleKey)
+        if (pad && !handled) {
+            val d = when (event.keyCode) {
+                KeyEvent.KEYCODE_DPAD_UP -> androidx.compose.ui.focus.FocusDirection.Up
+                KeyEvent.KEYCODE_DPAD_DOWN -> androidx.compose.ui.focus.FocusDirection.Down
+                KeyEvent.KEYCODE_DPAD_LEFT -> androidx.compose.ui.focus.FocusDirection.Left
+                KeyEvent.KEYCODE_DPAD_RIGHT -> androidx.compose.ui.focus.FocusDirection.Right
+                else -> null
+            }
+            if (d != null && keyFocus.focus?.moveFocus(d) == true) return true
+        }
+        return handled
+    }
+
+    /** Nothing focused in the menu or the panel after a touch: the D-pad's first press brings the highlight back. */
+    private fun recoverFocus(event: KeyEvent, afterTouch: Boolean): Boolean {
+        if (!paused || event.action != KeyEvent.ACTION_DOWN) return false
+        val d = when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP -> androidx.compose.ui.focus.FocusDirection.Up
+            KeyEvent.KEYCODE_DPAD_DOWN -> androidx.compose.ui.focus.FocusDirection.Down
+            KeyEvent.KEYCODE_DPAD_LEFT -> androidx.compose.ui.focus.FocusDirection.Left
+            KeyEvent.KEYCODE_DPAD_RIGHT -> androidx.compose.ui.focus.FocusDirection.Right
+            else -> return false
+        }
+        return keyFocus.recover(d, afterTouch)
+    }
+
+    internal val keyFocus = app.deckard.KeyFocus()
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        keyFocus.touch(ev)
+        return super.dispatchTouchEvent(ev)
+    }
 
     private fun handleKey(event: KeyEvent): Boolean {
         if (isMenuButton(event)) {
@@ -1056,7 +1206,7 @@ class PlayerActivity : ComponentActivity() {
         when (s) {
             Shortcut.SaveState -> saveState(fromMenu = false)
             Shortcut.LoadState -> loadState(fromMenu = false)
-            Shortcut.FastForward -> if (!settings.fastForward) fastForwardIsOff() else {
+            Shortcut.FastForward -> if (playingTogether) notTogether("Fast-forward") else if (!settings.fastForward) fastForwardIsOff() else {
                 fastForwardOn = !fastForwardOn
                 Native.setFastForward(if (fastForwardOn) settings.fastForwardSpeed else 1)
                 speedNote = if (fastForwardOn) "Fast-forward ${settings.fastForwardSpeed}×" else null
@@ -1072,7 +1222,7 @@ class PlayerActivity : ComponentActivity() {
             Shortcut.QuickSettings -> openPanel()
             Shortcut.SwapScreens -> swapScreens()
             Shortcut.NextLayout -> nextCustomLayout()
-            Shortcut.Reset -> {
+            Shortcut.Reset -> if (playingTogether) notTogether("Reset") else {
                 Native.reset()
                 show(Popup(null, "Reset", title, null, short = true))
             }
@@ -1081,6 +1231,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun saveState(fromMenu: Boolean) {
+        if (playingTogether) { if (fromMenu) note = "No save states while playing together." else notTogether("Save state"); return }
         if (raHardcore) {
             if (!fromMenu) show(Popup(null, "No save states in hardcore", "RetroAchievements' rules", null, short = true))
             return
@@ -1096,6 +1247,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun loadState(fromMenu: Boolean) {
+        if (playingTogether) { if (fromMenu) note = "No save states while playing together." else notTogether("Load state"); return }
         if (raHardcore) {
             if (!fromMenu) show(Popup(null, "No save states in hardcore", "RetroAchievements' rules", null, short = true))
             return
@@ -1120,7 +1272,7 @@ class PlayerActivity : ComponentActivity() {
     /** Fast-forward (held or switched) and rewind (held). */
     private fun hotkey(bit: Int, down: Boolean) {
         when (bit) {
-            BIT_FAST_FORWARD -> if (!settings.fastForward) { if (down) fastForwardIsOff() } else {
+            BIT_FAST_FORWARD -> if (playingTogether) { if (down) notTogether("Fast-forward") } else if (!settings.fastForward) { if (down) fastForwardIsOff() } else {
                 val on = if (settings.fastForwardToggle) (if (down) !fastForwardOn else fastForwardOn) else down
                 if (on == fastForwardOn) return
                 fastForwardOn = on
@@ -1128,6 +1280,7 @@ class PlayerActivity : ComponentActivity() {
                 speedNote = if (on) "Fast-forward ${settings.fastForwardSpeed}×" else null
             }
             BIT_REWIND -> when {
+                playingTogether -> if (down) notTogether("Rewind")
                 !down -> {
                     Native.setRewinding(false)
                     if (speedNote == "Rewind") speedNote = if (fastForwardOn) "Fast-forward ${settings.fastForwardSpeed}×" else null
@@ -1164,13 +1317,18 @@ class PlayerActivity : ComponentActivity() {
         change { it.copy(scalings = it.scalings + (sys to sc)) }
     }
 
-    /** Hat and left stick work as the D-pad. */
+    /** Systems whose games read an analog stick: there the left stick is a stick, not the D-pad. */
+    internal val analogStick get() = system in ANALOG_SYSTEMS
+
+    /** Hat and left stick work as the D-pad (on analog systems the left stick is the stick). */
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         if (loadError != null || paused || event.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK) {
             return super.dispatchGenericMotionEvent(event)
         }
-        val x = event.getAxisValue(MotionEvent.AXIS_HAT_X).takeIf { it != 0f } ?: event.getAxisValue(MotionEvent.AXIS_X)
-        val y = event.getAxisValue(MotionEvent.AXIS_HAT_Y).takeIf { it != 0f } ?: event.getAxisValue(MotionEvent.AXIS_Y)
+        val analog = analogStick
+        if (analog) Native.setLeftStick(event.getAxisValue(MotionEvent.AXIS_X), event.getAxisValue(MotionEvent.AXIS_Y))
+        val x = event.getAxisValue(MotionEvent.AXIS_HAT_X).takeIf { it != 0f || analog } ?: event.getAxisValue(MotionEvent.AXIS_X)
+        val y = event.getAxisValue(MotionEvent.AXIS_HAT_Y).takeIf { it != 0f || analog } ?: event.getAxisValue(MotionEvent.AXIS_Y)
         var m = 0
         if (y < -0.5f) m = m or (1 shl 4)
         if (y > 0.5f) m = m or (1 shl 5)
@@ -1187,6 +1345,8 @@ class PlayerActivity : ComponentActivity() {
 
     @Composable
     private fun PlayerScreen() {
+        keyFocus.inputMode = androidx.compose.ui.platform.LocalInputModeManager.current
+        keyFocus.focus = androidx.compose.ui.platform.LocalFocusManager.current
         Box(
             Modifier.fillMaxSize().background(Color.Black).onSizeChanged {
                 val tallBefore = tallView
@@ -1330,12 +1490,7 @@ class PlayerActivity : ComponentActivity() {
                         },
                         icon = Icons.Rounded.Download, showCheck = false, enabled = stateSavedAt != null && !raHardcore,
                     )
-                    if (!beside) OptionCard(
-                        "Quick settings", { openPanel() },
-                        subtitle = (if (isDs) "Screens, " else "Screen, ") + "controls, brightness and volume" +
-                            when { profileOn -> " · this game's own"; coreProfileOn -> " · $coreName games' own"; else -> "" },
-                        icon = Icons.Rounded.Tune, showCheck = false,
-                    )
+                    // No Quick settings card: Y (or R1 beside it) opens the right side menu, as the hints say.
                     if (isDs) OptionCard(
                         "Move and resize screens", { menuOpen = false; editScreens() },
                         subtitle = if (dsLayout.isCustom) "Where ${dsLayout.label} puts the DS's screens" else "Switches to Custom 1",
@@ -1352,7 +1507,7 @@ class PlayerActivity : ComponentActivity() {
                         subtitle = "$coreName's own settings, for every game on it",
                         icon = Icons.Rounded.Tune, showCheck = false,
                     )
-                    OptionCard("Reset", { Native.reset(); closeMenu() }, subtitle = "Restarts the game", icon = Icons.Rounded.RestartAlt, showCheck = false)
+                    OptionCard("Reset", { if (playingTogether) notTogether("Reset") else { Native.reset(); closeMenu() } }, subtitle = "Restarts the game", icon = Icons.Rounded.RestartAlt, showCheck = false)
                     OptionCard(
                         "Quit", { quit() }, subtitle = "The game's own save is kept",
                         icon = Icons.AutoMirrored.Rounded.ExitToApp, showCheck = false,

@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.input.InputMode
@@ -77,7 +78,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         UiSounds.use(this, vm.soundPack, vm.soundVolume / 100f)
         setContent {
-            DeckardTheme { App(vm, wasabi) }
+            DeckardTheme {
+                androidx.compose.foundation.layout.Box(
+                    androidx.compose.ui.Modifier.fillMaxSize().onFocusChanged { keyFocus.anyFocused = it.hasFocus },
+                ) { App(vm, wasabi) }
+            }
             // Full screen turned on or off in Settings: the status bar follows at once.
             androidx.compose.runtime.LaunchedEffect(vm.fullscreen) { hideNavigationBar() }
             // A backup was restored: start over, so every setting is read again.
@@ -125,8 +130,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val rotationKeeper by lazy { app.deckard.data.SystemRotation.Keeper(this) }
+
+    override fun onPause() {
+        super.onPause()
+        rotationKeeper.stop()
+    }
+
     override fun onResume() {
         super.onResume()
+        rotationKeeper.start()
         hideNavigationBar()
         vm.onResume()
         if (vm.screen == Screen.Achievements) wasabi.onResume()
@@ -182,7 +195,40 @@ class MainActivity : ComponentActivity() {
             app.deckard.ui.GamepadTest.key(event)
             return true
         }
-        return buttonSwap.dispatch(event, vm.player.xboxLayout, ::handleKey)
+        // After a touch, Compose is in touch mode: buttons bring the focus back (and with it the highlight).
+        val pad = event.action == KeyEvent.ACTION_DOWN && event.keyCode in padKeys
+        val afterTouch = pad && (keyFocus.takeTouched() || keyFocus.inputMode?.inputMode != InputMode.Keyboard)
+        if (pad) keyFocus.inputMode?.let { if (it.inputMode != InputMode.Keyboard) it.requestInputMode(InputMode.Keyboard) }
+        // Nothing focused, or a touch before: the D-pad's first press brings the highlight back, on the page's first item.
+        if (pad && (afterTouch || !keyFocus.anyFocused)) dpadDirection(event.keyCode)?.let { d -> if (keyFocus.recover(d, afterTouch)) return true }
+        val handled = buttonSwap.dispatch(event, vm.player.xboxLayout, ::handleKey)
+        // Nothing had the focus (a menu closed by touch took it along): the D-pad puts it on the screen again.
+        if (pad && !handled) dpadDirection(event.keyCode)?.let { d ->
+            if (keyFocus.focus?.moveFocus(d) == true) return true
+        }
+        return handled
+    }
+
+    /** What the Compose side hands over for [dispatchKeyEvent]: its input mode and focus. */
+    internal val keyFocus = KeyFocus()
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        keyFocus.touch(ev)
+        return super.dispatchTouchEvent(ev)
+    }
+
+    private val padKeys = setOf(
+        KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
+        KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_X,
+        KeyEvent.KEYCODE_BUTTON_Y, KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R1, KeyEvent.KEYCODE_ENTER,
+    )
+
+    private fun dpadDirection(code: Int) = when (code) {
+        KeyEvent.KEYCODE_DPAD_UP -> androidx.compose.ui.focus.FocusDirection.Up
+        KeyEvent.KEYCODE_DPAD_DOWN -> androidx.compose.ui.focus.FocusDirection.Down
+        KeyEvent.KEYCODE_DPAD_LEFT -> androidx.compose.ui.focus.FocusDirection.Left
+        KeyEvent.KEYCODE_DPAD_RIGHT -> androidx.compose.ui.focus.FocusDirection.Right
+        else -> null
     }
 
     override fun dispatchGenericMotionEvent(event: android.view.MotionEvent): Boolean {
@@ -203,7 +249,8 @@ class MainActivity : ComponentActivity() {
         // The round menu button sends Android's Back: here it opens the shelf's menu (or Settings), not B.
         // With quick settings on home, it's held with another button for them, so a press
         // on its own counts when it's let go.
-        val together = vm.player.homeTogether && !vm.twoMenuButtons
+        // (With two buttons, "together" is Back's only when Back is the one that opens both.)
+        val together = vm.player.homeTogether && (!vm.twoMenuButtons || !vm.player.togetherOnHome)
         // Two buttons under the screen: Home opens the left side menu.
         if (app.deckard.data.MenuButtons.isHomeButton(event)) {
             if (vm.twoMenuButtons && event.action == KeyEvent.ACTION_UP) vm.onHomeButton()
@@ -335,6 +382,10 @@ private fun App(vm: AppViewModel, wasabi: app.deckard.wasabi.ui.AppViewModel) {
     // selects, instead of only waking up focus as it would in touch mode.
     val inputMode = LocalInputModeManager.current
     LaunchedEffect(Unit) { inputMode.requestInputMode(InputMode.Keyboard) }
+    (LocalContext.current as? MainActivity)?.keyFocus?.let { k ->
+        k.inputMode = inputMode
+        k.focus = androidx.compose.ui.platform.LocalFocusManager.current
+    }
     BackHandler(enabled = vm.stack.size > 1) { vm.back() }
     // On the first screen, B only exits on a second press within 2 seconds;
     // as the home app there's nothing to exit to, so B does nothing there.
@@ -398,6 +449,7 @@ private fun App(vm: AppViewModel, wasabi: app.deckard.wasabi.ui.AppViewModel) {
                 Screen.Apps -> app.deckard.ui.AppsScreen(vm)
                 Screen.Backups -> BackupScreen(vm)
                 is Screen.GameMenu -> GameMenuScreen(vm, s)
+                is Screen.Together -> app.deckard.ui.TogetherScreen(vm, s)
                 is Screen.CoverSearch -> app.deckard.ui.CoverSearchScreen(vm, s)
                 is Screen.NewCollection -> NewCollectionScreen(vm, s)
                 is Screen.EditCollection -> EditCollectionScreen(vm, s)
@@ -414,5 +466,37 @@ private fun App(vm: AppViewModel, wasabi: app.deckard.wasabi.ui.AppViewModel) {
             enter = androidx.compose.animation.slideInHorizontally(Motion.settle()) { it / 3 } + fadeIn(Motion.enter()),
             exit = androidx.compose.animation.slideOutHorizontally(Motion.exit()) { it / 3 } + fadeOut(Motion.exit()),
         ) { app.deckard.ui.HomeQuickPanel(vm) }
+    }
+}
+
+/** The Compose side's input mode and focus, for the activity's key handling. */
+class KeyFocus {
+    var inputMode: androidx.compose.ui.input.InputModeManager? = null
+    var focus: androidx.compose.ui.focus.FocusManager? = null
+    /** Whether anything on screen has the focus (set by the root's onFocusChanged). */
+    var anyFocused = false
+    /** A touch since the last button press (Compose's input mode doesn't always say). */
+    var touched = false
+
+    /** For dispatchTouchEvent. */
+    fun touch(e: android.view.MotionEvent) { if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) touched = true }
+
+    /** For a pad key: whether a touch came before it (and from now on, none has). */
+    fun takeTouched(): Boolean = touched.also { touched = false }
+
+    /**
+     * A D-pad press [d] with nothing focused (a page opened by touch couldn't take it):
+     * the focus goes back to the page's first item, or failing that the first in [d]'s way.
+     */
+    fun recover(d: androidx.compose.ui.focus.FocusDirection, afterTouch: Boolean): Boolean {
+        // After a touch, whatever had the focus (the game's view, a card off screen) isn't where the eye is.
+        if (anyFocused && !afterTouch) return false
+        if (runCatching { last?.requestFocus() }.isSuccess && anyFocused) return true
+        return focus?.moveFocus(d) == true || focus?.moveFocus(androidx.compose.ui.focus.FocusDirection.Next) == true
+    }
+
+    companion object {
+        /** The last page's first item, as requestFocusWhenReady asked for it. */
+        var last: androidx.compose.ui.focus.FocusRequester? = null
     }
 }

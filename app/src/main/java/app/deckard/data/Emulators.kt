@@ -85,6 +85,7 @@ object Emulators {
     private val ppsspp = EmulatorApp("ppsspp", "PPSSPP", listOf("org.ppsspp.ppssppgold/org.ppsspp.ppsspp.PpssppActivity", "org.ppsspp.ppsspp/.PpssppActivity"))
     private val dolphin = EmulatorApp("dolphin", "Dolphin", listOf("org.dolphinemu.dolphinemu/.ui.main.TvMainActivity"))
     private val melonDs = EmulatorApp("melonds", "melonDS", listOf("me.magnum.melonds/.ui.emulator.EmulatorActivity", "me.magnum.melondualds/me.magnum.melonds.ui.emulator.EmulatorActivity"))
+    private val droidDeck = EmulatorApp("droiddeck", "DroidDeck", listOf("com.droiddeck.launcher/com.droiddeck.launcher.FrontEndActivity"))
     private val drastic = EmulatorApp("drastic", "DraStic", listOf("com.dsemu.drastic/.DraSticActivity"))
     private val flycast = EmulatorApp("flycast", "Flycast", listOf("com.flycast.emulator/com.flycast.emulator.MainActivity", "com.flycast.emulator/com.reicast.emulator.MainActivity"))
     private val redream = EmulatorApp("redream", "Redream", listOf("io.recompiled.redream/.MainActivity"))
@@ -141,6 +142,7 @@ object Emulators {
             ra("melonDS DS", "melondsds"), ra("melonDS", "melonds"), ra("DeSmuME", "desmume"),
         ),
         "n64" to listOf(
+            builtIn(app.deckard.player.BuiltInCores.joey64),
             ra("Mupen64Plus-Next", "mupen64plus_next_gles3"), ra("ParaLLEl N64", "parallel_n64"),
             standalone(m64fz, Arg.Action(VIEW), Arg.Data(RomRef.Saf)),
             standalone(mupenAe, Arg.Action(VIEW), Arg.Data(RomRef.Saf)),
@@ -178,7 +180,10 @@ object Emulators {
             standalone(netherSx2, Arg.Action(MAIN), Arg.Extra("bootPath", RomRef.Saf), clear = true),
             standalone(armsx2, Arg.Action(VIEW), Arg.Data(RomRef.Saf)),
         ),
+        // DroidDeck reads the game file (its id inside) and starts the game.
+        "droiddeck" to listOf(standalone(droidDeck, Arg.Action(VIEW), Arg.Data(RomRef.Saf))),
         "psp" to listOf(
+            builtIn(app.deckard.player.BuiltInCores.ppsspp),
             standalone(ppsspp, Arg.Action(VIEW), Arg.Category("android.intent.category.DEFAULT"), Arg.Data(RomRef.Saf)),
             ra("PPSSPP", "ppsspp"),
         ),

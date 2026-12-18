@@ -79,6 +79,7 @@ import kotlin.math.sin
  * for a few frames until [isFocused] says it worked.
  */
 suspend fun requestFocusWhenReady(requester: FocusRequester, isFocused: () -> Boolean = { false }) {
+    app.deckard.KeyFocus.last = requester
     repeat(30) {
         runCatching { requester.requestFocus() }
         withFrameNanos { }

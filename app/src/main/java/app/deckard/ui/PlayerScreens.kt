@@ -446,14 +446,28 @@ fun HomePanelSection(vm: AppViewModel) {
     val quickKey = p.shortcutKey(app.deckard.data.Shortcut.QuickSettings)
     Section("Side panels on home")
     MenuButtonsCard(vm)
-    if (!vm.twoMenuButtons) OptionCard(
-        title = "Menu button",
-        subtitle = if (p.homeTogether) "Opens the side menu and the quick settings side by side · L1 R1 or the D-pad switch"
-        else "Opens the side menu; the quick settings have their own button",
+    OptionCard(
+        title = if (vm.twoMenuButtons) "Side menus together" else "Menu button",
+        subtitle = when {
+            vm.twoMenuButtons && p.homeTogether -> "One button opens the side menu and the quick settings side by side · L1 R1 or the D-pad switch"
+            vm.twoMenuButtons -> "Separate: Home opens the side menu, Back the quick settings"
+            p.homeTogether -> "Opens the side menu and the quick settings side by side · L1 R1 or the D-pad switch"
+            else -> "Opens the side menu; the quick settings have their own button"
+        },
         icon = Icons.Rounded.Tune, showCheck = false,
         onClick = { vm.toggleHomeTogether() },
         onDefault = { vm.playerDefault { it.copy(homeTogether = false) } },
         trailing = { Tag(if (p.homeTogether) "Together" else "Separate", default = !p.homeTogether) },
+    )
+    // Two buttons, both menus on one: which one (the other keeps its own side).
+    if (vm.twoMenuButtons && p.homeTogether) OptionCard(
+        title = "Button for both",
+        subtitle = if (p.togetherOnHome) "Home (left) opens both · Back (right) still opens the quick settings alone"
+        else "Back (right) opens both · Home (left) still opens the side menu alone",
+        icon = Icons.Rounded.Tune, showCheck = false,
+        onClick = { vm.toggleTogetherOnHome() },
+        onDefault = { vm.playerDefault { it.copy(togetherOnHome = false) } },
+        trailing = { Tag(if (p.togetherOnHome) "Home" else "Back", default = !p.togetherOnHome) },
     )
     if (!p.homeTogether && !vm.twoMenuButtons) OptionCard(
         title = "Quick settings",

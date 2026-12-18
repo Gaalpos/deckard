@@ -3,7 +3,7 @@
 # copies them to app/src/main/jniLibs/arm64-v8a/ as libcore_<name>.so.
 #
 #   native/build-cores.sh            clone (if missing) and build all cores
-#   native/build-cores.sh fceumm     build one
+#   native/build-cores.sh fceumm     build one (fceumm, mgba, mesens, melondsds, joey64, ppsspp)
 #
 # Needs the Android NDK and the SDK's CMake (for mGBA and melonDS DS). Sources go to
 # native/cores/ (not in git). Each core keeps its own license (see README).
@@ -25,6 +25,8 @@ CORES=(
   "mgba        mgba                1cf9aba"
   "mesens      Mesen-S             9e4fdeb"
   "melondsds   Rodrigo14090/melonds-es3  f1bcafeb"
+  "joey64      JoeysRetroHandhelds/joey64-core  ad57eeb"
+  "ppsspp      hrydgard/ppsspp     cff8ff8"
 )
 
 fetch() {  # repo dir commit
@@ -42,6 +44,35 @@ fetch() {  # repo dir commit
 ndk_build() {  # jni dir -> libretro .so path
   "$NDK/ndk-build" -s -C "$1" APP_ABI=$ABI APP_PLATFORM=android-$API -j"$JOBS" >&2
   echo "$1/../libs/$ABI/libretro.so"
+}
+
+# Joey64's N64 core (a Mupen64Plus-Next fork): GLideN64 on OpenGL ES 3, plus
+# parallel-RSP and the arm64 dynarec. parallel-RDP is built in but unused (Vulkan).
+build_joey64() {
+  "$NDK/ndk-build" -s -C "$SRC/joey64-core/libretro/jni" APP_ABI=$ABI APP_PLATFORM=android-$API GLES3=1 -j"$JOBS" >&2
+  echo "$SRC/joey64-core/libretro/libs/$ABI/libretro.so"
+}
+
+# PPSSPP (needs its submodules), plus the assets it reads from <BIOS>/PPSSPP:
+# only what the core uses, copied to app/src/main/assets/ppsspp/.
+build_ppsspp() {
+  git -C "$SRC/ppsspp" submodule update --init --recursive --depth 1 >&2
+  # Deckard's settings the libretro core lacks (the standalone app's date and time formats, volumes…)
+  git -C "$SRC/ppsspp" apply --check "$HERE/patches/ppsspp-settings.patch" 2>/dev/null \
+    && git -C "$SRC/ppsspp" apply "$HERE/patches/ppsspp-settings.patch"
+  # CMake with LIBRETRO=ON: the maintained build (libretro/jni's Android.mk lags behind the code).
+  local b="$SRC/ppsspp/build-libretro-android"
+  "$CMAKE" -S "$SRC/ppsspp" -B "$b" -G Ninja -DCMAKE_MAKE_PROGRAM="$(dirname "$CMAKE")/ninja" \
+    -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+    -DANDROID_ABI=$ABI -DANDROID_PLATFORM=$API -DCMAKE_BUILD_TYPE=Release \
+    -DLIBRETRO=ON -DUSING_GLES2=ON -DUSING_EGL=OFF >&2
+  "$CMAKE" --build "$b" --target ppsspp_libretro -j"$JOBS" >&2
+  local a="$SRC/ppsspp/assets" to="$HERE/../app/src/main/assets/ppsspp"
+  rm -rf "$to" && mkdir -p "$to/lang"
+  cp -r "$a/flash0" "$a/shaders" "$to/"
+  cp "$a"/compat.ini "$a"/compatvr.ini "$a"/knownfuncs.ini "$a"/langregion.ini "$a"/*_atlas.zim "$a"/*_atlas.meta "$to/"
+  cp "$a/lang/en_US.ini" "$to/lang/"
+  echo "$b/ppsspp_libretro_android.so"
 }
 
 build_fceumm() { ndk_build "$SRC/libretro-fceumm/jni"; }

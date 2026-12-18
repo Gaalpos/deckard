@@ -181,6 +181,7 @@ std::atomic<bool> pointerDown{false};
 std::atomic<bool> pointerTapped{false};   // went down since the last poll, so a quick tap still counts
 bool pointerPolled = false;
 std::atomic<int> stickRX{0}, stickRY{0};
+std::atomic<int> stickLX{0}, stickLY{0};   // only for analog systems (N64, PSP); else the stick is the D-pad
 /** Where the picture was drawn last, in view pixels: touches are placed relative to it. */
 std::atomic<float> quadL{0}, quadT{0}, quadW{1}, quadH{1};
 // The DS's Custom layout: the core gives both screens stacked (256x384, no
@@ -380,6 +381,13 @@ void audioStart() {
 
 // ---- callbacks the core calls ----
 
+// Playing together: the core asked to stop (a join that failed), and the last netplay line worth showing.
+static std::atomic<bool> shutdownAsked{false};
+/** The player's name for RETRO_ENVIRONMENT_GET_USERNAME (set before the game loads). */
+static std::string username;
+static std::mutex netNoteLock;
+static std::string netNote;
+
 void coreLog(enum retro_log_level level, const char *fmt, ...) {
     char buf[1024];
     va_list ap;
@@ -388,6 +396,13 @@ void coreLog(enum retro_log_level level, const char *fmt, ...) {
     va_end(ap);
     int prio = level >= RETRO_LOG_ERROR ? ANDROID_LOG_ERROR : level == RETRO_LOG_WARN ? ANDROID_LOG_WARN : ANDROID_LOG_DEBUG;
     __android_log_write(prio, "DeckardCore", buf);
+    if (!strncmp(buf, "Netplay: ", 9) && (strstr(buf, "can't join") || strstr(buf, "has disconnected") ||
+        strstr(buf, "de-synced") || strstr(buf, "lost connection") || strstr(buf, "connection lost") ||
+        strstr(buf, "waiting for player") || strstr(buf, "is back"))) {
+        std::lock_guard<std::mutex> l(netNoteLock);
+        netNote = buf + 9;
+        while (!netNote.empty() && (netNote.back() == '\n' || netNote.back() == '\r')) netNote.pop_back();
+    }
 }
 
 uintptr_t hwCurrentFramebuffer() { return hwFbo; }
@@ -451,6 +466,8 @@ bool environment(unsigned cmd, void *data) {
             auto *v = static_cast<retro_variable *>(data);
             auto it = v->key ? coreOptions.find(v->key) : coreOptions.end();
             v->value = it == coreOptions.end() ? nullptr : it->second.c_str();
+            // Not set: the option's own default, as RetroArch answers (PPSSPP has no fallback of its own).
+            if (!v->value && v->key) for (auto &o : optionDefs) if (o.key == v->key && !o.def.empty()) { v->value = o.def.c_str(); break; }
             return v->value != nullptr;
         }
         case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:
@@ -482,6 +499,14 @@ bool environment(unsigned cmd, void *data) {
             return true;
         case RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE & 0xFFFF:
             *static_cast<int *>(data) = 3;
+            return true;
+        case RETRO_ENVIRONMENT_SHUTDOWN:
+            shutdownAsked = true;
+            return true;
+        case RETRO_ENVIRONMENT_GET_USERNAME:
+            // The player's name, for the games that show it (PPSSPP's nickname)
+            if (username.empty()) return false;
+            *static_cast<const char **>(data) = username.c_str();
             return true;
         case RETRO_ENVIRONMENT_GET_FASTFORWARDING & 0xFFFF:
             *static_cast<bool *>(data) = fastForward.load() > 1;
@@ -609,6 +634,8 @@ int16_t inputState(unsigned port, unsigned device, unsigned index, unsigned id) 
                 default: return 0;
             }
         case RETRO_DEVICE_ANALOG:
+            if (index == RETRO_DEVICE_INDEX_ANALOG_LEFT)
+                return int16_t(id == RETRO_DEVICE_ID_ANALOG_X ? stickLX.load(std::memory_order_relaxed) : stickLY.load(std::memory_order_relaxed));
             if (index != RETRO_DEVICE_INDEX_ANALOG_RIGHT) return 0;
             return int16_t(id == RETRO_DEVICE_ID_ANALOG_X ? stickRX.load(std::memory_order_relaxed) : stickRY.load(std::memory_order_relaxed));
         case RETRO_DEVICE_JOYPAD:
@@ -1292,8 +1319,32 @@ Java_app_deckard_player_Native_load(JNIEnv *env, jclass, jstring coreLib, jstrin
     pointerTapped = false;
     stickRX = 0;
     stickRY = 0;
+    stickLX = 0;
+    stickLY = 0;
     optionsChanged = false;
     return nullptr;
+}
+
+/** The core asked to stop; asking clears it. */
+JNIEXPORT jboolean JNICALL Java_app_deckard_player_Native_shutdownAsked(JNIEnv *, jclass) {
+    return shutdownAsked.exchange(false);
+}
+
+/** The newest netplay line worth showing (a player left, the games went apart), or null; asking clears it. */
+JNIEXPORT jstring JNICALL Java_app_deckard_player_Native_netplayNote(JNIEnv *env, jclass) {
+    std::lock_guard<std::mutex> l(netNoteLock);
+    if (netNote.empty()) return nullptr;
+    jstring s = env->NewStringUTF(netNote.c_str());
+    netNote.clear();
+    return s;
+}
+
+/** Leaving a room: ends a wait on it at once (Joey64's core), without the core's lock, which that wait holds. */
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_netplayAbort(JNIEnv *, jclass) {
+    void *h = core.handle;
+    if (!h) return;
+    auto fn = reinterpret_cast<void (*)()>(dlsym(h, "joey64_netplay_abort"));
+    if (fn) fn();
 }
 
 JNIEXPORT void JNICALL Java_app_deckard_player_Native_unload(JNIEnv *, jclass) {
@@ -1429,6 +1480,12 @@ JNIEXPORT void JNICALL Java_app_deckard_player_Native_setRewindEnabled(JNIEnv *,
 }
 
 /** A core option: read when the core loads, or (set while it runs) on its next check for changes. */
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_setUsername(JNIEnv *env, jclass, jstring name) {
+    const char *n = env->GetStringUTFChars(name, nullptr);
+    username = n;
+    env->ReleaseStringUTFChars(name, n);
+}
+
 JNIEXPORT void JNICALL Java_app_deckard_player_Native_setOption(JNIEnv *env, jclass, jstring key, jstring value) {
     const char *k = env->GetStringUTFChars(key, nullptr);
     const char *v = env->GetStringUTFChars(value, nullptr);
@@ -1552,6 +1609,11 @@ JNIEXPORT void JNICALL Java_app_deckard_player_Native_setBezel(JNIEnv *env, jcla
 }
 
 /** The right stick, -1..1 each way (it moves the DS's touch cursor). */
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_setLeftStick(JNIEnv *, jclass, jfloat x, jfloat y) {
+    stickLX = int(std::lround(std::clamp(x, -1.0f, 1.0f) * 0x7FFF));
+    stickLY = int(std::lround(std::clamp(y, -1.0f, 1.0f) * 0x7FFF));
+}
+
 JNIEXPORT void JNICALL Java_app_deckard_player_Native_setRightStick(JNIEnv *, jclass, jfloat x, jfloat y) {
     stickRX = int(std::lround(std::clamp(x, -1.0f, 1.0f) * 0x7FFF));
     stickRY = int(std::lround(std::clamp(y, -1.0f, 1.0f) * 0x7FFF));
