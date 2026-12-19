@@ -147,8 +147,10 @@ object Emulators {
             standalone(m64fz, Arg.Action(VIEW), Arg.Data(RomRef.Saf)),
             standalone(mupenAe, Arg.Action(VIEW), Arg.Data(RomRef.Saf)),
         ),
+        // Built-in Dolphin is new: offered, but standalone Dolphin stays the default.
         "gc" to listOf(
             standalone(dolphin, Arg.Action(MAIN), Arg.Category("android.intent.category.LEANBACK_LAUNCHER"), Arg.Extra("AutoStartFile", RomRef.Saf)),
+            builtIn(app.deckard.player.BuiltInCores.dolphin),
             ra("Dolphin", "dolphin"),
         ),
         "wii" to listOf(

@@ -21,7 +21,10 @@ object BuiltInCores {
     /** PCSX-ReARMed: the PS1 on ARM (NEON GPU, dynarec); its HLE BIOS when the BIOS folder has no real one. */
     val pcsx = BuiltInCore("pcsx", "PCSX-ReARMed", "GPL-2.0-or-later", "PlayStation")
 
-    val all = listOf(fceumm, mgba, mesens, melondsds, joey64, ppsspp, pcsx)
+    /** libretro's Dolphin, on OpenGL ES 3.2; its Sys folder is copied to the BIOS folder (see [ensureDolphinAssets]). */
+    val dolphin = BuiltInCore("dolphin", "Dolphin", "GPL-2.0-or-later", "GameCube")
+
+    val all = listOf(fceumm, mgba, mesens, melondsds, joey64, ppsspp, pcsx, dolphin)
 
     fun byId(id: String?): BuiltInCore? = all.firstOrNull { it.id == id }
 
@@ -38,8 +41,12 @@ object BuiltInCores {
      * <BIOS folder>/PPSSPP. Copied from the APK's assets/ppsspp the first time
      * and again after each Deckard update (other files there are left alone).
      */
-    fun ensurePpssppAssets(context: android.content.Context) {
-        val dir = File(systemDir(), "PPSSPP")
+    fun ensurePpssppAssets(context: android.content.Context) = ensureAssets(context, "ppsspp", File(systemDir(), "PPSSPP"))
+
+    /** Dolphin's Sys folder, at <BIOS folder>/dolphin-emu/Sys, the same way. */
+    fun ensureDolphinAssets(context: android.content.Context) = ensureAssets(context, "dolphin", File(systemDir(), "dolphin-emu"))
+
+    private fun ensureAssets(context: android.content.Context, assets: String, dir: File) {
         val stamp = File(dir, ".deckard-assets")
         val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode.toString() }.getOrDefault("0")
         if (stamp.isFile && runCatching { stamp.readText() }.getOrNull() == version) return
@@ -51,7 +58,7 @@ object BuiltInCores {
             } else children.forEach { copy("$asset/$it", File(to, it)) }
         }
         runCatching {
-            copy("ppsspp", dir)
+            copy(assets, dir)
             stamp.writeText(version)
         }
     }

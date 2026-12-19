@@ -148,7 +148,7 @@ class PlayerActivity : ComponentActivity() {
         private const val START = 3
         private const val DPAD_BITS = (1 shl 4) or (1 shl 5) or (1 shl 6) or (1 shl 7)
         /** Systems whose games read the left stick as an analog stick. */
-        val ANALOG_SYSTEMS = setOf("n64", "psp", "psx")
+        val ANALOG_SYSTEMS = setOf("n64", "psp", "psx", "gc")
     }
 
     private val io = Executors.newSingleThreadExecutor()
@@ -298,6 +298,7 @@ class PlayerActivity : ComponentActivity() {
         // PS1: a DualShock in port 1 (RETRO_DEVICE_SUBCLASS(ANALOG, 1)): sticks for games that use them, buttons for the rest.
         Native.setPortDevice(if (coreId == app.deckard.player.BuiltInCores.pcsx.id) 0x205 else 1)
         if (coreId == app.deckard.player.BuiltInCores.ppsspp.id) app.deckard.player.BuiltInCores.ensurePpssppAssets(this)
+        if (coreId == app.deckard.player.BuiltInCores.dolphin.id) app.deckard.player.BuiltInCores.ensureDolphinAssets(this)
         if (isDs) dsOptions()
         setUpTogether()
         Native.setUsername(raw.playerName.ifBlank { app.deckard.data.Together.deviceName(this) })

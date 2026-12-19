@@ -296,6 +296,7 @@ default unless you picked another emulator for that system in Deckard
 | N64 | [joey64-core](https://github.com/JoeysRetroHandhelds/joey64-core), Joey64's Mupen64Plus-Next fork, drawn with GLideN64 on OpenGL ES | GPL-2.0-or-later |
 | PSP | [PPSSPP](https://github.com/hrydgard/ppsspp), on OpenGL ES | GPL-2.0-or-later |
 | PS1 | [PCSX-ReARMed](https://github.com/libretro/pcsx_rearmed) | GPL-2.0-or-later |
+| GameCube (experimental) | [Dolphin](https://github.com/libretro/dolphin), libretro's build, on OpenGL ES 3.2; standalone Dolphin stays the default when it's installed | GPL-2.0-or-later |
 
 N64, PS1 and PSP games read the left stick as an analog stick (on other systems
 it works as the D-pad); on the N64 the right stick is the C buttons and L2 is
@@ -521,7 +522,7 @@ in `app/src/main/cpp/rcheevos/`.
 The cores are built from source with the NDK and ship inside the APK:
 
 ```bash
-native/build-cores.sh            # all cores; or name one: fceumm, mgba, mesens, melondsds, joey64, ppsspp, pcsx
+native/build-cores.sh            # all cores; or name one: fceumm, mgba, mesens, melondsds, joey64, ppsspp, pcsx, dolphin
 ```
 
 It clones each core's repository into `native/cores/` (pinned

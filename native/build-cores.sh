@@ -28,6 +28,7 @@ CORES=(
   "joey64      JoeysRetroHandhelds/joey64-core  ad57eeb"
   "ppsspp      hrydgard/ppsspp     cff8ff8"
   "pcsx        pcsx_rearmed        e18c5746"
+  "dolphin     dolphin             255dd775"
 )
 
 fetch() {  # repo dir commit
@@ -80,6 +81,24 @@ build_ppsspp() {
 build_pcsx() {
   git -C "$SRC/pcsx_rearmed" submodule update --init --recursive --depth 1 >&2
   ndk_build "$SRC/pcsx_rearmed/jni"
+}
+
+# GameCube and Wii: libretro's Dolphin, on OpenGL ES 3.2 (its own Android CMake build).
+build_dolphin() {
+  git -C "$SRC/dolphin" submodule update --init --recursive --depth 1 >&2
+  local b="$SRC/dolphin/build-android"
+  "$CMAKE" -S "$SRC/dolphin" -B "$b" -G Ninja -DCMAKE_MAKE_PROGRAM="$(dirname "$CMAKE")/ninja" \
+    -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+    -DANDROID_ABI=$ABI -DANDROID_PLATFORM=android-26 -DCMAKE_BUILD_TYPE=Release -DLIBRETRO=ON >&2
+  "$CMAKE" --build "$b" -j"$JOBS" >&2
+  # Its Sys folder (game settings, fonts, shaders), copied to <BIOS folder>/dolphin-emu by the player;
+  # without the menu themes and the other languages' title lists.
+  local to="$HERE/../app/src/main/assets/dolphin"
+  rm -rf "$to" && mkdir -p "$to"
+  cp -r "$SRC/dolphin/Data/Sys" "$to/"
+  rm -rf "$to/Sys/Themes"
+  find "$to/Sys" -maxdepth 1 -name 'wiitdb-*.txt' ! -name 'wiitdb-en.txt' -delete
+  find "$b" -name 'dolphin_libretro*.so' | head -1
 }
 
 build_fceumm() { ndk_build "$SRC/libretro-fceumm/jni"; }
