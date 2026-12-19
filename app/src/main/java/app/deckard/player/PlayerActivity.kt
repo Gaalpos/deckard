@@ -1297,7 +1297,7 @@ class PlayerActivity : ComponentActivity() {
         when (s) {
             Shortcut.SaveState -> saveState(fromMenu = false)
             Shortcut.LoadState -> loadState(fromMenu = false)
-            Shortcut.FastForward -> if (playingTogether) notTogether("Fast-forward") else if (!settings.fastForward) fastForwardIsOff() else {
+            Shortcut.FastForward -> if (!playingTogether && settings.fastForward) {
                 fastForwardOn = !fastForwardOn
                 Native.setFastForward(if (fastForwardOn) settings.fastForwardSpeed else 1)
                 speedNote = if (fastForwardOn) "Fast-forward ${settings.fastForwardSpeed}×" else null
@@ -1360,10 +1360,10 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    /** Fast-forward (held or switched) and rewind (held). */
+    /** Fast-forward (held or switched) and rewind (held). Turned off, or not allowed now, their buttons do nothing and say nothing. */
     private fun hotkey(bit: Int, down: Boolean) {
         when (bit) {
-            BIT_FAST_FORWARD -> if (playingTogether) { if (down) notTogether("Fast-forward") } else if (!settings.fastForward) { if (down) fastForwardIsOff() } else {
+            BIT_FAST_FORWARD -> if (!playingTogether && settings.fastForward) {
                 val on = if (settings.fastForwardToggle) (if (down) !fastForwardOn else fastForwardOn) else down
                 if (on == fastForwardOn) return
                 fastForwardOn = on
@@ -1371,13 +1371,12 @@ class PlayerActivity : ComponentActivity() {
                 speedNote = if (on) "Fast-forward ${settings.fastForwardSpeed}×" else null
             }
             BIT_REWIND -> when {
-                playingTogether -> if (down) notTogether("Rewind")
+                playingTogether -> {}
                 !down -> {
                     Native.setRewinding(false)
                     if (speedNote == "Rewind") speedNote = if (fastForwardOn) "Fast-forward ${settings.fastForwardSpeed}×" else null
                 }
-                !settings.rewind -> show(Popup(null, "Rewind is off", "Settings → Emulation turns it on", null, short = true))
-                raHardcore -> show(Popup(null, "No rewind in hardcore", "RetroAchievements' rules", null, short = true))
+                !settings.rewind || raHardcore -> {}
                 else -> {
                     Native.setRewinding(true)
                     speedNote = "Rewind"
@@ -1385,9 +1384,6 @@ class PlayerActivity : ComponentActivity() {
             }
         }
     }
-
-    private fun fastForwardIsOff() =
-        show(Popup(null, "Fast-forward is off", "Settings → Emulation turns it on", null, short = true))
 
     private fun stopSpeed() {
         fastForwardOn = false

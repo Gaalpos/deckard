@@ -16,7 +16,8 @@ enum class SoundPack(val label: String, val about: String) {
     Noir("Neon Noir", "Blade Runner-inspired: warm synth brass, long echoes, rain"),
     Fairy("Fairy", "Tiny bells, sparkle dust and glittering runs"),
     Princess("Princess", "A music box, harp plucks and a gentle royal fanfare"),
-    Flowers("Flowers", "A soft kalimba, a breathy flute and a breeze that blooms");
+    Flowers("Flowers", "A soft kalimba, a breathy flute and a breeze that blooms"),
+    Frog("Frog", "A pond at dusk: ribbits, tiny peepers, water drops and a splash");
 }
 
 /** What a sound is for; the order matches each pack's list. */
@@ -33,6 +34,7 @@ object UiSounds {
         SoundPack.Fairy to listOf(R.raw.ui_fairy_move, R.raw.ui_fairy_select, R.raw.ui_fairy_back, R.raw.ui_fairy_menu, R.raw.ui_fairy_launch),
         SoundPack.Princess to listOf(R.raw.ui_princess_move, R.raw.ui_princess_select, R.raw.ui_princess_back, R.raw.ui_princess_menu, R.raw.ui_princess_launch),
         SoundPack.Flowers to listOf(R.raw.ui_flowers_move, R.raw.ui_flowers_select, R.raw.ui_flowers_back, R.raw.ui_flowers_menu, R.raw.ui_flowers_launch),
+        SoundPack.Frog to listOf(R.raw.ui_frog_move, R.raw.ui_frog_select, R.raw.ui_frog_back, R.raw.ui_frog_menu, R.raw.ui_frog_launch),
     )
 
     private var pool: SoundPool? = null

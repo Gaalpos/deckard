@@ -473,8 +473,8 @@ Settings → Look and feel → Sounds picks a pack of interface sounds (Off by
 default): Classic, Futuristic, Robotic, Arcade, Neon Noir (Blade
 Runner-inspired: warm synth brass, long echoes, rain under the game-start
 sound), Fairy (tiny bells and sparkle dust), Princess (a music box, harp and
-a gentle royal fanfare) or Flowers (a soft kalimba, a breathy flute and a
-breeze). Each has a sound for moving (D-pad, L1, R1), A, B, the menu button
+a gentle royal fanfare), Flowers (a soft kalimba, a breathy flute and a
+breeze) or Frog (ribbits, tiny peepers, water drops and a splash). Each has a sound for moving (D-pad, L1, R1), A, B, the menu button
 and starting a game; the Sound volume slider (5% steps, or touch the bar)
 sets them against the media volume.
 The sounds are synthesized by `tools/make_sounds.py` (no samples), which

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Deckard's interface sounds, synthesized from scratch (no samples): eight packs,
+Deckard's interface sounds, synthesized from scratch (no samples): nine packs,
 each with the same five events. Writes app/src/main/res/raw/ui_<pack>_<event>.ogg.
 
     python3 tools/make_sounds.py            # all packs; needs ffmpeg with libvorbis
@@ -9,7 +9,7 @@ each with the same five events. Writes app/src/main/res/raw/ui_<pack>_<event>.og
 Packs: classic, futuristic, robotic, arcade, noir (a Blade Runner-inspired
 synth sound: detuned brass swells, long echoes, rain), fairy (tiny bells and
 sparkle dust), princess (music box, harp, a gentle fanfare), flowers (kalimba,
-breathy flute, a breeze).
+breathy flute, a breeze), frog (ribbits, little peepers, water drops, a splash).
 Events: move (D-pad), select (A), back (B), menu (menu button), launch (a game starts).
 """
 import math
@@ -442,8 +442,70 @@ def flowers():
     }
 
 
+def frog():
+    """A pond at dusk: drops of water, ribbits, tiny peepers and a frog that jumps in."""
+    def croak(sec, rate, throat, g=1.0):
+        """A frog's voice: a train of throat pulses, each ringing in its air sac. [rate] and [throat] are in Hz, (start, end)."""
+        n = int(sec * SR)
+        out = [0.0] * (n + int(0.05 * SR))
+        t = 0.0
+        while t < sec:
+            x = t / sec
+            f = throat[0] * (throat[1] / throat[0]) ** x
+            swell = math.sin(math.pi * min(1.0, 0.12 + x * 0.88)) ** 0.6
+            start = int(t * SR)
+            for i in range(min(int(0.045 * SR), len(out) - start)):
+                s = i / SR
+                ring = (math.sin(TAU * f * s) * math.exp(-s / 0.009)
+                        + 0.55 * math.sin(TAU * f * 2.3 * s) * math.exp(-s / 0.006)
+                        + 0.25 * math.sin(TAU * f * 3.9 * s) * math.exp(-s / 0.003))
+                out[start + i] += ring * swell
+            t += 1 / (rate[0] + (rate[1] - rate[0]) * x)
+        return gain(normalize(out, 1.0), g)
+
+    def ribbit(size=1.0, g=1.0):
+        """Two syllables: a short low "rib", then a longer "bit" that rises. A bigger [size] is a deeper frog."""
+        rib = croak(0.085, (95 / size, 110 / size), (520 / size, 640 / size), 0.8)
+        bit = croak(0.13, (105 / size, 150 / size), (640 / size, 1050 / size))
+        return gain(mix(rib, at(0.115, bit)), g)
+
+    def drop(f0, f1, sec=0.11, g=1.0):
+        """A drop of water: a bubble's note, rising as it closes."""
+        t = osc(sec, lambda x: f0 * (f1 / f0) ** min(1.0, (x / sec) ** 1.4))
+        return gain(shape(t, env(len(t), 0.002, sec * 0.95)), g)
+
+    def peeper(n, g=1.0, sec=0.09):
+        """A spring peeper: one tiny whistled note, sliding up."""
+        f = note(n)
+        t = osc(sec, lambda x: f * (1 + 0.09 * x / sec))
+        return gain(shape(t, env(len(t), 0.012, sec * 0.8)), g)
+
+    def splash(sec, seed=5):
+        n = lowpass(highpass(noise(sec, seed), 500), lambda x: 5500 * math.exp(-x / (sec * 0.4)) + 500)
+        return shape(n, env(len(n), 0.006, sec * 0.95))
+
+    move = drop(620, 1250, 0.07)
+    select = mix(ribbit(0.85), at(0.1, drop(700, 1500, 0.09, 0.2)))
+    back = croak(0.17, (85, 48), (620, 380))
+    menu = mix(drop(480, 1100, 0.12, 0.7), *[at(0.1 + i * 0.1, peeper(n, 0.5)) for i, n in enumerate((91, 94, 98))],
+               at(0.14, ribbit(1.25, 0.75)))
+    chorus = mix(*[at(t, peeper(n, g)) for t, n, g in
+                   ((0.0, 98, 0.16), (0.22, 95, 0.12), (0.5, 98, 0.16), (0.78, 96, 0.13), (1.35, 98, 0.13), (1.6, 95, 0.1))])
+    calls = mix(at(0.05, ribbit(1.5, 0.85)), at(0.42, ribbit(1.0, 0.8)), at(0.74, ribbit(0.8, 0.75)))
+    jump = mix(at(1.02, drop(260, 900, 0.2, 0.9)), at(1.07, gain(splash(0.6), 0.7)),
+               *[at(1.3 + i * 0.11, drop(f, f * 2.1, 0.09, 0.35 - 0.07 * i)) for i, f in enumerate((760, 980, 690, 1120))])
+    launch = echo(mix(chorus, calls, jump), 0.19, 0.2, 3, 3500)
+    return {
+        "move": (move, 0.28),
+        "select": (select, 0.45),
+        "back": (back, 0.42),
+        "menu": (menu, 0.45),
+        "launch": (launch, 0.55),
+    }
+
+
 PACKS = {"classic": classic, "futuristic": futuristic, "robotic": robotic, "arcade": arcade, "noir": noir,
-         "fairy": fairy, "princess": princess, "flowers": flowers}
+         "fairy": fairy, "princess": princess, "flowers": flowers, "frog": frog}
 
 
 def write(name, track, peak):
