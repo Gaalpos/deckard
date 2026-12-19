@@ -98,6 +98,10 @@ sealed interface Screen {
     data object SyncKey : Screen
     /** Settings → Emulation → Controls: remap the built-in player's buttons. */
     data object Controls : Screen
+    /** A game's saves, to start it with one (its options → Load a save). */
+    data class GameSaves(val path: String) : Screen
+    /** The same for one built-in emulator's games (its own settings). */
+    data class CoreControls(val core: String) : Screen
     /** Settings → Your data → RetroShelf: linking (the code to approve) and the link's state. */
     data object RetroShelfLink : Screen
     /** Settings → Emulation → Gamepad test: every press, stick and trigger, live. */
@@ -231,6 +235,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var settingsSectionReturn: String? = null
 
     fun open(s: Screen) {
+        menuOverGame = false
         if (s is Screen.Games) launchError = null
         if (s == Screen.Games(WANT)) loadWant()
         if (s == Screen.Settings) { settingsReturn = null; settingsSectionReturn = null }
@@ -243,6 +248,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The Home button, with Deckard as the home app: back to home, menus and panels closed. */
     fun goHome() {
         if (stack.first() != Screen.Home) return
+        menuOverGame = false
         homeMenu = false
         homePanel = false
         reset(Screen.Home)
@@ -322,6 +328,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun onResume() {
         player = PlayerSettings.load(getApplication())
+        refreshRunning()
         endSession()
         refreshOthers()
         autoBackup()
@@ -343,6 +350,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Deckard left the screen: for a game it started, or for something else. */
     fun onHidden() {
+        // Gone to the game from the side menu: closed now that it's out of sight.
+        if (goingToGame) { goingToGame = false; menuOverGame = false; homeMenu = false; homePanel = false; bothOpen = false }
         autoBackup()
         if (prefs.syncAroundPlay) SyncAround.onHidden(getApplication(), playing = System.currentTimeMillis() - lastLaunch < 20_000)
     }
@@ -702,7 +711,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Starts the game with the system's emulator, or explains why it can't. */
-    private fun startGame(game: Game) {
+    private fun startGame(game: Game, state: String? = null, fresh: Boolean = false) {
         lastLaunch = System.currentTimeMillis()
         val sg = systems.firstOrNull { it.system.id == game.systemId } ?: return
         val option = launchOption(game.systemId)
@@ -711,11 +720,95 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             open(Screen.Emulator(game.systemId))
             return
         }
-        when (val r = Emulators.launch(getApplication(), option, game, File(sg.folder))) {
-            is Emulators.LaunchResult.Started -> noteLaunch(game)
-            is Emulators.LaunchResult.Failed -> launchError = r.message
+        if (startingGame) return
+        refreshRunning()
+        val open = runningGame
+        // It's the one already open: back to it.
+        if (option.builtIn != null && open?.path == File(game.path).path && state == null && !fresh) { toRunningGame(); return }
+        viewModelScope.launch {
+            // One game at a time in the player: the open one closes first, its save and its place kept.
+            if (option.builtIn != null && open != null) {
+                startingGame = true
+                withContext(Dispatchers.IO) { app.deckard.data.RunningGame.close(getApplication()) }
+                startingGame = false
+                runningGame = null
+            }
+            when (val r = Emulators.launch(getApplication(), option, game, File(sg.folder), state)) {
+                is Emulators.LaunchResult.Started -> noteLaunch(game)
+                is Emulators.LaunchResult.Failed -> launchError = r.message
+            }
         }
     }
+
+    // ---- loading a save ----
+
+    /** Why the last save picked couldn't be loaded, on that screen. */
+    var saveError by mutableStateOf<String?>(null)
+        private set
+
+    fun openSaves(game: Game) { saveError = null; open(Screen.GameSaves(game.path)) }
+
+    /** Starts [game] with [save]: a state right where it was, or the in-game save from the title screen. */
+    fun playWithSave(game: Game, save: app.deckard.data.GameSave) {
+        if (startingGame) return
+        saveError = null
+        if (save.state) { startGame(game, state = save.file.path); return }
+        viewModelScope.launch {
+            startingGame = true
+            val ok = withContext(Dispatchers.IO) {
+                // Open in the player, it would write its own save over the new one.
+                app.deckard.data.RunningGame.close(getApplication())
+                app.deckard.data.GameSaves.use(save.file, game.systemId, game.baseName)
+            }
+            startingGame = false
+            if (ok) startGame(game, fresh = true) else saveError = "Couldn't put that save in place. The one in use is unchanged."
+        }
+    }
+
+    fun importSave(game: Game, uri: android.net.Uri) {
+        viewModelScope.launch {
+            val save = withContext(Dispatchers.IO) { app.deckard.data.GameSaves.import(getApplication(), uri) }
+            if (save == null) saveError = "That file couldn't be read as a save." else playWithSave(game, save)
+        }
+    }
+
+    // ---- the game open in the player ----
+
+    /** The game waiting in the built-in player: the side menu's first item. */
+    var runningGame by mutableStateOf<app.deckard.data.RunningGame.Info?>(null)
+        private set
+    /** The side menu was opened from that game, and nothing was picked yet: closing it goes back to the game. */
+    private var menuOverGame = false
+    private var goingToGame = false
+    /** A game is about to start, once the one before has closed: another press doesn't start it twice. */
+    private var startingGame = false
+
+    fun refreshRunning() { runningGame = app.deckard.data.RunningGame.current(getApplication()) }
+
+    /** Home pressed in a game (two menu buttons): the side menu, with the game first in it. */
+    fun openMenuOverGame() {
+        if (screen == Screen.Setup) return
+        refreshRunning()
+        menuPending = 0
+        homePanel = false
+        homeMenu = false
+        bothOpen = false
+        if (bothOnHome) toggleBoth() else homeMenu = true
+        menuOverGame = runningGame != null
+    }
+
+    /** Back to the open game; [panel]: to its quick settings. Its play time counts on. */
+    fun toRunningGame(panel: Boolean = false) {
+        refreshRunning()
+        val g = runningGame
+        if (g == null || !app.deckard.data.RunningGame.show(getApplication(), panel)) { menuOverGame = false; homeMenu = false; return }
+        goingToGame = true
+        lastLaunch = System.currentTimeMillis()
+        if (prefs.sessionPath == null) { prefs.sessionPath = g.path; prefs.sessionStart = lastLaunch }
+    }
+
+    /** The side menu closed without picking anything: back to the game, when it was opened from one. */
+    fun dismissMenu() { if (menuOverGame) toRunningGame() else homeMenu = false }
 
     /** A game just started: the sound, its play count, and the session whose time is counted on return. */
     fun noteLaunch(game: Game) {
@@ -1625,6 +1718,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         player = PlayerSettings.update(getApplication(), change)
     }
 
+    /** A button changed on a Controls screen: every game's, or on an emulator's the own settings of its games. */
+    private fun updateControls(change: (PlayerSettings) -> PlayerSettings) = updatePlayer { p ->
+        val core = (screen as? Screen.CoreControls)?.core ?: return@updatePlayer change(p)
+        val on = if (p.hasCoreProfile(core)) p else p.withCoreProfile(core, true)
+        val own = on.coreProfiles.getValue(core)
+        on.copy(coreProfiles = on.coreProfiles + (core to own.copy(s = change(own.s))))
+    }
+
     /** 2× → 3× → 4× → off → 2×. */
     fun cycleFastForwardSpeed() = updatePlayer {
         when {
@@ -1715,7 +1816,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val mine = all.filter { s -> systems.any { it.system.id == s.id } }
         return mine.ifEmpty { all }
     }
-    fun resetControls() = updatePlayer { it.copy(keys = emptyMap(), shortcuts = emptyMap()) }
+    fun resetControls() = updateControls { it.copy(keys = emptyMap(), shortcuts = emptyMap()) }
 
     /** The menu-button shortcut waiting for its button, if any. */
     var capturingShortcut by mutableStateOf<Shortcut?>(null)
@@ -1738,10 +1839,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The focused row on Controls (any button). */
     var controlFocus by mutableStateOf<PlayerAction?>(null)
 
-    fun clearHotkey(a: PlayerAction) = updatePlayer { it.copy(keys = PlayerAction.entries.associateWith { x -> it.key(x) } + (a to null)) }
+    fun clearHotkey(a: PlayerAction) = updateControls { it.copy(keys = PlayerAction.entries.associateWith { x -> it.key(x) } + (a to null)) }
 
     /** Takes a shortcut off its button. */
-    fun clearShortcut(s: Shortcut) = updatePlayer { it.copy(shortcuts = Shortcut.entries.associateWith { x -> it.shortcutKey(x) } + (s to null)) }
+    fun clearShortcut(s: Shortcut) = updateControls { it.copy(shortcuts = Shortcut.entries.associateWith { x -> it.shortcutKey(x) } + (s to null)) }
 
     /** The next controller button pressed becomes [a]'s (gives up after 6 seconds). */
     fun startCapture(a: PlayerAction) {
@@ -1756,13 +1857,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         capturingShortcut?.let { s ->
             captureTimeout?.cancel()
             capturingShortcut = null
-            updatePlayer { it.assignShortcut(s, code) }
+            updateControls { it.assignShortcut(s, code) }
             return true
         }
         val a = capturing ?: return false
         captureTimeout?.cancel()
         capturing = null
-        updatePlayer { it.assign(a, code) }
+        updateControls { it.assign(a, code) }
         return true
     }
 
@@ -2111,7 +2212,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             is Screen.Games -> focusedGame?.let { toggleFavorite(it.path) }
             Screen.Home -> shelfTarget?.let { toggleFavorite(it.path) }
             is Screen.Details -> toggleFavorite(s.path)
-            Screen.Controls -> shortcutFocus?.let { clearShortcut(it) } ?: hotkeyFocus?.let { clearHotkey(it) }
+            Screen.Controls, is Screen.CoreControls -> shortcutFocus?.let { clearShortcut(it) } ?: hotkeyFocus?.let { clearHotkey(it) }
             Screen.ScreenOptions -> screenFocus?.let { cycleSystemScaling(it) }
             Screen.GameProfiles -> profileFocus?.let { if (it.startsWith(CORE_FOCUS)) forgetCoreProfile(it.removePrefix(CORE_FOCUS)) else forgetGameProfile(it) }
             Screen.Search -> if (searchOnKeys) searchDelete() else focusedGame?.let { toggleFavorite(it.path) }
@@ -2408,8 +2509,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             Screen.PlayTime -> togglePlayTimeView()
             Screen.Apps -> appsFocus?.let { openAppInfo(getApplication(), it) }
             Screen.ScreenOptions -> screenFocus?.let { cycleSystemBezel(it) }
-            Screen.Controls -> shortcutFocus?.let { s -> updatePlayer { it.copy(shortcuts = it.shortcuts - s) } }
-                ?: controlFocus?.let { a -> updatePlayer { it.copy(keys = it.keys - a) } }
+            Screen.Controls, is Screen.CoreControls -> shortcutFocus?.let { s -> updateControls { it.copy(shortcuts = it.shortcuts - s) } }
+                ?: controlFocus?.let { a -> updateControls { it.copy(keys = it.keys - a) } }
             Screen.MenuOptions -> menuFocus?.let { menuMoving = if (menuMoving == it) null else it }
             Screen.PanelOptions -> panelFocus?.let { panelMoving = if (panelMoving == it) null else it }
             Screen.PinOptions -> pinFocus?.takeIf { it in pinKeys }?.let { pinMoving = if (pinMoving == it) null else it }
@@ -2474,6 +2575,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Home, with two menu buttons: the left side menu (the quick settings close), or both if it's the one for both. */
     fun onHomeButton() {
         if (screen == Screen.Setup) return
+        if (homeMenu && menuOverGame) { dismissMenu(); return }
+        menuOverGame = false
+        refreshRunning()
         if (bothOnHome) { toggleBoth(); return }
         bothOpen = false
         menuPending = 0
@@ -2484,6 +2588,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The round menu button under a Retroid Classic's screen: the side menu, on any of Deckard's screens. */
     fun onMenuButton() {
         if (screen == Screen.Setup) return
+        // Over a game, the right button is the game's: its quick settings.
+        if (homeMenu && menuOverGame) { toRunningGame(panel = true); return }
+        menuOverGame = false
+        refreshRunning()
         if (twoMenuButtons && bothOnBack) { toggleBoth(); return }
         bothOpen = false
         if (twoMenuButtons) {

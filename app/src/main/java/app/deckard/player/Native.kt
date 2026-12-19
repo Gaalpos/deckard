@@ -26,6 +26,8 @@ object Native {
     @JvmStatic external fun clearButtons()
 
     @JvmStatic external fun saveSram(): Boolean
+    /** Puts an in-game save into the running game and resets it; false when the core doesn't share its save. */
+    @JvmStatic external fun loadSram(path: String): Boolean
     @JvmStatic external fun saveState(path: String): Boolean
     @JvmStatic external fun loadState(path: String): Boolean
     @JvmStatic external fun reset()

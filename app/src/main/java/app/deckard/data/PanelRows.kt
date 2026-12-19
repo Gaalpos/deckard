@@ -26,6 +26,7 @@ enum class GameRow(val label: String, val about: String) {
     Speed("Fast-forward", "Its speed, or off"),
     Rewind("Rewind", "On or off"),
     Controls("Controls and shortcuts", "Which button does what"),
+    Saves("Load a save", "Save states, in-game saves and backups"),
 }
 
 fun PlayerSettings.isHidden(row: GameRow) = row.name in gameRowsHidden

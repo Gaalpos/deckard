@@ -62,10 +62,10 @@
 
         <!-- The built-in player: its own task and process, so each game starts
              clean and B in Deckard never lands inside it. -->
+        <!-- Kept in Recents: Android closes a hidden task once Home covers it, and the game with it. -->
         <activity
             android:name=".player.PlayerActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density"
-            android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTask"
             android:process=":player"

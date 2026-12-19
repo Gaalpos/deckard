@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewModelScope
 import app.deckard.data.Game
 import app.deckard.data.Together
+import app.deckard.data.RunningGame
 import app.deckard.player.PlayerActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -121,6 +122,7 @@ class TogetherModel(private val vm: AppViewModel) {
         note = "Starting…"
         vm.viewModelScope.launch {
             val intent = withContext(Dispatchers.IO) {
+                RunningGame.close(app)   // another game still open in the player
                 when (room.systemId) {
                     "n64" -> {
                         val port = go.optInt("port", Together.N64_PORT)

@@ -74,7 +74,7 @@ object Together {
             .putExtra(app.deckard.player.PlayerActivity.EXTRA_TITLE, game.title)
             .putExtra(app.deckard.player.PlayerActivity.EXTRA_SYSTEM, game.systemId)
             .putExtra(extraKey, extraValue)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
     }
 
     /** A hosted game as a joiner sees it. */
@@ -188,6 +188,7 @@ object Together {
             if (started) return
             started = true
             val self = ownAddress()
+            RunningGame.close(context)   // another game still open in the player
             when (game.systemId) {
                 "n64" -> {
                     room = N64Room(seats.size) { stopRoom() }.also { it.open() }

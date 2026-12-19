@@ -1395,6 +1395,25 @@ JNIEXPORT jboolean JNICALL Java_app_deckard_player_Native_saveSram(JNIEnv *, jcl
     return saveSram();
 }
 
+JNIEXPORT jboolean JNICALL Java_app_deckard_player_Native_loadSram(JNIEnv *env, jclass, jstring path) {
+    std::vector<uint8_t> buf;
+    if (!readFile(str(env, path), buf) || buf.empty()) return false;
+    bool ok = false;
+    onGlThread([&] {
+        if (!loaded) return;
+        void *p = core.get_memory_data(RETRO_MEMORY_SAVE_RAM);
+        size_t n = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
+        if (!p || n == 0) return;
+        memcpy(p, buf.data(), std::min(n, buf.size()));
+        sramSaved.clear();   // written at the next save
+        core.reset();
+        ach::reset();
+        rewindRing.forget();
+        ok = true;
+    });
+    return ok;
+}
+
 JNIEXPORT jboolean JNICALL Java_app_deckard_player_Native_saveState(JNIEnv *env, jclass, jstring path) {
     std::lock_guard<std::recursive_mutex> lock(coreLock);
     if (!loaded) return false;

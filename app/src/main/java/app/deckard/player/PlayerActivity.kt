@@ -130,8 +130,12 @@ class PlayerActivity : ComponentActivity() {
     companion object {
         const val EXTRA_CORE = "app.deckard.player.CORE"
         const val EXTRA_ROM = "app.deckard.player.ROM"
-        /** Brought back by the Home button under the screen (two menu buttons): the menu. */
-        const val EXTRA_HOME_BUTTON = "homeButton"
+        /** Brought back from Deckard's own screens (see [app.deckard.data.RunningGame]): to play on, with the quick settings, or to close. */
+        const val EXTRA_RESUME = "app.deckard.player.RESUME"
+        /** A save state to start at, instead of where the game was left. */
+        const val EXTRA_STATE = "app.deckard.player.STATE"
+        const val EXTRA_PANEL = "app.deckard.player.PANEL"
+        const val EXTRA_CLOSE = "app.deckard.player.CLOSE"
         const val EXTRA_TITLE = "app.deckard.player.TITLE"
         const val EXTRA_SYSTEM = "app.deckard.player.SYSTEM"
         /** Playing together, N64: the room as host:port:player (1-4), for Joey64's core. */
@@ -172,6 +176,11 @@ class PlayerActivity : ComponentActivity() {
     internal var panelCoreAdvanced by mutableStateOf(false)
     /** The quick settings show the game's achievements (pin one to keep it over the game). */
     internal var panelAch by mutableStateOf(false)
+    /** The quick settings show the game's saves, to load one. */
+    internal var panelSaves by mutableStateOf(false)
+    internal var saves by mutableStateOf<List<app.deckard.data.GameSave>>(emptyList())
+    /** How loading one went, when it didn't. */
+    internal var savesNote by mutableStateOf<String?>(null)
     /** The game's achievements, read when that page opens, and every moment while one is pinned. */
     internal var raList by mutableStateOf<List<RaAchievement>>(emptyList())
     /** This game's pinned achievements. */
@@ -308,6 +317,7 @@ class PlayerActivity : ComponentActivity() {
         if (loadError == null && !playingTogether) resume()
         if (loadError == null && playingTogether) handler.postDelayed(watchRoom, 500)
         if (loadError == null) startAchievements()
+        if (loadError == null) app.deckard.data.RunningGame.note(this, intent.getStringExtra(EXTRA_ROM).orEmpty(), title, system)
         // What the core's options are, for Settings → Emulation when no game is running.
         if (loadError == null) Native.coreOptions().let { json -> io.execute { app.deckard.data.CoreOptions.saveList(this, coreId, json) } }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -331,7 +341,8 @@ class PlayerActivity : ComponentActivity() {
             panelOpen && panelControls -> panelControls = false
             panelOpen && panelCore && panelCoreAdvanced -> panelCoreAdvanced = false
             panelOpen && panelCore -> { panelCore = false; if (menuOpen) menuFirst?.let { runCatching { it.requestFocus() } } }
-            panelOpen && panelAch -> { panelAch = false; if (menuOpen) menuFirst?.let { runCatching { it.requestFocus() } } }
+            panelOpen && panelSaves -> { panelSaves = false; if (menuOpen) menuFirst?.let { runCatching { it.requestFocus() } } }
+            panelOpen && panelAch -> { panelAch = false; panelSaves = false; if (menuOpen) menuFirst?.let { runCatching { it.requestFocus() } } }
             panelOpen -> closePanel()
             menuOpen -> closeMenu()
             else -> openMenu()
@@ -553,12 +564,54 @@ class PlayerActivity : ComponentActivity() {
         raList = RaAchievement.parse(Native.raAchievements())
     }
 
+    internal val canLoadSaves get() = !playingTogether
+
+    /** The quick settings' saves page. */
+    internal fun openSaves() {
+        val rom = File(intent.getStringExtra(EXTRA_ROM).orEmpty())
+        savesNote = if (raHardcore) "Hardcore: save states are off, in-game saves aren't." else null
+        val sys = system
+        io.execute {
+            Native.saveSram()
+            // The save in use is what's playing: nothing to load.
+            val list = app.deckard.data.GameSaves.list(rom, sys).filter { !it.inUse }
+            runOnUiThread { saves = list; panelSaves = true }
+        }
+    }
+
+    /** Loads [save] into the running game: a state at once; an in-game save after a reset, keeping the one it replaces. */
+    internal fun loadSave(save: app.deckard.data.GameSave) {
+        if (playingTogether) return
+        if (save.state && raHardcore) { savesNote = "No save states in hardcore."; return }
+        val sys = system
+        val base = File(intent.getStringExtra(EXTRA_ROM).orEmpty()).nameWithoutExtension
+        io.execute {
+            val ok = if (save.state) Native.loadState(save.file.path) else {
+                Native.saveSram()
+                app.deckard.data.GameSaves.backUp(sys, listOf(app.deckard.data.GameSaves.sram(sys, base))) && Native.loadSram(save.file.path)
+            }
+            runOnUiThread {
+                if (ok) {
+                    closePanel()
+                    show(Popup(null, "Loaded", save.label, save.about, short = true))
+                } else savesNote = if (save.state) "That state doesn't fit this game or emulator." else "$coreName can't take that save while it runs."
+            }
+        }
+    }
+
+    internal fun importSave(uri: android.net.Uri) {
+        io.execute {
+            val save = app.deckard.data.GameSaves.import(this, uri)
+            runOnUiThread { if (save == null) savesNote = "That file couldn't be read as a save." else loadSave(save) }
+        }
+    }
+
     /** The quick settings on the Achievements page. */
     internal fun openAchievements() {
         readAchievements()
         panelControls = false
         panelCore = false
-        panelAch = true
+        panelAch = true; panelSaves = false
         if (!panelOpen) openPanel(ach = true) else panelFirst?.let { runCatching { it.requestFocus() } }
     }
 
@@ -731,12 +784,19 @@ class PlayerActivity : ComponentActivity() {
      * check comes later).
      */
     private fun resume() {
-        val file = File(resumePath)
-        if (!settings.resume || !file.isFile) return
+        val picked = intent.getStringExtra(EXTRA_STATE)
+        val file = File(picked ?: resumePath)
+        if (picked == null && !settings.resume || !file.isFile) return
         val prefs = Prefs(this)
         val hardcore = prefs.raMode == RaMode.Hardcore && prefs.raPlayUser != null && prefs.raToken != null && consoleId != 0
-        if (hardcore) return
-        if (Native.loadState(resumePath)) {
+        if (hardcore) {
+            if (picked != null) show(Popup(null, "No save states in hardcore", "RetroAchievements' rules", null, short = true))
+            return
+        }
+        if (picked != null) {
+            val ok = Native.loadState(picked)
+            show(Popup(null, "Save state", if (ok) "Loaded" else "It doesn't fit this game or emulator", null, short = true))
+        } else if (Native.loadState(resumePath)) {
             show(Popup(null, "Picked up where you left off", title, "Reset in the menu starts over", short = true))
         }
     }
@@ -922,7 +982,7 @@ class PlayerActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         rotationKeeper.start()
-        if (loadError != null) return
+        if (loadError != null || isFinishing) return
         glView?.onResume()
         Native.audioStart()
         running = !paused
@@ -958,6 +1018,7 @@ class PlayerActivity : ComponentActivity() {
 
     private fun quit() {
         running = false
+        app.deckard.data.RunningGame.clear(this)
         finishAndRemoveTask()
     }
 
@@ -977,10 +1038,10 @@ class PlayerActivity : ComponentActivity() {
         running = true
     }
 
-    /** The menu and the quick settings side by side (Settings → Emulation → Menu button). */
-    internal val together get() = settings.menuTogether && !twoButtons
-    /** Two buttons under the screen: Home opens the menu, the menu button (Back) the quick settings (see [app.deckard.data.MenuButtons]). */
-    private val twoButtons get() = app.deckard.data.MenuButtons.two(raw)
+    /** The menu and the quick settings side by side: always with two buttons, else as set (Settings → Emulation → Menu button). */
+    internal val together get() = twoButtons || settings.menuTogether
+    /** Two buttons under the screen: Home opens Deckard's side menu, the menu button (Back) the game's menu and quick settings (see [app.deckard.data.MenuButtons]). */
+    internal val twoButtons get() = app.deckard.data.MenuButtons.two(raw)
 
     // Home leaves the game: with two menu buttons, Deckard brings it back with the menu open.
     override fun onUserLeaveHint() {
@@ -990,19 +1051,30 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
-        if (intent.getBooleanExtra(EXTRA_HOME_BUTTON, false)) homeButton()
-    }
-
-    /** Home, the left of two buttons: the menu, or closes whatever is open. */
-    private fun homeButton() {
-        if (loadError != null) return
         when {
-            editingScreens -> finishEditingScreens()
-            menuOpen -> closeMenu()
-            panelOpen -> { closePanel(); openMenu() }
-            else -> openMenu()
+            intent.getBooleanExtra(EXTRA_CLOSE, false) -> quit()
+            loadError != null -> {}
+            intent.getBooleanExtra(EXTRA_PANEL, false) -> {
+                if (editingScreens) finishEditingScreens()
+                if (!panelOpen) openMenu()
+            }
+            intent.getBooleanExtra(EXTRA_RESUME, false) -> if (!editingScreens) closePanel()
         }
     }
+
+    /** Home, the left of two buttons, where Android hands it over: Deckard's side menu, with the game waiting here. */
+    private fun homeButton() {
+        if (loadError != null) return
+        runCatching {
+            startActivity(
+                android.content.Intent(this, app.deckard.MainActivity::class.java)
+                    .putExtra(app.deckard.MainActivity.EXTRA_FROM_GAME, true)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                android.app.ActivityOptions.makeCustomAnimation(this, 0, 0).toBundle(),
+            )
+        }
+    }
+
     /** Side by side, which one takes focus when they open: 0 the menu, 1 the quick settings. */
     internal var startSide by mutableStateOf(0)
     internal var menuFirst: FocusRequester? = null
@@ -1015,7 +1087,7 @@ class PlayerActivity : ComponentActivity() {
             startSide = side
             panelControls = false
             panelCore = false
-            panelAch = false
+            panelAch = false; panelSaves = false
             readDevice()
             panelOpen = true
         }
@@ -1047,7 +1119,7 @@ class PlayerActivity : ComponentActivity() {
     internal fun closePanel() {
         panelOpen = false
         panelCore = false
-        panelAch = false
+        panelAch = false; panelSaves = false
         menuOpen = false
         capturing = null
         capturingShortcut = null
@@ -1138,8 +1210,8 @@ class PlayerActivity : ComponentActivity() {
             }
             return true
         }
-        // Y in the menu: the quick settings (wherever the menu's focus is, or with none).
-        if (menuOpen && event.keyCode == KeyEvent.KEYCODE_BUTTON_Y) {
+        // Y in the menu: the quick settings (wherever the menu's focus is, or with none). Open already, Y is their rows'.
+        if (menuOpen && !panelOpen && event.keyCode == KeyEvent.KEYCODE_BUTTON_Y) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) openPanel()
             return true
         }
@@ -1196,9 +1268,8 @@ class PlayerActivity : ComponentActivity() {
                     capturing != null || capturingShortcut != null -> { capturing = null; capturingShortcut = null }
                     editingScreens -> finishEditingScreens()
                     panelOpen -> closePanel()
-                    // Two buttons: this one (the right) is the quick settings'.
-                    menuOpen -> if (twoButtons) { closeMenu(); openPanel() } else closeMenu()
-                    else -> if (twoButtons) openPanel() else openMenu()
+                    menuOpen -> closeMenu()
+                    else -> openMenu()
                 }
             }
         }

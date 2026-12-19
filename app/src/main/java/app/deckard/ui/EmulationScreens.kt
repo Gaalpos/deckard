@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Gamepad
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Tune
@@ -84,13 +85,19 @@ fun CoreOptionsScreen(vm: AppViewModel, s: Screen.CoreOptions) {
                     groups.isEmpty() -> Text("${core?.name ?: "It"} has no settings of its own to change.", style = Type.body, color = Palette.Dim)
                 }
                 var firstDone = false
+                if (!s.advanced) OptionCard(
+                    title = "Controls",
+                    subtitle = "Which button does what, for ${core?.name ?: "its"} games",
+                    icon = Icons.Rounded.Gamepad, showCheck = false, requester = first.also { firstDone = true },
+                    onClick = { vm.open(Screen.CoreControls(s.core)) },
+                )
                 if (list?.hasResolution == true && !s.advanced) {
                     val screen = app.deckard.data.CoreOptions.screenSize(androidx.compose.ui.platform.LocalContext.current)
                     OptionCard(
                         title = "Resolution up to the screen",
                         subtitle = if (vm.player.resolutionToScreen) "For every emulator: choices stop at the first that fills the screen" + (screen?.let { " (${it.first}×${it.second})" } ?: "")
                         else "Every resolution the emulator has, even past the screen's",
-                        icon = Icons.Rounded.Tune, showCheck = false, requester = first.also { firstDone = true },
+                        icon = Icons.Rounded.Tune, showCheck = false,
                         onClick = { vm.toggleResolutionToScreen() },
                         trailing = { Tag(if (vm.player.resolutionToScreen) "On" else "Off", if (vm.player.resolutionToScreen) Palette.Accent else Palette.Dim, default = vm.player.resolutionToScreen) },
                     )

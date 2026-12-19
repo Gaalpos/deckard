@@ -221,7 +221,8 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
                                     Box(Modifier.weight(1f, fill = false), contentAlignment = Alignment.Center) {
                                         Cover(
                                             file, system,
-                                            if (file != null) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().aspectRatio(0.8f),
+                                            // Free to be narrower: a tall cover shrinks to the height there is.
+                            if (file != null) Modifier else Modifier.fillMaxWidth().aspectRatio(0.8f),
                                             radius = 14.dp, placeholderText = 28.sp, ownShape = true,
                                         )
                                     }

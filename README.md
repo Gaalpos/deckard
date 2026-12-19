@@ -82,9 +82,11 @@ any custom collection or All games.
   menu on every one of Deckard's screens, not just home (Home in it goes
   back to home).
 - **Two buttons under the screen** (Retroid Pocket 6): each opens the menu
-  on its side. Home (left) opens the left side menu (in games, the game's
-  menu) and the menu button (right) the right side menu, the quick
-  settings, on Deckard's screens and in games. Deckard finds them on
+  on its side. Home (left) opens the left side menu and the menu button
+  (right) the quick settings; in a game, the right one opens the game's menu
+  and the quick settings side by side. Home in a game keeps it running: it's
+  the left side menu's first item, and B or Home again goes back to it.
+  Starting another game closes it, keeping its place. Deckard finds them on
   its own; Settings → Emulation or Look and feel → Menu buttons sets One or
   Two by hand. With one button (Retroid Pocket Classic) nothing changes.
 - **Pinned** is the shelf's bottom row: collections, systems and parts of
@@ -319,6 +321,13 @@ otherwise from RetroArch's `system` folder.
 closing a game, or leaving it with the Home button, keeps its exact place
 in `<game>.resume.state`, and starting the game again picks up from there.
 Not in hardcore, where save states aren't allowed.
+
+**Load a save**, in a game's options (Start) and in the quick settings while
+playing, lists the game's save states, its in-game save, the copies in
+`Deckard/backups/`, same-named `.srm` and `.sav` files next to the ROM and
+in `RetroArch/saves`, and opens any other file. An in-game save restarts the
+game; the one it replaces goes to `Deckard/backups/`. PSP games' own saves
+are folders in `Deckard/saves/psp/SAVEDATA`, loaded from the game.
 
 The first time a game runs here, a `<game>.sav` next to it (left by
 another emulator, e.g. DraStic or melonDS) becomes its starting save. It's

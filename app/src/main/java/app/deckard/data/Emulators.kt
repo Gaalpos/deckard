@@ -366,7 +366,8 @@ object Emulators {
         }
         // Emulators run in their own task, so B in Deckard never lands inside one.
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (option.clearTask) intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        // The player: a task Android kept from a game whose process is gone mustn't come back instead.
+        if (option.clearTask || option.builtIn != null) intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         return intent
     }
 
@@ -379,9 +380,11 @@ object Emulators {
         data class Failed(val message: String) : LaunchResult
     }
 
-    fun launch(context: Context, option: LaunchOption, game: Game, systemFolder: File): LaunchResult {
+    /** [state]: a save state to start at (the built-in player only). */
+    fun launch(context: Context, option: LaunchOption, game: Game, systemFolder: File, state: String? = null): LaunchResult {
         val intent = intentFor(context, option, game, systemFolder)
             ?: return LaunchResult.Failed("${option.app.name} isn't installed.")
+        if (state != null && option.builtIn != null) intent.putExtra(app.deckard.player.PlayerActivity.EXTRA_STATE, state)
         return try {
             context.startActivity(intent)
             LaunchResult.Started

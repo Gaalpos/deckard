@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.CollectionsBookmark
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.HistoryToggleOff
+import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -87,7 +88,8 @@ fun GameMenuScreen(vm: AppViewModel, s: Screen.GameMenu) {
                         val file = vm.coverFor(game)
                         Cover(
                             file, system,
-                            if (file != null) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().aspectRatio(0.8f),
+                            // Free to be narrower: a tall cover shrinks to the height there is.
+                            if (file != null) Modifier else Modifier.fillMaxWidth().aspectRatio(0.8f),
                             radius = 14.dp, placeholderText = 24.sp, ownShape = true,
                         )
                     }
@@ -105,6 +107,12 @@ fun GameMenuScreen(vm: AppViewModel, s: Screen.GameMenu) {
                         onClick = { vm.toggleFavorite(game.path) },
                         requester = first,
                         modifier = Modifier.wrapFocus(up = last),
+                    )
+                    if (option?.builtIn != null) OptionCard(
+                        title = "Load a save",
+                        subtitle = "Start from a save state, an in-game save, a backup or a file",
+                        icon = Icons.Rounded.Save, showCheck = false,
+                        onClick = { vm.openSaves(game) },
                     )
                     MenuSection("Collections")
                     vm.collections.custom.forEach { c ->

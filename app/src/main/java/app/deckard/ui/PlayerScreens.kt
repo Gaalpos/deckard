@@ -333,16 +333,17 @@ fun ScreenOptionsScreen(vm: AppViewModel) {
 
 /** Settings → Emulation → Controls: press A on a row, then the button it should be. */
 @Composable
-fun ControlsScreen(vm: AppViewModel) {
+fun ControlsScreen(vm: AppViewModel, core: String? = null) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { requestFocusWhenReady(first) }
     var confirmReset by remember { mutableStateOf(false) }
     LaunchedEffect(confirmReset) { if (confirmReset) { delay(4_000); confirmReset = false } }
-    val p = vm.player
+    val p = vm.player.forCore(core)
+    val name = core?.let { app.deckard.player.BuiltInCores.byId(it)?.name }
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
-        Text("Controls", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
+        Text(if (name != null) "$name · Controls" else "Controls", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
         Text(
-            "For games in the built-in player. A on a row, then press the button you want. " +
+            (if (name != null) "For $name games: a change here turns on their own settings. " else "For games in the built-in player. ") + "A on a row, then press the button you want. " +
                 "A button that was already used by something else swaps over. The D-pad stays the D-pad.",
             style = Type.body, color = Palette.Dim,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
@@ -352,7 +353,7 @@ fun ControlsScreen(vm: AppViewModel) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OptionCard(
+                if (core == null) OptionCard(
                     title = "Button layout",
                     subtitle = if (p.xboxLayout) app.deckard.data.ButtonSwap.ABOUT_XBOX + " · the buttons below are after the swap"
                     else app.deckard.data.ButtonSwap.ABOUT_RETRO + " · Xbox swaps A with B and X with Y in Deckard",
@@ -362,18 +363,18 @@ fun ControlsScreen(vm: AppViewModel) {
                     trailing = { Tag(if (p.xboxLayout) "Xbox" else "Retro", default = !p.xboxLayout) },
                 )
                 ControlsLabel("Game buttons")
-                PlayerAction.entries.filter { !it.hotkey }.forEach { a ->
-                    ControlRow(vm, a, null)
+                PlayerAction.entries.filter { !it.hotkey && it.usedBy(core) }.forEachIndexed { i, a ->
+                    ControlRow(vm, a, if (core != null && i == 0) first else null, core)
                 }
                 ControlsLabel("Player")
-                PlayerAction.entries.filter { it.hotkey }.forEach { ControlRow(vm, it, null) }
+                PlayerAction.entries.filter { it.hotkey }.forEach { ControlRow(vm, it, null, core) }
                 ControlsLabel("Menu button shortcuts")
                 Text(
                     "A press of the round menu button opens the game's menu. Hold it and press another button for these. " +
                         "X on a row turns it off.",
                     style = Type.body, color = Palette.Dim, modifier = Modifier.padding(start = 6.dp, bottom = 2.dp),
                 )
-                Shortcut.entries.forEach { ShortcutRow(vm, it) }
+                Shortcut.entries.forEach { ShortcutRow(vm, it, core) }
                 OptionCard(
                     title = "Back to the usual buttons",
                     subtitle = if (confirmReset) "Press A again to reset every button and shortcut" else "R2 fast-forward, L2 rewind, the rest as printed",
@@ -389,17 +390,16 @@ fun ControlsScreen(vm: AppViewModel) {
 }
 
 @Composable
-private fun ControlRow(vm: AppViewModel, a: PlayerAction, requester: FocusRequester?) {
+private fun ControlRow(vm: AppViewModel, a: PlayerAction, requester: FocusRequester?, core: String?) {
     val waiting = vm.capturing == a
-    val key = vm.player.key(a)
+    val key = vm.player.forCore(core).key(a)
     OptionCard(
-        title = a.label,
+        title = a.labelOn(core),
         subtitle = when {
-            waiting -> "Press the button for ${a.label}…"
+            waiting -> "Press the button for ${a.labelOn(core)}…"
             a.hotkey && key == null -> "Off · A to give it a button"
             a == PlayerAction.FastForward -> "Hold for faster play · X turns it off"
             a == PlayerAction.Rewind -> "Hold to go back in time · X turns it off"
-            a == PlayerAction.L2 || a == PlayerAction.R2 -> "None of the built-in systems use it"
             else -> null
         },
         icon = if (a.hotkey) Icons.Rounded.Gamepad else Icons.Rounded.SportsEsports, showCheck = false,
@@ -414,9 +414,9 @@ private fun ControlRow(vm: AppViewModel, a: PlayerAction, requester: FocusReques
 }
 
 @Composable
-private fun ShortcutRow(vm: AppViewModel, s: Shortcut) {
+private fun ShortcutRow(vm: AppViewModel, s: Shortcut, core: String?) {
     val waiting = vm.capturingShortcut == s
-    val key = vm.player.shortcutKey(s)
+    val key = vm.player.forCore(core).shortcutKey(s)
     OptionCard(
         title = s.label,
         subtitle = when {
@@ -503,7 +503,7 @@ private fun MenuButtonsCard(vm: AppViewModel) {
     val two = vm.twoMenuButtons
     OptionCard(
         title = "Menu buttons",
-        subtitle = (if (two) "Two: Home (left) opens the left side menu, the menu button (right) the quick settings"
+        subtitle = (if (two) "Two: Home (left) opens the left side menu, the menu button (right) the quick settings · in a game, its menu and the quick settings"
         else "One: the menu button opens the menus") +
             if (set == null) " · found on this device" else " · found: " + if (found) "two" else "one",
         icon = Icons.Rounded.Tune, showCheck = false,

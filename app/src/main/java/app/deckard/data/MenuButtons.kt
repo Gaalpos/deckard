@@ -15,8 +15,8 @@ import java.io.File
  *
  * Android never hands Home to an app, but Deckard is the home app: a Home press
  * while it's on the screen comes back to it as an intent. In a game, the player
- * notes the moment it was left, and Deckard brings it right back with its
- * menu open. Where the key does reach apps, [isHomeButton] catches it.
+ * notes the moment it was left, and Deckard opens its side menu over it: the game
+ * waits (see [RunningGame]) and is the menu's first item. Where the key does reach apps, [isHomeButton] catches it.
  */
 object MenuButtons {
     /** A real controller with both buttons. */

@@ -120,6 +120,20 @@ enum class PlayerAction(val label: String, val bit: Int, val defaultKey: Int?) {
     Rewind("Rewind", BIT_REWIND, KeyEvent.KEYCODE_BUTTON_L2);
 
     val hotkey get() = bit >= 16
+
+    /** The button's name on the console [core] plays: a PlayStation's shapes. */
+    fun labelOn(core: String?): String = if (core != "ppsspp" && core != "pcsx") label else when (this) {
+        A -> "Circle"
+        B -> "Cross"
+        X -> "Triangle"
+        Y -> "Square"
+        L -> if (core == "pcsx") "L1" else label
+        R -> if (core == "pcsx") "R1" else label
+        else -> label
+    }
+
+    /** Whether [core]'s console has it: a PSP has no L2, R2, L3 or R3. */
+    fun usedBy(core: String?): Boolean = core != "ppsspp" || this !in setOf(L2, R2, L3, R3)
 }
 
 /**

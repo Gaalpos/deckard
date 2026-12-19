@@ -74,6 +74,7 @@ import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Search
@@ -503,11 +504,11 @@ private fun LibraryCard(vm: AppViewModel, width: Dp, height: Dp, size: () -> Flo
 /** Start on the shelf: a panel from the left with the places to go. */
 @Composable
 fun ShelfMenu(vm: AppViewModel) {
-    BackHandler(enabled = vm.homeMenu) { vm.homeMenu = false }
+    BackHandler(enabled = vm.homeMenu) { vm.dismissMenu() }
     // Opened together with the quick settings: they close with it.
     LaunchedEffect(vm.homeMenu) { if (!vm.homeMenu && vm.bothOpen) { vm.homePanel = false; vm.bothOpen = false } }
     AnimatedVisibility(vm.homeMenu, enter = fadeIn(Motion.enter()), exit = fadeOut(Motion.exit())) {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).clickable { vm.homeMenu = false })
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).clickable { vm.dismissMenu() })
     }
     AnimatedVisibility(
         vm.homeMenu,
@@ -558,6 +559,14 @@ fun ShelfMenu(vm: AppViewModel) {
                         !(item == MenuItem.Favorites && vm.shelf.key == FAVORITES) &&
                         !(item == MenuItem.Recent && vm.shelf.key == RECENT)
                 }
+                // The game open in the player comes first: it waits there while Deckard is used.
+                val running = vm.runningGame
+                if (running != null) OptionCard(
+                    running.title.ifBlank { "Current game" }, { vm.toRunningGame() },
+                    stay.then(if (items.isEmpty()) Modifier else Modifier.wrapFocus(up = last)),
+                    subtitle = "Playing now · back to the game", icon = Icons.Rounded.PlayArrow, showCheck = false, compact = true,
+                    requester = first,
+                )
                 items.forEachIndexed { i, item ->
                     val subtitle = when (item) {
                         MenuItem.Library -> gameCount(vm.totalGames)
@@ -571,7 +580,7 @@ fun ShelfMenu(vm: AppViewModel) {
                         item.label,
                         {
                             when (item) {
-                                MenuItem.Home -> if (vm.screen == Screen.Home) vm.homeMenu = false else vm.goHome()
+                                MenuItem.Home -> vm.goHome()
                                 MenuItem.Search -> go(Screen.Search)
                                 MenuItem.Library -> go(Screen.Library)
                                 MenuItem.Favorites -> go(Screen.Games(FAVORITES))
@@ -585,14 +594,17 @@ fun ShelfMenu(vm: AppViewModel) {
                         },
                         stay.then(
                             when {
-                                items.size == 1 -> Modifier
-                                i == 0 -> Modifier.wrapFocus(up = last)
-                                i == items.lastIndex -> Modifier.wrapFocus(down = first)
+                                i == items.lastIndex && (running != null || i > 0) -> Modifier.wrapFocus(down = first)
+                                i == 0 && running == null && items.size > 1 -> Modifier.wrapFocus(up = last)
                                 else -> Modifier
                             },
                         ),
                         subtitle = subtitle, icon = menuIcon(item), showCheck = false, compact = true,
-                        requester = when (i) { 0 -> first; items.lastIndex -> last; else -> null },
+                        requester = when {
+                            i == 0 && running == null -> first
+                            i == items.lastIndex -> last
+                            else -> null
+                        },
                     )
                 }
             }

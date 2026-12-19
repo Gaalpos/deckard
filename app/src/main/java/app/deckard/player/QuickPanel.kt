@@ -36,6 +36,8 @@ import androidx.compose.material.icons.rounded.OpenWith
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.RadioButtonChecked
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Tv
@@ -109,6 +111,7 @@ internal fun QuickPanel(a: PlayerActivity) {
                 when {
                     a.panelControls -> ControlsPage(a)
                     a.panelCore -> CorePage(a)
+                    a.panelSaves -> SavesPage(a)
                     a.panelAch -> AchievementsPage(a)
                     else -> MainPage(a)
                 }
@@ -254,11 +257,19 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (!s.isHidden(app.deckard.data.GameRow.ThisGame)) ListRow(profile, first)
-        if (!s.isHidden(app.deckard.data.GameRow.CoreGames)) ListRow(coreProfile, if (s.isHidden(app.deckard.data.GameRow.ThisGame)) first else null)
+        // The first row showing takes the focus.
+        val savesRow = a.canLoadSaves && !s.isHidden(app.deckard.data.GameRow.Saves)
+        val gameRow = !s.isHidden(app.deckard.data.GameRow.ThisGame)
+        val coreRow = !s.isHidden(app.deckard.data.GameRow.CoreGames)
+        if (savesRow) ListRow(
+            PanelItem("Load a save", "Saves", "", "Save states, in-game saves, backups or a file", Icons.Rounded.Save, { a.openSaves() }),
+            first,
+        )
+        if (gameRow) ListRow(profile, if (savesRow) null else first)
+        if (coreRow) ListRow(coreProfile, if (savesRow || gameRow) null else first)
         // Its own rows, as Settings → Right side menu orders them.
         PanelRows(
-            s.panelRows, tiles, if (s.isHidden(app.deckard.data.GameRow.ThisGame) && s.isHidden(app.deckard.data.GameRow.CoreGames)) first else null,
+            s.panelRows, tiles, if (savesRow || gameRow || coreRow) null else first,
             item = {
                 when (it) {
                     app.deckard.data.PanelRow.Wifi -> wifi
@@ -384,11 +395,11 @@ private fun ColumnScope.ControlsPage(a: PlayerActivity) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         PanelLabel("Game buttons")
-        PlayerAction.entries.filter { !it.hotkey }.forEachIndexed { i, act ->
+        PlayerAction.entries.filter { !it.hotkey && it.usedBy(a.coreId) }.forEachIndexed { i, act ->
             val waiting = a.capturing == act
             OptionCard(
-                act.label, { a.capturingShortcut = null; a.capturing = act },
-                subtitle = if (waiting) "Press the button for ${act.label}…" else null,
+                act.labelOn(a.coreId), { a.capturingShortcut = null; a.capturing = act },
+                subtitle = if (waiting) "Press the button for ${act.labelOn(a.coreId)}…" else null,
                 icon = Icons.Rounded.SportsEsports, showCheck = false, compact = true,
                 requester = if (i == 0) first else null,
                 modifier = Modifier.onY { a.change { it.copy(keys = it.keys - act) } },
@@ -474,6 +485,12 @@ private fun ColumnScope.CorePage(a: PlayerActivity) {
                 app.deckard.ui.NameField(text, { text = it.take(32) }, { a.setPlayerName(text); editing = false }, field, label = "Player name")
             }
         }
+        if (!a.panelCoreAdvanced) OptionCard(
+            "Controls", { a.panelControls = true },
+            subtitle = "Which button does what · " + when { a.profileOn -> "for this game"; a.coreProfileOn -> "for ${a.coreName} games"; else -> "for every game" },
+            icon = Icons.Rounded.Gamepad, showCheck = false, compact = true, requester = if (!firstDone) first.also { firstDone = true } else null,
+            modifier = Modifier.leftToMenu(),
+        )
         if (a.coreOptions.hasResolution && !a.panelCoreAdvanced) {
             val on = a.settings.resolutionToScreen
             OptionCard(
@@ -523,6 +540,50 @@ private fun ColumnScope.CorePage(a: PlayerActivity) {
         Spacer(Modifier.height(8.dp))
     }
     HintBar("A" to "Change", "←→" to "Change", "X" to "Default", "B" to "Back")
+}
+
+/** The game's saves: A loads one. An in-game save restarts the game, so it asks first. */
+@Composable
+private fun ColumnScope.SavesPage(a: PlayerActivity) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { requestFocusWhenReady(first) }
+    var confirm by remember { mutableStateOf<app.deckard.data.GameSave?>(null) }
+    LaunchedEffect(confirm) { if (confirm != null) { delay(4_000); confirm = null } }
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+    ) { uri -> if (uri != null) a.importSave(uri) }
+    PanelHeader("Load a save", a.title)
+    Column(
+        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        a.savesNote?.let { Text(it, style = Type.body, color = Palette.Text, modifier = Modifier.padding(8.dp)) }
+        if (a.saves.isEmpty()) Text("No other saves for this game yet.", style = Type.body, color = Palette.Dim, modifier = Modifier.padding(8.dp))
+        a.saves.forEachIndexed { i, save ->
+            if (i == 0 || a.saves[i - 1].state != save.state) PanelLabel(if (save.state) "Save states" else "In-game saves")
+            OptionCard(
+                save.label,
+                { if (!save.state && confirm != save) confirm = save else { confirm = null; a.loadSave(save) } },
+                subtitle = if (confirm == save) "Press A again: the game restarts with it" else save.about,
+                icon = if (save.state) Icons.Rounded.Save else Icons.Rounded.SportsEsports, showCheck = false, compact = true,
+                requester = if (i == 0) first else null, modifier = Modifier.leftToMenu(),
+            )
+        }
+        PanelLabel("Another file")
+        OptionCard(
+            "Choose a file…", { runCatching { picker.launch(arrayOf("*/*")) } },
+            subtitle = "An in-game save restarts the game with it",
+            icon = Icons.Rounded.FolderOpen, showCheck = false, compact = true,
+            requester = if (a.saves.isEmpty()) first else null, modifier = Modifier.leftToMenu(),
+        )
+        Text(
+            if (a.system == "psp") "A PSP game's own saves load from the game's menu (Deckard/saves/psp/SAVEDATA)."
+            else "The in-game save it replaces is kept in Deckard/backups.",
+            style = Type.label, color = Palette.Dim, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+        )
+        Spacer(Modifier.height(8.dp))
+    }
+    HintBar("A" to "Load", "B" to "Back")
 }
 
 /**

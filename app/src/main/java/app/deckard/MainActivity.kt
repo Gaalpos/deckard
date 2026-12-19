@@ -71,6 +71,11 @@ import app.deckard.ui.SetupScreen
 
 class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()
+    companion object {
+        /** The Home button pressed in a game: the side menu, with the game waiting. */
+        const val EXTRA_FROM_GAME = "app.deckard.FROM_GAME"
+    }
+
     /** Wasabi, shown as the Achievements page. */
     private val wasabi: app.deckard.wasabi.ui.AppViewModel by viewModels()
 
@@ -97,34 +102,31 @@ class MainActivity : ComponentActivity() {
             }
         }
         hideNavigationBar()
+        // Android had closed Deckard behind a game, and Home was pressed there.
+        if (savedInstanceState == null && fromGame(intent)) vm.openMenuOverGame()
     }
 
-    /** Deckard is on the screen (between onStart and onStop). */
+    /** Home (the left of two buttons) pressed in a game, rather than Deckard started or Home pressed elsewhere. */
+    private fun fromGame(intent: android.content.Intent): Boolean {
+        val left = app.deckard.data.MenuButtons.leftJustNow(this)   // read either way: it's forgotten once read
+        return intent.getBooleanExtra(EXTRA_FROM_GAME, false) ||
+            left && intent.hasCategory(android.content.Intent.CATEGORY_HOME) && app.deckard.data.MenuButtons.two(vm.player)
+    }
+
+    /** Deckard is on the screen: from onResume, not onStart, which comes before the intent that brings it back. */
     private var shown = false
 
-    override fun onStart() {
-        super.onStart()
-        shown = true
-    }
-
     // With Deckard as the home app, the Home button comes here: go to home. With two
-    // menu buttons, Home is the left one: the left side menu (a game's menu, when it came from one).
+    // menu buttons, Home is the left one: the left side menu, over a game too (which stays open behind it).
     override fun onNewIntent(intent: android.content.Intent) {
         val wasShown = shown
         super.onNewIntent(intent)
+        if (fromGame(intent)) { vm.openMenuOverGame(); return }
         if (!intent.hasCategory(android.content.Intent.CATEGORY_HOME)) return
         // The system's Home button on the gamepad test: it shows there instead.
         if (wasShown && vm.screen == Screen.GamepadTest) { app.deckard.ui.GamepadTest.home(); return }
         val two = app.deckard.data.MenuButtons.two(vm.player)
         when {
-            two && app.deckard.data.MenuButtons.leftJustNow(this) -> runCatching {
-                startActivity(
-                    android.content.Intent(this, app.deckard.player.PlayerActivity::class.java)
-                        .putExtra(app.deckard.player.PlayerActivity.EXTRA_HOME_BUTTON, true)
-                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
-                    android.app.ActivityOptions.makeCustomAnimation(this, 0, 0).toBundle(),
-                )
-            }
             two && wasShown -> vm.onHomeButton()
             else -> vm.goHome()
         }
@@ -139,6 +141,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        shown = true
         rotationKeeper.start()
         hideNavigationBar()
         vm.onResume()
@@ -422,6 +425,8 @@ private fun App(vm: AppViewModel, wasabi: app.deckard.wasabi.ui.AppViewModel) {
                 Screen.RaPlaySignIn -> RaPlaySignInScreen(vm)
                 Screen.SyncKey -> SyncKeyScreen(vm)
                 Screen.Controls -> ControlsScreen(vm)
+                is Screen.GameSaves -> app.deckard.ui.GameSavesScreen(vm, s)
+                is Screen.CoreControls -> ControlsScreen(vm, s.core)
                 Screen.GamepadTest -> app.deckard.ui.GamepadTestScreen(vm)
                 Screen.RetroShelfLink -> app.deckard.ui.RetroShelfScreen(vm)
                 Screen.ScreenOptions -> ScreenOptionsScreen(vm)
