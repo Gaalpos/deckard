@@ -51,6 +51,9 @@ ndk_build() {  # jni dir -> libretro .so path
 # Joey64's N64 core (a Mupen64Plus-Next fork): GLideN64 on OpenGL ES 3, plus
 # parallel-RSP and the arm64 dynarec. parallel-RDP is built in but unused (Vulkan).
 build_joey64() {
+  # Where the game's picture is in the output, for leaving out the black border around it
+  git -C "$SRC/joey64-core" apply --check "$HERE/patches/joey64-trim.patch" 2>/dev/null \
+    && git -C "$SRC/joey64-core" apply "$HERE/patches/joey64-trim.patch"
   "$NDK/ndk-build" -s -C "$SRC/joey64-core/libretro/jni" APP_ABI=$ABI APP_PLATFORM=android-$API GLES3=1 -j"$JOBS" >&2
   echo "$SRC/joey64-core/libretro/libs/$ABI/libretro.so"
 }

@@ -252,6 +252,8 @@ RewindRing rewindRing;
 
 std::vector<uint32_t> frame;    // RGBA8888
 unsigned frameW = 0, frameH = 0;
+unsigned hwW = 0, hwH = 0;   // a GL core's whole output; frameW x frameH is the part of it that's shown
+int (*pictureTrim)(int *) = nullptr;   // Joey64's: the black border around the game's picture (see hwCopyFrame)
 
 // ---- a core that draws with OpenGL ES ----
 retro_hw_render_callback hw{};
@@ -561,8 +563,8 @@ bool environment(unsigned cmd, void *data) {
 void videoRefresh(const void *data, unsigned w, unsigned h, size_t pitch) {
     if (data == RETRO_HW_FRAME_BUFFER_VALID) {   // drawn into hwFbo
         if (w == 0 || h == 0) return;
-        frameW = w;
-        frameH = h;
+        hwW = w;
+        hwH = h;
         hwFrame = true;
         hwFrameNew = true;
         return;
@@ -684,6 +686,7 @@ bool sym(T &fn, const char *name) {
 }
 
 bool loadSymbols() {
+    pictureTrim = reinterpret_cast<int (*)(int *)>(dlsym(core.handle, "joey64_gl_trim"));   // that core only
     return sym(core.init, "retro_init") && sym(core.deinit, "retro_deinit") &&
            sym(core.get_system_info, "retro_get_system_info") &&
            sym(core.get_system_av_info, "retro_get_system_av_info") &&
@@ -734,6 +737,7 @@ void unload() {
     glTaskDone.notify_all();
     hw = retro_hw_render_callback{};
     core.deinit();
+    pictureTrim = nullptr;
     dlclose(core.handle);
     core = Core();
 }
@@ -920,8 +924,24 @@ void hwRestoreState() {
     glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
 }
 
-/** The core's last frame, from its framebuffer into [texture], the right way up. */
+/**
+ * The core's last frame, from its framebuffer into [texture], the right way up. N64 games leave a black
+ * border around their picture (PAL ones a tall one: they draw fewer lines than a PAL TV shows); the core
+ * says how much, and only the picture is taken, so it fills the screen's height.
+ */
 void hwCopyFrame() {
+    if (hwW == 0 || hwH == 0) return;
+    unsigned left = 0, top = 0, right = 0, bottom = 0;
+    int t[4];
+    if (pictureTrim && pictureTrim(t)) {
+        auto part = [](int v, unsigned of) { return unsigned(std::lround(std::clamp(v, 0, 2500) / 10000.0 * of)); };
+        left = part(t[0], hwW);
+        top = part(t[1], hwH);
+        right = part(t[2], hwW);
+        bottom = part(t[3], hwH);
+    }
+    frameW = hwW - left - right;
+    frameH = hwH - top - bottom;
     if (!copyFbo) glGenFramebuffers(1, &copyFbo);
     glBindTexture(GL_TEXTURE_2D, texture);
     if (texW != frameW || texH != frameH) {
@@ -932,10 +952,10 @@ void hwCopyFrame() {
     glBindFramebuffer(GL_READ_FRAMEBUFFER, hwFbo);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, copyFbo);
     glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
-    GLint w = GLint(frameW), h = GLint(frameH);
+    GLint w = GLint(frameW), h = GLint(frameH), x = GLint(left);
     // Row 0 of our texture is the picture's top; a GL core's top is usually its last row.
-    if (hw.bottom_left_origin) glBlitFramebuffer(0, 0, w, h, 0, h, w, 0, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-    else glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    if (hw.bottom_left_origin) glBlitFramebuffer(x, GLint(bottom), x + w, GLint(bottom) + h, 0, h, w, 0, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    else glBlitFramebuffer(x, GLint(top), x + w, GLint(top) + h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 
@@ -1312,7 +1332,7 @@ Java_app_deckard_player_Native_load(JNIEnv *env, jclass, jstring coreLib, jstrin
         memcpy(p, sramSaved.data(), std::min(n, sramSaved.size()));
         if (sramSaved.size() != n) sramSaved.clear();
     }
-    frameW = frameH = 0;
+    frameW = frameH = hwW = hwH = 0;
     timeAcc = 0;
     lastNanos = 0;
     fastForward = 1;

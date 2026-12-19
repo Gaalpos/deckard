@@ -1,0 +1,57 @@
+diff --git a/GLideN64/src/FrameBuffer.cpp b/GLideN64/src/FrameBuffer.cpp
+index c37626b..7b53d7a 100644
+--- a/GLideN64/src/FrameBuffer.cpp
++++ b/GLideN64/src/FrameBuffer.cpp
+@@ -1143,6 +1143,42 @@ void FrameBufferList::RdpUpdate::init()
+ 	emucontrolsvicurrent = -1;
+ }
+ 
++// Deckard: the part of the output the game's picture covers (the VI's active area), so the player can leave out
++// the black border around it (PAL games draw fewer lines than a PAL screen has). Trims in ten thousandths of the
++// output: left, top, right, bottom. A new area counts once it held for 20 pictures, the first one at once;
++// areas within a line or two (an interlaced game's fields, a shaking screen) are one area, all of them in it.
++static int deckardTrim[4], deckardPending[4], deckardHeld = 0;
++static bool deckardHave = false;
++
++static void deckardNoteArea(s32 _x0, s32 _y0, s32 _x1, s32 _y1, s32 _width, s32 _height)
++{
++	if (_width <= 0 || _height <= 0)
++		return;
++	const s32 x0 = max(0, _x0), y0 = max(0, _y0), x1 = min(_width, _x1), y1 = min(_height, _y1);
++	if ((x1 - x0) * 2 < _width || (y1 - y0) * 2 < _height)	// a blank or odd picture: not an area
++		return;
++	const int t[4] = { x0 * 10000 / _width, y0 * 10000 / _height,
++		(_width - x1) * 10000 / _width, (_height - y1) * 10000 / _height };
++	bool near = deckardHeld > 0;
++	for (int i = 0; i < 4; ++i)
++		near = near && t[i] - deckardPending[i] <= 90 && deckardPending[i] - t[i] <= 90;
++	for (int i = 0; i < 4; ++i)
++		deckardPending[i] = near ? min(deckardPending[i], t[i]) : t[i];
++	deckardHeld = near ? min(deckardHeld + 1, 20) : 1;
++	if (!deckardHave || deckardHeld == 20) {
++		for (int i = 0; i < 4; ++i)
++			deckardTrim[i] = deckardPending[i];
++		deckardHave = true;
++	}
++}
++
++extern "C" __attribute__((visibility("default"))) int joey64_gl_trim(int * _trim)
++{
++	for (int i = 0; i < 4; ++i)
++		_trim[i] = deckardTrim[i];
++	return deckardHave ? 1 : 0;
++}
++
+ /* This function was taken from angrylion's code and adopted for my needs */
+ bool FrameBufferList::RdpUpdate::update(RdpUpdateResult & _result)
+ {
+@@ -1585,6 +1621,9 @@ void FrameBufferList::renderBuffer()
+ 						hOffset + dstX1,
+ 						vOffset + static_cast<s32>(dstY1*dstScaleY) };
+ 
++	deckardNoteArea(dstX0, static_cast<s32>(dstY0*dstScaleY), dstX1, static_cast<s32>(dstY1*dstScaleY),
++		static_cast<s32>(m_overscan.getDrawingWidth()), static_cast<s32>(vFullHeight*dstScaleY));
++
+ 	ObjectHandle readBuffer;
+ 
+ 	if (pFilteredBuffer->m_pTexture->frameBufferTexture == CachedTexture::fbMultiSample) {

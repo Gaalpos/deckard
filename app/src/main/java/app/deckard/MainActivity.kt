@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalInputModeManager
@@ -81,6 +82,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.setFormat(android.graphics.PixelFormat.TRANSLUCENT)   // see cover
         UiSounds.use(this, vm.soundPack, vm.soundVolume / 100f)
         setContent {
             DeckardTheme {
@@ -108,20 +110,88 @@ class MainActivity : ComponentActivity() {
 
     /** Home (the left of two buttons) pressed in a game, rather than Deckard started or Home pressed elsewhere. */
     private fun fromGame(intent: android.content.Intent): Boolean {
-        val left = app.deckard.data.MenuButtons.leftJustNow(this)   // read either way: it's forgotten once read
+        // Read either way: it's forgotten once read. Deckard under the game hears of Home before the player does.
+        val left = app.deckard.data.MenuButtons.leftJustNow(this) || covered ||
+            !resumed && app.deckard.data.RunningGame.inFront(this)
         return intent.getBooleanExtra(EXTRA_FROM_GAME, false) ||
             left && intent.hasCategory(android.content.Intent.CATEGORY_HOME) && app.deckard.data.MenuButtons.two(vm.player)
     }
 
     /** Deckard is on the screen: from onResume, not onStart, which comes before the intent that brings it back. */
     private var shown = false
+    private var resumed = false
+
+    // ---- under a game ----
+    //
+    // Android slides from one task to another, and no app can turn that off. It only does it for a task that
+    // was hidden, though: so Deckard stays visible under the player (whose theme lets it), drawing nothing.
+    // Home then puts it on top at once, with the game still showing through until its side menu has the picture.
+
+    private var covered = false
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var coverTries = 0
+
+    /** Deckard was paused: once a game is on the screen, nothing more is drawn under it. */
+    private val cover = object : Runnable {
+        override fun run() {
+            if (resumed || covered || isFinishing) return
+            if (!app.deckard.data.RunningGame.inFront(this@MainActivity)) {
+                if (++coverTries < 30) handler.postDelayed(this, 500)
+                return
+            }
+            covered = true
+            shown = false
+            findViewById<android.view.View>(android.R.id.content).alpha = 0f
+            windowBackground(android.graphics.Color.TRANSPARENT)
+            leftScreen()
+        }
+    }
+
+    private fun uncover() {
+        handler.removeCallbacks(cover)
+        if (!covered) return
+        covered = false
+        findViewById<android.view.View>(android.R.id.content).alpha = 1f
+    }
+
+    private var shotTries = 0
+
+    /** The menu is open over the game, which is still leaving: its picture as soon as it's there, and the player is told. */
+    private val awaitShot = object : Runnable {
+        override fun run() {
+            if (!vm.menuIsOverGame) return
+            if (!vm.readGameShot()) {
+                if (++shotTries < 60) handler.postDelayed(this, 5)
+                return
+            }
+            // Two frames on, it has been drawn.
+            val view = window.decorView
+            view.postOnAnimation { view.postOnAnimation { view.postOnAnimation { app.deckard.data.GameShot.noteShown(this@MainActivity) } } }
+        }
+    }
+
+    private fun windowBackground(color: Int) = window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(color))
+
+    /** Deckard is out of sight: behind a game, or stopped. Told once for each time. */
+    private var told = false
+    private fun leftScreen() {
+        if (told) return
+        told = true
+        vm.onHidden()
+    }
 
     // With Deckard as the home app, the Home button comes here: go to home. With two
     // menu buttons, Home is the left one: the left side menu, over a game too (which stays open behind it).
     override fun onNewIntent(intent: android.content.Intent) {
         val wasShown = shown
         super.onNewIntent(intent)
-        if (fromGame(intent)) { vm.openMenuOverGame(); return }
+        if (fromGame(intent)) {
+            vm.openMenuOverGame()
+            uncover()
+            shotTries = 0
+            handler.post(awaitShot)
+            return
+        }
         if (!intent.hasCategory(android.content.Intent.CATEGORY_HOME)) return
         // The system's Home button on the gamepad test: it shows there instead.
         if (wasShown && vm.screen == Screen.GamepadTest) { app.deckard.ui.GamepadTest.home(); return }
@@ -136,11 +206,21 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
+        resumed = false
         rotationKeeper.stop()
+        coverTries = 0
+        handler.postDelayed(cover, 600)
     }
 
     override fun onResume() {
         super.onResume()
+        resumed = true
+        told = false
+        // The player has been left by now, so its picture is there.
+        app.deckard.data.MenuButtons.leftJustNow(this)
+        vm.readGameShot()
+        uncover()
+        windowBackground(android.graphics.Color.BLACK)
         shown = true
         rotationKeeper.start()
         hideNavigationBar()
@@ -151,7 +231,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         shown = false
-        vm.onHidden()
+        leftScreen()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -406,10 +486,17 @@ private fun App(vm: AppViewModel, wasabi: app.deckard.wasabi.ui.AppViewModel) {
     }
     // Last, so it comes first: B closes the quick settings.
     BackHandler(enabled = vm.homePanel) { vm.homePanel = false }
-    Box(Modifier.fillMaxSize().background(Palette.Bg).systemBarsPadding().launcherCrt(vm.launcherCrt)) {
+    // With the side menu over a game, the game is what shows behind it: none of Deckard's own screen.
+    val overGame = vm.menuIsOverGame
+    val screenAlpha = if (overGame) 0f else 1f
+    Box(
+        Modifier.fillMaxSize().background(if (overGame) androidx.compose.ui.graphics.Color.Transparent else Palette.Bg)
+            .systemBarsPadding().launcherCrt(vm.launcherCrt),
+    ) {
         // Under the screens, which cover it: it has to be a real, drawn page to pass the site's browser check.
-        RaPageWorker(vm)
+        if (!overGame) RaPageWorker(vm)
         AnimatedContent(
+            modifier = Modifier.graphicsLayer { alpha = screenAlpha },
             targetState = vm.screen,
             transitionSpec = { (fadeIn(Motion.enter()) + scaleIn(Motion.enter(), initialScale = 0.98f)) togetherWith fadeOut(Motion.exit()) },
             label = "screen",
@@ -464,6 +551,13 @@ private fun App(vm: AppViewModel, wasabi: app.deckard.wasabi.ui.AppViewModel) {
                 is Screen.RaCheck -> RaCheckScreen(vm, s)
                 Screen.RaWebSignIn -> RaWebSignInScreen(vm)
             }
+        }
+        // Opened from a game: the menu is over the game's picture, as it was left, not over Deckard's screen.
+        vm.gameBehindMenu?.let {
+            androidx.compose.foundation.Image(
+                it, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                modifier = Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black),
+            )
         }
         // The side menu, over whichever screen is showing.
         if (vm.screen != Screen.Setup) app.deckard.ui.ShelfMenu(vm)

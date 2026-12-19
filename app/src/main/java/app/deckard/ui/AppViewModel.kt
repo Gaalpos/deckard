@@ -12,6 +12,7 @@ import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
@@ -778,7 +779,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var runningGame by mutableStateOf<app.deckard.data.RunningGame.Info?>(null)
         private set
     /** The side menu was opened from that game, and nothing was picked yet: closing it goes back to the game. */
-    private var menuOverGame = false
+    private var menuOverGame by mutableStateOf(false)
+    private var gameShot by mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
+    /** The side menu is over a game: Deckard's own screen isn't drawn behind it. */
+    val menuIsOverGame get() = menuOverGame && homeMenu
+    /** That game's picture, to show behind the side menu; null when the menu isn't over a game, or it isn't there yet. */
+    val gameBehindMenu get() = gameShot.takeIf { menuIsOverGame }
     private var goingToGame = false
     /** A game is about to start, once the one before has closed: another press doesn't start it twice. */
     private var startingGame = false
@@ -794,7 +800,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         homeMenu = false
         bothOpen = false
         if (bothOnHome) toggleBoth() else homeMenu = true
+        gameShot = null
         menuOverGame = runningGame != null
+        readGameShot()
+    }
+
+    /** The game's picture, once the player has left it. Until then the game itself shows through the window. */
+    fun readGameShot(): Boolean {
+        if (menuIsOverGame && gameShot == null) gameShot = app.deckard.data.GameShot.read(getApplication())?.asImageBitmap()
+        return gameShot != null
     }
 
     /** Back to the open game; [panel]: to its quick settings. Its play time counts on. */

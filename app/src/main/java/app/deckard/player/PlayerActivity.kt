@@ -894,6 +894,8 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun show(p: Popup) {
+        // Said already, and still showing or next in line (a button pressed twice).
+        if (popups.lastOrNull() == p) return
         popups.add(p)
     }
 
@@ -981,6 +983,8 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        seeThrough(false)
+        app.deckard.data.RunningGame.noteFront(this, true)
         rotationKeeper.start()
         if (loadError != null || isFinishing) return
         glView?.onResume()
@@ -992,6 +996,7 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
+        app.deckard.data.RunningGame.noteFront(this, false)
         rotationKeeper.stop()
         handler.removeCallbacks(autosave)
         if (loadError != null) return
@@ -1046,7 +1051,19 @@ class PlayerActivity : ComponentActivity() {
     // Home leaves the game: with two menu buttons, Deckard brings it back with the menu open.
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (twoButtons && loadError == null) app.deckard.data.MenuButtons.noteLeft(this)
+        if (!twoButtons || loadError != null || isFinishing) return
+        app.deckard.data.MenuButtons.noteLeft(this)
+        // Before Deckard comes up, which waits for this: its side menu opens over this picture.
+        running = false
+        glView?.let { app.deckard.data.GameShot.take(this, it) }
+        // Android slides a task that's left off the screen, over the one that comes. Deckard shows the picture
+        // by now, so the player goes out of sight first, and there's nothing to see sliding.
+        if (app.deckard.data.GameShot.waitShown(this)) seeThrough(true)
+    }
+
+    private fun seeThrough(on: Boolean) {
+        val alpha = if (on) 0f else 1f
+        if (window.attributes.alpha != alpha) window.attributes = window.attributes.apply { this.alpha = alpha }
     }
 
     override fun onNewIntent(intent: android.content.Intent) {

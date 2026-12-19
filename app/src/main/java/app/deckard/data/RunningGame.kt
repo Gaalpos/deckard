@@ -30,7 +30,20 @@ object RunningGame {
     }
 
     /** The player is closing. */
-    fun clear(c: Context) { file(c).delete() }
+    fun clear(c: Context) { file(c).delete(); frontFile(c).delete() }
+
+    private fun frontFile(c: Context) = File(c.filesDir, "player-front")
+
+    /** The player's side: the game is on the screen, or was left. */
+    fun noteFront(c: Context, front: Boolean) {
+        runCatching { if (front) frontFile(c).writeText(Process.myPid().toString()) else frontFile(c).delete() }
+    }
+
+    /** A game is on the screen, in front of whatever else is open. */
+    fun inFront(c: Context): Boolean {
+        val pid = runCatching { frontFile(c).readText().trim().toInt() }.getOrNull() ?: return false
+        return alive(c, pid)
+    }
 
     fun current(c: Context): Info? {
         val o = runCatching { JSONObject(file(c).readText()) }.getOrNull() ?: return null
@@ -48,7 +61,8 @@ object RunningGame {
 
     private fun send(c: Context, extra: String): Boolean = runCatching {
         c.startActivity(
-            Intent(c, PlayerActivity::class.java).putExtra(extra, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            Intent(c, PlayerActivity::class.java).putExtra(extra, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION),
             ActivityOptions.makeCustomAnimation(c, 0, 0).toBundle(),
         )
     }.isSuccess

@@ -69,7 +69,8 @@
             android:exported="false"
             android:launchMode="singleTask"
             android:process=":player"
-            android:taskAffinity="app.deckard.player" />
+            android:taskAffinity="app.deckard.player"
+            android:theme="@style/Theme.Deckard.Player" />
 
         <!-- Hands Syncthing back to its own run conditions a while after Deckard
              leaves the screen (Sync around play). -->
