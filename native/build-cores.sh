@@ -27,6 +27,7 @@ CORES=(
   "melondsds   Rodrigo14090/melonds-es3  f1bcafeb"
   "joey64      JoeysRetroHandhelds/joey64-core  ad57eeb"
   "ppsspp      hrydgard/ppsspp     cff8ff8"
+  "pcsx        pcsx_rearmed        e18c5746"
 )
 
 fetch() {  # repo dir commit
@@ -73,6 +74,12 @@ build_ppsspp() {
   cp "$a"/compat.ini "$a"/compatvr.ini "$a"/knownfuncs.ini "$a"/langregion.ini "$a"/*_atlas.zim "$a"/*_atlas.meta "$to/"
   cp "$a/lang/en_US.ini" "$to/lang/"
   echo "$b/ppsspp_libretro_android.so"
+}
+
+# PS1: its own jni build (NEON GPU, the ARM dynarec); HLE BIOS when there's no real one.
+build_pcsx() {
+  git -C "$SRC/pcsx_rearmed" submodule update --init --recursive --depth 1 >&2
+  ndk_build "$SRC/pcsx_rearmed/jni"
 }
 
 build_fceumm() { ndk_build "$SRC/libretro-fceumm/jni"; }

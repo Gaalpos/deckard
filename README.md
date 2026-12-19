@@ -282,7 +282,7 @@ folder (e.g. `ROMs/psx`) added once in their own game-folder settings.
 ## Built-in player
 
 NES and Famicom Disk System, SNES, Game Boy, Game Boy Color, Game Boy
-Advance, Nintendo DS, Nintendo 64 and PSP games can run inside Deckard, with no other app installed. Each of
+Advance, Nintendo DS, Nintendo 64, PlayStation and PSP games can run inside Deckard, with no other app installed. Each of
 these systems offers a "(Built-in)" choice in its emulator list; it's the
 default unless you picked another emulator for that system in Deckard
 (ES-DE's choice doesn't override it).
@@ -295,12 +295,16 @@ default unless you picked another emulator for that system in Deckard
 | DS | [melonDS DS](https://github.com/JesseTG/melonds-ds), built from [melonDS ES3](https://github.com/Rodrigo14090/melonds-es3) for OpenGL ES rendering | GPL-3.0 |
 | N64 | [joey64-core](https://github.com/JoeysRetroHandhelds/joey64-core), Joey64's Mupen64Plus-Next fork, drawn with GLideN64 on OpenGL ES | GPL-2.0-or-later |
 | PSP | [PPSSPP](https://github.com/hrydgard/ppsspp), on OpenGL ES | GPL-2.0-or-later |
+| PS1 | [PCSX-ReARMed](https://github.com/libretro/pcsx_rearmed) | GPL-2.0-or-later |
 
-N64 and PSP games read the left stick as an analog stick (on other systems
+N64, PS1 and PSP games read the left stick as an analog stick (on other systems
 it works as the D-pad); on the N64 the right stick is the C buttons and L2 is
 Z. The PSP core's fonts and data are copied to `<BIOS folder>/PPSSPP` the
 first time a PSP game starts. Both use OpenGL ES: the player has no Vulkan
-for cores, so Joey64's parallel-RDP renderer isn't used.
+for cores, so Joey64's parallel-RDP renderer isn't used. PS1 games get a
+DualShock (digital-only games still play on the D-pad) and need no BIOS: the
+core's own HLE BIOS runs them, and a real one in the BIOS folder
+(`scph5501.bin`, `scph1001.bin`, …) is used when it's there.
 
 In a game, the menu button (the round button under a Retroid Pocket
 Classic's screen, or a pad's Home button) or Select + Start opens the menu: Resume, Save
@@ -517,7 +521,7 @@ in `app/src/main/cpp/rcheevos/`.
 The cores are built from source with the NDK and ship inside the APK:
 
 ```bash
-native/build-cores.sh            # all cores; or name one: fceumm, mgba, mesens, melondsds, joey64, ppsspp
+native/build-cores.sh            # all cores; or name one: fceumm, mgba, mesens, melondsds, joey64, ppsspp, pcsx
 ```
 
 It clones each core's repository into `native/cores/` (pinned
@@ -564,7 +568,8 @@ Bluesky, Codeberg and Ko-fi.
 
 Covers come from ES-DE's `downloaded_media` folder when ES-DE has scraped
 the library, and from the [libretro-thumbnails](https://github.com/libretro-thumbnails)
-collection otherwise (Settings → Download missing covers). Downloads are
+collection otherwise (Settings → Artwork → Scrape covers: pick the systems,
+then every game or only the ones without a cover). Downloads are
 matched by No-Intro file name, falling back to the title in the game's
 region, and saved in Deckard's own app folder with the same layout as
 ES-DE's.

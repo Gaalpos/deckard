@@ -383,6 +383,8 @@ void audioStart() {
 
 // Playing together: the core asked to stop (a join that failed), and the last netplay line worth showing.
 static std::atomic<bool> shutdownAsked{false};
+/** What's in port 1 (set before the game loads): a joypad, or the PS1's DualShock. */
+static unsigned portDevice = RETRO_DEVICE_JOYPAD;
 /** The player's name for RETRO_ENVIRONMENT_GET_USERNAME (set before the game loads). */
 static std::string username;
 static std::mutex netNoteLock;
@@ -1295,7 +1297,7 @@ Java_app_deckard_player_Native_load(JNIEnv *env, jclass, jstring coreLib, jstrin
     }
     if (!core.load_game(&game)) { unload(); return env->NewStringUTF("The core couldn't start this game."); }
     loaded = true;
-    core.set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
+    core.set_controller_port_device(0, portDevice);
 
     core.get_system_av_info(&av);
     aspect = av.geometry.aspect_ratio > 0 ? av.geometry.aspect_ratio : float(av.geometry.base_width) / float(av.geometry.base_height);
@@ -1480,6 +1482,8 @@ JNIEXPORT void JNICALL Java_app_deckard_player_Native_setRewindEnabled(JNIEnv *,
 }
 
 /** A core option: read when the core loads, or (set while it runs) on its next check for changes. */
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_setPortDevice(JNIEnv *, jclass, jint device) { portDevice = unsigned(device); }
+
 JNIEXPORT void JNICALL Java_app_deckard_player_Native_setUsername(JNIEnv *env, jclass, jstring name) {
     const char *n = env->GetStringUTFChars(name, nullptr);
     username = n;

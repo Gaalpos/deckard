@@ -18,7 +18,10 @@ object BuiltInCores {
     /** PPSSPP's libretro core, on OpenGL ES; its assets are copied to the BIOS folder (see [ensurePpssppAssets]). */
     val ppsspp = BuiltInCore("ppsspp", "PPSSPP", "GPL-2.0-or-later", "PSP")
 
-    val all = listOf(fceumm, mgba, mesens, melondsds, joey64, ppsspp)
+    /** PCSX-ReARMed: the PS1 on ARM (NEON GPU, dynarec); its HLE BIOS when the BIOS folder has no real one. */
+    val pcsx = BuiltInCore("pcsx", "PCSX-ReARMed", "GPL-2.0-or-later", "PlayStation")
+
+    val all = listOf(fceumm, mgba, mesens, melondsds, joey64, ppsspp, pcsx)
 
     fun byId(id: String?): BuiltInCore? = all.firstOrNull { it.id == id }
 

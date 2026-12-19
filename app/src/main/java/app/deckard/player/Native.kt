@@ -40,6 +40,8 @@ object Native {
     @JvmStatic external fun setOption(key: String, value: String)
     /** The player's name, for the cores that ask (PPSSPP's nickname). Before the game loads. */
     @JvmStatic external fun setUsername(name: String)
+    /** Port 1's libretro device, before the game loads (RETRO_DEVICE_JOYPAD = 1). */
+    @JvmStatic external fun setPortDevice(device: Int)
     /** The core's options as JSON (see player.cpp): what they are and what they're set to. */
     @JvmStatic external fun coreOptions(): String
     /** ScreenFilter's and Scaling's ordinals. */

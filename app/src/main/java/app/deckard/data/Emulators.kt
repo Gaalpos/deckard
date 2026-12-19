@@ -175,7 +175,7 @@ object Emulators {
             ra("Flycast", "flycast"),
             standalone(redream, Arg.Action(VIEW), Arg.Data(RomRef.Saf)),
         ),
-        "psx" to psxApps + listOf(ra("Beetle PSX HW", "mednafen_psx_hw"), ra("Beetle PSX", "mednafen_psx"), ra("PCSX ReARMed", "pcsx_rearmed"), ra("SwanStation", "swanstation")),
+        "psx" to listOf(builtIn(app.deckard.player.BuiltInCores.pcsx)) + psxApps + listOf(ra("Beetle PSX HW", "mednafen_psx_hw"), ra("Beetle PSX", "mednafen_psx"), ra("PCSX ReARMed", "pcsx_rearmed"), ra("SwanStation", "swanstation")),
         "ps2" to listOf(
             standalone(netherSx2, Arg.Action(MAIN), Arg.Extra("bootPath", RomRef.Saf), clear = true),
             standalone(armsx2, Arg.Action(VIEW), Arg.Data(RomRef.Saf)),

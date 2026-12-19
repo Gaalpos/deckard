@@ -148,7 +148,7 @@ class PlayerActivity : ComponentActivity() {
         private const val START = 3
         private const val DPAD_BITS = (1 shl 4) or (1 shl 5) or (1 shl 6) or (1 shl 7)
         /** Systems whose games read the left stick as an analog stick. */
-        val ANALOG_SYSTEMS = setOf("n64", "psp")
+        val ANALOG_SYSTEMS = setOf("n64", "psp", "psx")
     }
 
     private val io = Executors.newSingleThreadExecutor()
@@ -295,6 +295,8 @@ class PlayerActivity : ComponentActivity() {
         Native.setOption("mupen64plus-rdp-plugin", "gliden64")
         // PSP: OpenGL ES too (the player gives cores no Vulkan), with its assets in place first.
         Native.setOption("ppsspp_backend", "opengl")
+        // PS1: a DualShock in port 1 (RETRO_DEVICE_SUBCLASS(ANALOG, 1)): sticks for games that use them, buttons for the rest.
+        Native.setPortDevice(if (coreId == app.deckard.player.BuiltInCores.pcsx.id) 0x205 else 1)
         if (coreId == app.deckard.player.BuiltInCores.ppsspp.id) app.deckard.player.BuiltInCores.ensurePpssppAssets(this)
         if (isDs) dsOptions()
         setUpTogether()

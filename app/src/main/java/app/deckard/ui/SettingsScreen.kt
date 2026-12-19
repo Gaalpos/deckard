@@ -363,6 +363,12 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     val downloading = vm.downloadingArt
                     val artSpinner: (@Composable () -> Unit)? = if (downloading) { { ExpressiveLoading(30.dp) } } else null
                     OptionCard(
+                        title = "Scrape covers",
+                        subtitle = "Pick systems, then every game or only the ones without a cover",
+                        icon = Icons.Rounded.CloudDownload, showCheck = false,
+                        onClick = { vm.open(Screen.ScrapeCovers) },
+                    )
+                    OptionCard(
                         title = if (downloading) "Downloading covers… A to stop" else "Download missing covers",
                         subtitle = when {
                             downloading && ap != null -> "${ap.system} · ${ap.done} of ${ap.total} · ${ap.found} found"

@@ -434,6 +434,7 @@ private fun App(vm: AppViewModel, wasabi: app.deckard.wasabi.ui.AppViewModel) {
                 is Screen.Conflicts -> ConflictsScreen(vm, s)
                 is Screen.Emulator -> EmulatorScreen(vm, s)
                 is Screen.CoreOptions -> app.deckard.ui.CoreOptionsScreen(vm, s)
+                Screen.ScrapeCovers -> app.deckard.ui.ScrapeCoversScreen(vm)
                 is Screen.DsLayoutEdit -> app.deckard.ui.DsLayoutEditScreen(vm, s.slot)
                 Screen.Achievements -> {
                     androidx.compose.runtime.LaunchedEffect(Unit) {

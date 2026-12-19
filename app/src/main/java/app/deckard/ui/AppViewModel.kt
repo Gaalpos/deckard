@@ -85,6 +85,8 @@ sealed interface Screen {
     /** Rename or delete a collection. */
     data class EditCollection(val id: String) : Screen
     data object Settings : Screen
+    /** Settings → Artwork → Scrape covers: which systems, and every game or the ones without a cover. */
+    data object ScrapeCovers : Screen
     /** One section of Settings ([SettingsScreen]'s pages, by name). */
     data class SettingsSection(val id: String) : Screen
     /** Every collection and system, from the shelf's menu. */
@@ -1067,8 +1069,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var downloadingArt by mutableStateOf(false)
         private set
 
-    /** Downloads covers for every game that has none, system by system. */
-    fun downloadArtwork() {
+    /** The Scrape covers page's choices: its systems (null: all of them), and every game or the coverless. */
+    var scrapeSystems by mutableStateOf<Set<String>?>(null)
+    var scrapeEveryGame by mutableStateOf(false)
+
+    /** The systems Deckard can fetch covers for, in the library's order. */
+    val scrapable: List<SystemGames> get() = systems.filter { artwork.canDownload(it.system.id) }
+
+    /**
+     * Covers for [systemIds] (null: every system), system by system: for each game without one,
+     * or with [everyGame] for every game, again (replacing the covers Deckard fetched before).
+     */
+    fun downloadArtwork(systemIds: Set<String>? = null, everyGame: Boolean = false) {
         if (downloadingArt || mediaSource == MediaSource.None) return
         artResult = null
         downloadingArt = true
@@ -1076,16 +1088,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             var found = 0
             var tried = 0
             try {
-                systems.filter { artwork.canDownload(it.system.id) }.forEach { sg ->
+                scrapable.filter { systemIds == null || it.system.id in systemIds }.forEach { sg ->
                     val map = covers[sg.system.id].orEmpty()
-                    val missing = sg.games.filter { map[artwork.key(it, sg)] == null }
+                    val missing = if (everyGame) sg.games else sg.games.filter { map[artwork.key(it, sg)] == null }
                     if (missing.isEmpty()) return@forEach
                     artProgress = ArtProgress(sg.system.name, 0, missing.size, 0)
                     found += artwork.download(sg, missing) { d, f -> artProgress = ArtProgress(sg.system.name, d, missing.size, f) }
                     tried += missing.size
                     reindexArt()
                 }
-                artResult = if (tried == 0) "Every game already has a cover." else "Found $found of $tried missing covers."
+                artResult = when {
+                    tried == 0 -> "Every game already has a cover."
+                    everyGame -> "Found $found of $tried covers."
+                    else -> "Found $found of $tried missing covers."
+                }
             } finally {
                 artProgress = null
                 withContext(NonCancellable) { reindexArt() }
