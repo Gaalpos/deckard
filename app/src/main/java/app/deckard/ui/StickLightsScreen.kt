@@ -18,9 +18,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BrightnessMedium
 import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.Contrast
+import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -75,15 +77,42 @@ private class Picked(rgb: Int) {
 
 private fun opaque(rgb: Int) = Color(0xFF000000.toInt() or rgb)
 
-/** The joystick lights' colors: the same or one each, some ready-made ones, and sliders for any other. */
+/** Everything about the joystick lights: on or off, effect, brightness, and the colors (the same or one each). */
 @Composable
-internal fun StickColorRows(sticks: StickLights, first: FocusRequester, roomy: Boolean) {
+internal fun StickLightRows(sticks: StickLights, first: FocusRequester, roomy: Boolean) {
+    val lit = sticks.state.on
+    OptionCard(
+        "Joystick lights", { sticks.toggle() },
+        subtitle = if (lit) "The lights around the joysticks, everywhere on the device" else "Off: the joysticks stay dark",
+        icon = Icons.Rounded.Lightbulb, showCheck = false, compact = !roomy, requester = first,
+        trailing = { if (lit) Tag("On") else Tag("Off", Palette.Dim) },
+    )
+    OptionCard(
+        "Effect", { sticks.nextEffect() },
+        subtitle = sticks.effect.about + if (sticks.effect == StickLights.Effect.Steady) "" else " · on Deckard's screens and in its games",
+        icon = Icons.Rounded.AutoAwesome, showCheck = false, compact = !roomy,
+        trailing = { Tag(sticks.effect.label) },
+    )
+    SliderCard(
+        "Brightness", Icons.Rounded.BrightnessMedium,
+        value = sticks.state.level, valueLabel = "${Math.round(sticks.state.level * 100)}%", subtitle = "Both joysticks",
+        onStep = { sticks.setLevel(sticks.state.level + it * 0.05f) },
+        onSet = { sticks.setLevel(it) },
+        roomy = roomy,
+    )
+    val rainbow = sticks.effect == StickLights.Effect.Rainbow
     OptionCard(
         "Joystick colors", { sticks.toggleSplit() },
-        subtitle = if (sticks.split) "Each joystick has its own color" else "Both joysticks have the same color",
-        icon = Icons.Rounded.ColorLens, showCheck = false, compact = !roomy, requester = first,
+        subtitle = when {
+            rainbow && sticks.split -> "Each joystick is at the other end of the rainbow"
+            sticks.split -> "Each joystick has its own color"
+            else -> "Both joysticks have the same color"
+        },
+        icon = Icons.Rounded.ColorLens, showCheck = false, compact = !roomy,
         trailing = { Tag(if (sticks.split) "Different" else "Same") },
     )
+    // The rainbow has every color already.
+    if (rainbow) return
     val sides = if (sticks.split) listOf(StickLights.Side.Left, StickLights.Side.Right) else listOf(StickLights.Side.Both)
     sides.forEach { key(it) { SideRows(sticks, it, roomy) } }
 }
@@ -153,16 +182,16 @@ private fun Swatch(name: String, rgb: Int, chosen: Boolean, modifier: Modifier, 
     }
 }
 
-/** Settings → Look and feel → Joystick light color. */
+/** Settings → Look and feel → Joystick lights. */
 @Composable
-fun StickColorsScreen() {
+fun StickLightsScreen() {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { requestFocusWhenReady(first) }
     val sticks = rememberStickLights()
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
-        Text("Joystick light color", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
+        Text("Joystick lights", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
         Text(
-            "The joysticks show it as you change it.",
+            "The joysticks show each change as you make it.",
             style = Type.body, color = Palette.Dim,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
         )
@@ -171,7 +200,7 @@ fun StickColorsScreen() {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                StickColorRows(sticks, first, roomy = true)
+                StickLightRows(sticks, first, roomy = true)
                 Spacer(Modifier.height(8.dp))
             }
         }

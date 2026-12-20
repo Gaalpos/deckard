@@ -117,8 +117,8 @@ sealed interface Screen {
     /** Settings → Look → Side menu: the shelf menu's order and what shows. */
     data object MenuOptions : Screen
     data object PanelOptions : Screen
-    /** Settings → Look and feel → Joystick light color. */
-    data object StickColors : Screen
+    /** Settings → Look and feel → Joystick lights. */
+    data object StickLights : Screen
     /** Settings → Look → Pinned: what the shelf's Pinned row shows, in order. */
     data object PinOptions : Screen
     /** A new Deckard: its release notes, download and install. */

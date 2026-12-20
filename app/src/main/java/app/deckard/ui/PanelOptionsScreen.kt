@@ -18,7 +18,6 @@ import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BrightnessMedium
 import androidx.compose.material.icons.rounded.Gamepad
-import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.ScreenRotation
@@ -52,7 +51,6 @@ fun panelIcon(row: PanelRow): ImageVector = when (row) {
     PanelRow.Rotation -> Icons.Rounded.ScreenRotation
     PanelRow.Buttons -> Icons.Rounded.Gamepad
     PanelRow.Lights -> Icons.Rounded.Lightbulb
-    PanelRow.LightColor -> Icons.Rounded.ColorLens
     PanelRow.Brightness -> Icons.Rounded.BrightnessMedium
     PanelRow.Volume -> Icons.AutoMirrored.Rounded.VolumeUp
 }

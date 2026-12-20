@@ -180,8 +180,8 @@ class PlayerActivity : ComponentActivity() {
     internal var panelAch by mutableStateOf(false)
     /** The quick settings show the game's saves, to load one. */
     internal var panelSaves by mutableStateOf(false)
-    /** The quick settings show the joystick lights' colors. */
-    internal var panelColors by mutableStateOf(false)
+    /** The quick settings show the joystick lights' page. */
+    internal var panelLights by mutableStateOf(false)
     internal var saves by mutableStateOf<List<app.deckard.data.GameSave>>(emptyList())
     /** How loading one went, when it didn't. */
     internal var savesNote by mutableStateOf<String?>(null)
@@ -350,7 +350,7 @@ class PlayerActivity : ComponentActivity() {
             panelOpen && panelCore -> { panelCore = false; if (menuOpen) menuFirst?.let { runCatching { it.requestFocus() } } }
             panelOpen && panelSaves -> { panelSaves = false; if (menuOpen) menuFirst?.let { runCatching { it.requestFocus() } } }
             panelOpen && panelAch -> { panelAch = false; panelSaves = false; if (menuOpen) menuFirst?.let { runCatching { it.requestFocus() } } }
-            panelOpen && panelColors -> { startSide = 1; panelColors = false }   // the quick settings take the focus again
+            panelOpen && panelLights -> { startSide = 1; panelLights = false }   // the quick settings take the focus again
             panelOpen -> closePanel()
             menuOpen -> closeMenu()
             else -> openMenu()
@@ -986,6 +986,7 @@ class PlayerActivity : ComponentActivity() {
         seeThrough(false)
         app.deckard.data.RunningGame.noteFront(this, true)
         rotationKeeper.start()
+        app.deckard.data.StickLights.start(this)
         // Deckard's Settings may have been used meanwhile, with the game waiting (loading also sets the button guide).
         val now = PlayerSettings.load(this)
         val menuTiles = now.menuTiles
@@ -1006,6 +1007,7 @@ class PlayerActivity : ComponentActivity() {
         if (openingDeckard && loadError == null && !isFinishing) leaveUnderMenu()
         app.deckard.data.RunningGame.noteFront(this, false)
         rotationKeeper.stop()
+        app.deckard.data.StickLights.stop()
         handler.removeCallbacks(autosave)
         if (loadError != null) return
         running = false
@@ -1118,7 +1120,7 @@ class PlayerActivity : ComponentActivity() {
             startSide = side
             panelControls = false
             panelCore = false
-            panelAch = false; panelSaves = false; panelColors = false
+            panelAch = false; panelSaves = false; panelLights = false
             readDevice()
             panelOpen = true
         }
@@ -1150,7 +1152,7 @@ class PlayerActivity : ComponentActivity() {
     internal fun closePanel() {
         panelOpen = false
         panelCore = false
-        panelAch = false; panelSaves = false; panelColors = false
+        panelAch = false; panelSaves = false; panelLights = false
         menuOpen = false
         capturing = null
         capturingShortcut = null

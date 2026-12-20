@@ -4,8 +4,6 @@ import app.deckard.data.panelOrder
 import app.deckard.data.isHidden
 
 import androidx.compose.material.icons.rounded.AspectRatio
-import androidx.compose.material.icons.rounded.BrightnessMedium
-import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.OpenWith
@@ -290,31 +288,20 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     trailing = { if (autoRotate.value) Tag("On") else Tag("Off", Palette.Dim) },
                 )
                 val sticks = app.deckard.data.rememberStickLights()
-                if (sticks.available) {
-                    val lit = sticks.state.on
-                    OptionCard(
-                        title = "Joystick lights",
-                        subtitle = if (lit) "The lights around the joysticks, everywhere on the device" else "Off: the joysticks stay dark",
-                        icon = Icons.Rounded.Lightbulb, showCheck = false,
-                        onClick = { sticks.toggle() },
-                        trailing = { if (lit) Tag("On") else Tag("Off", Palette.Dim) },
-                    )
-                    OptionCard(
-                        title = "Joystick light color",
-                        subtitle = if (sticks.split) "One for each joystick" else "Both joysticks the same · any color, or one for each",
-                        icon = Icons.Rounded.ColorLens, showCheck = false,
-                        onClick = { go(Screen.StickColors) },
-                        requester = req(Screen.StickColors),
-                        trailing = { Tag(sticks.state.colorName, if (lit) Palette.Accent else Palette.Dim) },
-                    )
-                    OptionCard(
-                        title = "Joystick light brightness",
-                        subtitle = "A for the next step",
-                        icon = Icons.Rounded.BrightnessMedium, showCheck = false,
-                        onClick = { sticks.nextLevel() },
-                        trailing = { Tag("${Math.round(sticks.state.level * 100)}%", if (lit) Palette.Accent else Palette.Dim) },
-                    )
-                }
+                if (sticks.available) OptionCard(
+                    title = "Joystick lights",
+                    subtitle = "On or off, rainbow and pulse, brightness, and any color for each joystick",
+                    icon = Icons.Rounded.Lightbulb, showCheck = false,
+                    onClick = { go(Screen.StickLights) },
+                    requester = req(Screen.StickLights),
+                    trailing = {
+                        when {
+                            !sticks.state.on -> Tag("Off", Palette.Dim)
+                            sticks.effect != app.deckard.data.StickLights.Effect.Steady -> Tag(sticks.effect.label)
+                            else -> Tag(sticks.state.colorName)
+                        }
+                    },
+                )
                 OptionCard(
                     title = "Full screen",
                     subtitle = if (vm.fullscreen) "Android's status bar is hidden · a swipe from the top shows it"

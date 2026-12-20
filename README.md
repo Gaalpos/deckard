@@ -378,11 +378,14 @@ the paused game, like SteamOS's quick access menu:
   quick settings (on: the screen turns with the device, and portrait suits
   the DS's stacked screens).
 - **Joystick lights** (devices that have them, like the Retroid Pocket 6):
-  on or off, and their color: any, from a few ready ones or with sliders,
-  the same for both joysticks or one for each. Settings → Look and feel has these and their
-  brightness. Android doesn't let apps change them, so Deckard asks
-  Retroid's own system service, which runs as root; it's only ever sent the
-  lights' three settings (see `data/StickLights.kt`).
+  a page with everything about them, also in Settings → Look and feel: on or
+  off, an effect (Rainbow or Pulse), brightness, and any color, from a few
+  ready ones or with sliders, the same for both joysticks or one for each.
+  The effects run on Deckard's screens and in its own games; elsewhere the
+  chosen colors stay. Android doesn't let apps change the lights, so Deckard
+  asks Retroid's own system service, which runs as root; it's only ever sent
+  the lights' three settings (see `data/StickLights.kt`). An effect changes
+  the color setting several times a second.
 - **Game profile**, below those: off, the game plays like every other one.
   On, it has its own settings, shown right under the switch with a note
   saying they're only for this game (they start as a copy of the ones it
@@ -663,7 +666,7 @@ app/src/main/java/app/deckard/
   data/CoverSearch.kt    Find a cover: libretro-thumbnails and Wikipedia lookups
   data/MenuButtons.kt    one or two buttons under the screen (Retroid Pocket 6's Home)
   data/Screenshots.kt    the Screenshot shortcut: the game's picture as a PNG
-  ui/StickColors.kt      the joystick lights' color picker, in Settings and the quick settings
+  ui/StickLightsScreen.kt the joystick lights' page, in Settings and the quick settings
   data/StickLights.kt    the joystick lights (Retroid Pocket 6), through Retroid's system service
   data/Collections.kt    favorites and custom collections, ES-DE import
   data/RaApi.kt          RetroAchievements Web API (game, leaderboards, friends, unlocks)

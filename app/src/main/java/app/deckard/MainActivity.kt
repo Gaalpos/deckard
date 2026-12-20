@@ -208,6 +208,7 @@ class MainActivity : ComponentActivity() {
         super.onPause()
         resumed = false
         rotationKeeper.stop()
+        app.deckard.data.StickLights.stop()
         coverTries = 0
         handler.postDelayed(cover, 600)
     }
@@ -223,6 +224,7 @@ class MainActivity : ComponentActivity() {
         windowBackground(android.graphics.Color.BLACK)
         shown = true
         rotationKeeper.start()
+        app.deckard.data.StickLights.start(this)
         hideNavigationBar()
         vm.onResume()
         if (vm.screen == Screen.Achievements) wasabi.onResume()
@@ -521,7 +523,7 @@ private fun App(vm: AppViewModel, wasabi: app.deckard.wasabi.ui.AppViewModel) {
                 Screen.Update -> UpdateScreen(vm)
                 Screen.MenuOptions -> MenuOptionsScreen(vm)
                 Screen.PanelOptions -> app.deckard.ui.PanelOptionsScreen(vm)
-                Screen.StickColors -> app.deckard.ui.StickColorsScreen()
+                Screen.StickLights -> app.deckard.ui.StickLightsScreen()
                 Screen.PinOptions -> PinOptionsScreen(vm)
                 Screen.Search -> SearchScreen(vm)
                 is Screen.Conflicts -> ConflictsScreen(vm, s)

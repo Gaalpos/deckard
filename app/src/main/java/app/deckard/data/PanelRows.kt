@@ -10,8 +10,7 @@ enum class PanelRow(val label: String, val about: String) {
     Bluetooth("Bluetooth", "Opens Android's Bluetooth"),
     Rotation("Rotation", "Android's auto-rotate"),
     Buttons("Button layout", "Retro or Xbox, in Deckard"),
-    Lights("Joystick lights", "On or off"),
-    LightColor("Joystick light color", "Any color, the same or one each"),
+    Lights("Joystick lights", "On or off, effect, brightness and colors"),
     Brightness("Brightness", "The screen's"),
     Volume("Volume", "For every app"),
 }
@@ -36,7 +35,7 @@ fun PlayerSettings.toggleGameRow(row: GameRow): PlayerSettings =
     copy(gameRowsHidden = if (row.name in gameRowsHidden) gameRowsHidden - row.name else gameRowsHidden + row.name)
 
 /** Whether this device has what [row] is for. */
-private fun has(row: PanelRow) = (row != PanelRow.Lights && row != PanelRow.LightColor) || StickLights.available
+private fun has(row: PanelRow) = row != PanelRow.Lights || StickLights.available
 
 /** Every row in the chosen order; rows new in a later version go where they are by default. */
 val PlayerSettings.panelOrder: List<PanelRow>
