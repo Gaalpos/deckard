@@ -179,6 +179,9 @@ const val WANT = "want"
 /** Tile colors for custom collections, in turn. */
 private val collectionColors = listOf(0xFF8E5BD6, 0xFF2BA59A, 0xFFD2563E, 0xFF4E7BD9, 0xFFC0438A, 0xFF6C9A2F)
 
+/** The Clubs section's two lists. */
+enum class ClubTab(val label: String) { Following("Following"), All("All clubs") }
+
 /** The shelf's side menu items, in their default order. */
 enum class MenuItem(val label: String) {
     Home("Home"),
@@ -247,7 +250,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         menuOverGame = false
         if (s is Screen.Games) launchError = null
         if (s == Screen.Games(WANT)) loadWant()
-        if (s == Screen.Clubs) { clubFocus = null; clubNote = null }
+        if (s == Screen.Clubs) {
+            clubFocus = null; clubNote = null
+            clubTab = if (clubsFollowed.isEmpty()) ClubTab.All else ClubTab.Following
+        }
         if (s == Screen.Settings) { settingsReturn = null; settingsSectionReturn = null }
         // Search opened anew starts ready to type; only coming back (from a game's details) returns to a result.
         if (s == Screen.Search) { searchOnKeys = true; searchResultIndex = 0 }
@@ -1415,6 +1421,36 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** What went wrong opening a page. */
     var clubNote by mutableStateOf<String?>(null)
 
+    /** The clubs followed, by [Clubs.Pick.key]. Only in Deckard: RetroShelf's own memberships aren't touched. */
+    var clubsFollowed by mutableStateOf(prefs.clubsFollowed)
+        private set
+    /** Opens on the followed ones, when there are any. */
+    var clubTab by mutableStateOf(ClubTab.All)
+        private set
+
+    /** The clubs [clubTab] shows from [source]. */
+    fun clubsShown(source: Clubs.Source): List<Clubs.Pick> =
+        clubs[source]?.picks.orEmpty().filter { clubTab == ClubTab.All || it.key in clubsFollowed }
+
+    private fun clubsShown() = Clubs.Source.entries.flatMap { clubsShown(it) }
+
+    fun pickClubTab(t: ClubTab) {
+        if (t == clubTab) return
+        clubFocus = null
+        clubTab = t
+    }
+
+    private fun toggleFollow(key: String) {
+        // Unfollowed in Following, it leaves the list: the one after it takes the focus.
+        if (clubTab == ClubTab.Following) {
+            val keys = clubsShown().map { it.key }
+            val i = keys.indexOf(key)
+            clubFocus = keys.getOrNull(i + 1) ?: keys.getOrNull(i - 1)
+        }
+        clubsFollowed = if (key in clubsFollowed) clubsFollowed - key else clubsFollowed + key
+        prefs.clubsFollowed = clubsFollowed
+    }
+
     /** The kept lists right away, then new ones when those are old (or [force]). */
     fun loadClubs(force: Boolean = false) {
         if (clubsLoading) return
@@ -2321,7 +2357,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             Screen.GameProfiles -> profileFocus?.let { if (it.startsWith(CORE_FOCUS)) forgetCoreProfile(it.removePrefix(CORE_FOCUS)) else forgetGameProfile(it) }
             Screen.Search -> if (searchOnKeys) searchDelete() else focusedGame?.let { toggleFavorite(it.path) }
             Screen.Update -> cancelUpdate()
-            Screen.Clubs -> loadClubs(force = true)
+            Screen.Clubs -> clubFocus?.takeIf { k -> clubsShown().any { it.key == k } }?.let { toggleFollow(it) }
             // Twice: the first press asks.
             Screen.PlayTime -> playTimeFocus?.let { p ->
                 if (playTimeArmed == p) { playTimeArmed = null; removePlayTime(p) } else playTimeArmed = p
@@ -2614,7 +2650,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             Screen.Search -> if (searchOnKeys) searchType(" ") else focusedGame?.let { openDetails(it) }
             Screen.Library -> open(Screen.Search)
             Screen.PlayTime -> togglePlayTimeView()
-            Screen.Clubs -> clubs.values.flatMap { it.picks }.firstOrNull { it.key == clubFocus }?.let { openClubPage(it) }
+            Screen.Clubs -> clubsShown().firstOrNull { it.key == clubFocus }?.let { openClubPage(it) }
             Screen.Apps -> appsFocus?.let { openAppInfo(getApplication(), it) }
             Screen.ScreenOptions -> screenFocus?.let { cycleSystemBezel(it) }
             Screen.Controls, is Screen.CoreControls -> shortcutFocus?.let { s -> updateControls { it.defaultShortcut(s) } }
@@ -2631,8 +2667,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** L1 / R1: the previous or next tab on a details page. */
+    /** L1 / R1: the previous or next tab on a details page, or the other one in Clubs. */
     fun onShoulder(dir: Int) {
+        if (screen == Screen.Clubs) { pickClubTab(ClubTab.entries[(clubTab.ordinal + dir).mod(ClubTab.entries.size)]); return }
         val s = screen as? Screen.Details ?: return
         val st = details[s.path] ?: return
         val tabs = tabsFor(st)
@@ -2648,6 +2685,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun onStart() {
         // Settings → Shaders and scaling: the focused system back to the defaults.
         if (screen == Screen.ScreenOptions) { screenFocus?.let { resetSystemScreen(it) }; return }
+        // Clubs: the lists again, from the web.
+        if (screen == Screen.Clubs) { loadClubs(force = true); return }
         // On the shelf's Pinned row: what's pinned.
         if (screen == Screen.Home && homeLayout == HomeLayout.Shelf && !homeMenu && onPins) { open(Screen.PinOptions); return }
         startTarget?.let { open(Screen.GameMenu(it)); return }

@@ -130,7 +130,7 @@ fun DetailsScreen(vm: AppViewModel, s: Screen.Details) {
     val tabs = vm.tabsFor(st)
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
         DetailsHeader(vm, st, game, play)
-        TabStrip(tabs, st.tab) { vm.selectTab(st, it) }
+        TabStrip(tabs, st.tab, { it.label }) { vm.selectTab(st, it) }
         AnimatedContent(
             targetState = st.tab,
             transitionSpec = {
@@ -221,9 +221,9 @@ fun awardLabel(kind: String): String? = when (kind) {
 
 /** L1 · tabs · R1. The tabs aren't focus stops: the shoulder buttons (or a tap) switch them. */
 @Composable
-private fun TabStrip(tabs: List<DetailTab>, current: DetailTab, onPick: (DetailTab) -> Unit) {
+internal fun <T : Any> TabStrip(tabs: List<T>, current: T, label: (T) -> String, onPick: (T) -> Unit) {
     val scroll = rememberScrollState()
-    val bounds = remember { mutableStateMapOf<DetailTab, Pair<Int, Int>>() }
+    val bounds = remember { mutableStateMapOf<T, Pair<Int, Int>>() }
     var viewport by remember { mutableIntStateOf(0) }
     val margin = with(LocalDensity.current) { 24.dp.roundToPx() }
     // Keep the selected tab, and its neighbors when they fit, in view.
@@ -252,7 +252,7 @@ private fun TabStrip(tabs: List<DetailTab>, current: DetailTab, onPick: (DetailT
             tabs.forEach { t ->
                 val on = t == current
                 Text(
-                    t.label,
+                    label(t),
                     color = if (on) Palette.OnAccent else Palette.Dim,
                     fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                     modifier = Modifier

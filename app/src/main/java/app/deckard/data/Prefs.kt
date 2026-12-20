@@ -188,6 +188,11 @@ class Prefs(context: Context) {
         get() = sp.getStringSet("menuHidden", emptySet())!!.toSet()
         set(v) = sp.edit().putStringSet("menuHidden", v).apply()
 
+    /** The clubs followed ([Clubs.Pick.key]), one to a line: text, so it goes in backups. */
+    var clubsFollowed: Set<String>
+        get() = sp.getString("clubsFollowed", null).orEmpty().lines().filter { it.isNotEmpty() }.toSet()
+        set(v) = sp.edit().putString("clubsFollowed", v.joinToString("\n")).apply()
+
     /** What's pinned on the shelf, in order (comma-separated keys); null: the default pins. */
     var pins: String?
         get() = sp.getString("pins", null)

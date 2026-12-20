@@ -38,18 +38,22 @@ import androidx.compose.ui.unit.sp
 import app.deckard.data.Clubs
 import coil3.compose.AsyncImage
 
-/** Clubs: the games people are playing together now, and whether each is in the library. */
+/**
+ * Clubs: the games people are playing together now, and whether each is in
+ * the library. The followed ones have a tab of their own.
+ */
 @Composable
 fun ClubsScreen(vm: AppViewModel) {
     LaunchedEffect(Unit) { vm.loadClubs() }
     LaunchedEffect(vm.clubs, vm.systems) { vm.matchClubs() }
-    val picks = Clubs.Source.entries.flatMap { vm.clubs[it]?.picks.orEmpty() }
+    val picks = Clubs.Source.entries.flatMap { vm.clubsShown(it) }
     val keys = picks.map { it.key }
     val requesters = remember(keys) { keys.associateWith { FocusRequester() } }
     var hasFocus by remember { mutableStateOf(false) }
-    // On arrival, where it was when coming back, and again if the focused club went away.
-    LaunchedEffect(keys) {
+    // On arrival, where it was when coming back, and again on the other tab or if the focused club went away.
+    LaunchedEffect(keys, vm.clubTab) {
         val at = vm.clubFocus?.takeIf { it in requesters } ?: keys.firstOrNull()
+        vm.clubFocus = at
         requesters[at]?.let { requestFocusWhenReady(it) { hasFocus } }
     }
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
@@ -61,14 +65,24 @@ fun ClubsScreen(vm: AppViewModel) {
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
+        TabStrip(ClubTab.entries, vm.clubTab, { it.label }) { vm.pickClubTab(it) }
         Column(
             Modifier.weight(1f).fillMaxWidth().onFocusChanged { hasFocus = it.hasFocus }
                 .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(Modifier.widthIn(max = 820.dp).fillMaxWidth().padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val following = vm.clubTab == ClubTab.Following
+                if (following && picks.isEmpty() && !vm.clubsLoading) Text(
+                    if (vm.clubsFollowed.isEmpty()) "You don't follow any clubs yet. In All clubs, X on one follows it."
+                    else "The clubs you follow aren't on the lists right now.",
+                    style = Type.body, color = Palette.Dim, modifier = Modifier.padding(horizontal = 6.dp, vertical = 12.dp),
+                )
                 Clubs.Source.entries.forEach { source ->
                     val answer = vm.clubs[source] ?: return@forEach
+                    val shown = vm.clubsShown(source)
+                    // Only the sites with a followed club.
+                    if (following && shown.isEmpty()) return@forEach
                     // Nothing yet and still asking: the line above says so.
                     if (answer.picks.isEmpty() && answer.error == null && vm.clubsLoading) return@forEach
                     Section(source.label)
@@ -76,7 +90,7 @@ fun ClubsScreen(vm: AppViewModel) {
                         (answer.error ?: "Nothing running right now") + if (answer.picks.isNotEmpty()) " · this is the last list" else "",
                         style = Type.body, color = Palette.Dim, modifier = Modifier.padding(horizontal = 6.dp),
                     )
-                    answer.picks.forEach { p ->
+                    shown.forEach { p ->
                         key(p.key) {
                             ClubRow(
                                 vm, p, requesters[p.key],
@@ -91,8 +105,11 @@ fun ClubsScreen(vm: AppViewModel) {
                 }
             }
         }
-        if (picks.isEmpty()) HintBar("X" to "Reload", "B" to "Back")
-        else HintBar("A" to "Open", "Y" to "Web page", "X" to "Reload", "B" to "Back")
+        if (picks.isEmpty()) HintBar("L1/R1" to "Tabs", "Start" to "Reload", "B" to "Back")
+        else HintBar(
+            "A" to "Open", "X" to if (vm.clubTab == ClubTab.Following) "Unfollow" else "Follow", "Y" to "Web page",
+            "L1/R1" to "Tabs", "Start" to "Reload", "B" to "Back",
+        )
     }
 }
 
@@ -125,6 +142,8 @@ private fun ClubRow(vm: AppViewModel, p: Clubs.Pick, requester: FocusRequester?,
                 p.more?.let { Text(it, style = Type.label, color = Palette.Dim, maxLines = 2, overflow = TextOverflow.Ellipsis) }
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // In Following, every one is.
+                if (vm.clubTab == ClubTab.All && p.key in vm.clubsFollowed) Tag("Following")
                 if (p.title == null) Text("No game now", style = Type.label, color = Palette.Dim)
                 else {
                     timeLeft(p.ends)?.let { Text(it, color = Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1) }

@@ -250,7 +250,12 @@ show (the device's name when empty).
 **Clubs** in the left side menu (it can also be pinned to the shelf) shows the
 games people are playing together now: each game, how long is left and whether
 it's in your library. A opens the game's details, or the club's web page when
-you don't have it; Y always opens the web page and X reloads.
+you don't have it; Y always opens the web page and Start reloads.
+
+X follows a club, or stops following it. L1 and R1 switch between
+**Following** and **All clubs**; with clubs followed, the section opens on
+Following. Following is only in Deckard (and its backups): it doesn't join the
+club on its website.
 
 - [Play Retro Games Club](https://www.playretrogamesclub.com): its game of the
   week, month and season, romhack of the month and special events, from the
