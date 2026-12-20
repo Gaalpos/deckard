@@ -252,6 +252,14 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     requester = req(Screen.MenuOptions),
                 )
                 OptionCard(
+                    title = "Left side menu look",
+                    subtitle = "Its buttons as " + (if (vm.player.menuTiles) "tiles" else "a list") + ", here and in games",
+                    icon = Icons.Rounded.Menu, showCheck = false,
+                    onClick = { vm.toggleMenuTiles() },
+                    onDefault = { vm.playerDefault { it.copy(menuTiles = false) } },
+                    trailing = { Tag(if (vm.player.menuTiles) "Tiles" else "List", default = !vm.player.menuTiles) },
+                )
+                OptionCard(
                     title = "Right side menu",
                     subtitle = run {
                         val hidden = PanelRow.entries.count { vm.player.isHidden(it) }

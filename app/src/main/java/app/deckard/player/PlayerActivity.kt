@@ -100,6 +100,8 @@ import kotlin.concurrent.thread
 import app.deckard.ui.AccentColor
 import app.deckard.ui.DeckardTheme
 import app.deckard.ui.HintBar
+import app.deckard.ui.MenuTile
+import app.deckard.ui.TileMenu
 import app.deckard.ui.OptionCard
 import app.deckard.ui.Palette
 import app.deckard.ui.PillButton
@@ -986,6 +988,10 @@ class PlayerActivity : ComponentActivity() {
         seeThrough(false)
         app.deckard.data.RunningGame.noteFront(this, true)
         rotationKeeper.start()
+        // Deckard's Settings may have been used meanwhile, with the game waiting (loading also sets the button guide).
+        val menuTiles = PlayerSettings.load(this).menuTiles
+        raw = raw.copy(menuTiles = menuTiles)
+        settings = settings.copy(menuTiles = menuTiles)
         if (loadError != null || isFinishing) return
         glView?.onResume()
         Native.audioStart()
@@ -1534,13 +1540,14 @@ class PlayerActivity : ComponentActivity() {
         // Beside the quick settings: the room they leave on the left.
         BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f))) {
         val panelW = if (beside) maxOf(maxWidth / 2, 300.dp) else 0.dp
+        val menuW = minOf(maxWidth - panelW, 520.dp) - 48.dp
         Column(Modifier.fillMaxSize().padding(end = panelW)) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Column(
                     Modifier.widthIn(max = 520.dp).fillMaxWidth()
-                        // Beside the quick settings: right goes there.
+                        // Beside the quick settings: right goes there (from tiles, at the end of a row).
                         .onPreviewKeyEvent { e ->
-                            if (!beside || e.key.nativeKeyCode != KeyEvent.KEYCODE_DPAD_RIGHT) return@onPreviewKeyEvent false
+                            if (settings.menuTiles || !beside || e.key.nativeKeyCode != KeyEvent.KEYCODE_DPAD_RIGHT) return@onPreviewKeyEvent false
                             if (e.type == KeyEventType.KeyDown) panelFirst?.let { runCatching { it.requestFocus() } }
                             true
                         }
@@ -1557,49 +1564,74 @@ class PlayerActivity : ComponentActivity() {
                     }
                     // Always takes its line, so the cards don't move when a note shows.
                     Text(note ?: "", style = Type.label, color = Palette.Accent, maxLines = 1)
-                    OptionCard(
-                        "Resume", { closeMenu() }, icon = Icons.Rounded.PlayArrow, showCheck = false, requester = first,
-                        modifier = Modifier.wrapFocus(up = last),
-                    )
-                    OptionCard(
-                        "Save state", { saveState(fromMenu = true) },
-                        subtitle = when {
-                            raHardcore -> "Off in hardcore"
-                            else -> stateSavedAt?.let { "Replaces the one from ${ago(it)}" } ?: "Saves exactly where you are"
-                        },
-                        icon = Icons.Rounded.Save, showCheck = false, enabled = !raHardcore,
-                    )
-                    OptionCard(
-                        "Load state", { loadState(fromMenu = true) },
-                        subtitle = when {
-                            raHardcore -> "Off in hardcore"
-                            else -> stateSavedAt?.let { "From ${ago(it)}" } ?: "No saved state yet"
-                        },
-                        icon = Icons.Rounded.Download, showCheck = false, enabled = stateSavedAt != null && !raHardcore,
-                    )
-                    // No Quick settings card: Y (or R1 beside it) opens the right side menu, as the hints say.
-                    if (isDs) OptionCard(
-                        "Move and resize screens", { menuOpen = false; editScreens() },
-                        subtitle = if (dsLayout.isCustom) "Where ${dsLayout.label} puts the DS's screens" else "Switches to Custom 1",
-                        icon = Icons.Rounded.OpenWith, showCheck = false,
-                    )
-                    if (raGame != null) OptionCard(
-                        "Achievements", { openAchievements() },
-                        subtitle = (if (raTotal > 0) "$raUnlocked of $raTotal" else "None yet") +
-                            if (raPins.isNotEmpty()) " · ${raPins.size} pinned over the game" else " · pin one to see it while playing",
-                        icon = Icons.Rounded.EmojiEvents, showCheck = false,
-                    )
-                    OptionCard(
-                        "Emulator settings", { openCoreOptions() },
-                        subtitle = "$coreName's own settings, for every game on it",
-                        icon = Icons.Rounded.Tune, showCheck = false,
-                    )
-                    OptionCard("Reset", { if (playingTogether) notTogether("Reset") else { Native.reset(); closeMenu() } }, subtitle = "Restarts the game", icon = Icons.Rounded.RestartAlt, showCheck = false)
-                    OptionCard(
-                        "Quit", { quit() }, subtitle = "The game's own save is kept",
-                        icon = Icons.AutoMirrored.Rounded.ExitToApp, showCheck = false,
-                        requester = last, modifier = Modifier.wrapFocus(down = first),
-                    )
+                    if (settings.menuTiles) TileMenu(
+                        head = MenuTile("Resume", Icons.Rounded.PlayArrow, { closeMenu() }),
+                        tiles = listOfNotNull(
+                            MenuTile(
+                                "Save state", Icons.Rounded.Save, { saveState(fromMenu = true) },
+                                note = if (raHardcore) "Off in hardcore" else null, enabled = !raHardcore,
+                            ),
+                            MenuTile(
+                                "Load state", Icons.Rounded.Download, { loadState(fromMenu = true) },
+                                note = if (raHardcore) "Off in hardcore" else stateSavedAt?.let { ago(it) } ?: "None yet",
+                                enabled = stateSavedAt != null && !raHardcore,
+                            ),
+                            if (raGame != null) MenuTile(
+                                "Achievements", Icons.Rounded.EmojiEvents, { openAchievements() },
+                                note = if (raTotal > 0) "$raUnlocked of $raTotal" else "None yet",
+                            ) else null,
+                            if (isDs) MenuTile("Move screens", Icons.Rounded.OpenWith, { menuOpen = false; editScreens() }) else null,
+                            MenuTile("Emulator", Icons.Rounded.Tune, { openCoreOptions() }, note = coreName),
+                            MenuTile("Reset", Icons.Rounded.RestartAlt, { if (playingTogether) notTogether("Reset") else { Native.reset(); closeMenu() } }),
+                            MenuTile("Quit", Icons.AutoMirrored.Rounded.ExitToApp, { quit() }),
+                        ),
+                        columns = if (menuW < 330.dp) 2 else 3, tileHeight = 96.dp, first = first, gap = 10.dp,
+                        onRight = if (beside) { { panelFirst?.let { runCatching { it.requestFocus() } }; Unit } } else null,
+                    ) else {
+                        OptionCard(
+                            "Resume", { closeMenu() }, icon = Icons.Rounded.PlayArrow, showCheck = false, requester = first,
+                            modifier = Modifier.wrapFocus(up = last),
+                        )
+                        OptionCard(
+                            "Save state", { saveState(fromMenu = true) },
+                            subtitle = when {
+                                raHardcore -> "Off in hardcore"
+                                else -> stateSavedAt?.let { "Replaces the one from ${ago(it)}" } ?: "Saves exactly where you are"
+                            },
+                            icon = Icons.Rounded.Save, showCheck = false, enabled = !raHardcore,
+                        )
+                        OptionCard(
+                            "Load state", { loadState(fromMenu = true) },
+                            subtitle = when {
+                                raHardcore -> "Off in hardcore"
+                                else -> stateSavedAt?.let { "From ${ago(it)}" } ?: "No saved state yet"
+                            },
+                            icon = Icons.Rounded.Download, showCheck = false, enabled = stateSavedAt != null && !raHardcore,
+                        )
+                        // No Quick settings card: Y (or R1 beside it) opens the right side menu, as the hints say.
+                        if (isDs) OptionCard(
+                            "Move and resize screens", { menuOpen = false; editScreens() },
+                            subtitle = if (dsLayout.isCustom) "Where ${dsLayout.label} puts the DS's screens" else "Switches to Custom 1",
+                            icon = Icons.Rounded.OpenWith, showCheck = false,
+                        )
+                        if (raGame != null) OptionCard(
+                            "Achievements", { openAchievements() },
+                            subtitle = (if (raTotal > 0) "$raUnlocked of $raTotal" else "None yet") +
+                                if (raPins.isNotEmpty()) " · ${raPins.size} pinned over the game" else " · pin one to see it while playing",
+                            icon = Icons.Rounded.EmojiEvents, showCheck = false,
+                        )
+                        OptionCard(
+                            "Emulator settings", { openCoreOptions() },
+                            subtitle = "$coreName's own settings, for every game on it",
+                            icon = Icons.Rounded.Tune, showCheck = false,
+                        )
+                        OptionCard("Reset", { if (playingTogether) notTogether("Reset") else { Native.reset(); closeMenu() } }, subtitle = "Restarts the game", icon = Icons.Rounded.RestartAlt, showCheck = false)
+                        OptionCard(
+                            "Quit", { quit() }, subtitle = "The game's own save is kept",
+                            icon = Icons.AutoMirrored.Rounded.ExitToApp, showCheck = false,
+                            requester = last, modifier = Modifier.wrapFocus(down = first),
+                        )
+                    }
                 }
             }
             if (beside) HintBar("A" to "Select", "R1" to "Quick settings", "B" to "Resume")

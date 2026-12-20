@@ -79,6 +79,7 @@ import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -312,6 +313,7 @@ private fun PinTile(vm: AppViewModel, pin: Pin, requester: FocusRequester, onFoc
 fun pinIcon(pin: Pin): ImageVector = when {
     pin.key == PIN_ACHIEVEMENTS -> Icons.Rounded.EmojiEvents
     pin.key == PIN_PLAYTIME -> Icons.Rounded.Timer
+    pin.key == PIN_CLUBS -> Icons.Rounded.Forum
     pin.key == PIN_SEARCH -> Icons.Rounded.Search
     pin.key == PIN_LIBRARY -> Icons.Rounded.Apps
     pin.key == PIN_APPS -> Icons.Rounded.Android
@@ -538,15 +540,16 @@ fun ShelfMenu(vm: AppViewModel) {
             vm.homeMenu = false
             vm.open(s)
         }
+        val tiles = vm.player.menuTiles
         Column(
             Modifier.fillMaxHeight().width(300.dp).background(Palette.Bg).padding(start = 12.dp, end = 12.dp, top = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Column(
                 Modifier.weight(1f).fillMaxWidth().onFocusChanged { menuHasFocus = it.hasFocus }
-                    // Beside the quick settings: right goes there.
+                    // Beside the quick settings: right goes there (from tiles, at the end of a row).
                     .onPreviewKeyEvent { e ->
-                        if (!vm.homePanel || e.key != Key.DirectionRight) return@onPreviewKeyEvent false
+                        if (tiles || !vm.homePanel || e.key != Key.DirectionRight) return@onPreviewKeyEvent false
                         if (e.type == KeyEventType.KeyDown) vm.panelFirst?.let { runCatching { it.requestFocus() } }
                         true
                     }
@@ -561,51 +564,71 @@ fun ShelfMenu(vm: AppViewModel) {
                 }
                 // The game open in the player comes first: it waits there while Deckard is used.
                 val running = vm.runningGame
-                if (running != null) OptionCard(
-                    running.title.ifBlank { "Current game" }, { vm.toRunningGame() },
-                    stay.then(if (items.isEmpty()) Modifier else Modifier.wrapFocus(up = last)),
-                    subtitle = "Playing now · back to the game", icon = Icons.Rounded.PlayArrow, showCheck = false, compact = true,
-                    requester = first,
-                )
-                items.forEachIndexed { i, item ->
-                    val subtitle = when (item) {
-                        MenuItem.Library -> gameCount(vm.totalGames)
-                        MenuItem.Achievements -> vm.raUser ?: "Sign in to RetroAchievements"
-                        MenuItem.Together -> "Join a game hosted on this Wi-Fi"
-                        MenuItem.PlayTime -> if (vm.totalPlaySeconds > 0) playtime(vm.totalPlaySeconds) + " in all" else null
-                        MenuItem.Settings -> vm.newRelease?.let { "Deckard ${it.version} is out" }
-                        else -> null
+                fun pick(item: MenuItem) {
+                    when (item) {
+                        MenuItem.Home -> vm.goHome()
+                        MenuItem.Search -> go(Screen.Search)
+                        MenuItem.Library -> go(Screen.Library)
+                        MenuItem.Favorites -> go(Screen.Games(FAVORITES))
+                        MenuItem.Recent -> go(Screen.Games(RECENT))
+                        MenuItem.Achievements -> { vm.homeMenu = false; vm.openAchievements() }
+                        MenuItem.PlayTime -> go(Screen.PlayTime)
+                        MenuItem.Together -> go(Screen.Together(null))
+                        MenuItem.Clubs -> go(Screen.Clubs)
+                        MenuItem.Apps -> go(Screen.Apps)
+                        MenuItem.Settings -> if (vm.screen == Screen.Settings) vm.homeMenu = false else go(Screen.Settings)
                     }
-                    OptionCard(
-                        item.label,
-                        {
-                            when (item) {
-                                MenuItem.Home -> vm.goHome()
-                                MenuItem.Search -> go(Screen.Search)
-                                MenuItem.Library -> go(Screen.Library)
-                                MenuItem.Favorites -> go(Screen.Games(FAVORITES))
-                                MenuItem.Recent -> go(Screen.Games(RECENT))
-                                MenuItem.Achievements -> { vm.homeMenu = false; vm.openAchievements() }
-                                MenuItem.PlayTime -> go(Screen.PlayTime)
-                                MenuItem.Together -> go(Screen.Together(null))
-                                MenuItem.Apps -> go(Screen.Apps)
-                                MenuItem.Settings -> if (vm.screen == Screen.Settings) vm.homeMenu = false else go(Screen.Settings)
-                            }
-                        },
-                        stay.then(
-                            when {
-                                i == items.lastIndex && (running != null || i > 0) -> Modifier.wrapFocus(down = first)
-                                i == 0 && running == null && items.size > 1 -> Modifier.wrapFocus(up = last)
-                                else -> Modifier
+                }
+                if (tiles) TileMenu(
+                    head = running?.let { MenuTile(it.title.ifBlank { "Current game" }, Icons.Rounded.PlayArrow, { vm.toRunningGame() }, "Playing now") },
+                    tiles = items.map { item ->
+                        MenuTile(
+                            item.label, menuIcon(item), { pick(item) },
+                            note = when (item) {
+                                MenuItem.Library -> gameCount(vm.totalGames)
+                                MenuItem.Achievements -> vm.raUser
+                                MenuItem.PlayTime -> if (vm.totalPlaySeconds > 0) playtime(vm.totalPlaySeconds) else null
+                                MenuItem.Settings -> vm.newRelease?.let { "${it.version} is out" }
+                                else -> null
                             },
-                        ),
-                        subtitle = subtitle, icon = menuIcon(item), showCheck = false, compact = true,
-                        requester = when {
-                            i == 0 && running == null -> first
-                            i == items.lastIndex -> last
-                            else -> null
-                        },
+                        )
+                    },
+                    columns = 2, tileHeight = 84.dp, first = first,
+                    onRight = if (vm.homePanel) { { vm.panelFirst?.let { runCatching { it.requestFocus() } }; Unit } } else null,
+                ) else {
+                    if (running != null) OptionCard(
+                        running.title.ifBlank { "Current game" }, { vm.toRunningGame() },
+                        stay.then(if (items.isEmpty()) Modifier else Modifier.wrapFocus(up = last)),
+                        subtitle = "Playing now · back to the game", icon = Icons.Rounded.PlayArrow, showCheck = false, compact = true,
+                        requester = first,
                     )
+                    items.forEachIndexed { i, item ->
+                        val subtitle = when (item) {
+                            MenuItem.Library -> gameCount(vm.totalGames)
+                            MenuItem.Achievements -> vm.raUser ?: "Sign in to RetroAchievements"
+                            MenuItem.Together -> "Join a game hosted on this Wi-Fi"
+                            MenuItem.Clubs -> "Games played together now"
+                            MenuItem.PlayTime -> if (vm.totalPlaySeconds > 0) playtime(vm.totalPlaySeconds) + " in all" else null
+                            MenuItem.Settings -> vm.newRelease?.let { "Deckard ${it.version} is out" }
+                            else -> null
+                        }
+                        OptionCard(
+                            item.label, { pick(item) },
+                            stay.then(
+                                when {
+                                    i == items.lastIndex && (running != null || i > 0) -> Modifier.wrapFocus(down = first)
+                                    i == 0 && running == null && items.size > 1 -> Modifier.wrapFocus(up = last)
+                                    else -> Modifier
+                                },
+                            ),
+                            subtitle = subtitle, icon = menuIcon(item), showCheck = false, compact = true,
+                            requester = when {
+                                i == 0 && running == null -> first
+                                i == items.lastIndex -> last
+                                else -> null
+                            },
+                        )
+                    }
                 }
             }
             if (vm.homePanel) HintBar("A" to "Open", "R1" to "Quick settings", "B" to "Close")

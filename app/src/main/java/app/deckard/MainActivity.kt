@@ -539,6 +539,7 @@ private fun App(vm: AppViewModel, wasabi: app.deckard.wasabi.ui.AppViewModel) {
                     app.deckard.wasabi.WasabiApp(wasabi, Palette.Accent, backEnabled = !vm.homeMenu && !vm.homePanel, onExit = { vm.back() })
                 }
                 Screen.PlayTime -> PlayTimeScreen(vm)
+                Screen.Clubs -> app.deckard.ui.ClubsScreen(vm)
                 Screen.Apps -> app.deckard.ui.AppsScreen(vm)
                 Screen.Backups -> BackupScreen(vm)
                 is Screen.GameMenu -> GameMenuScreen(vm, s)

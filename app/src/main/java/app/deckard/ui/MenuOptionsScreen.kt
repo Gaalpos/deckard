@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.Apps
@@ -52,6 +53,7 @@ fun menuIcon(item: MenuItem): ImageVector = when (item) {
     MenuItem.Achievements -> Icons.Rounded.EmojiEvents
     MenuItem.PlayTime -> Icons.Rounded.Timer
     MenuItem.Together -> Icons.Rounded.Groups
+    MenuItem.Clubs -> Icons.Rounded.Forum
     MenuItem.Apps -> Icons.Rounded.Android
     MenuItem.Settings -> Icons.Rounded.Settings
 }

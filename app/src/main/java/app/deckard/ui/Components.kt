@@ -265,6 +265,76 @@ fun OptionCard(
     }
 }
 
+/** A button of a left side menu shown as tiles ([TileMenu]). */
+class MenuTile(
+    val label: String,
+    val icon: ImageVector,
+    val onClick: () -> Unit,
+    /** A short line under the label: a count, a name. */
+    val note: String? = null,
+    val enabled: Boolean = true,
+)
+
+/**
+ * A left side menu's buttons as tiles, [columns] to a row, under [head] (a
+ * button as wide as the menu). Up and down wrap around and keep their column;
+ * left and right stay in the row, except that right from its end calls
+ * [onRight] (the quick settings beside it), when there is one. [first] is the
+ * top button's.
+ */
+@Composable
+fun TileMenu(head: MenuTile?, tiles: List<MenuTile>, columns: Int, tileHeight: Dp, first: FocusRequester, gap: Dp = 8.dp, onRight: (() -> Unit)? = null) {
+    val rows = listOfNotNull(head?.let { listOf(it) }) + tiles.chunked(columns)
+    val own = remember(tiles.size, columns, head != null) { rows.map { r -> r.map { FocusRequester() } } }
+    fun requester(r: Int, c: Int) = if (r == 0 && c == 0) first else own[r][c]
+    fun modifier(r: Int, c: Int): Modifier {
+        // A button that's off can't take focus: the ones past it do.
+        fun vertical(step: Int): FocusRequester {
+            for (k in 1 until rows.size) {
+                val to = (r + step * k).mod(rows.size)
+                val at = rows[to].indices.filter { rows[to][it].enabled }.minByOrNull { kotlin.math.abs(it - c) } ?: continue
+                return requester(to, at)
+            }
+            return FocusRequester.Cancel
+        }
+        val before = (c - 1 downTo 0).firstOrNull { rows[r][it].enabled }
+        val after = (c + 1 until rows[r].size).firstOrNull { rows[r][it].enabled }
+        return Modifier
+            .focusProperties {
+                up = vertical(-1)
+                down = vertical(1)
+                left = before?.let { requester(r, it) } ?: FocusRequester.Cancel
+                right = after?.let { requester(r, it) } ?: FocusRequester.Cancel
+            }
+            .onPreviewKeyEvent { e ->
+                if (after != null || onRight == null || e.key.nativeKeyCode != android.view.KeyEvent.KEYCODE_DPAD_RIGHT) return@onPreviewKeyEvent false
+                if (e.type == KeyEventType.KeyDown) onRight()
+                true
+            }
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap)) {
+        rows.forEachIndexed { r, row ->
+            if (r == 0 && head != null) OptionCard(
+                head.label, head.onClick, modifier(0, 0), subtitle = head.note, icon = head.icon,
+                showCheck = false, compact = true, enabled = head.enabled, requester = first,
+            ) else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                row.forEachIndexed { c, t ->
+                    FocusCard(
+                        t.onClick, Modifier.weight(1f).height(tileHeight).then(modifier(r, c)),
+                        requester = requester(r, c), enabled = t.enabled, padding = PaddingValues(12.dp),
+                    ) {
+                        Icon(t.icon, contentDescription = null, tint = Palette.Accent, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.weight(1f))
+                        Text(t.label, style = Type.label, color = Palette.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (!t.note.isNullOrBlank()) Text(t.note, style = Type.label, color = Palette.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
 /** A round check that fills with the accent when on. */
 @Composable
 fun CheckDot(on: Boolean) {

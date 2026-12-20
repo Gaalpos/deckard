@@ -19,6 +19,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.deckard.data.ArtProgress
 import app.deckard.data.Artwork
+import app.deckard.data.Clubs
 import app.deckard.data.Collections
 import app.deckard.data.CollectionsData
 import app.deckard.data.Emulators
@@ -133,6 +134,8 @@ sealed interface Screen {
     data object Achievements : Screen
     /** Time played, per game, most first. */
     data object PlayTime : Screen
+    /** The game clubs: what people are playing together now. */
+    data object Clubs : Screen
     /** The device's apps, and making Deckard the home app. */
     data object Apps : Screen
     /** Playing together on the same Wi-Fi: hosting [path], or (null) the games hosted nearby. */
@@ -184,6 +187,7 @@ enum class MenuItem(val label: String) {
     Achievements("Achievements"),
     PlayTime("Play time"),
     Together("Play together"),
+    Clubs("Clubs"),
     Apps("Apps"),
     Settings("Settings"),
 }
@@ -195,7 +199,8 @@ const val PIN_SEARCH = "go:search"
 const val PIN_LIBRARY = "go:library"
 const val PIN_SETTINGS = "go:settings"
 const val PIN_APPS = "go:apps"
-private val shortcutPins = listOf(PIN_ACHIEVEMENTS, PIN_PLAYTIME, PIN_SEARCH, PIN_LIBRARY, PIN_APPS, PIN_SETTINGS)
+const val PIN_CLUBS = "go:clubs"
+private val shortcutPins = listOf(PIN_ACHIEVEMENTS, PIN_PLAYTIME, PIN_CLUBS, PIN_SEARCH, PIN_LIBRARY, PIN_APPS, PIN_SETTINGS)
 
 /** Pinned until the user changes them. */
 private val defaultPins = listOf(PIN_ACHIEVEMENTS, PIN_PLAYTIME, ALL)
@@ -239,6 +244,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         menuOverGame = false
         if (s is Screen.Games) launchError = null
         if (s == Screen.Games(WANT)) loadWant()
+        if (s == Screen.Clubs) { clubFocus = null; clubNote = null }
         if (s == Screen.Settings) { settingsReturn = null; settingsSectionReturn = null }
         // Search opened anew starts ready to type; only coming back (from a game's details) returns to a result.
         if (s == Screen.Search) { searchOnKeys = true; searchResultIndex = 0 }
@@ -1377,6 +1383,64 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return allGames().firstOrNull { it.systemId in ids && RaMatcher.norm(it.title) == name }
     }
 
+    // ---- clubs ----
+
+    /** The game clubs by source; empty until first opened (the last lists are kept for offline). */
+    var clubs by mutableStateOf<Map<Clubs.Source, Clubs.Answer>>(emptyMap())
+        private set
+    var clubsLoading by mutableStateOf(false)
+        private set
+    /** Club games found in the library, by [Clubs.Pick.key]. */
+    var clubLocal by mutableStateOf<Map<String, Game>>(emptyMap())
+        private set
+    /** The focused club, to come back to from a game's details. */
+    var clubFocus: String? = null
+    /** What went wrong opening a page. */
+    var clubNote by mutableStateOf<String?>(null)
+
+    /** The kept lists right away, then new ones when those are old (or [force]). */
+    fun loadClubs(force: Boolean = false) {
+        if (clubsLoading) return
+        clubsLoading = true
+        clubNote = null
+        viewModelScope.launch {
+            try {
+                if (clubs.isEmpty()) clubs = Clubs.kept(getApplication())
+                clubs = Clubs.load(getApplication(), force)
+            } finally {
+                clubsLoading = false
+            }
+        }
+    }
+
+    /** Finds the clubs' games in the library: by RetroAchievements id, then by title on that console (on any, when the club doesn't say). */
+    suspend fun matchClubs() {
+        val picks = clubs.values.flatMap { it.picks }
+        val sys = systems
+        clubLocal = withContext(Dispatchers.Default) {
+            val games = sys.flatMap { it.games }
+            val byPath = games.associateBy { it.path }
+            val byTitle = games.groupBy { RaMatcher.norm(it.title) }
+            val consoles = sys.associate { it.system.id to it.system.raConsole }
+            picks.mapNotNull { p ->
+                val name = RaMatcher.norm(p.title ?: return@mapNotNull null)
+                val game = p.raId.takeIf { it != 0 }?.let(raMatcher::pathFor)?.let(byPath::get)
+                    ?: byTitle[name]?.firstOrNull { p.consoleId == 0 || consoles[it.systemId] == p.consoleId }
+                game?.let { p.key to it }
+            }.toMap()
+        }
+    }
+
+    /** A club's page in the browser. */
+    fun openClubPage(p: Clubs.Pick) {
+        val ok = runCatching {
+            getApplication<Application>().startActivity(
+                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(p.page)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }.isSuccess
+        clubNote = if (ok) null else "No browser to open it: ${p.page}"
+    }
+
     // ---- Want to Play ----
 
     private val wantFile = File(app.filesDir, "want_to_play.json")
@@ -1793,6 +1857,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun togglePanelTiles() = updatePlayer { it.copy(panelTiles = !it.panelTiles) }
     fun toggleXboxLayout() = updatePlayer { it.copy(xboxLayout = !it.xboxLayout) }
+    fun toggleMenuTiles() = updatePlayer { it.copy(menuTiles = !it.menuTiles) }
     fun toggleButtonGuide() = updatePlayer { it.copy(buttonGuide = !it.buttonGuide) }
     fun toggleQuickOnHome() = updatePlayer { it.copy(quickOnHome = !it.quickOnHome) }
     fun toggleMenuTogether() = updatePlayer { it.copy(menuTogether = !it.menuTogether) }
@@ -2238,6 +2303,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             Screen.GameProfiles -> profileFocus?.let { if (it.startsWith(CORE_FOCUS)) forgetCoreProfile(it.removePrefix(CORE_FOCUS)) else forgetGameProfile(it) }
             Screen.Search -> if (searchOnKeys) searchDelete() else focusedGame?.let { toggleFavorite(it.path) }
             Screen.Update -> cancelUpdate()
+            Screen.Clubs -> loadClubs(force = true)
             // Twice: the first press asks.
             Screen.PlayTime -> playTimeFocus?.let { p ->
                 if (playTimeArmed == p) { playTimeArmed = null; removePlayTime(p) } else playTimeArmed = p
@@ -2340,6 +2406,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 when (key) {
                     PIN_ACHIEVEMENTS -> Pin(key, "Achievements", raUser ?: "Sign in to RetroAchievements", null, null)
                     PIN_PLAYTIME -> Pin(key, "Play time", if (totalPlaySeconds > 0) playtime(totalPlaySeconds) + " in all" else "Time per game", null, null)
+                    PIN_CLUBS -> Pin(key, "Clubs", "Games played together now", null, null)
                     PIN_SEARCH -> Pin(key, "Search", "Every game, every system", null, null)
                     PIN_LIBRARY -> Pin(key, "Library", "Collections and systems", null, null)
                     PIN_APPS -> Pin(key, "Apps", "Every app on the device", null, null)
@@ -2377,6 +2444,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         when (pin.key) {
             PIN_ACHIEVEMENTS -> openAchievements()
             PIN_PLAYTIME -> open(Screen.PlayTime)
+            PIN_CLUBS -> open(Screen.Clubs)
             PIN_SEARCH -> open(Screen.Search)
             PIN_LIBRARY -> open(Screen.Library)
             PIN_SETTINGS -> open(Screen.Settings)
@@ -2528,6 +2596,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             Screen.Search -> if (searchOnKeys) searchType(" ") else focusedGame?.let { openDetails(it) }
             Screen.Library -> open(Screen.Search)
             Screen.PlayTime -> togglePlayTimeView()
+            Screen.Clubs -> clubs.values.flatMap { it.picks }.firstOrNull { it.key == clubFocus }?.let { openClubPage(it) }
             Screen.Apps -> appsFocus?.let { openAppInfo(getApplication(), it) }
             Screen.ScreenOptions -> screenFocus?.let { cycleSystemBezel(it) }
             Screen.Controls, is Screen.CoreControls -> shortcutFocus?.let { s -> updateControls { it.defaultShortcut(s) } }

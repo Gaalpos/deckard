@@ -76,7 +76,8 @@ any custom collection or All games.
   item goes to the bottom one. Settings → Look and feel → Left side menu reorders the
   menu (hold an item and drag it, or Y picks it up and up and down move it)
   and hides items (A); Settings always stays, and only the left side menu
-  has it. Settings → Look and feel → Right side menu does the same for the
+  has it. Left side menu look shows its buttons as tiles instead of a list,
+  here and in games. Settings → Look and feel → Right side menu does the same for the
   quick settings on the right (Wi-Fi, Bluetooth, Rotation, Button layout,
   Brightness, Volume), on home and in games. The menu button opens the side
   menu on every one of Deckard's screens, not just home (Home in it goes
@@ -234,6 +235,23 @@ size, then title).
 
 The **Player name** in Settings → Emulation → PPSSPP is the nickname PSP games
 show (the device's name when empty).
+
+## Clubs
+
+**Clubs** in the left side menu (it can also be pinned to the shelf) shows the
+games people are playing together now: each game, how long is left and whether
+it's in your library. A opens the game's details, or the club's web page when
+you don't have it; Y always opens the web page and X reloads.
+
+- [Play Retro Games Club](https://www.playretrogamesclub.com): its game of the
+  week, month and season, romhack of the month and special events, from the
+  club's public API.
+- [RetroShelf clubs](https://www.retroshelf.org/clubs): every club and the game
+  it has running. RetroShelf's API doesn't cover clubs, so Deckard reads the
+  public page; joining and posting happen on the website.
+
+Nothing about you or your games is sent, and the last lists are kept for
+offline.
 
 ## DroidDeck
 
@@ -624,6 +642,7 @@ app/src/main/java/app/deckard/
   data/RaApi.kt          RetroAchievements Web API (game, leaderboards, friends, unlocks)
   data/RaMatch.kt        ROM → RetroAchievements game: RA hash, then title
   data/RaWeb.kt          retroachievements.org scripts: a game's page, Want to Play changes
+  data/Clubs.kt          the game clubs: Play Retro Games Club's API and retroshelf's clubs page
   data/RetroShelf.kt     retroshelf.org: linking with a code, the play session queue and sending it
   data/RaConnect.kt      player's RetroAchievements connection, offline cache and unlock queue
   data/Syncthing.kt      Syncthing-Fork: start/follow broadcasts, local REST API
@@ -654,6 +673,7 @@ app/src/main/java/app/deckard/
   wasabi/                the Achievements page: Wasabi (screens, view model, RA client), hosted by WasabiHost.kt
   ui/PlayerScreens.kt    Settings → Emulation, Controls (remapping, menu-button shortcuts), Screen,
                          games with their own settings
+  ui/ClubsScreen.kt      Clubs: what people are playing together now
   ui/PlayTimeScreen.kt   time played per game, as a list or a grid
   ui/UpdateScreen.kt     new version page, Settings' update row and About links
   ui/MenuOptionsScreen.kt Settings → Left side menu: order and hidden items

@@ -256,6 +256,8 @@ data class PlayerSettings(
     val quickOnHome: Boolean = false,
     /** The button guide along the bottom of Deckard's screens and the menus in games (see [ButtonGuide]). */
     val buttonGuide: Boolean = true,
+    /** The left side menu's buttons as tiles instead of a list, on Deckard's screens and in games. */
+    val menuTiles: Boolean = false,
     /**
      * The menu button opens the menu and the quick settings together, side by
      * side (L1 and R1 switch between them), instead of the quick settings on
@@ -451,6 +453,7 @@ data class PlayerSettings(
         .put("tilesGame", panelTiles)
         .put("quickOnHome", quickOnHome)
         .put("buttonGuide", buttonGuide)
+        .put("menuTiles", menuTiles)
         .put("menuTogether", menuTogether)
         .put("homeTogether", homeTogether)
         .put("togetherOnHome", togetherOnHome)
@@ -505,6 +508,7 @@ data class PlayerSettings(
                 panelTiles = j.optBoolean("tilesGame", true),
                 quickOnHome = j.optBoolean("quickOnHome", false),
                 buttonGuide = j.optBoolean("buttonGuide", true),
+                menuTiles = j.optBoolean("menuTiles", false),
                 menuTogether = j.optBoolean("menuTogether", false),
                 // Until home had its own: as games had them.
                 homeTogether = j.optBoolean("homeTogether", j.optBoolean("menuTogether", false)),
