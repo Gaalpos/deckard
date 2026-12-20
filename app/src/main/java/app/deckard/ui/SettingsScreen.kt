@@ -288,6 +288,15 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     trailing = { if (vm.fullscreen) Tag("On", default = true) else Tag("Off", Palette.Dim) },
                 )
                 OptionCard(
+                    title = "Button guide",
+                    subtitle = if (vm.player.buttonGuide) "What each button does, along the bottom · here and in the menus in games"
+                    else "Hidden · every button still does the same",
+                    icon = Icons.Rounded.SportsEsports, showCheck = false,
+                    onClick = { vm.toggleButtonGuide() },
+                    onDefault = { vm.playerDefault { it.copy(buttonGuide = true) } },
+                    trailing = { if (vm.player.buttonGuide) Tag("On", default = true) else Tag("Off", Palette.Dim) },
+                )
+                OptionCard(
                     title = "Accent color",
                     subtitle = "Tints the whole app",
                     icon = Icons.Rounded.Palette, showCheck = false,

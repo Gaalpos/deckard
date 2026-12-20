@@ -448,9 +448,17 @@ fun ButtonBadge(key: String) {
     }
 }
 
-/** Button legend along the bottom edge, e.g. [A] Open  [B] Back. */
+/**
+ * Button legend along the bottom edge, e.g. [A] Open  [B] Back. Hidden when
+ * Settings → Look and feel → Button guide is off, unless it's shown [always].
+ */
 @Composable
-fun HintBar(vararg hints: Pair<String, String>) {
+fun HintBar(vararg hints: Pair<String, String>, always: Boolean = false) {
+    if (!app.deckard.data.ButtonGuide.shown && !always) {
+        // A little room in its place, so nothing touches the screen's edge.
+        Spacer(Modifier.height(8.dp))
+        return
+    }
     Row(
         Modifier
             .fillMaxWidth()

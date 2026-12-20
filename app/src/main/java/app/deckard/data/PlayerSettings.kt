@@ -1,5 +1,7 @@
 package app.deckard.data
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.view.KeyEvent
@@ -188,6 +190,15 @@ fun keyName(code: Int?): String = when (code) {
 }
 
 /**
+ * Whether the button guide shows, for every guide on screen: as in the
+ * settings last read or written ([PlayerSettings.buttonGuide]), in Deckard
+ * and in the player alike.
+ */
+object ButtonGuide {
+    var shown by androidx.compose.runtime.mutableStateOf(true)
+}
+
+/**
  * The built-in player's settings. They live in their own file, read fresh
  * every time, because two processes use them: the player (which changes
  * the screen filter from its menu) and Deckard's Settings. SharedPreferences
@@ -243,6 +254,8 @@ data class PlayerSettings(
     val panelTiles: Boolean = true,
     /** The quick settings shortcut also works on Deckard's own screens (Wi-Fi, Bluetooth, brightness, volume). */
     val quickOnHome: Boolean = false,
+    /** The button guide along the bottom of Deckard's screens and the menus in games (see [ButtonGuide]). */
+    val buttonGuide: Boolean = true,
     /**
      * The menu button opens the menu and the quick settings together, side by
      * side (L1 and R1 switch between them), instead of the quick settings on
@@ -437,6 +450,7 @@ data class PlayerSettings(
         // Saved under new names since tiles became the default (0.17): the old "false" was the old default, not a choice.
         .put("tilesGame", panelTiles)
         .put("quickOnHome", quickOnHome)
+        .put("buttonGuide", buttonGuide)
         .put("menuTogether", menuTogether)
         .put("homeTogether", homeTogether)
         .put("togetherOnHome", togetherOnHome)
@@ -450,6 +464,7 @@ data class PlayerSettings(
         private fun file(context: Context) = File(context.filesDir, "player.json")
 
         fun load(context: Context): PlayerSettings = runCatching { parse(JSONObject(file(context).readText())) }.getOrDefault(PlayerSettings())
+            .also { ButtonGuide.shown = it.buttonGuide }
 
         private fun parse(j: JSONObject): PlayerSettings =
             PlayerSettings(
@@ -489,6 +504,7 @@ data class PlayerSettings(
                 gameRowsHidden = j.optJSONArray("gameRowsHidden")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet(),
                 panelTiles = j.optBoolean("tilesGame", true),
                 quickOnHome = j.optBoolean("quickOnHome", false),
+                buttonGuide = j.optBoolean("buttonGuide", true),
                 menuTogether = j.optBoolean("menuTogether", false),
                 // Until home had its own: as games had them.
                 homeTogether = j.optBoolean("homeTogether", j.optBoolean("menuTogether", false)),
@@ -527,6 +543,7 @@ data class PlayerSettings(
             val tmp = File(f.path + ".tmp")
             tmp.writeText(next.toJson().toString())
             tmp.renameTo(f)
+            ButtonGuide.shown = next.buttonGuide
             return next
         }
 

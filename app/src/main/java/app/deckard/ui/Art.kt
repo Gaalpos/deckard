@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.deckard.data.GameSystem
+import app.deckard.data.Storage
 import androidx.compose.foundation.layout.aspectRatio
 import android.graphics.BitmapFactory
 import androidx.compose.runtime.getValue
@@ -101,15 +102,18 @@ data class CoverTrim(val left: Float, val top: Float, val right: Float, val bott
         /** Measured again next time (the file now holds another picture). */
         fun forget(file: File) { cache.remove(file.path) }
 
-        /** Worked out once per file, from a small copy of it. */
-        fun of(file: File): CoverTrim = cache.getOrPut(file.path) { measure(file) }
+        /** For a file that can't be read: never kept, so the next look at it is a fresh one. */
+        val unknown = CoverTrim(0f, 0f, 1f, 1f, 0.75f)
 
-        private fun measure(file: File): CoverTrim {
+        /** Worked out once per file, from a small copy of it; null when the file can't be read. */
+        fun of(file: File): CoverTrim? = cache[file.path] ?: measure(file)?.also { cache[file.path] = it }
+
+        private fun measure(file: File): CoverTrim? {
             val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(file.path, o)
             val w0 = o.outWidth
             val h0 = o.outHeight
-            if (w0 <= 0 || h0 <= 0) return CoverTrim(0f, 0f, 1f, 1f, 0.75f)
+            if (w0 <= 0 || h0 <= 0) return null
             val full = CoverTrim(0f, 0f, 1f, 1f, w0 / h0.toFloat())
             // JPEGs have no transparency: nothing to trim.
             if (o.outMimeType == "image/jpeg") return full
@@ -142,12 +146,18 @@ data class CoverTrim(val left: Float, val top: Float, val right: Float, val bott
     }
 }
 
-/** [file]'s [CoverTrim]: at once when it's known, otherwise after a quick look at the file (null until then). */
+/**
+ * [file]'s [CoverTrim]: at once when it's known, otherwise after a quick look at the file (null until then).
+ * Right after the device starts, that look waits for the storage: the cover then shows by itself, in its own shape.
+ */
 @Composable
 fun rememberCoverTrim(file: File): CoverTrim? {
     CoverTrim.cached(file)?.let { return it }
     val t by produceState<CoverTrim?>(null, file) {
-        value = withContext(Dispatchers.IO) { runCatching { CoverTrim.of(file) }.getOrDefault(CoverTrim(0f, 0f, 1f, 1f, 0.75f)) }
+        value = withContext(Dispatchers.IO) {
+            fun look() = runCatching { CoverTrim.of(file) }.getOrNull()
+            look() ?: run { Storage.awaitReady(file.path); look() } ?: CoverTrim.unknown
+        }
     }
     return t
 }

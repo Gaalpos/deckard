@@ -243,9 +243,10 @@ fun DsLayoutEditor(vw: Float, vh: Float, screens: DsScreens, onChange: (DsScreen
                 )
             }
         }
+        // Y has its own way to hide this one, so the Button guide setting leaves it alone.
         if (guide) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black.copy(alpha = 0.6f))) {
-            HintBar("A" to "Other screen", "✥" to "Move", "L1 R1" to "Whole size", "L2 R2" to "Size", "B" to "Done")
-            HintBar("Select" to "Center across", "Start" to "Center up and down", "X" to "Hide", "Y" to "Guide · hold: reset")
+            HintBar("A" to "Other screen", "✥" to "Move", "L1 R1" to "Whole size", "L2 R2" to "Size", "B" to "Done", always = true)
+            HintBar("Select" to "Center across", "Start" to "Center up and down", "X" to "Hide", "Y" to "Guide · hold: reset", always = true)
         }
     }
 }

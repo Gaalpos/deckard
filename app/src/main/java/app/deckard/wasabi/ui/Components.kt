@@ -507,6 +507,11 @@ fun EmptyView(message: String) {
 /** Button legend along the bottom edge, e.g. [A] Open  [B] Back. */
 @Composable
 fun HintBar(vararg hints: Pair<String, String>) {
+    if (!app.deckard.data.ButtonGuide.shown) {
+        // A little room in its place, so nothing touches the screen's edge.
+        Spacer(Modifier.height(8.dp))
+        return
+    }
     Row(
         Modifier
             .fillMaxWidth()

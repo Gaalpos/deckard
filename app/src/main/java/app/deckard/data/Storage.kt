@@ -7,6 +7,8 @@ import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.Settings
 import java.io.File
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** File access: "All files access", folder picks, ES-DE detection. */
 object Storage {
@@ -18,6 +20,28 @@ object Storage {
         val own = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}"))
         val general = Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
         runCatching { context.startActivity(own) }.onFailure { runCatching { context.startActivity(general) } }
+    }
+
+    /**
+     * Whether the storage [path] is on (null: the internal one) can be read yet.
+     * When the device starts, Deckard, as the home app, is up about a second
+     * before Android has shared storage ready, and SD cards can take longer.
+     */
+    fun ready(path: String?): Boolean {
+        val internal = Environment.getExternalStorageDirectory()
+        val volume = when {
+            path == null || path.startsWith("/storage/emulated/") -> internal
+            path.startsWith("/storage/") -> File("/storage/" + path.removePrefix("/storage/").substringBefore('/'))
+            else -> return true   // Deckard's own files
+        }
+        // The apps' own folders (Deckard's covers) come last, just before Android calls it mounted.
+        if (volume == internal && Environment.getExternalStorageState() != Environment.MEDIA_MOUNTED) return false
+        return volume.list()?.isNotEmpty() == true
+    }
+
+    /** Waits until [path]'s storage is [ready], or a minute at most (a card that isn't in). Off the main thread. */
+    suspend fun awaitReady(path: String?) {
+        withTimeoutOrNull(60_000) { while (!ready(path)) delay(200) }
     }
 
     /** Internal storage plus any SD cards: /storage/emulated/0, /storage/XXXX-XXXX. */

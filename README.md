@@ -383,7 +383,8 @@ and rotation need Android's "Modify system settings" for Deckard once: A
 on either opens that page. Quick settings
 look, on each page, shows the panel as square tiles (the default) or as a list.
 Deckard runs full screen, with Android's status bar hidden (a swipe from the
-top shows it); Settings → Look and feel → Full screen turns that off. Settings → Emulation → Emulators and games with their own settings lists them:
+top shows it); Settings → Look and feel → Full screen turns that off. Button guide, next to it, hides the row at the bottom that
+says what each button does, here and in the menus in games. Settings → Emulation → Emulators and games with their own settings lists them:
 A turns one on or off, X forgets it.
 
 ### Nintendo DS

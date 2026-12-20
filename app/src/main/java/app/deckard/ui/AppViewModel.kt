@@ -312,6 +312,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             // Then the same again, looked up fresh, in the background: after the covers on screen have been read
             // (looking through the folders at the same time slows them down).
             if (art != null) delay(2_500)
+            // Not before the storage is there (the device just started): everything would look gone.
+            withContext(Dispatchers.IO) {
+                Storage.awaitReady(romRoot)
+                prefs.esdeMedia?.let { Storage.awaitReady(it) }
+            }
             reindexArt()
             importEsDeOnce()
             esDeChoices = withContext(Dispatchers.IO) { esDeEmulatorChoices(Storage.findEsDe()?.gamelistsDir) }
@@ -1107,6 +1112,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val sg = systems.firstOrNull { it.system.id == game.systemId } ?: return@withContext null
         val esde = prefs.esdeMedia
         if (esde != null && mediaSource != MediaSource.None) {
+            Storage.awaitReady(esde)
             val rel = game.path.removePrefix(sg.folder + "/").substringBeforeLast('.')
             val folder = File(sg.folder).name
             for (type in listOf("fanart", "screenshots", "titlescreens")) for (ext in listOf("png", "jpg", "jpeg", "webp")) {
@@ -1114,7 +1120,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (f.isFile) return@withContext f
             }
         }
-        coverFor(game)
+        coverFor(game)?.also { Storage.awaitReady(it.path) }
     }
 
     /** The game focused in the open list: X favorites it, Start opens its menu. */
@@ -1787,6 +1793,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun togglePanelTiles() = updatePlayer { it.copy(panelTiles = !it.panelTiles) }
     fun toggleXboxLayout() = updatePlayer { it.copy(xboxLayout = !it.xboxLayout) }
+    fun toggleButtonGuide() = updatePlayer { it.copy(buttonGuide = !it.buttonGuide) }
     fun toggleQuickOnHome() = updatePlayer { it.copy(quickOnHome = !it.quickOnHome) }
     fun toggleMenuTogether() = updatePlayer { it.copy(menuTogether = !it.menuTogether) }
     fun toggleHomeTogether() = updatePlayer { it.copy(homeTogether = !it.homeTogether) }
