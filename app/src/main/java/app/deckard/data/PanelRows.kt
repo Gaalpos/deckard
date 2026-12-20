@@ -9,7 +9,7 @@ enum class PanelRow(val label: String, val about: String) {
     Wifi("Wi-Fi", "Opens Android's Wi-Fi"),
     Bluetooth("Bluetooth", "Opens Android's Bluetooth"),
     Rotation("Rotation", "Android's auto-rotate"),
-    Buttons("Button layout", "Retro or Xbox, in Deckard"),
+    Buttons("Button layout", "Which way A and B, X and Y are"),
     Lights("Joystick lights", "On or off, effect, brightness and colors"),
     Brightness("Brightness", "The screen's"),
     Volume("Volume", "For every app"),

@@ -362,7 +362,15 @@ fun ControlsScreen(vm: AppViewModel, core: String? = null) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (core == null) OptionCard(
+                val system = app.deckard.data.rememberControllerStyle()
+                if (core == null && system.available) OptionCard(
+                    title = "Button layout",
+                    subtitle = app.deckard.data.ControllerStyle.ABOUT + " · the same as in Android's quick settings",
+                    icon = Icons.Rounded.SportsEsports, showCheck = false, requester = first,
+                    onClick = { system.toggle() },
+                    trailing = { Tag(system.style.label) },
+                )
+                else if (core == null) OptionCard(
                     title = "Button layout",
                     subtitle = if (p.xboxLayout) app.deckard.data.ButtonSwap.ABOUT_XBOX + " · the buttons below are after the swap"
                     else app.deckard.data.ButtonSwap.ABOUT_RETRO + " · Xbox swaps A with B and X with Y in Deckard",

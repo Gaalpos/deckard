@@ -363,10 +363,11 @@ copied, so the other emulator keeps its own file.
 Menu button + Y (or Y in the game's menu) opens a panel on the right over
 the paused game, like SteamOS's quick access menu:
 
-- **Button layout**: Retro (the default) keeps the face buttons as the
-  device sends them; Xbox swaps A with B and X with Y in Deckard's menus and
-  its games, like the Retroid's own Controller style switch (which Android
-  doesn't let other apps change) but just for Deckard. Also on home's quick
+- **Button layout**: on a Retroid, its own Controller style (Xbox or
+  Standard), the same switch as in Android's quick settings: it changes the
+  buttons in every app. On other devices it's only for Deckard: Retro (the
+  default) keeps the face buttons as the device sends them, and Xbox swaps A
+  with B and X with Y in Deckard's menus and its games. Also on home's quick
   settings and in Settings → Emulation → Controls.
 - **Wi-Fi** and **Bluetooth** with their state. Apps can't switch them
   on or off themselves, so A opens Android's Wi-Fi panel over the game, or
@@ -384,7 +385,8 @@ the paused game, like SteamOS's quick access menu:
   The effects run on Deckard's screens and in its own games; elsewhere the
   chosen colors stay. Android doesn't let apps change the lights, so Deckard
   asks Retroid's own system service, which runs as root; it's only ever sent
-  the lights' three settings (see `data/StickLights.kt`). An effect changes
+  the lights' three settings and the controller style's three (see
+  `data/RetroidService.kt`). An effect changes
   the color setting several times a second.
 - **Game profile**, below those: off, the game plays like every other one.
   On, it has its own settings, shown right under the switch with a note
@@ -667,6 +669,8 @@ app/src/main/java/app/deckard/
   data/MenuButtons.kt    one or two buttons under the screen (Retroid Pocket 6's Home)
   data/Screenshots.kt    the Screenshot shortcut: the game's picture as a PNG
   ui/StickLightsScreen.kt the joystick lights' page, in Settings and the quick settings
+  data/RetroidService.kt Retroid's system service: the few settings Deckard may change through it
+  data/ControllerStyle.kt Retroid's controller style (Xbox or Standard), for every app
   data/StickLights.kt    the joystick lights (Retroid Pocket 6), through Retroid's system service
   data/Collections.kt    favorites and custom collections, ES-DE import
   data/RaApi.kt          RetroAchievements Web API (game, leaderboards, friends, unlocks)

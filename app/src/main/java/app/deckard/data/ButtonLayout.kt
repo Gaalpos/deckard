@@ -5,7 +5,8 @@ import android.view.KeyEvent
 /**
  * The face buttons' layout in Deckard (menus and the built-in player):
  * Retro is as the device sends them; Xbox swaps A with B and X with Y,
- * like the Retroid's own Controller style switch, but only in Deckard.
+ * like the Retroid's own Controller style switch, but only in Deckard. Where
+ * the device has that switch, it's the one used instead ([ControllerStyle]).
  *
  * One per activity: a button keeps the layout it was pressed with until
  * it's let go, so switching while it's held can't turn its release into

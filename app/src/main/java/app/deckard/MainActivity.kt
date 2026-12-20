@@ -224,6 +224,7 @@ class MainActivity : ComponentActivity() {
         windowBackground(android.graphics.Color.BLACK)
         shown = true
         rotationKeeper.start()
+        app.deckard.data.ControllerStyle.read(this)
         app.deckard.data.StickLights.start(this)
         hideNavigationBar()
         vm.onResume()
@@ -286,7 +287,7 @@ class MainActivity : ComponentActivity() {
         if (pad) keyFocus.inputMode?.let { if (it.inputMode != InputMode.Keyboard) it.requestInputMode(InputMode.Keyboard) }
         // Nothing focused, or a touch before: the D-pad's first press brings the highlight back, on the page's first item.
         if (pad && (afterTouch || !keyFocus.anyFocused)) dpadDirection(event.keyCode)?.let { d -> if (keyFocus.recover(d, afterTouch)) return true }
-        val handled = buttonSwap.dispatch(event, vm.player.xboxLayout, ::handleKey)
+        val handled = buttonSwap.dispatch(event, vm.player.xboxLayout && !app.deckard.data.ControllerStyle.available, ::handleKey)
         // Nothing had the focus (a menu closed by touch took it along): the D-pad puts it on the screen again.
         if (pad && !handled) dpadDirection(event.keyCode)?.let { d ->
             if (keyFocus.focus?.moveFocus(d) == true) return true

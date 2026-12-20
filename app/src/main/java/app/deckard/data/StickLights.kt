@@ -2,8 +2,6 @@ package app.deckard.data
 
 import android.content.Context
 import android.os.Build
-import android.os.IBinder
-import android.os.Parcel
 import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -13,16 +11,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.delay
-import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * The lights around the joysticks (Retroid Pocket 6). They're three of
  * Android's system settings, which Retroid's software follows. Apps can read
- * them but not change them, so changes go through Retroid's own system
- * service ([SERVICE]), the one its settings use. That service runs commands
- * as root: only the three fixed ones in [put] are ever sent, with values
- * checked first.
+ * them but not change them, so changes go through [RetroidService].
  *
  * Retroid has no effects for them, so Deckard makes them: a new color several
  * times a second, only while it or a game of its own is on the screen. The
@@ -30,17 +23,15 @@ import java.util.concurrent.atomic.AtomicInteger
  * back when it leaves.
  */
 object StickLights {
-    private const val SERVICE = "PServerBinder"
-    private const val ON = "joystick_light_enabled"          // left,right: "1,1"
-    private const val COLOR = "joystick_led_light_picker_color"   // left,right: "#ffrrggbb,#ffrrggbb"
-    private const val LEVEL = "led_light_brightness_percent"      // 0..1
+    internal const val ON = "joystick_light_enabled"          // left,right: "1,1"
+    internal const val COLOR = "joystick_led_light_picker_color"   // left,right: "#ffrrggbb,#ffrrggbb"
+    internal const val LEVEL = "led_light_brightness_percent"      // 0..1
 
     /** A few colors one press away; any other is picked with the sliders. */
     val presets = listOf(
         "White" to 0xFFFFFF, "Red" to 0xFF0000, "Orange" to 0xFF6A00, "Yellow" to 0xFFD000,
         "Green" to 0x00FF00, "Cyan" to 0x00FFFF, "Blue" to 0x0000FF, "Purple" to 0x8A00FF, "Pink" to 0xFF2D9B,
     )
-    private val colorValue = Regex("#[0-9a-fA-F]{8},#[0-9a-fA-F]{8}")
 
     enum class Effect(val label: String, val about: String) {
         Steady("Steady", "The colors stay as they are"),
@@ -64,17 +55,7 @@ object StickLights {
     var state by mutableStateOf(State())
         private set
 
-    private val io = Executors.newSingleThreadExecutor()
-    /** Changes on their way, by setting: until they're done, [read] would bring the old values back. */
-    private val writing = mapOf(ON to AtomicInteger(0), COLOR to AtomicInteger(0), LEVEL to AtomicInteger(0))
-    private fun busy(key: String) = writing.getValue(key).get() > 0
-    /** The newest value of each setting that hasn't been sent yet. */
-    private val waiting = java.util.concurrent.ConcurrentHashMap<String, String>()
-    private val service: IBinder? by lazy {
-        runCatching {
-            Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java).invoke(null, SERVICE) as? IBinder
-        }.getOrNull()
-    }
+    private fun busy(key: String) = RetroidService.busy(key)
 
     fun read(c: Context) {
         fun get(key: String) = runCatching { Settings.System.getString(c.contentResolver, key) }.getOrNull()
@@ -83,7 +64,7 @@ object StickLights {
         val colorBusy = busy(COLOR)
         val levelBusy = busy(LEVEL)
         val on = get(ON)
-        available = (on != null || Build.MODEL == "Retroid Pocket 6") && service != null
+        available = (on != null || Build.MODEL == "Retroid Pocket 6") && RetroidService.available
         if (!available) return
         var now = state
         if (!onBusy) now = now.copy(on = on.orEmpty().split(',').any { it.trim() == "1" })
@@ -185,7 +166,7 @@ object StickLights {
         val c = app ?: return
         val text = org.json.JSONObject().put("effect", effect.name)
             .put("left", state.left).put("right", state.right).put("split", split).toString()
-        io.execute {
+        RetroidService.io.execute {
             runCatching {
                 val part = java.io.File(file(c).path + ".part")
                 part.writeText(text)
@@ -253,35 +234,7 @@ object StickLights {
         put(LEVEL, "${percent / 100f}")
     }
 
-    private fun put(key: String, value: String) {
-        val ok = when (key) {
-            ON -> value == "1,1" || value == "0,0"
-            COLOR -> colorValue.matches(value)
-            LEVEL -> value.toFloatOrNull()?.let { it in 0f..1f } == true
-            else -> false
-        }
-        val s = service
-        if (!ok || s == null) return
-        // A slider held down changes faster than the service answers: only the newest value waits its turn.
-        if (waiting.put(key, value) != null) return
-        writing.getValue(key).incrementAndGet()
-        io.execute {
-            val newest = waiting.remove(key) ?: value
-            val data = Parcel.obtain()
-            val reply = Parcel.obtain()
-            try {
-                // "1": answer once the command is done.
-                data.writeStringArray(arrayOf("settings put system $key '$newest'", "1"))
-                s.transact(0, data, reply, 0)
-            } catch (_: Exception) {
-                // The service is gone: the next read shows the lights as they are.
-            } finally {
-                data.recycle()
-                reply.recycle()
-                writing.getValue(key).decrementAndGet()
-            }
-        }
-    }
+    private fun put(key: String, value: String) = RetroidService.put(key, value)
 }
 
 /** The joystick lights, read now and every second while shown (Android's quick settings change them too). */

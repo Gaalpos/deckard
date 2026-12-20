@@ -986,6 +986,7 @@ class PlayerActivity : ComponentActivity() {
         seeThrough(false)
         app.deckard.data.RunningGame.noteFront(this, true)
         rotationKeeper.start()
+        app.deckard.data.ControllerStyle.read(this)
         app.deckard.data.StickLights.start(this)
         // Deckard's Settings may have been used meanwhile, with the game waiting (loading also sets the button guide).
         val now = PlayerSettings.load(this)
@@ -1170,7 +1171,7 @@ class PlayerActivity : ComponentActivity() {
         val afterTouch = pad && (keyFocus.takeTouched() || keyFocus.inputMode?.inputMode != androidx.compose.ui.input.InputMode.Keyboard)
         if (pad) keyFocus.inputMode?.let { if (it.inputMode != androidx.compose.ui.input.InputMode.Keyboard) it.requestInputMode(androidx.compose.ui.input.InputMode.Keyboard) }
         if (pad && !editingScreens && recoverFocus(event, afterTouch)) return true
-        val handled = buttonSwap.dispatch(event, raw.xboxLayout, ::handleKey)
+        val handled = buttonSwap.dispatch(event, raw.xboxLayout && !app.deckard.data.ControllerStyle.available, ::handleKey)
         if (pad && !handled) {
             val d = when (event.keyCode) {
                 KeyEvent.KEYCODE_DPAD_UP -> androidx.compose.ui.focus.FocusDirection.Up
