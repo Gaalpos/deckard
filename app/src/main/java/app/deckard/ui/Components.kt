@@ -279,14 +279,14 @@ class MenuTile(
 )
 
 /** A tile is this tall, or a line more. */
-val TILE_HEIGHT = 66.dp
+val TILE_HEIGHT = 78.dp
 
 /** Inside a tile: the icon, and to its right the label with [notes] under it, one to a line. A label alone can take two lines. */
 @Composable
 fun TileContent(icon: ImageVector, label: String, notes: List<Pair<String, Color>>, tint: Color = Palette.Accent, progress: Float = 0f) {
-    Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        if (progress > 0f) HoldRing(progress, 22.dp)
-        else Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+    Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (progress > 0f) HoldRing(progress, 25.dp)
+        else Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(25.dp))
         Column(Modifier.weight(1f)) {
             Text(label, style = Type.label, color = Palette.Text, maxLines = if (notes.isEmpty()) 2 else 1, overflow = TextOverflow.Ellipsis)
             notes.forEach { (text, color) -> Text(text, style = Type.label, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis) }
@@ -341,7 +341,7 @@ fun TileMenu(head: MenuTile?, tiles: List<MenuTile>, columns: Int, first: FocusR
                     FocusCard(
                         t.onClick, Modifier.weight(1f).height(TILE_HEIGHT).then(modifier(r, c)).then(t.modifier),
                         requester = requester(r, c), enabled = t.enabled, focus = 24.dp,
-                        padding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        padding = PaddingValues(horizontal = 9.dp, vertical = 6.dp),
                     ) { TileContent(t.icon, t.label, listOfNotNull(t.note?.takeIf { it.isNotBlank() }?.let { it to Palette.Dim }), progress = t.progress) }
                 }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }

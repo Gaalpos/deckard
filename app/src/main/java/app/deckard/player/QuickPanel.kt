@@ -387,7 +387,7 @@ internal fun TileRow(items: List<PanelItem>, columns: Int, firstRequester: Focus
                     .then(item.onDefault?.let { d -> Modifier.onX(d) } ?: Modifier),
                 requester = if (i == 0) firstRequester else null,
                 selected = item.lit, focus = 24.dp,
-                padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 9.dp, vertical = 6.dp),
             ) {
                 app.deckard.ui.TileContent(
                     item.icon, item.tile,
