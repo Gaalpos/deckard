@@ -191,11 +191,11 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
     )
     val system = app.deckard.data.rememberControllerStyle()
     val buttons = if (system.available) PanelItem(
-        "Button layout", "Buttons", system.style.label, app.deckard.data.ControllerStyle.ABOUT,
+        "Button layout", "Button layout", system.style.label, app.deckard.data.ControllerStyle.ABOUT,
         Icons.Rounded.Gamepad, { system.toggle() }, lit = system.style == app.deckard.data.ControllerStyle.Style.Xbox,
         dim = system.style != app.deckard.data.ControllerStyle.Style.Xbox,
     ) else PanelItem(
-        "Button layout", "Buttons", if (a.settings.xboxLayout) "Xbox" else "Retro",
+        "Button layout", "Button layout", if (a.settings.xboxLayout) "Xbox" else "Retro",
         if (a.settings.xboxLayout) app.deckard.data.ButtonSwap.ABOUT_XBOX else app.deckard.data.ButtonSwap.ABOUT_RETRO,
         Icons.Rounded.Gamepad, { a.toggleXboxLayout() }, lit = a.settings.xboxLayout, dim = !a.settings.xboxLayout,
         isDefault = !a.settings.xboxLayout, onDefault = { if (a.settings.xboxLayout) a.toggleXboxLayout() },
@@ -411,8 +411,7 @@ internal fun PanelRows(
             val it = item(r)
             when {
                 it == null -> { flush(); add(r) }
-                // The button layout's words don't fit a tile: a row of its own, like the sliders.
-                tiles && r != app.deckard.data.PanelRow.Buttons -> run.add(it)
+                tiles -> run.add(it)
                 else -> { flush(); add(it) }
             }
         }

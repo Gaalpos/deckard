@@ -147,11 +147,11 @@ fun HomeQuickPanel(vm: AppViewModel) {
     val xbox = vm.player.xboxLayout
     val system = app.deckard.data.rememberControllerStyle()
     val buttons = if (system.available) PanelItem(
-        "Button layout", "Buttons", system.style.label, app.deckard.data.ControllerStyle.ABOUT,
+        "Button layout", "Button layout", system.style.label, app.deckard.data.ControllerStyle.ABOUT,
         Icons.Rounded.Gamepad, { system.toggle() }, lit = system.style == app.deckard.data.ControllerStyle.Style.Xbox,
         dim = system.style != app.deckard.data.ControllerStyle.Style.Xbox,
     ) else PanelItem(
-        "Button layout", "Buttons", if (xbox) "Xbox" else "Retro",
+        "Button layout", "Button layout", if (xbox) "Xbox" else "Retro",
         if (xbox) app.deckard.data.ButtonSwap.ABOUT_XBOX else app.deckard.data.ButtonSwap.ABOUT_RETRO,
         Icons.Rounded.Gamepad, { vm.toggleXboxLayout() }, lit = xbox, dim = !xbox,
         isDefault = !xbox, onDefault = { if (xbox) vm.toggleXboxLayout() },
