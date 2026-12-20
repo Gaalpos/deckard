@@ -279,14 +279,14 @@ class MenuTile(
 )
 
 /** A tile is this tall, or a line more. */
-val TILE_HEIGHT = 54.dp
+val TILE_HEIGHT = 66.dp
 
 /** Inside a tile: the icon, and to its right the label with [notes] under it, one to a line. A label alone can take two lines. */
 @Composable
 fun TileContent(icon: ImageVector, label: String, notes: List<Pair<String, Color>>, tint: Color = Palette.Accent, progress: Float = 0f) {
-    Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (progress > 0f) HoldRing(progress, 20.dp)
-        else Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+    Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+        if (progress > 0f) HoldRing(progress, 22.dp)
+        else Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
         Column(Modifier.weight(1f)) {
             Text(label, style = Type.label, color = Palette.Text, maxLines = if (notes.isEmpty()) 2 else 1, overflow = TextOverflow.Ellipsis)
             notes.forEach { (text, color) -> Text(text, style = Type.label, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis) }
