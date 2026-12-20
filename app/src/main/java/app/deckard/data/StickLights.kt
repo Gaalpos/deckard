@@ -90,6 +90,21 @@ object StickLights {
     var effect by mutableStateOf(Effect.Steady)
         private set
 
+    /** How fast the effect goes, 0..1: 0.5 is its usual speed, 0 four times slower, 1 four times faster. */
+    var speed by mutableStateOf(0.5f)
+        private set
+    /** Times its usual speed. */
+    val speedFactor: Float get() = Math.pow(4.0, speed * 2.0 - 1.0).toFloat()
+
+    fun changeSpeed(v: Float) {
+        speed = (Math.round(v.coerceIn(0f, 1f) * 20) / 20f)
+        keep()
+    }
+
+    /** Where the effect is in its cycle, 0..1: moved on each frame, so a new speed doesn't jump to another color. */
+    private var phase = 0.0
+    private var lastFrame = 0L
+
     private var app: Context? = null
     private var showing = false
     private var lastRead = 0L
@@ -121,6 +136,7 @@ object StickLights {
 
     private fun animate() {
         main.removeCallbacks(frame)
+        lastFrame = 0L
         if (showing && available && effect != Effect.Steady) main.post(frame)
     }
 
@@ -131,20 +147,25 @@ object StickLights {
             // Android's quick settings can turn the lights off and on.
             if (t - lastRead > 1_500) { lastRead = t; app?.let(::read) }
             if (!state.on) { main.postDelayed(this, 1_500); return }
+            val period = if (effect == Effect.Rainbow) RAINBOW_MS else PULSE_MS
+            val step = if (lastFrame == 0L) 0L else (t - lastFrame).coerceIn(0L, 1_000L)
+            lastFrame = t
+            phase = (phase + step * speedFactor / period) % 1.0
             when (effect) {
                 Effect.Rainbow -> {
-                    val hue = t % RAINBOW_MS * 360f / RAINBOW_MS
+                    val hue = (phase * 360).toFloat()
                     // One each: opposite colors.
                     putColors(hueColor(hue), hueColor(if (split) (hue + 180f) % 360f else hue))
                 }
                 Effect.Pulse -> {
-                    val wave = (1 - Math.cos(t % PULSE_MS * 2 * Math.PI / PULSE_MS)) / 2
+                    val wave = (1 - Math.cos(phase * 2 * Math.PI)) / 2
                     val k = (0.04 + 0.96 * wave).toFloat()
                     putColors(dimmed(state.left, k), dimmed(state.right, k))
                 }
                 Effect.Steady -> {}
             }
-            main.postDelayed(this, FRAME_MS)
+            // Faster, more steps, or a quick pulse would only blink.
+            main.postDelayed(this, if (speedFactor > 2f) FRAME_MS * 2 / 3 else FRAME_MS)
         }
     }
 
@@ -165,7 +186,7 @@ object StickLights {
     private fun keep() {
         val c = app ?: return
         val text = org.json.JSONObject().put("effect", effect.name)
-            .put("left", state.left).put("right", state.right).put("split", split).toString()
+            .put("left", state.left).put("right", state.right).put("split", split).put("speed", speed.toDouble()).toString()
         RetroidService.io.execute {
             runCatching {
                 val part = java.io.File(file(c).path + ".part")
@@ -179,6 +200,7 @@ object StickLights {
         val o = runCatching { org.json.JSONObject(file(app ?: return).readText()) }.getOrNull() ?: return
         effect = Effect.entries.firstOrNull { it.name == o.optString("effect") } ?: Effect.Steady
         split = o.optBoolean("split")
+        speed = o.optDouble("speed", 0.5).toFloat().coerceIn(0f, 1f)
         // Steady, the setting itself has them (and Android may have changed them since).
         if (effect != Effect.Steady) state = state.copy(left = o.optInt("left", 0xFFFFFF), right = o.optInt("right", 0xFFFFFF))
     }

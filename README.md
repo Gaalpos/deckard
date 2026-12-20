@@ -387,7 +387,8 @@ the paused game, like SteamOS's quick access menu:
   the DS's stacked screens).
 - **Joystick lights** (devices that have them, like the Retroid Pocket 6):
   a page with everything about them, also in Settings → Look and feel: on or
-  off, an effect (Rainbow or Pulse), brightness, and any color, from a few
+  off, an effect (Rainbow or Pulse) and its speed (from 4 times slower to 4
+  times faster), brightness, and any color, from a few
   ready ones or with sliders, the same for both joysticks or one for each.
   The effects run on Deckard's screens and in its own games; elsewhere the
   chosen colors stay. Android doesn't let apps change the lights, so Deckard

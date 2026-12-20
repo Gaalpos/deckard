@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.BrightnessMedium
 import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -93,6 +94,19 @@ internal fun StickLightRows(sticks: StickLights, first: FocusRequester, roomy: B
         icon = Icons.Rounded.AutoAwesome, showCheck = false, compact = !roomy,
         trailing = { Tag(sticks.effect.label) },
     )
+    if (sticks.effect != StickLights.Effect.Steady) {
+        val f = sticks.speedFactor
+        SliderCard(
+            "Speed", Icons.Rounded.Speed,
+            value = sticks.speed,
+            valueLabel = if (sticks.speed == 0.5f) "Normal"
+            else (if (f < 1f) "%.2f" else "%.1f").format(java.util.Locale.US, f).trimEnd('0').trimEnd('.') + "×",
+            subtitle = "How fast the ${sticks.effect.label.lowercase()} goes · from 4 times slower to 4 times faster",
+            onStep = { sticks.changeSpeed(sticks.speed + it * 0.05f) },
+            onSet = { sticks.changeSpeed(it) },
+            roomy = roomy,
+        )
+    }
     SliderCard(
         "Brightness", Icons.Rounded.BrightnessMedium,
         value = sticks.state.level, valueLabel = "${Math.round(sticks.state.level * 100)}%", subtitle = "Both joysticks",
