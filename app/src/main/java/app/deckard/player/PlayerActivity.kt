@@ -298,7 +298,8 @@ class PlayerActivity : ComponentActivity() {
         windowManager.currentWindowMetrics.bounds.let { viewW = it.width().toFloat(); viewH = it.height().toFloat() }
         raw = PlayerSettings.load(this)
         raPins = raw.raPins[gameKey].orEmpty()
-        // The core's own options as chosen in Deckard; then the ones Deckard sets itself.
+        // Deckard's defaults (the resolution that fills the screen), the core's options as chosen in Deckard, then the ones Deckard sets itself.
+        app.deckard.data.CoreOptions.defaults(this, coreId).forEach { (k, v) -> Native.setOption(k, v) }
         raw.coreOptions[coreId]?.forEach { (k, v) -> if (!app.deckard.data.CoreOptions.managed(k)) Native.setOption(k, v) }
         // mGBA draws a Super Game Boy border around SGB games unless told not to.
         Native.setOption("mgba_sgb_borders", if (raw.sgbBorders) "ON" else "OFF")
@@ -511,7 +512,7 @@ class PlayerActivity : ComponentActivity() {
 
     /** The core's options, as it has them now. */
     internal fun readCoreOptions() {
-        coreOptions = app.deckard.data.CoreOptions.parse(Native.coreOptions())
+        coreOptions = app.deckard.data.CoreOptions.parse(Native.coreOptions(), app.deckard.data.CoreOptions.defaults(this, coreId))
             .cappedTo(if (raw.resolutionToScreen) app.deckard.data.CoreOptions.screenSize(this) else null)
     }
 
@@ -544,7 +545,7 @@ class PlayerActivity : ComponentActivity() {
         readCoreOptions()
     }
 
-    /** Every one of the core's options back to the core's own. */
+    /** Every one of the core's options back to its default. */
     internal fun resetCoreOptions() {
         coreOptions.options.filter { !app.deckard.data.CoreOptions.managed(it.key) && it.value != it.def }.forEach { Native.setOption(it.key, it.def) }
         val core = coreId
@@ -656,19 +657,6 @@ class PlayerActivity : ComponentActivity() {
 
     /** The Xbox button layout on or off (for Deckard as a whole, not a game's own). */
     internal fun toggleXboxLayout() = changeAll { it.copy(xboxLayout = !it.xboxLayout) }
-
-    /** The core's own settings on or off: every game it plays, unless a game has its own. */
-    internal fun toggleCoreProfile() {
-        val core = coreId
-        val on = !coreProfileOn
-        changeAll { it.withCoreProfile(core, on) }
-    }
-
-    /** The core's own settings back to a copy of every game's. */
-    internal fun resetCoreProfile() {
-        val core = coreId
-        changeAll { it.resetCoreProfile(core) }
-    }
 
     internal fun cycleDsLayout() {
         val next = DsLayout.entries[(dsLayout.ordinal + 1) % DsLayout.entries.size]

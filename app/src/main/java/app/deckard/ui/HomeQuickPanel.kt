@@ -29,6 +29,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Gamepad
+import androidx.compose.material.icons.rounded.ColorLens
+import androidx.compose.material.icons.rounded.Lightbulb
 import app.deckard.data.PanelRow
 import app.deckard.data.panelRows
 import app.deckard.player.PanelRows
@@ -54,7 +56,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.deckard.data.SystemRotation
 import app.deckard.player.ListRow
-import app.deckard.player.PanelHeader
 import app.deckard.player.PanelItem
 import app.deckard.player.PanelLabel
 import app.deckard.player.SliderCard
@@ -147,6 +148,17 @@ fun HomeQuickPanel(vm: AppViewModel) {
         isDefault = !xbox, onDefault = { if (xbox) vm.toggleXboxLayout() },
     )
 
+    val sticks = app.deckard.data.rememberStickLights()
+    val lights = PanelItem(
+        "Joystick lights", "Stick lights", if (sticks.state.on) "On" else "Off",
+        if (sticks.state.on) "The lights around the joysticks" else "Off: the joysticks stay dark",
+        Icons.Rounded.Lightbulb, { sticks.toggle() }, lit = sticks.state.on, dim = !sticks.state.on,
+    )
+    val lightColor = PanelItem(
+        "Joystick light color", "Light color", sticks.state.colorName, "Both joysticks · A for the next one",
+        Icons.Rounded.ColorLens, { sticks.nextColor(context) }, lit = sticks.state.on, dim = !sticks.state.on,
+    )
+
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         // Beside the side menu (300dp), the panel takes what's left of a narrow screen.
         val width = if (beside) minOf(maxOf(maxWidth * 0.5f, 300.dp), maxWidth - 300.dp) else maxOf(maxWidth * 0.5f, 300.dp)
@@ -162,7 +174,7 @@ fun HomeQuickPanel(vm: AppViewModel) {
                 .background(Palette.Bg.copy(alpha = 0.97f))
                 .onFocusChanged { vm.panelHasFocus = it.hasFocus },
         ) {
-            PanelHeader("Quick settings", "Deckard")
+            Spacer(Modifier.height(14.dp))
             androidx.compose.runtime.CompositionLocalProvider(
                 app.deckard.player.LocalPanelLeft provides if (vm.homeMenu) { { vm.menuFirst?.let { runCatching { it.requestFocus() } }; Unit } } else null,
             ) {
@@ -179,6 +191,8 @@ fun HomeQuickPanel(vm: AppViewModel) {
                             PanelRow.Bluetooth -> bluetooth
                             PanelRow.Rotation -> rotation
                             PanelRow.Buttons -> buttons
+                            PanelRow.Lights -> lights
+                            PanelRow.LightColor -> lightColor
                             else -> null
                         }
                     },

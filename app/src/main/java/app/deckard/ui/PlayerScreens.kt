@@ -162,18 +162,18 @@ fun PlayerSection(
     val own = p.profiles.size
     val cores = p.coreProfiles.count { it.value.on }
     OptionCard(
-        title = "Emulators and games with their own settings",
+        title = "Game and emulator profiles",
         subtitle = listOfNotNull(
             cores.takeIf { it > 0 }?.let { if (it == 1) "1 emulator" else "$it emulators" },
             own.takeIf { it > 0 }?.let { gameCount(it) },
-        ).joinToString(", ").ifEmpty { "None yet · in a game, the quick settings (menu button + Y) can give it or its emulator their own" } +
+        ).joinToString(", ").ifEmpty { "None yet · in a game, turn on Game profile in the quick settings (menu button + Y)" } +
             if (own + cores > 0) " · instead of these, while they're on" else "",
         icon = Icons.Rounded.Person, showCheck = false,
         onClick = { vm.open(Screen.GameProfiles) },
     )
 }
 
-/** Settings → Emulation → Games with their own settings: on or off, or forgotten. */
+/** Settings → Emulation → Game and emulator profiles: on or off, or forgotten. */
 @Composable
 fun GameProfilesScreen(vm: AppViewModel) {
     val p = vm.player
@@ -181,10 +181,10 @@ fun GameProfilesScreen(vm: AppViewModel) {
     LaunchedEffect(Unit) { requestFocusWhenReady(first) }
     val games = p.profiles.entries.sortedBy { it.key.substringAfter('/').lowercase() }
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
-        Text("Emulators and games with their own settings", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
+        Text("Game and emulator profiles", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
         Text(
             "While they're on, a game's or an emulator's own screen, controls, speed, brightness and rotation are used instead of every game's: " +
-                "a game's own first, then its emulator's. Change them in a game: menu button + Y opens its quick settings.",
+                "a game's own first, then its emulator's. A game's are changed while playing it: menu button + Y, then Game profile. An emulator's are turned on here.",
             style = Type.body, color = Palette.Dim,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
         )
@@ -213,7 +213,7 @@ fun GameProfilesScreen(vm: AppViewModel) {
                 }
                 ControlsLabel("Games")
                 if (games.isEmpty()) Text(
-                    "No game has its own settings yet", style = Type.body, color = Palette.Dim,
+                    "No game has a profile yet", style = Type.body, color = Palette.Dim,
                     modifier = Modifier.padding(start = 6.dp, top = 4.dp),
                 )
                 games.forEachIndexed { i, (key, profile) ->
@@ -252,7 +252,7 @@ fun ScreenOptionsScreen(vm: AppViewModel) {
         Text("Screen", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
         Text(
             "For every game in the built-in player. A changes a system's shader, X its scaling, Y its bezel. " +
-                "In a game, menu button + Y opens its quick settings, where a game can also get its own.",
+                "In a game, menu button + Y opens its quick settings, where Game profile gives a game its own.",
             style = Type.body, color = Palette.Dim,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
         )

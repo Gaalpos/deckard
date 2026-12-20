@@ -2,7 +2,7 @@ package app.deckard.data
 
 /**
  * The right side menu's (quick settings') own rows, the same on home and in
- * games (a game's settings come after them there). Settings → Look and feel →
+ * games (a game's own come before them there). Settings → Look and feel →
  * Right side menu orders and hides them. Settings is the left side menu's.
  */
 enum class PanelRow(val label: String, val about: String) {
@@ -10,14 +10,15 @@ enum class PanelRow(val label: String, val about: String) {
     Bluetooth("Bluetooth", "Opens Android's Bluetooth"),
     Rotation("Rotation", "Android's auto-rotate"),
     Buttons("Button layout", "Retro or Xbox, in Deckard"),
+    Lights("Joystick lights", "On or off"),
+    LightColor("Joystick light color", "The next color"),
     Brightness("Brightness", "The screen's"),
     Volume("Volume", "For every app"),
 }
 
-/** The rows only games have, after the right side menu's own; each can be hidden too. */
+/** The rows only games have, before the right side menu's own; each can be hidden too. */
 enum class GameRow(val label: String, val about: String) {
-    ThisGame("This game's settings", "Changes for this game only"),
-    CoreGames("An emulator's games' settings", "Changes for every game on that emulator"),
+    ThisGame("Game profile", "Gives a game its own settings, shown only while it's on"),
     DsLayout("Screen layout (DS)", "How the DS's two screens sit"),
     DsMove("Move and resize screens (DS)", "The custom layouts' editor"),
     Shader("Shader", "The picture's filter"),
@@ -34,6 +35,9 @@ fun PlayerSettings.isHidden(row: GameRow) = row.name in gameRowsHidden
 fun PlayerSettings.toggleGameRow(row: GameRow): PlayerSettings =
     copy(gameRowsHidden = if (row.name in gameRowsHidden) gameRowsHidden - row.name else gameRowsHidden + row.name)
 
+/** Whether this device has what [row] is for. */
+private fun has(row: PanelRow) = (row != PanelRow.Lights && row != PanelRow.LightColor) || StickLights.available
+
 /** Every row in the chosen order; rows new in a later version go where they are by default. */
 val PlayerSettings.panelOrder: List<PanelRow>
     get() {
@@ -42,7 +46,7 @@ val PlayerSettings.panelOrder: List<PanelRow>
             val after = PanelRow.entries.drop(row.ordinal + 1).firstOrNull { it in order }
             val at = after?.let { order.indexOf(it) } ?: order.size
             order.take(at) + row + order.drop(at)
-        }
+        }.filter { has(it) }
     }
 
 fun PlayerSettings.isHidden(row: PanelRow) = row.name in panelRowsHidden

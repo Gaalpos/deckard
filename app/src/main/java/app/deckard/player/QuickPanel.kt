@@ -32,6 +32,8 @@ import androidx.compose.material.icons.rounded.BrightnessMedium
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Gamepad
+import androidx.compose.material.icons.rounded.ColorLens
+import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.OpenWith
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.RadioButtonChecked
@@ -88,9 +90,9 @@ import kotlinx.coroutines.delay
 
 /**
  * The quick settings: a panel on the right over the paused game, like
- * SteamOS's quick access menu. The device's volume, Wi-Fi and Bluetooth, then
- * the player's settings, which are this game's own when "This game's
- * settings" is on and every game's otherwise.
+ * SteamOS's quick access menu. The Game profile switch, the game's own
+ * settings under it while it's on, then the device's volume, Wi-Fi and
+ * Bluetooth.
  */
 @Composable
 internal fun QuickPanel(a: PlayerActivity) {
@@ -179,10 +181,12 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
         Icons.Rounded.ScreenRotation, { a.toggleRotation() }, lit = a.autoRotate, dim = !a.autoRotate,
     )
     val profile = PanelItem(
-        "This game's settings", "This game", if (a.profileOn) "On" else "Off",
-        if (a.profileOn) "Changes here are for this game only"
-        else if (a.coreProfileOn) "Off: it plays with every ${a.coreName} game's"
-        else "Changes here are for every game",
+        "Game profile", "Game profile", if (a.profileOn) "On" else "Off",
+        when {
+            a.profileOn -> "This game plays with its own settings"
+            a.coreProfileOn -> "Off: it plays like every ${a.coreName} game. A gives it its own settings"
+            else -> "Off: it plays like every game. A gives it its own settings"
+        },
         Icons.Rounded.Person, { a.toggleProfile() }, lit = a.profileOn, dim = !a.profileOn,
     )
     val buttons = PanelItem(
@@ -191,15 +195,17 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
         Icons.Rounded.Gamepad, { a.toggleXboxLayout() }, lit = a.settings.xboxLayout, dim = !a.settings.xboxLayout,
         isDefault = !a.settings.xboxLayout, onDefault = { if (a.settings.xboxLayout) a.toggleXboxLayout() },
     )
-    val coreProfile = PanelItem(
-        "${a.coreName} games' settings", "${a.coreName} games", if (a.coreProfileOn) "On" else "Off",
-        when {
-            a.coreProfileOn && a.profileOn -> "For every ${a.coreName} game without its own"
-            a.coreProfileOn -> "Changes here are for every ${a.coreName} game"
-            else -> "Off: ${a.coreName} games play with every game's"
-        },
-        Icons.Rounded.SportsEsports, { a.toggleCoreProfile() }, lit = a.coreProfileOn, dim = !a.coreProfileOn,
+    val sticks = app.deckard.data.rememberStickLights()
+    val lights = PanelItem(
+        "Joystick lights", "Stick lights", if (sticks.state.on) "On" else "Off",
+        if (sticks.state.on) "The lights around the joysticks" else "Off: the joysticks stay dark",
+        Icons.Rounded.Lightbulb, { sticks.toggle() }, lit = sticks.state.on, dim = !sticks.state.on,
     )
+    val lightColor = PanelItem(
+        "Joystick light color", "Light color", sticks.state.colorName, "Both joysticks · A for the next one",
+        Icons.Rounded.ColorLens, { sticks.nextColor(a) }, lit = sticks.state.on, dim = !sticks.state.on,
+    )
+    // The game profile's settings.
     val game = buildList {
         if (a.isDs) {
             if (!s.isHidden(app.deckard.data.GameRow.DsLayout)) add(PanelItem(
@@ -240,42 +246,52 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
             Icons.Rounded.FastRewind, { a.toggleRewind() }, lit = s.rewind, dim = !s.rewind,
             isDefault = s.rewind, onDefault = { if (!s.rewind) a.toggleRewind() },
         ))
-        if (!s.isHidden(app.deckard.data.GameRow.Controls)) add(PanelItem("Controls and shortcuts", "Controls", "", "Which button does what · " + if (a.coreProfileOn && !a.profileOn) scope else scope.lowercase(), Icons.Rounded.Gamepad, { a.panelControls = true }))
-        // Start again: the settings changes go to, copied from the ones under them.
-        val from = if (a.profileOn && a.coreProfileOn) "${a.coreName} games'" else "every game's"
-        val whose = if (a.profileOn) "this game's" else "${a.coreName} games'"
-        if (a.profileOn || a.coreProfileOn) add(PanelItem(
+        if (!s.isHidden(app.deckard.data.GameRow.Controls)) add(PanelItem("Controls and shortcuts", "Controls", "", "Which button does what in this game", Icons.Rounded.Gamepad, { a.panelControls = true }))
+        // Start again: copied from the settings it would play with without a profile.
+        val from = if (a.coreProfileOn) "${a.coreName} games'" else "every game's"
+        add(PanelItem(
             "Start again from $from", "Start again", if (confirmReset) "A again" else "",
-            if (confirmReset) "Press A again: $whose settings become a copy of $from" else "${whose.replaceFirstChar { it.uppercase() }} settings, copied from $from",
+            if (confirmReset) "Press A again: this game's settings become a copy of $from" else "This game's settings, copied from $from",
             Icons.Rounded.RestartAlt,
-            { if (confirmReset) { confirmReset = false; if (a.profileOn) a.resetProfile() else a.resetCoreProfile() } else confirmReset = true },
+            { if (confirmReset) { confirmReset = false; a.resetProfile() } else confirmReset = true },
         ))
     }
 
-    PanelHeader("Quick settings", a.title)
+    Text(
+        a.title, style = Type.body, color = Palette.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 16.dp, bottom = 6.dp),
+    )
     Column(
         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         // The first row showing takes the focus.
         val savesRow = a.canLoadSaves && !s.isHidden(app.deckard.data.GameRow.Saves)
-        val gameRow = !s.isHidden(app.deckard.data.GameRow.ThisGame)
-        val coreRow = !s.isHidden(app.deckard.data.GameRow.CoreGames)
+        val profileRow = !s.isHidden(app.deckard.data.GameRow.ThisGame)
         if (savesRow) ListRow(
             PanelItem("Load a save", "Saves", "", "Save states, in-game saves, backups or a file", Icons.Rounded.Save, { a.openSaves() }),
             first,
         )
-        if (gameRow) ListRow(profile, if (savesRow) null else first)
-        if (coreRow) ListRow(coreProfile, if (savesRow || gameRow) null else first)
+        if (profileRow) ListRow(profile, if (savesRow) null else first)
+        // The game's settings show only with its profile on: they can't be mistaken for every game's.
+        val top = if (savesRow || profileRow) null else first
+        if (a.profileOn) {
+            ProfileNote(a.title)
+            if (tiles) game.chunked(3).forEachIndexed { i, it -> TileRow(it, if (i == 0) top else null) }
+            else game.forEachIndexed { i, it -> ListRow(it, if (i == 0) top else null) }
+            if (s.panelRows.isNotEmpty()) PanelLabel("Device")
+        }
         // Its own rows, as Settings → Right side menu orders them.
         PanelRows(
-            s.panelRows, tiles, if (savesRow || gameRow || coreRow) null else first,
+            s.panelRows, tiles, if (a.profileOn) null else top,
             item = {
                 when (it) {
                     app.deckard.data.PanelRow.Wifi -> wifi
                     app.deckard.data.PanelRow.Bluetooth -> bluetooth
                     app.deckard.data.PanelRow.Rotation -> rotation
                     app.deckard.data.PanelRow.Buttons -> buttons
+                    app.deckard.data.PanelRow.Lights -> lights
+                    app.deckard.data.PanelRow.LightColor -> lightColor
                     else -> null
                 }
             },
@@ -299,13 +315,21 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
                 requester = rq,
             )
         }
-        if (game.isNotEmpty()) PanelLabel(scope)
-        if (tiles) game.chunked(3).forEach { TileRow(it) }
-        else game.forEach { ListRow(it) }
         Spacer(Modifier.height(8.dp))
     }
     if (a.menuOpen) HintBar("A" to "Change", "X" to "Default", "L1" to "Menu", "B" to "Close")
     else HintBar("A" to "Change", "←→" to "Adjust", "X" to "Default", "B" to "Close")
+}
+
+/** Above a game profile's settings: whose they are. */
+@Composable
+private fun ProfileNote(title: String) {
+    Text(
+        "These settings are only for $title. Other games don't change.",
+        style = Type.body, color = Palette.Text,
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+            .background(Palette.Accent.copy(alpha = 0.16f)).padding(horizontal = 14.dp, vertical = 10.dp),
+    )
 }
 
 @Composable
@@ -389,7 +413,7 @@ private fun ColumnScope.ControlsPage(a: PlayerActivity) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { requestFocusWhenReady(first) }
     val s = a.settings
-    PanelHeader("Controls", when { a.profileOn -> "For this game"; a.coreProfileOn -> "For ${a.coreName} games"; else -> "For every game" })
+    PanelHeader("Controls", when { a.profileOn -> "Game profile · only for this game"; a.coreProfileOn -> "For ${a.coreName} games"; else -> "For every game" })
     Column(
         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -508,7 +532,7 @@ private fun ColumnScope.CorePage(a: PlayerActivity) {
                 OptionCard(
                     o.label, { a.cycleCoreOption(o) },
                     subtitle = o.info.lineSequence().firstOrNull()?.takeIf { it.isNotBlank() }?.let { if (it.length > 120) it.take(117) + "…" else it }
-                        ?: if (o.value == o.def) "The emulator's own" else "Its own: ${o.labelOf(o.def)}",
+                        ?: if (o.value == o.def) "The default" else "Default: ${o.labelOf(o.def)}",
                     icon = Icons.Rounded.Tune, showCheck = false, compact = true, requester = req,
                     modifier = Modifier.leftToMenu().onPreviewKeyEvent { e ->
                         if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -529,7 +553,7 @@ private fun ColumnScope.CorePage(a: PlayerActivity) {
             icon = Icons.Rounded.Tune, showCheck = false, compact = true, modifier = Modifier.leftToMenu(),
         )
         if (groups.isNotEmpty()) OptionCard(
-            "Back to the emulator's own", { if (confirmReset) { confirmReset = false; a.resetCoreOptions() } else confirmReset = true },
+            "Back to the defaults", { if (confirmReset) { confirmReset = false; a.resetCoreOptions() } else confirmReset = true },
             subtitle = if (confirmReset) "Press A again: every setting here goes back" else "Every setting on this page",
             icon = Icons.Rounded.RestartAlt, showCheck = false, compact = true, modifier = Modifier.leftToMenu(),
         )

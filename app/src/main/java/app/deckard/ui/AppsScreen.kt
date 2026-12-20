@@ -181,6 +181,8 @@ fun AppsScreen(vm: AppViewModel) {
                         app.icon?.let { Image(it, null, Modifier.size(52.dp)) } ?: Box(Modifier.size(52.dp))
                         Text(
                             app.label, color = Palette.Text, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                            // Always two lines tall, so every card is the same size whatever the name's length.
+                            lineHeight = 17.sp, minLines = 2,
                             maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                             modifier = Modifier.padding(top = 8.dp),
                         )

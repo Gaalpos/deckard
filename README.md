@@ -351,18 +351,17 @@ The first time a game runs here, a `<game>.sav` next to it (left by
 another emulator, e.g. DraStic or melonDS) becomes its starting save. It's
 copied, so the other emulator keeps its own file.
 
-### Quick settings, and a game's or an emulator's own settings
+### Quick settings and game profiles
 
 Menu button + Y (or Y in the game's menu) opens a panel on the right over
 the paused game, like SteamOS's quick access menu:
 
-- **This game's settings**, first: on, the changes below are for this game
-  only (they start as a copy of the ones it plays with and are kept if it's
-  turned off again); off, they're for every game.
-- **The emulator's settings** (mGBA's, melonDS DS's…), next: on, the
-  changes below are for every game that emulator plays (they start as a
-  copy of every game's), so all your GBA games can share a shader without
-  changing NES ones. A game's own still come first.
+- **Game profile**, first: off, the game plays like every other one. On, it
+  has its own settings, shown right under the switch with a note saying
+  they're only for this game (they start as a copy of the ones it plays with
+  and are kept if it's turned off again): the DS's screen layout and screens,
+  shader, scaling, bezel, fast-forward, rewind, and **controls and
+  shortcuts**. The settings for every game are in Settings → Emulation.
 - **Button layout**: Retro (the default) keeps the face buttons as the
   device sends them; Xbox swaps A with B and X with Y in Deckard's menus and
   its games, like the Retroid's own Controller style switch (which Android
@@ -376,8 +375,12 @@ the paused game, like SteamOS's quick access menu:
   left and right change them, or touch the bar.
 - **Rotation**: Android's own auto-rotate, the same switch as in its
   quick settings (on: the screen turns with the device, and portrait suits
-  the DS's stacked screens), then the DS's screen layout and screens, filter, scaling, bezel, fast-forward, rewind, and **controls and
-  shortcuts** for this game or every game.
+  the DS's stacked screens).
+- **Joystick lights** (devices that have them, like the Retroid Pocket 6):
+  on or off, and their color. Settings → Look and feel has these and their
+  brightness. Android doesn't let apps change them, so Deckard asks
+  Retroid's own system service, which runs as root; it's only ever sent the
+  lights' three settings (see `data/StickLights.kt`).
 
 Settings → Emulation → Side panels in games picks how they open in
 a game, and Settings → Look and feel → Side panels on home on Deckard's own
@@ -402,8 +405,11 @@ on either opens that page. Quick settings
 look, on each page, shows the panel as square tiles (the default) or as a list.
 Deckard runs full screen, with Android's status bar hidden (a swipe from the
 top shows it); Settings → Look and feel → Full screen turns that off. Button guide, next to it, hides the row at the bottom that
-says what each button does, here and in the menus in games. Settings → Emulation → Emulators and games with their own settings lists them:
-A turns one on or off, X forgets it.
+says what each button does, here and in the menus in games.
+
+Settings → Emulation → Game and emulator profiles lists the games with a
+profile, and the built-in emulators, which can have one for all their games:
+A turns one on or off, X forgets it (a game's own still come first).
 
 ### Nintendo DS
 
@@ -430,17 +436,22 @@ A turns one on or off, X forgets it.
   in any layout but Hybrid, until it's pressed again or the game is closed.
   **Next custom layout** (menu button + Start) goes through Custom 1, 2 and 3;
   one not placed yet shows as Stacked.
-- **Sharper 3D:** in the game's core options (its menu, or Settings →
-  Emulation), Video → Render Mode OpenGL draws the 3D on the GPU, and
-  Internal Resolution scales it up to 8×, so models and edges look smooth
-  instead of blocky. Software (1×) stays the default. On a Retroid Pocket
-  Classic, OpenGL (Classic) at 2× runs at full speed in Mario Kart DS; 3× and
-  4× and OpenGL (Compute) ask more of the GPU than it has.
+- **Sharper 3D:** the 3D is drawn on the GPU (OpenGL), at the first
+  Internal Resolution that fills the screen, so models and edges look smooth
+  instead of blocky. Both are in the game's emulator settings (its menu, or
+  Settings → Emulation) under Video: if a game runs slow or draws something
+  wrong, lower the resolution or set Render Mode to Software. On a Retroid
+  Pocket Classic, 2× runs at full speed in Mario Kart DS; 3× and up, and
+  OpenGL (Compute), ask more of the GPU than it has.
 - **No BIOS needed:** melonDS's own BIOS and firmware replacements are
   used, so games start straight away (no DS boot screen).
 
 ### Speed, screen and controls
 
+- **Resolution:** 3D consoles are drawn at the first resolution that fills
+  the device's screen, or the next one up when none matches it. On a
+  1920×1080 screen: N64 1440×1080, PSP 4×, DS 6×, GameCube 3×. The PS1 only
+  has twice its own, which is on. Each emulator's settings change it.
 - **Fast-forward:** hold R2 for 2×, 3× or 4× speed (Settings → Emulation).
   It can also switch on and off with one press instead, or be turned Off,
   so its button and shortcut do nothing.
@@ -638,6 +649,7 @@ app/src/main/java/app/deckard/
   data/Artwork.kt        covers: ES-DE media, libretro-thumbnails downloads, picked covers
   data/CoverSearch.kt    Find a cover: libretro-thumbnails and Wikipedia lookups
   data/MenuButtons.kt    one or two buttons under the screen (Retroid Pocket 6's Home)
+  data/StickLights.kt    the joystick lights (Retroid Pocket 6), through Retroid's system service
   data/Collections.kt    favorites and custom collections, ES-DE import
   data/RaApi.kt          RetroAchievements Web API (game, leaderboards, friends, unlocks)
   data/RaMatch.kt        ROM → RetroAchievements game: RA hash, then title

@@ -1,9 +1,12 @@
 package app.deckard.ui
 
-import app.deckard.data.PanelRow
+import app.deckard.data.panelOrder
 import app.deckard.data.isHidden
 
 import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.BrightnessMedium
+import androidx.compose.material.icons.rounded.ColorLens
+import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.OpenWith
 import androidx.compose.material.icons.rounded.ViewAgenda
@@ -262,7 +265,7 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                 OptionCard(
                     title = "Right side menu",
                     subtitle = run {
-                        val hidden = PanelRow.entries.count { vm.player.isHidden(it) }
+                        val hidden = vm.player.panelOrder.count { vm.player.isHidden(it) }
                         "Quick settings, on home and in games: order and what shows" + if (hidden > 0) " · $hidden hidden" else ""
                     },
                     icon = Icons.Rounded.Tune, showCheck = false,
@@ -286,6 +289,31 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     onClick = { autoRotate.value = app.deckard.data.SystemRotation.toggle(context) },
                     trailing = { if (autoRotate.value) Tag("On") else Tag("Off", Palette.Dim) },
                 )
+                val sticks = app.deckard.data.rememberStickLights()
+                if (sticks.available) {
+                    val lit = sticks.state.on
+                    OptionCard(
+                        title = "Joystick lights",
+                        subtitle = if (lit) "The lights around the joysticks, everywhere on the device" else "Off: the joysticks stay dark",
+                        icon = Icons.Rounded.Lightbulb, showCheck = false,
+                        onClick = { sticks.toggle() },
+                        trailing = { if (lit) Tag("On") else Tag("Off", Palette.Dim) },
+                    )
+                    OptionCard(
+                        title = "Joystick light color",
+                        subtitle = "Both joysticks · A for the next one",
+                        icon = Icons.Rounded.ColorLens, showCheck = false,
+                        onClick = { sticks.nextColor(context) },
+                        trailing = { Tag(sticks.state.colorName, if (lit) Palette.Accent else Palette.Dim) },
+                    )
+                    OptionCard(
+                        title = "Joystick light brightness",
+                        subtitle = "A for the next step",
+                        icon = Icons.Rounded.BrightnessMedium, showCheck = false,
+                        onClick = { sticks.nextLevel() },
+                        trailing = { Tag("${Math.round(sticks.state.level * 100)}%", if (lit) Palette.Accent else Palette.Dim) },
+                    )
+                }
                 OptionCard(
                     title = "Full screen",
                     subtitle = if (vm.fullscreen) "Android's status bar is hidden · a swipe from the top shows it"
@@ -583,7 +611,7 @@ private fun EmulationSystems(vm: AppViewModel, first: FocusRequester, req: (Scre
             title = "Resolution up to the screen",
             subtitle = (if (on) "Every emulator's resolution choices stop at the first that fills the screen" +
                 (screen?.let { " (${it.first}×${it.second})" } ?: "")
-            else "Every resolution each emulator has, even past the screen's") + " · N64, PSP and DS",
+            else "Every resolution each emulator has, even past the screen's") + " · N64, PSP, DS and GameCube",
             icon = Icons.Rounded.AspectRatio, showCheck = false,
             onClick = { vm.toggleResolutionToScreen() },
             trailing = { Tag(if (on) "On" else "Off", if (on) Palette.Accent else Palette.Dim, default = on) },
@@ -600,8 +628,8 @@ private fun EmulationSystems(vm: AppViewModel, first: FocusRequester, req: (Scre
             title = core.name,
             subtitle = when {
                 !known -> "Its own settings show here once a game has run on it"
-                changed == 0 -> "Its own settings, as it comes"
-                else -> "$changed changed from how it comes"
+                changed == 0 -> "Its own settings, all at their defaults"
+                else -> "$changed changed from the defaults"
             },
             icon = Icons.Rounded.Tune, showCheck = false,
             requester = req(Screen.CoreOptions(core.id)) ?: if (systems.isEmpty() && i == 0) first else null,

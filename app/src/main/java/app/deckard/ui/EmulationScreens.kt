@@ -110,7 +110,7 @@ fun CoreOptionsScreen(vm: AppViewModel, s: Screen.CoreOptions) {
                         OptionCard(
                             title = o.label,
                             subtitle = o.info.lineSequence().firstOrNull()?.takeIf { it.isNotBlank() }
-                                ?: if (o.value == o.def) "As it comes" else "As it comes: ${o.labelOf(o.def)}",
+                                ?: if (o.value == o.def) "The default" else "Default: ${o.labelOf(o.def)}",
                             icon = Icons.Rounded.Tune, showCheck = false, requester = req,
                             modifier = Modifier.onPreviewKeyEvent { e ->
                                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -134,7 +134,7 @@ fun CoreOptionsScreen(vm: AppViewModel, s: Screen.CoreOptions) {
                     onClick = { vm.open(Screen.CoreOptions(s.core, advanced = true)) },
                 )
                 if (groups.isNotEmpty()) OptionCard(
-                    title = "Back to how it comes",
+                    title = "Back to the defaults",
                     subtitle = if (confirmReset) "Press A again: every setting here goes back" else "Every setting on this page",
                     icon = Icons.Rounded.RestartAlt, showCheck = false,
                     onClick = { if (confirmReset) { confirmReset = false; vm.resetCoreOptions(s.core) } else confirmReset = true },

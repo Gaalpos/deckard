@@ -18,6 +18,8 @@ import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BrightnessMedium
 import androidx.compose.material.icons.rounded.Gamepad
+import androidx.compose.material.icons.rounded.ColorLens
+import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.Wifi
@@ -49,6 +51,8 @@ fun panelIcon(row: PanelRow): ImageVector = when (row) {
     PanelRow.Bluetooth -> Icons.Rounded.Bluetooth
     PanelRow.Rotation -> Icons.Rounded.ScreenRotation
     PanelRow.Buttons -> Icons.Rounded.Gamepad
+    PanelRow.Lights -> Icons.Rounded.Lightbulb
+    PanelRow.LightColor -> Icons.Rounded.ColorLens
     PanelRow.Brightness -> Icons.Rounded.BrightnessMedium
     PanelRow.Volume -> Icons.AutoMirrored.Rounded.VolumeUp
 }
@@ -69,10 +73,11 @@ fun PanelOptionsScreen(vm: AppViewModel) {
     val drag = remember { DragState() }
     val gap = with(LocalDensity.current) { 10.dp.toPx() }
     val p = vm.player
+    app.deckard.data.rememberStickLights()
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
         Text("Right side menu", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
         Text(
-            "The quick settings on the right, on Deckard's screens and in games (a game's own rows come after " +
+            "The quick settings on the right, on Deckard's screens and in games (a game's own rows come before " +
                 "these, and can be hidden below). A shows or hides a row; Y picks it up to move it with up and down, or hold it and drag it.",
             style = Type.body, color = Palette.Dim,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),

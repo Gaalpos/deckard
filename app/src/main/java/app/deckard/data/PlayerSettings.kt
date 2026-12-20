@@ -150,7 +150,7 @@ enum class Shortcut(val label: String, val about: String, val defaultKey: Int?) 
     ScreenFilter("Next shader", "Sharp, Smooth, CRT, LCD and the rest", KeyEvent.KEYCODE_BUTTON_X),
     SwapScreens("Swap the DS's screens", "The top and touch screens trade places", KeyEvent.KEYCODE_BUTTON_SELECT),
     NextLayout("Next custom DS layout", "Custom 1, 2 and 3 in turn", KeyEvent.KEYCODE_BUTTON_START),
-    QuickSettings("Quick settings", "Brightness, volume and this game's settings", KeyEvent.KEYCODE_BUTTON_Y),
+    QuickSettings("Quick settings", "Brightness, volume and the game's profile", KeyEvent.KEYCODE_BUTTON_Y),
     Reset("Reset", "Restarts the game", null),
     Quit("Quit", "Back to Deckard", null),
 }
@@ -344,10 +344,6 @@ data class PlayerSettings(
         val p = coreProfiles[core] ?: if (on) GameProfile(true, trimmedCore()) else return this
         return copy(coreProfiles = coreProfiles + (core to p.copy(on = on)))
     }
-
-    /** [core]'s own settings back to a copy of the all-games ones. */
-    fun resetCoreProfile(core: String): PlayerSettings =
-        if (coreProfiles.containsKey(core)) copy(coreProfiles = coreProfiles + (core to GameProfile(true, trimmedCore()))) else this
 
     /** Just what a game's own settings keep. */
     private fun trimmed(system: String) = copy(
