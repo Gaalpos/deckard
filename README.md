@@ -486,11 +486,14 @@ A turns one on or off, X forgets it (a game's own still come first).
   The D-pad isn't remappable.
 - **Menu button shortcuts:** hold the menu button and press another
   button: R1 save state, L1 load state, R2 fast-forward on/off, L2 rewind
-  (while held), X next shader, Y quick settings, and for the DS Select swap
+  (while held), X next shader, Y quick settings, R3 (the right stick pressed
+  in) screenshot, and for the DS Select swap
   screens and Start next custom layout; Reset and Quit can be given a
   button too. Change them in Settings → Emulation → Controls and shortcuts
   (A to set, X to turn a shortcut off, Y back to its default). The game never
   sees the second button.
+- **Screenshots** are PNGs in `Pictures/Deckard`, named after the game, with
+  the picture as it's on the screen (shader and bezel too).
 - **Gamepad test:** Settings → Emulation → Gamepad test shows every button,
   the D-pad, both sticks and the triggers as Android reports them (before the
   Xbox swap). Each part lights up while it's held and stays tinted once it has
@@ -649,6 +652,7 @@ app/src/main/java/app/deckard/
   data/Artwork.kt        covers: ES-DE media, libretro-thumbnails downloads, picked covers
   data/CoverSearch.kt    Find a cover: libretro-thumbnails and Wikipedia lookups
   data/MenuButtons.kt    one or two buttons under the screen (Retroid Pocket 6's Home)
+  data/Screenshots.kt    the Screenshot shortcut: the game's picture as a PNG
   data/StickLights.kt    the joystick lights (Retroid Pocket 6), through Retroid's system service
   data/Collections.kt    favorites and custom collections, ES-DE import
   data/RaApi.kt          RetroAchievements Web API (game, leaderboards, friends, unlocks)

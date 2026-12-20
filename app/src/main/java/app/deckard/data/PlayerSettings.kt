@@ -153,6 +153,8 @@ enum class Shortcut(val label: String, val about: String, val defaultKey: Int?) 
     QuickSettings("Quick settings", "Brightness, volume and the game's profile", KeyEvent.KEYCODE_BUTTON_Y),
     Reset("Reset", "Restarts the game", null),
     Quit("Quit", "Back to Deckard", null),
+    // Last: where someone already gave its button to another shortcut, that one keeps it.
+    Screenshot("Screenshot", "Saves the game's picture in Pictures/Deckard", KeyEvent.KEYCODE_BUTTON_THUMBR),
 }
 
 /**

@@ -1312,6 +1312,14 @@ class PlayerActivity : ComponentActivity() {
                 show(Popup(null, "Reset", title, null, short = true))
             }
             Shortcut.Quit -> quit()
+            Shortcut.Screenshot -> screenshot()
+        }
+    }
+
+    private fun screenshot() {
+        val view = glView ?: return
+        app.deckard.data.Screenshots.take(this, view, title, io) { ok ->
+            show(Popup(null, "Screenshot", if (ok) "Saved" else "Couldn't save it", if (ok) "In Pictures/Deckard" else null, short = true))
         }
     }
 
