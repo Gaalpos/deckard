@@ -2523,8 +2523,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             Screen.PlayTime -> togglePlayTimeView()
             Screen.Apps -> appsFocus?.let { openAppInfo(getApplication(), it) }
             Screen.ScreenOptions -> screenFocus?.let { cycleSystemBezel(it) }
-            Screen.Controls, is Screen.CoreControls -> shortcutFocus?.let { s -> updateControls { it.copy(shortcuts = it.shortcuts - s) } }
-                ?: controlFocus?.let { a -> updateControls { it.copy(keys = it.keys - a) } }
+            Screen.Controls, is Screen.CoreControls -> shortcutFocus?.let { s -> updateControls { it.defaultShortcut(s) } }
+                ?: controlFocus?.let { a -> updateControls { it.assignDefault(a) } }
             Screen.MenuOptions -> menuFocus?.let { menuMoving = if (menuMoving == it) null else it }
             Screen.PanelOptions -> panelFocus?.let { panelMoving = if (panelMoving == it) null else it }
             Screen.PinOptions -> pinFocus?.takeIf { it in pinKeys }?.let { pinMoving = if (pinMoving == it) null else it }

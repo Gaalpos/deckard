@@ -145,7 +145,7 @@ fun PlayerSection(
         },
         icon = Icons.Rounded.Tune, showCheck = false,
         onClick = { vm.startShortcutCapture(app.deckard.data.Shortcut.QuickSettings) },
-        onDefault = { vm.playerDefault { it.copy(shortcuts = it.shortcuts - app.deckard.data.Shortcut.QuickSettings) } },
+        onDefault = { vm.playerDefault { it.defaultShortcut(app.deckard.data.Shortcut.QuickSettings) } },
         trailing = {
             if (quickWaiting) Tag("…") else if (quickKey == null) Tag("Off", Palette.Dim)
             else Tag("Menu + ${keyName(quickKey)}", default = quickKey == app.deckard.data.Shortcut.QuickSettings.defaultKey)

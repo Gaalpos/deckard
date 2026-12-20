@@ -358,30 +358,55 @@ data class PlayerSettings(
         else copy(dsMore = dsMore + (("$slot" + if (tall) "t" else "") to d))
 
     /** [s] on [code]; the shortcut that had [code] takes [s]'s old button. */
-    fun assignShortcut(s: Shortcut, code: Int): PlayerSettings {
-        val old = shortcutKey(s)
-        val m = Shortcut.entries.associateWith { shortcutKey(it) }.toMutableMap()
-        Shortcut.entries.filter { it != s && m[it] == code }.forEach { m[it] = old }
-        m[s] = code
-        return copy(shortcuts = m)
-    }
+    fun assignShortcut(s: Shortcut, code: Int): PlayerSettings =
+        copy(shortcuts = moved(Shortcut.entries.associateWith { shortcutKey(it) }, s, code))
+
+    /** [s] back on its usual button; the shortcut that had it takes [s]'s old one. */
+    fun defaultShortcut(s: Shortcut): PlayerSettings =
+        s.defaultKey?.let { assignShortcut(s, it) } ?: copy(shortcuts = shortcuts - s)
 
     fun key(a: PlayerAction): Int? = if (keys.containsKey(a)) keys[a] else a.defaultKey
 
-    /** Physical key code → bit (a libretro joypad bit, or a hotkey's). */
-    fun keyBits(): Map<Int, Int> = PlayerAction.entries.mapNotNull { a -> key(a)?.let { it to a.bit } }.toMap()
+    /** Physical key code → bit (a libretro joypad bit, or a hotkey's). Rewind and fast-forward hold no button while they're off. */
+    fun keyBits(): Map<Int, Int> = PlayerAction.entries
+        .filter { it != PlayerAction.Rewind || rewind }
+        .filter { it != PlayerAction.FastForward || fastForward }
+        .mapNotNull { a -> key(a)?.let { it to a.bit } }.toMap()
 
     fun filter(system: String) = filters[system] ?: ScreenFilter.Sharp
     fun scaling(system: String) = scalings[system] ?: Scaling.Fit
     fun bezel(system: String) = bezels[system] ?: Bezel.Off
 
     /** [a] on [code]; whatever had [code] before takes [a]'s old button, so nothing ends up on two. */
-    fun assign(a: PlayerAction, code: Int): PlayerSettings {
-        val old = key(a)
-        val m = PlayerAction.entries.associateWith { key(it) }.toMutableMap()
-        PlayerAction.entries.filter { it != a && m[it] == code }.forEach { m[it] = old }
-        m[a] = code
-        return copy(keys = m)
+    fun assign(a: PlayerAction, code: Int): PlayerSettings =
+        copy(keys = moved(PlayerAction.entries.associateWith { key(it) }, a, code))
+
+    /** [a] back on its usual button; whatever had it takes [a]'s old one. */
+    fun assignDefault(a: PlayerAction): PlayerSettings =
+        a.defaultKey?.let { assign(a, it) } ?: copy(keys = keys - a)
+
+    private fun <T> moved(keys: Map<T, Int?>, to: T, code: Int): Map<T, Int?> {
+        val old = keys[to]
+        return keys.mapValues { (x, k) -> if (x == to) code else if (k == code) old else k }
+    }
+
+    /**
+     * These settings with no button on two things. Putting a button back on its
+     * default used to leave it on whatever else had it too (Circle and Rewind
+     * both on A, and the game never saw A). The game's buttons come first; the
+     * other gets its usual button if that's free, or none.
+     */
+    private fun untangled(): PlayerSettings = copy(
+        keys = oneEach(keys, PlayerAction.entries, ::key) { it.defaultKey },
+        shortcuts = oneEach(shortcuts, Shortcut.entries, ::shortcutKey) { it.defaultKey },
+    )
+
+    private fun <T> oneEach(set: Map<T, Int?>, all: List<T>, key: (T) -> Int?, usual: (T) -> Int?): Map<T, Int?> {
+        val taken = all.mapNotNull(key).toMutableSet()
+        val seen = mutableSetOf<Int>()
+        val fixed = all.filter { x -> key(x)?.let { !seen.add(it) } == true }
+            .associateWith { x -> usual(x)?.takeIf { taken.add(it) } }
+        return set + fixed
     }
 
     fun toJson(): JSONObject = JSONObject()
@@ -489,7 +514,7 @@ data class PlayerSettings(
                         o.optJSONObject(c)?.let { m -> c to m.keys().asSequence().associateWith { m.optString(it) } }
                     }.toMap()
                 } ?: emptyMap(),
-            )
+            ).untangled()
 
         /** A game's key for [PlayerSettings.profiles]: its system and file name. */
         fun gameKey(system: String, rom: String) = "$system/" + File(rom).nameWithoutExtension

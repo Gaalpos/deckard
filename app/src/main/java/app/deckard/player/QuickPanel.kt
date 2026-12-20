@@ -402,7 +402,7 @@ private fun ColumnScope.ControlsPage(a: PlayerActivity) {
                 subtitle = if (waiting) "Press the button for ${act.labelOn(a.coreId)}…" else null,
                 icon = Icons.Rounded.SportsEsports, showCheck = false, compact = true,
                 requester = if (i == 0) first else null,
-                modifier = Modifier.onY { a.change { it.copy(keys = it.keys - act) } },
+                modifier = Modifier.onY { a.change { it.assignDefault(act) } },
                 trailing = { Tag(if (waiting) "…" else keyName(s.key(act)), if (s.key(act) == null && !waiting) Palette.Dim else Palette.Accent, default = !waiting && s.key(act) == act.defaultKey) },
             )
         }
@@ -418,7 +418,7 @@ private fun ColumnScope.ControlsPage(a: PlayerActivity) {
                     else -> "X turns it off"
                 },
                 icon = Icons.Rounded.Gamepad, showCheck = false, compact = true,
-                modifier = Modifier.onX { a.change { it.copy(keys = it.keys + (act to null)) } }.onY { a.change { it.copy(keys = it.keys - act) } },
+                modifier = Modifier.onX { a.change { it.copy(keys = it.keys + (act to null)) } }.onY { a.change { it.assignDefault(act) } },
                 trailing = { Tag(if (waiting) "…" else if (key == null) "Off" else keyName(key), if (key == null && !waiting) Palette.Dim else Palette.Accent, default = !waiting && key == act.defaultKey) },
             )
         }
@@ -434,7 +434,7 @@ private fun ColumnScope.ControlsPage(a: PlayerActivity) {
                     else -> sc.about
                 },
                 icon = Icons.Rounded.RadioButtonChecked, showCheck = false, compact = true,
-                modifier = Modifier.onX { a.change { it.copy(shortcuts = it.shortcuts + (sc to null)) } }.onY { a.change { it.copy(shortcuts = it.shortcuts - sc) } },
+                modifier = Modifier.onX { a.change { it.copy(shortcuts = it.shortcuts + (sc to null)) } }.onY { a.change { it.defaultShortcut(sc) } },
                 trailing = { Tag(if (waiting) "…" else if (key == null) "Off" else "Menu + ${keyName(key)}", if (key == null && !waiting) Palette.Dim else Palette.Accent, default = !waiting && key == sc.defaultKey) },
             )
         }
