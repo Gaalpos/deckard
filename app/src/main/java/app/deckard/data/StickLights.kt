@@ -30,15 +30,21 @@ object StickLights {
     private const val COLOR = "joystick_led_light_picker_color"   // left,right: "#ffrrggbb,#ffrrggbb"
     private const val LEVEL = "led_light_brightness_percent"      // 0..1
 
-    /** The colors offered, both sticks the same. */
-    private val colors = listOf(
-        "White" to "#ffffffff", "Red" to "#ffff0000", "Orange" to "#ffff6a00", "Yellow" to "#ffffd000",
-        "Green" to "#ff00ff00", "Cyan" to "#ff00ffff", "Blue" to "#ff0000ff", "Purple" to "#ff8a00ff", "Pink" to "#ffff2d9b",
+    /** A few colors one press away; any other is picked with the sliders. */
+    val presets = listOf(
+        "White" to 0xFFFFFF, "Red" to 0xFF0000, "Orange" to 0xFF6A00, "Yellow" to 0xFFD000,
+        "Green" to 0x00FF00, "Cyan" to 0x00FFFF, "Blue" to 0x0000FF, "Purple" to 0x8A00FF, "Pink" to 0xFF2D9B,
     )
-    private val colorValue = Regex("#[0-9a-fA-F]{8}(,#[0-9a-fA-F]{8})?")
+    private val colorValue = Regex("#[0-9a-fA-F]{8},#[0-9a-fA-F]{8}")
 
-    data class State(val on: Boolean = false, val color: String = "", val level: Float = 1f) {
-        val colorName: String get() = colors.firstOrNull { (_, c) -> both(c).equals(color, ignoreCase = true) }?.first ?: "Custom"
+    enum class Side(val label: String) { Both("Both joysticks"), Left("Left joystick"), Right("Right joystick") }
+
+    /** [left] and [right] are 0xRRGGBB. */
+    data class State(val on: Boolean = false, val left: Int = 0xFFFFFF, val right: Int = 0xFFFFFF, val level: Float = 1f) {
+        val colorName: String
+            get() = if (left != right) "Two colors" else presets.firstOrNull { it.second == left }?.first ?: "Custom"
+
+        fun color(side: Side) = if (side == Side.Right) right else left
     }
 
     /** The device has them, and the service that changes them. */
@@ -50,6 +56,8 @@ object StickLights {
     private val io = Executors.newSingleThreadExecutor()
     /** Changes on their way: until they're done, [read] would bring the old values back. */
     private val writing = AtomicInteger(0)
+    /** The newest value of each setting that hasn't been sent yet. */
+    private val waiting = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val service: IBinder? by lazy {
         runCatching {
             Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java).invoke(null, SERVICE) as? IBinder
@@ -61,11 +69,14 @@ object StickLights {
         val on = get(ON)
         available = (on != null || Build.MODEL == "Retroid Pocket 6") && service != null
         if (!available || writing.get() > 0) return
+        val color = get(COLOR).orEmpty()
         state = State(
             on = on.orEmpty().split(',').any { it.trim() == "1" },
-            color = get(COLOR).orEmpty(),
+            left = rgb(color, 0),
+            right = rgb(color, 1),
             level = get(LEVEL)?.toFloatOrNull()?.coerceIn(0f, 1f) ?: 1f,
         )
+        if (state.left != state.right) split = true
     }
 
     fun toggle() {
@@ -74,18 +85,44 @@ object StickLights {
         put(ON, if (on) "1,1" else "0,0")
     }
 
-    /** The next color. One chosen in Android (each stick its own, say) is kept, and comes after the last. */
-    fun nextColor(c: Context) {
-        val prefs = c.getSharedPreferences("sticklights", Context.MODE_PRIVATE)
-        val now = state.color
-        val i = colors.indexOfFirst { both(it.second).equals(now, ignoreCase = true) }
-        if (i < 0 && colorValue.matches(now)) prefs.edit().putString("own", now).apply()
-        val own = prefs.getString("own", null)?.takeIf { colorValue.matches(it) }
-        val next = colors.getOrNull(i + 1)?.let { both(it.second) } ?: own ?: both(colors[0].second)
-        state = state.copy(color = next)
-        put(COLOR, next)
-        // Choosing a color shows it.
+    /** Each joystick has its own color; two that differ always do. */
+    var split by mutableStateOf(false)
+        private set
+    /** The right one's color before they were made the same, for going back. */
+    private var rightBefore: Int? = null
+
+    /** Both the same (the right one takes the left's color), or each its own. */
+    fun toggleSplit() {
+        if (split) {
+            rightBefore = state.right
+            split = false
+            setColors(state.left, state.left)
+        } else {
+            split = true
+            rightBefore?.let { setColors(state.left, it) }
+        }
+    }
+
+    /** [side]'s color, 0xRRGGBB. Choosing one shows it: the lights go on. */
+    fun setColor(side: Side, rgb: Int) {
+        setColors(if (side == Side.Right) state.left else rgb, if (side == Side.Left) state.right else rgb)
         if (!state.on) toggle()
+    }
+
+    private fun setColors(left: Int, right: Int) {
+        val l = left and 0xFFFFFF
+        val r = right and 0xFFFFFF
+        state = state.copy(left = l, right = r)
+        put(COLOR, hex(l) + "," + hex(r))
+    }
+
+    private fun hex(rgb: Int) = "#ff%06x".format(java.util.Locale.ROOT, rgb)
+
+    /** One color of the setting's two ("#aarrggbb"); with only one there, it's both's. */
+    private fun rgb(value: String, i: Int): Int {
+        val parts = value.split(',')
+        val v = (parts.getOrNull(i) ?: parts.first()).trim().removePrefix("#")
+        return v.takeLast(6).takeIf { it.length == 6 }?.toIntOrNull(16) ?: 0xFFFFFF
     }
 
     /** In steps of 20%, round to the first. */
@@ -96,8 +133,6 @@ object StickLights {
         put(LEVEL, "${percent / 100f}")
     }
 
-    private fun both(color: String) = "$color,$color"
-
     private fun put(key: String, value: String) {
         val ok = when (key) {
             ON -> value == "1,1" || value == "0,0"
@@ -107,13 +142,16 @@ object StickLights {
         }
         val s = service
         if (!ok || s == null) return
+        // A slider held down changes faster than the service answers: only the newest value waits its turn.
+        if (waiting.put(key, value) != null) return
         writing.incrementAndGet()
         io.execute {
+            val newest = waiting.remove(key) ?: value
             val data = Parcel.obtain()
             val reply = Parcel.obtain()
             try {
                 // "1": answer once the command is done.
-                data.writeStringArray(arrayOf("settings put system $key '$value'", "1"))
+                data.writeStringArray(arrayOf("settings put system $key '$newest'", "1"))
                 s.transact(0, data, reply, 0)
             } catch (_: Exception) {
                 // The service is gone: the next read shows the lights as they are.

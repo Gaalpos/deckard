@@ -301,9 +301,10 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     )
                     OptionCard(
                         title = "Joystick light color",
-                        subtitle = "Both joysticks · A for the next one",
+                        subtitle = if (sticks.split) "One for each joystick" else "Both joysticks the same · any color, or one for each",
                         icon = Icons.Rounded.ColorLens, showCheck = false,
-                        onClick = { sticks.nextColor(context) },
+                        onClick = { go(Screen.StickColors) },
+                        requester = req(Screen.StickColors),
                         trailing = { Tag(sticks.state.colorName, if (lit) Palette.Accent else Palette.Dim) },
                     )
                     OptionCard(

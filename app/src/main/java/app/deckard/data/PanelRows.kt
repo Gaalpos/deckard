@@ -11,7 +11,7 @@ enum class PanelRow(val label: String, val about: String) {
     Rotation("Rotation", "Android's auto-rotate"),
     Buttons("Button layout", "Retro or Xbox, in Deckard"),
     Lights("Joystick lights", "On or off"),
-    LightColor("Joystick light color", "The next color"),
+    LightColor("Joystick light color", "Any color, the same or one each"),
     Brightness("Brightness", "The screen's"),
     Volume("Volume", "For every app"),
 }

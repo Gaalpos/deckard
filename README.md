@@ -378,7 +378,8 @@ the paused game, like SteamOS's quick access menu:
   quick settings (on: the screen turns with the device, and portrait suits
   the DS's stacked screens).
 - **Joystick lights** (devices that have them, like the Retroid Pocket 6):
-  on or off, and their color. Settings → Look and feel has these and their
+  on or off, and their color: any, from a few ready ones or with sliders,
+  the same for both joysticks or one for each. Settings → Look and feel has these and their
   brightness. Android doesn't let apps change them, so Deckard asks
   Retroid's own system service, which runs as root; it's only ever sent the
   lights' three settings (see `data/StickLights.kt`).
@@ -662,6 +663,7 @@ app/src/main/java/app/deckard/
   data/CoverSearch.kt    Find a cover: libretro-thumbnails and Wikipedia lookups
   data/MenuButtons.kt    one or two buttons under the screen (Retroid Pocket 6's Home)
   data/Screenshots.kt    the Screenshot shortcut: the game's picture as a PNG
+  ui/StickColors.kt      the joystick lights' color picker, in Settings and the quick settings
   data/StickLights.kt    the joystick lights (Retroid Pocket 6), through Retroid's system service
   data/Collections.kt    favorites and custom collections, ES-DE import
   data/RaApi.kt          RetroAchievements Web API (game, leaderboards, friends, unlocks)

@@ -124,6 +124,11 @@ fun HomeQuickPanel(vm: AppViewModel) {
     // Beside the side menu, the menu has focus first (R1 comes here); on its own, the panel has it.
     val beside = vm.homeMenu
     LaunchedEffect(Unit) { if (!beside) requestFocusWhenReady(first) }
+    // The joystick lights' colors, in the panel's place; B comes back to it.
+    var colors by remember { mutableStateOf(false) }
+    var colorsBefore by remember { mutableStateOf(false) }
+    LaunchedEffect(colors) { if (colors != colorsBefore) { colorsBefore = colors; requestFocusWhenReady(first) } }
+    androidx.activity.compose.BackHandler(enabled = colors) { colors = false }
     androidx.compose.runtime.DisposableEffect(first) {
         vm.panelFirst = first
         onDispose { if (vm.panelFirst === first) vm.panelFirst = null; vm.panelHasFocus = false }
@@ -155,8 +160,8 @@ fun HomeQuickPanel(vm: AppViewModel) {
         Icons.Rounded.Lightbulb, { sticks.toggle() }, lit = sticks.state.on, dim = !sticks.state.on,
     )
     val lightColor = PanelItem(
-        "Joystick light color", "Light color", sticks.state.colorName, "Both joysticks · A for the next one",
-        Icons.Rounded.ColorLens, { sticks.nextColor(context) }, lit = sticks.state.on, dim = !sticks.state.on,
+        "Joystick light color", "Light color", sticks.state.colorName, if (sticks.split) "One for each joystick" else "Both joysticks the same",
+        Icons.Rounded.ColorLens, { colors = true }, lit = sticks.state.on, dim = !sticks.state.on,
     )
 
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -178,7 +183,16 @@ fun HomeQuickPanel(vm: AppViewModel) {
             androidx.compose.runtime.CompositionLocalProvider(
                 app.deckard.player.LocalPanelLeft provides if (vm.homeMenu) { { vm.menuFirst?.let { runCatching { it.requestFocus() } }; Unit } } else null,
             ) {
-            Column(
+            if (colors) {
+                app.deckard.player.PanelHeader("Joystick light color", "The joysticks show it as you change it")
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    StickColorRows(sticks, first, roomy = false)
+                    Spacer(Modifier.height(8.dp))
+                }
+            } else Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -220,7 +234,8 @@ fun HomeQuickPanel(vm: AppViewModel) {
             }
             }
             // Narrow, the menu's own hints already say B closes.
-            if (vm.homeMenu && narrow) HintBar("A" to "Change", "L1" to "Menu")
+            if (colors) HintBar("A" to "Choose", "←→" to "Adjust", "B" to "Back")
+            else if (vm.homeMenu && narrow) HintBar("A" to "Change", "L1" to "Menu")
             else if (vm.homeMenu) HintBar("A" to "Change", "←→" to "Adjust", "L1" to "Menu", "B" to "Close")
             else HintBar("A" to "Change", "←→" to "Adjust", "B" to "Close")
         }

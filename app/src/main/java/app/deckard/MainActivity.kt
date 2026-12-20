@@ -521,6 +521,7 @@ private fun App(vm: AppViewModel, wasabi: app.deckard.wasabi.ui.AppViewModel) {
                 Screen.Update -> UpdateScreen(vm)
                 Screen.MenuOptions -> MenuOptionsScreen(vm)
                 Screen.PanelOptions -> app.deckard.ui.PanelOptionsScreen(vm)
+                Screen.StickColors -> app.deckard.ui.StickColorsScreen()
                 Screen.PinOptions -> PinOptionsScreen(vm)
                 Screen.Search -> SearchScreen(vm)
                 is Screen.Conflicts -> ConflictsScreen(vm, s)

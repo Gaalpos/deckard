@@ -180,6 +180,8 @@ class PlayerActivity : ComponentActivity() {
     internal var panelAch by mutableStateOf(false)
     /** The quick settings show the game's saves, to load one. */
     internal var panelSaves by mutableStateOf(false)
+    /** The quick settings show the joystick lights' colors. */
+    internal var panelColors by mutableStateOf(false)
     internal var saves by mutableStateOf<List<app.deckard.data.GameSave>>(emptyList())
     /** How loading one went, when it didn't. */
     internal var savesNote by mutableStateOf<String?>(null)
@@ -348,6 +350,7 @@ class PlayerActivity : ComponentActivity() {
             panelOpen && panelCore -> { panelCore = false; if (menuOpen) menuFirst?.let { runCatching { it.requestFocus() } } }
             panelOpen && panelSaves -> { panelSaves = false; if (menuOpen) menuFirst?.let { runCatching { it.requestFocus() } } }
             panelOpen && panelAch -> { panelAch = false; panelSaves = false; if (menuOpen) menuFirst?.let { runCatching { it.requestFocus() } } }
+            panelOpen && panelColors -> { startSide = 1; panelColors = false }   // the quick settings take the focus again
             panelOpen -> closePanel()
             menuOpen -> closeMenu()
             else -> openMenu()
@@ -1115,7 +1118,7 @@ class PlayerActivity : ComponentActivity() {
             startSide = side
             panelControls = false
             panelCore = false
-            panelAch = false; panelSaves = false
+            panelAch = false; panelSaves = false; panelColors = false
             readDevice()
             panelOpen = true
         }
@@ -1147,7 +1150,7 @@ class PlayerActivity : ComponentActivity() {
     internal fun closePanel() {
         panelOpen = false
         panelCore = false
-        panelAch = false; panelSaves = false
+        panelAch = false; panelSaves = false; panelColors = false
         menuOpen = false
         capturing = null
         capturingShortcut = null

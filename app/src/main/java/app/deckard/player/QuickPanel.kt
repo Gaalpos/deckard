@@ -58,6 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -115,6 +116,7 @@ internal fun QuickPanel(a: PlayerActivity) {
                     a.panelCore -> CorePage(a)
                     a.panelSaves -> SavesPage(a)
                     a.panelAch -> AchievementsPage(a)
+                    a.panelColors -> ColorsPage(a)
                     else -> MainPage(a)
                 }
             }
@@ -201,8 +203,8 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
         Icons.Rounded.Lightbulb, { sticks.toggle() }, lit = sticks.state.on, dim = !sticks.state.on,
     )
     val lightColor = PanelItem(
-        "Joystick light color", "Light color", sticks.state.colorName, "Both joysticks · A for the next one",
-        Icons.Rounded.ColorLens, { sticks.nextColor(a) }, lit = sticks.state.on, dim = !sticks.state.on,
+        "Joystick light color", "Light color", sticks.state.colorName, if (sticks.split) "One for each joystick" else "Both joysticks the same",
+        Icons.Rounded.ColorLens, { a.panelColors = true }, lit = sticks.state.on, dim = !sticks.state.on,
     )
     // The game profile's settings.
     val game = buildList {
@@ -318,6 +320,27 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
     }
     if (a.menuOpen) HintBar("A" to "Change", "X" to "Default", "L1" to "Menu", "B" to "Close")
     else HintBar("A" to "Change", "←→" to "Adjust", "X" to "Default", "B" to "Close")
+}
+
+/** The joystick lights' colors. */
+@Composable
+private fun ColumnScope.ColorsPage(a: PlayerActivity) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { requestFocusWhenReady(first) }
+    androidx.compose.runtime.DisposableEffect(first) {
+        a.panelFirst = first
+        onDispose { if (a.panelFirst === first) a.panelFirst = null }
+    }
+    val sticks = app.deckard.data.rememberStickLights()
+    PanelHeader("Joystick light color", "The joysticks show it as you change it")
+    Column(
+        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        app.deckard.ui.StickColorRows(sticks, first, roomy = false)
+        Spacer(Modifier.height(8.dp))
+    }
+    HintBar("A" to "Choose", "←→" to "Adjust", "B" to "Back")
 }
 
 /** Above a game profile's settings: whose they are. */
@@ -701,6 +724,8 @@ internal fun SliderCard(
     /** Back to the default level: X while it's focused. */
     onDefault: (() -> Unit)? = null,
     requester: FocusRequester? = null,
+    /** The bar's own colors, with a mark at the level, instead of one that fills up. */
+    track: androidx.compose.ui.graphics.Brush? = null,
 ) {
     val latest by androidx.compose.runtime.rememberUpdatedState(onDefault)
     val token = remember { Any() }
@@ -742,8 +767,18 @@ internal fun SliderCard(
                 .pointerInput(Unit) { detectHorizontalDragGestures { change, _ -> onSet((change.position.x / barW).coerceIn(0f, 1f)) } },
             contentAlignment = Alignment.CenterStart,
         ) {
-            Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Palette.Track))
-            Box(
+            if (track != null) Box(
+                Modifier.fillMaxWidth().height(22.dp).drawWithContent {
+                    val r = size.height / 2
+                    val at = androidx.compose.ui.geometry.Offset(r + (size.width - 2 * r) * value.coerceIn(0f, 1f), r)
+                    drawContent()
+                    drawCircle(Color.Black.copy(alpha = 0.6f), r, at)
+                    drawCircle(Color.White, r - 2.dp.toPx(), at)
+                },
+                contentAlignment = Alignment.Center,
+            ) { Box(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)).background(track)) }
+            else Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(Palette.Track))
+            if (track == null) Box(
                 Modifier.fillMaxWidth(value.coerceIn(0f, 1f)).height(8.dp).clip(RoundedCornerShape(4.dp))
                     .background(if (focused) Palette.Accent else Palette.Accent.copy(alpha = 0.7f)),
             )

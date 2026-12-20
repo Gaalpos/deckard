@@ -1,0 +1,180 @@
+package app.deckard.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BrightnessMedium
+import androidx.compose.material.icons.rounded.ColorLens
+import androidx.compose.material.icons.rounded.Contrast
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import app.deckard.data.StickLights
+import app.deckard.data.rememberStickLights
+import app.deckard.player.PanelLabel
+import app.deckard.player.SliderCard
+
+/**
+ * A color as the sliders see it. Kept apart from the light's own value, which
+ * loses the hue of a gray or a black on the way.
+ */
+private class Picked(rgb: Int) {
+    var rgb = rgb
+        private set
+    /** Hue 0..360, then strength and shade 0..1. */
+    var hsv by mutableStateOf(hsvOf(rgb))
+        private set
+
+    /** The light changed elsewhere (a swatch, Android's settings). */
+    fun follow(now: Int) {
+        if (now == rgb) return
+        rgb = now
+        hsv = hsvOf(now)
+    }
+
+    fun set(hue: Float = hsv[0], strength: Float = hsv[1], shade: Float = hsv[2]): Int {
+        hsv = floatArrayOf(hue.coerceIn(0f, 359f), strength.coerceIn(0f, 1f), shade.coerceIn(0f, 1f))
+        rgb = android.graphics.Color.HSVToColor(hsv) and 0xFFFFFF
+        return rgb
+    }
+
+    private companion object {
+        fun hsvOf(rgb: Int) = FloatArray(3).also { android.graphics.Color.colorToHSV(rgb or 0xFF000000.toInt(), it) }
+    }
+}
+
+private fun opaque(rgb: Int) = Color(0xFF000000.toInt() or rgb)
+
+/** The joystick lights' colors: the same or one each, some ready-made ones, and sliders for any other. */
+@Composable
+internal fun StickColorRows(sticks: StickLights, first: FocusRequester, roomy: Boolean) {
+    OptionCard(
+        "Joystick colors", { sticks.toggleSplit() },
+        subtitle = if (sticks.split) "Each joystick has its own color" else "Both joysticks have the same color",
+        icon = Icons.Rounded.ColorLens, showCheck = false, compact = !roomy, requester = first,
+        trailing = { Tag(if (sticks.split) "Different" else "Same") },
+    )
+    val sides = if (sticks.split) listOf(StickLights.Side.Left, StickLights.Side.Right) else listOf(StickLights.Side.Both)
+    sides.forEach { key(it) { SideRows(sticks, it, roomy) } }
+}
+
+@Composable
+private fun SideRows(sticks: StickLights, side: StickLights.Side, roomy: Boolean) {
+    val now = sticks.state.color(side)
+    val picked = remember { Picked(now) }
+    picked.follow(now)
+    val (hue, strength, shade) = picked.hsv
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        PanelLabel(side.label)
+        Box(
+            Modifier.padding(top = 8.dp).size(16.dp).clip(CircleShape).background(opaque(now))
+                .border(1.dp, Palette.Dim, CircleShape),
+        )
+        Text("#%06X".format(java.util.Locale.ROOT, now), style = Type.label, color = Palette.Dim, modifier = Modifier.padding(top = 8.dp))
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        StickLights.presets.forEach { (name, rgb) ->
+            Swatch(name, rgb, chosen = rgb == now, Modifier.weight(1f)) { sticks.setColor(side, rgb) }
+        }
+    }
+    // A white or a black has no hue to move: choosing one brings the color out.
+    fun setHue(h: Float) = sticks.setColor(
+        side, picked.set(hue = h, strength = if (picked.hsv[1] == 0f) 1f else picked.hsv[1], shade = if (picked.hsv[2] == 0f) 1f else picked.hsv[2]),
+    )
+    SliderCard(
+        "Color", Icons.Rounded.ColorLens,
+        value = hue / 359f, valueLabel = "${Math.round(hue)}°", subtitle = "Around the color wheel",
+        // It goes around: past the end, the start.
+        onStep = { setHue((picked.hsv[0] + it * 3f + 360f) % 360f) },
+        onSet = { setHue(it * 359f) },
+        roomy = roomy, track = remember { Brush.horizontalGradient((0..6).map { Color.hsv((it * 60f).coerceAtMost(359f), 1f, 1f) }) },
+    )
+    SliderCard(
+        "Strength", Icons.Rounded.Contrast,
+        value = strength, valueLabel = "${Math.round(strength * 100)}%", subtitle = "From white to the full color",
+        onStep = { sticks.setColor(side, picked.set(strength = picked.hsv[1] + it * 0.02f)) },
+        onSet = { sticks.setColor(side, picked.set(strength = it)) },
+        roomy = roomy, track = Brush.horizontalGradient(listOf(Color.White, Color.hsv(hue.coerceIn(0f, 359f), 1f, 1f))),
+    )
+    SliderCard(
+        "Shade", Icons.Rounded.BrightnessMedium,
+        value = shade, valueLabel = "${Math.round(shade * 100)}%",
+        subtitle = if (side == StickLights.Side.Both) "From dark to bright" else "From dark to bright, this joystick's",
+        onStep = { sticks.setColor(side, picked.set(shade = picked.hsv[2] + it * 0.02f)) },
+        onSet = { sticks.setColor(side, picked.set(shade = it)) },
+        roomy = roomy, track = Brush.horizontalGradient(listOf(Color.Black, Color.hsv(hue.coerceIn(0f, 359f), strength, 1f))),
+    )
+}
+
+@Composable
+private fun Swatch(name: String, rgb: Int, chosen: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        modifier.height(34.dp).semantics { contentDescription = name }
+            .onFocusChanged { focused = it.isFocused }
+            .border(2.dp, if (focused) Palette.Accent else Color.Transparent, shape)
+            .clip(shape).pressable(onClick = onClick).padding(4.dp)
+            .clip(RoundedCornerShape(7.dp)).background(opaque(rgb)),
+        contentAlignment = Alignment.Center,
+    ) {
+        // The one in use: a dark dot, seen on every one of them.
+        if (chosen) Box(Modifier.size(8.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.75f)))
+    }
+}
+
+/** Settings → Look and feel → Joystick light color. */
+@Composable
+fun StickColorsScreen() {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { requestFocusWhenReady(first) }
+    val sticks = rememberStickLights()
+    Column(Modifier.fillMaxSize().background(Palette.Bg)) {
+        Text("Joystick light color", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
+        Text(
+            "The joysticks show it as you change it.",
+            style = Type.body, color = Palette.Dim,
+            modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
+        )
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                StickColorRows(sticks, first, roomy = true)
+                Spacer(Modifier.height(8.dp))
+            }
+        }
+        HintBar("A" to "Choose", "←→" to "Adjust", "B" to "Back")
+    }
+}
