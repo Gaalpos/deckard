@@ -199,7 +199,7 @@ fun HomeQuickPanel(vm: AppViewModel) {
             ) {
                 // As Settings → Right side menu orders them. Settings is in the left side menu.
                 PanelRows(
-                    vm.player.panelRows, tiles, first,
+                    vm.player.panelRows, tiles, app.deckard.player.tileColumns(width), first,
                     item = {
                         when (it) {
                             PanelRow.Wifi -> wifi

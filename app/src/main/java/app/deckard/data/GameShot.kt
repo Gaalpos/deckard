@@ -25,6 +25,9 @@ object GameShot {
     /** Deckard's side: the picture is on the screen. */
     fun noteShown(c: Context) { runCatching { shownFile(c).writeText("") } }
 
+    /** The player's side: whether it is, once. */
+    fun takeShown(c: Context): Boolean = shownFile(c).delete()
+
     /** The player's side: waits a moment for that. False: it isn't (Deckard wasn't open under the game, or something else was opened). */
     fun waitShown(c: Context): Boolean {
         val until = android.os.SystemClock.uptimeMillis() + 250

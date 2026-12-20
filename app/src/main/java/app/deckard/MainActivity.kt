@@ -75,6 +75,8 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** The Home button pressed in a game: the side menu, with the game waiting. */
         const val EXTRA_FROM_GAME = "app.deckard.FROM_GAME"
+        /** From the player, about to open the side menu: show the game's picture under it (see [holdPicture]). */
+        const val ACTION_HOLD_PICTURE = "app.deckard.HOLD_PICTURE"
     }
 
     /** Wasabi, shown as the Achievements page. */
@@ -83,6 +85,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setFormat(android.graphics.PixelFormat.TRANSLUCENT)   // see cover
+        androidx.core.content.ContextCompat.registerReceiver(
+            this, holdPicture, android.content.IntentFilter(ACTION_HOLD_PICTURE),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         UiSounds.use(this, vm.soundPack, vm.soundVolume / 100f)
         setContent {
             DeckardTheme {
@@ -139,6 +145,7 @@ class MainActivity : ComponentActivity() {
                 if (++coverTries < 30) handler.postDelayed(this, 500)
                 return
             }
+            vm.dropHeldShot()
             covered = true
             shown = false
             findViewById<android.view.View>(android.R.id.content).alpha = 0f
@@ -154,6 +161,30 @@ class MainActivity : ComponentActivity() {
         findViewById<android.view.View>(android.R.id.content).alpha = 1f
     }
 
+    /** Still under the game: its picture, so the player can go out of sight before Deckard comes up, with nothing changing on the screen. */
+    private val holdPicture = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context, intent: android.content.Intent) {
+            if (resumed || isFinishing || !vm.holdGameShot()) return
+            uncover()
+            notePictureShown()
+            // The menu didn't open after all: nothing is drawn under the game again.
+            coverTries = 0
+            handler.postDelayed(cover, 2_000)
+        }
+    }
+
+    /** Two frames on, the picture has been drawn. */
+    private fun notePictureShown() {
+        val view = window.decorView
+        view.postOnAnimation { view.postOnAnimation { view.postOnAnimation { app.deckard.data.GameShot.noteShown(this) } } }
+    }
+
+    override fun onDestroy() {
+        unregisterReceiver(holdPicture)
+        handler.removeCallbacks(cover)
+        super.onDestroy()
+    }
+
     private var shotTries = 0
 
     /** The menu is open over the game, which is still leaving: its picture as soon as it's there, and the player is told. */
@@ -164,9 +195,7 @@ class MainActivity : ComponentActivity() {
                 if (++shotTries < 60) handler.postDelayed(this, 5)
                 return
             }
-            // Two frames on, it has been drawn.
-            val view = window.decorView
-            view.postOnAnimation { view.postOnAnimation { view.postOnAnimation { app.deckard.data.GameShot.noteShown(this@MainActivity) } } }
+            notePictureShown()
         }
     }
 
@@ -490,7 +519,7 @@ private fun App(vm: AppViewModel, wasabi: app.deckard.wasabi.ui.AppViewModel) {
     // Last, so it comes first: B closes the quick settings.
     BackHandler(enabled = vm.homePanel) { vm.homePanel = false }
     // With the side menu over a game, the game is what shows behind it: none of Deckard's own screen.
-    val overGame = vm.menuIsOverGame
+    val overGame = vm.menuIsOverGame || vm.shotHeld
     val screenAlpha = if (overGame) 0f else 1f
     Box(
         Modifier.fillMaxSize().background(if (overGame) androidx.compose.ui.graphics.Color.Transparent else Palette.Bg)

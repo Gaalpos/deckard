@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Timer
@@ -56,6 +57,7 @@ fun menuIcon(item: MenuItem): ImageVector = when (item) {
     MenuItem.Clubs -> Icons.Rounded.Forum
     MenuItem.Apps -> Icons.Rounded.Android
     MenuItem.Settings -> Icons.Rounded.Settings
+    MenuItem.Power -> Icons.Rounded.PowerSettingsNew
 }
 
 /**
@@ -86,7 +88,7 @@ fun MenuOptionsScreen(vm: AppViewModel) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                vm.menuOrder.forEachIndexed { i, item ->
+                vm.menuOrder.filter { it != MenuItem.Power || app.deckard.data.RetroidService.available }.forEachIndexed { i, item ->
                     // Keyed, so the row keeps its focus while it moves.
                     key(item) {
                         val hidden = item in vm.menuHidden
@@ -97,6 +99,7 @@ fun MenuOptionsScreen(vm: AppViewModel) {
                                 drag.dragging == item -> "Drag it up or down, then let go"
                                 isMoving -> "Up and down to move · A to put it down"
                                 item == MenuItem.Settings -> "Always shown · Start opens it too"
+                                item == MenuItem.Power -> "Turns the device off · hold A on it for 2 seconds"
                                 else -> null
                             },
                             icon = menuIcon(item), showCheck = false,

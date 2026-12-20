@@ -276,6 +276,8 @@ class PlayerActivity : ComponentActivity() {
     }
     /** Deckard's side menu was asked for here, and the game's picture for it hasn't been taken yet. */
     private var openingDeckard = false
+    /** Deckard already shows that picture under this window, which is see-through: nothing left to do on leaving. */
+    private var pictureUnder = false
     /** The key holding rewind on through a shortcut, so letting go of it stops rewinding. */
     private var rewindShortcutKey = 0
 
@@ -984,6 +986,8 @@ class PlayerActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         seeThrough(false)
+        openingDeckard = false
+        pictureUnder = false
         app.deckard.data.RunningGame.noteFront(this, true)
         rotationKeeper.start()
         app.deckard.data.ControllerStyle.read(this)
@@ -1071,6 +1075,7 @@ class PlayerActivity : ComponentActivity() {
         app.deckard.data.MenuButtons.noteLeft(this)
         // Before Deckard comes up, which waits for this: its side menu opens over this picture.
         running = false
+        if (pictureUnder) { pictureUnder = false; return }
         glView?.let { app.deckard.data.GameShot.take(this, it) }
         // Android slides a task that's left off the screen, over the one that comes. Deckard shows the picture
         // by now, so the player goes out of sight first, and there's nothing to see sliding.
@@ -1097,8 +1102,38 @@ class PlayerActivity : ComponentActivity() {
 
     /** Home, the left of two buttons, where Android hands it over, or the only button held: Deckard's side menu, with the game waiting here. */
     private fun homeButton() {
-        if (loadError != null) return
+        if (loadError != null || openingDeckard) return
         openingDeckard = true
+        // Android 14 puts this window over Deckard for a frame when it goes from one to the other: going see-through
+        // only then was a frame too late, and the game flashed over the menu. So Deckard, under this window, shows the
+        // game's picture first; then this goes out of sight, which can't be seen, and only then Deckard comes up.
+        running = false
+        glView?.let { app.deckard.data.GameShot.take(this, it) }
+        sendBroadcast(
+            android.content.Intent(app.deckard.MainActivity.ACTION_HOLD_PICTURE).setPackage(packageName)
+                .addFlags(android.content.Intent.FLAG_RECEIVER_FOREGROUND),
+        )
+        awaitPictureUnder(android.os.SystemClock.uptimeMillis() + 250)
+    }
+
+    /** Without an answer (Android closed Deckard behind the game), Deckard is opened all the same. */
+    private fun awaitPictureUnder(until: Long) {
+        if (!openingDeckard || isFinishing) return
+        when {
+            app.deckard.data.GameShot.takeShown(this) -> {
+                pictureUnder = true
+                seeThrough(true)
+                // Once Android has applied it.
+                val view = window.decorView
+                view.postOnAnimation { view.postOnAnimation { view.postOnAnimation { openDeckard() } } }
+            }
+            android.os.SystemClock.uptimeMillis() > until -> openDeckard()
+            else -> handler.postDelayed({ awaitPictureUnder(until) }, 4)
+        }
+    }
+
+    private fun openDeckard() {
+        if (!openingDeckard || isFinishing) return
         runCatching {
             startActivity(
                 android.content.Intent(this, app.deckard.MainActivity::class.java)
@@ -1106,7 +1141,12 @@ class PlayerActivity : ComponentActivity() {
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
                 android.app.ActivityOptions.makeCustomAnimation(this, 0, 0).toBundle(),
             )
-        }.onFailure { openingDeckard = false }
+        }.onFailure {
+            openingDeckard = false
+            pictureUnder = false
+            seeThrough(false)
+            running = !paused
+        }
     }
 
     /** Side by side, which one takes focus when they open: 0 the menu, 1 the quick settings. */
@@ -1620,7 +1660,7 @@ class PlayerActivity : ComponentActivity() {
                             MenuTile("Reset", Icons.Rounded.RestartAlt, { if (playingTogether) notTogether("Reset") else { Native.reset(); closeMenu() } }),
                             MenuTile("Quit", Icons.AutoMirrored.Rounded.ExitToApp, { quit() }),
                         ),
-                        columns = if (menuW < 330.dp) 2 else 3, tileHeight = 96.dp, first = first, gap = 10.dp,
+                        columns = if (menuW < 330.dp) 2 else 3, first = first,
                         onRight = if (beside) { { panelFirst?.let { runCatching { it.requestFocus() } }; Unit } } else null,
                     ) else {
                         OptionCard(

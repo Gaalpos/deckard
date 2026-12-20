@@ -192,6 +192,7 @@ enum class MenuItem(val label: String) {
     Clubs("Clubs"),
     Apps("Apps"),
     Settings("Settings"),
+    Power("Turn off"),
 }
 
 /** Pins that open a part of Deckard rather than a list of games. */
@@ -797,7 +798,20 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The side menu is over a game: Deckard's own screen isn't drawn behind it. */
     val menuIsOverGame get() = menuOverGame && homeMenu
     /** That game's picture, to show behind the side menu; null when the menu isn't over a game, or it isn't there yet. */
-    val gameBehindMenu get() = gameShot.takeIf { menuIsOverGame }
+    val gameBehindMenu get() = gameShot.takeIf { menuIsOverGame || shotHeld }
+    /** The menu is about to open over the game: its picture is already up, under the player. */
+    var shotHeld by mutableStateOf(false)
+        private set
+
+    /** Shows the picture the player just took, ahead of the menu. False: there's none. */
+    fun holdGameShot(): Boolean {
+        if (screen == Screen.Setup) return false
+        gameShot = app.deckard.data.GameShot.read(getApplication())?.asImageBitmap() ?: return false
+        shotHeld = true
+        return true
+    }
+
+    fun dropHeldShot() { if (shotHeld) { shotHeld = false; gameShot = null } }
     private var goingToGame = false
     /** A game is about to start, once the one before has closed: another press doesn't start it twice. */
     private var startingGame = false
@@ -813,8 +827,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         homeMenu = false
         bothOpen = false
         if (bothOnHome) toggleBoth() else homeMenu = true
-        gameShot = null
+        if (!shotHeld) gameShot = null
         menuOverGame = runningGame != null
+        shotHeld = false
         readGameShot()
     }
 

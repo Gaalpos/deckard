@@ -273,7 +273,26 @@ class MenuTile(
     /** A short line under the label: a count, a name. */
     val note: String? = null,
     val enabled: Boolean = true,
+    val modifier: Modifier = Modifier,
+    /** Being held ([HoldPress]): a ring in the icon's place. */
+    val progress: Float = 0f,
 )
+
+/** A tile is this tall, or a line more. */
+val TILE_HEIGHT = 54.dp
+
+/** Inside a tile: the icon, and to its right the label with [notes] under it, one to a line. A label alone can take two lines. */
+@Composable
+fun TileContent(icon: ImageVector, label: String, notes: List<Pair<String, Color>>, tint: Color = Palette.Accent, progress: Float = 0f) {
+    Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (progress > 0f) HoldRing(progress, 20.dp)
+        else Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        Column(Modifier.weight(1f)) {
+            Text(label, style = Type.label, color = Palette.Text, maxLines = if (notes.isEmpty()) 2 else 1, overflow = TextOverflow.Ellipsis)
+            notes.forEach { (text, color) -> Text(text, style = Type.label, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        }
+    }
+}
 
 /**
  * A left side menu's buttons as tiles, [columns] to a row, under [head] (a
@@ -283,7 +302,7 @@ class MenuTile(
  * top button's.
  */
 @Composable
-fun TileMenu(head: MenuTile?, tiles: List<MenuTile>, columns: Int, tileHeight: Dp, first: FocusRequester, gap: Dp = 8.dp, onRight: (() -> Unit)? = null) {
+fun TileMenu(head: MenuTile?, tiles: List<MenuTile>, columns: Int, first: FocusRequester, gap: Dp = 8.dp, onRight: (() -> Unit)? = null) {
     val rows = listOfNotNull(head?.let { listOf(it) }) + tiles.chunked(columns)
     val own = remember(tiles.size, columns, head != null) { rows.map { r -> r.map { FocusRequester() } } }
     fun requester(r: Int, c: Int) = if (r == 0 && c == 0) first else own[r][c]
@@ -320,14 +339,10 @@ fun TileMenu(head: MenuTile?, tiles: List<MenuTile>, columns: Int, tileHeight: D
             ) else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
                 row.forEachIndexed { c, t ->
                     FocusCard(
-                        t.onClick, Modifier.weight(1f).height(tileHeight).then(modifier(r, c)),
-                        requester = requester(r, c), enabled = t.enabled, padding = PaddingValues(12.dp),
-                    ) {
-                        Icon(t.icon, contentDescription = null, tint = Palette.Accent, modifier = Modifier.size(22.dp))
-                        Spacer(Modifier.weight(1f))
-                        Text(t.label, style = Type.label, color = Palette.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (!t.note.isNullOrBlank()) Text(t.note, style = Type.label, color = Palette.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+                        t.onClick, Modifier.weight(1f).height(TILE_HEIGHT).then(modifier(r, c)).then(t.modifier),
+                        requester = requester(r, c), enabled = t.enabled, focus = 24.dp,
+                        padding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                    ) { TileContent(t.icon, t.label, listOfNotNull(t.note?.takeIf { it.isNotBlank() }?.let { it to Palette.Dim }), progress = t.progress) }
                 }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }

@@ -13,11 +13,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -139,7 +139,7 @@ private fun Modifier.leftToMenu(): Modifier {
     }
 }
 
-/** One of the panel's buttons, drawn as a list row or a square tile. */
+/** One of the panel's buttons, drawn as a list row or a tile. */
 internal class PanelItem(
     val title: String,
     val tile: String,
@@ -169,6 +169,8 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
     LaunchedEffect(confirmReset) { if (confirmReset) { delay(4_000); confirmReset = false } }
     val s = a.settings
     val tiles = s.panelTiles
+    // The panel is half the screen (see QuickPanel).
+    val columns = tileColumns(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp / 2)
 
     val wifi = PanelItem("Wi-Fi", "Wi-Fi", a.wifiState, a.wifiState, Icons.Rounded.Wifi, { a.openWifi() }, lit = a.wifiState != "Off")
     val bluetooth = PanelItem(
@@ -276,7 +278,7 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
         )
         // Its own rows, as Settings → Right side menu orders them: always here, whether the profile is on or not.
         PanelRows(
-            s.panelRows, tiles, if (savesRow) null else first,
+            s.panelRows, tiles, columns, if (savesRow) null else first,
             item = {
                 when (it) {
                     app.deckard.data.PanelRow.Wifi -> wifi
@@ -313,7 +315,7 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
         if (a.profileOn) {
             val next = if (profileRow) null else top
             ProfileNote(a.title)
-            if (tiles) game.chunked(3).forEachIndexed { i, it -> TileRow(it, if (i == 0) next else null) }
+            if (tiles) game.chunked(columns).forEachIndexed { i, it -> TileRow(it, columns, if (i == 0) next else null) }
             else game.forEachIndexed { i, it -> ListRow(it, if (i == 0) next else null) }
         }
         Spacer(Modifier.height(8.dp))
@@ -367,46 +369,57 @@ internal fun ListRow(item: PanelItem, requester: FocusRequester? = null) {
     )
 }
 
-/** Up to three square tiles side by side. */
+/** How many tiles fit side by side in a panel [width] wide: three, or two in a narrow one. */
+internal fun tileColumns(width: androidx.compose.ui.unit.Dp) = if (width >= 400.dp) 3 else 2
+
+/** Up to [columns] tiles side by side, all as tall as the tallest. */
 @Composable
-internal fun TileRow(items: List<PanelItem>, firstRequester: FocusRequester? = null) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+internal fun TileRow(items: List<PanelItem>, columns: Int, firstRequester: FocusRequester? = null) {
+    Row(
+        Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         items.forEachIndexed { i, item ->
             FocusCard(
                 item.onClick,
-                Modifier.weight(1f).aspectRatio(1f).then(if (i == 0) Modifier.leftToMenu() else Modifier)
+                Modifier.weight(1f).fillMaxHeight().heightIn(min = app.deckard.ui.TILE_HEIGHT)
+                    .then(if (i == 0) Modifier.leftToMenu() else Modifier)
                     .then(item.onDefault?.let { d -> Modifier.onX(d) } ?: Modifier),
                 requester = if (i == 0) firstRequester else null,
-                selected = item.lit,
-                padding = androidx.compose.foundation.layout.PaddingValues(12.dp),
+                selected = item.lit, focus = 24.dp,
+                padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 6.dp),
             ) {
-                Icon(item.icon, contentDescription = null, tint = if (item.lit) Palette.Accent else Palette.Dim, modifier = Modifier.size(24.dp))
-                Spacer(Modifier.weight(1f))
-                Text(item.tile, style = Type.label, color = Palette.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (item.value.isNotEmpty()) Text(item.value, style = Type.label, color = if (item.lit) Palette.Accent else Palette.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (item.isDefault) Text("(default)", style = Type.label, color = Palette.Dim, maxLines = 1)
+                app.deckard.ui.TileContent(
+                    item.icon, item.tile,
+                    listOfNotNull(
+                        item.value.takeIf { it.isNotEmpty() }?.let { it to if (item.lit) Palette.Accent else Palette.Dim },
+                        if (item.isDefault) "(default)" to Palette.Dim else null,
+                    ),
+                    tint = if (item.lit) Palette.Accent else Palette.Dim,
+                )
             }
         }
-        repeat(3 - items.size) { Spacer(Modifier.weight(1f)) }
+        repeat(columns - items.size) { Spacer(Modifier.weight(1f)) }
     }
 }
 
 /**
  * The quick settings' own rows ([PanelRow]) in the chosen order: [item] gives
  * a row's button (null for the sliders, which [slider] draws). As tiles, the
- * buttons between two wide rows go three to a row. [first] is the top one's.
+ * buttons between two wide rows go [columns] to a row. [first] is the top one's.
  */
 @Composable
 internal fun PanelRows(
     rows: List<app.deckard.data.PanelRow>,
     tiles: Boolean,
+    columns: Int,
     first: FocusRequester?,
     item: (app.deckard.data.PanelRow) -> PanelItem?,
     slider: @Composable (app.deckard.data.PanelRow, FocusRequester?) -> Unit,
 ) {
     val blocks = buildList<Any> {
         var run = mutableListOf<PanelItem>()
-        fun flush() { run.chunked(3).forEach { add(it) }; run = mutableListOf() }
+        fun flush() { run.chunked(columns).forEach { add(it) }; run = mutableListOf() }
         for (r in rows) {
             val it = item(r)
             when {
@@ -421,7 +434,7 @@ internal fun PanelRows(
         val rq = if (i == 0) first else null
         @Suppress("UNCHECKED_CAST")
         when (b) {
-            is List<*> -> TileRow(b as List<PanelItem>, rq)
+            is List<*> -> TileRow(b as List<PanelItem>, columns, rq)
             is PanelItem -> ListRow(b, rq)
             is app.deckard.data.PanelRow -> slider(b, rq)
         }

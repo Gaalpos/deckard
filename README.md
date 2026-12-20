@@ -77,7 +77,9 @@ any custom collection or All games.
   menu (hold an item and drag it, or Y picks it up and up and down move it)
   and hides items (A); Settings always stays, and only the left side menu
   has it. Left side menu look shows its buttons as tiles instead of a list,
-  here and in games. Settings → Look and feel → Right side menu does the same for the
+  here and in games. On a Retroid its last item is Turn off: hold A (or a
+  finger) on it for 2 seconds and the device turns off; letting go earlier
+  cancels it. Settings → Look and feel → Right side menu does the same for the
   quick settings on the right (Wi-Fi, Bluetooth, Rotation, Button layout,
   Brightness, Volume), on home and in games. The menu button opens the side
   menu on every one of Deckard's screens, not just home (Home in it goes
@@ -385,8 +387,8 @@ the paused game, like SteamOS's quick access menu:
   The effects run on Deckard's screens and in its own games; elsewhere the
   chosen colors stay. Android doesn't let apps change the lights, so Deckard
   asks Retroid's own system service, which runs as root; it's only ever sent
-  the lights' three settings and the controller style's three (see
-  `data/RetroidService.kt`). An effect changes
+  the lights' three settings, the controller style's three and turning
+  the device off (see `data/RetroidService.kt`). An effect changes
   the color setting several times a second.
 - **Game profile**, below those: off, the game plays like every other one.
   On, it has its own settings, shown right under the switch with a note
@@ -417,7 +419,7 @@ Rotation is Android's auto-rotate there too (and in Settings → Look and
 feel → Rotation): every Rotation switch in Deckard is that one. Brightness
 and rotation need Android's "Modify system settings" for Deckard once: A
 on either opens that page. Quick settings
-look, on each page, shows the panel as square tiles (the default) or as a list.
+look, on each page, shows the panel as tiles (the default), the text beside the icon, or as a list.
 Deckard runs full screen, with Android's status bar hidden (a swipe from the
 top shows it); Settings → Look and feel → Full screen turns that off. Button guide, next to it, hides the row at the bottom that
 says what each button does, here and in the menus in games.
@@ -669,7 +671,8 @@ app/src/main/java/app/deckard/
   data/MenuButtons.kt    one or two buttons under the screen (Retroid Pocket 6's Home)
   data/Screenshots.kt    the Screenshot shortcut: the game's picture as a PNG
   ui/StickLightsScreen.kt the joystick lights' page, in Settings and the quick settings
-  data/RetroidService.kt Retroid's system service: the few settings Deckard may change through it
+  data/RetroidService.kt Retroid's system service: the few settings Deckard may change through it, and turning off
+  ui/HoldPress.kt        a button that acts once it's been held (Turn off)
   data/ControllerStyle.kt Retroid's controller style (Xbox or Standard), for every app
   data/StickLights.kt    the joystick lights (Retroid Pocket 6), through Retroid's system service
   data/Collections.kt    favorites and custom collections, ES-DE import

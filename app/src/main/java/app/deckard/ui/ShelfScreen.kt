@@ -541,6 +541,12 @@ fun ShelfMenu(vm: AppViewModel) {
             vm.open(s)
         }
         val tiles = vm.player.menuTiles
+        val power = rememberHoldPress(2) { app.deckard.data.RetroidService.turnOff() }
+        val powerNote = when {
+            power.done -> "Turning off…"
+            power.progress > 0f -> "Hold · ${power.left}"
+            else -> "Hold A"
+        }
         Column(
             Modifier.fillMaxHeight().width(300.dp).background(Palette.Bg).padding(start = 12.dp, end = 12.dp, top = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -559,6 +565,8 @@ fun ShelfMenu(vm: AppViewModel) {
                 // The chosen order, without hidden items, and without the collection that's already the shelf's row.
                 val items = vm.menuOrder.filter { item ->
                     item !in vm.menuHidden &&
+                        // Only Retroid's service can turn the device off.
+                        (item != MenuItem.Power || app.deckard.data.RetroidService.available) &&
                         !(item == MenuItem.Favorites && vm.shelf.key == FAVORITES) &&
                         !(item == MenuItem.Recent && vm.shelf.key == RECENT)
                 }
@@ -577,6 +585,7 @@ fun ShelfMenu(vm: AppViewModel) {
                         MenuItem.Clubs -> go(Screen.Clubs)
                         MenuItem.Apps -> go(Screen.Apps)
                         MenuItem.Settings -> if (vm.screen == Screen.Settings) vm.homeMenu = false else go(Screen.Settings)
+                        MenuItem.Power -> {}   // held, not pressed (see power)
                     }
                 }
                 if (tiles) TileMenu(
@@ -589,11 +598,14 @@ fun ShelfMenu(vm: AppViewModel) {
                                 MenuItem.Achievements -> vm.raUser
                                 MenuItem.PlayTime -> if (vm.totalPlaySeconds > 0) playtime(vm.totalPlaySeconds) else null
                                 MenuItem.Settings -> vm.newRelease?.let { "${it.version} is out" }
+                                MenuItem.Power -> powerNote
                                 else -> null
                             },
+                            modifier = if (item == MenuItem.Power) power.modifier else Modifier,
+                            progress = if (item == MenuItem.Power) power.progress else 0f,
                         )
                     },
-                    columns = 2, tileHeight = 84.dp, first = first,
+                    columns = 2, first = first,
                     onRight = if (vm.homePanel) { { vm.panelFirst?.let { runCatching { it.requestFocus() } }; Unit } } else null,
                 ) else {
                     if (running != null) OptionCard(
@@ -610,6 +622,7 @@ fun ShelfMenu(vm: AppViewModel) {
                             MenuItem.Clubs -> "Games played together now"
                             MenuItem.PlayTime -> if (vm.totalPlaySeconds > 0) playtime(vm.totalPlaySeconds) + " in all" else null
                             MenuItem.Settings -> vm.newRelease?.let { "Deckard ${it.version} is out" }
+                            MenuItem.Power -> if (power.done || power.progress > 0f) powerNote else "Hold A for 2 seconds"
                             else -> null
                         }
                         OptionCard(
@@ -620,7 +633,8 @@ fun ShelfMenu(vm: AppViewModel) {
                                     i == 0 && running == null && items.size > 1 -> Modifier.wrapFocus(up = last)
                                     else -> Modifier
                                 },
-                            ),
+                            ).then(if (item == MenuItem.Power) power.modifier else Modifier),
+                            trailing = if (item == MenuItem.Power && power.progress > 0f) { { HoldRing(power.progress, 22.dp) } } else null,
                             subtitle = subtitle, icon = menuIcon(item), showCheck = false, compact = true,
                             requester = when {
                                 i == 0 && running == null -> first
