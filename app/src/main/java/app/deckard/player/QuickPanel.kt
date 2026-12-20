@@ -90,9 +90,9 @@ import kotlinx.coroutines.delay
 
 /**
  * The quick settings: a panel on the right over the paused game, like
- * SteamOS's quick access menu. The Game profile switch, the game's own
- * settings under it while it's on, then the device's volume, Wi-Fi and
- * Bluetooth.
+ * SteamOS's quick access menu. The device's Wi-Fi, Bluetooth, brightness and
+ * volume, then the Game profile switch and, while it's on, the game's own
+ * settings under it.
  */
 @Composable
 internal fun QuickPanel(a: PlayerActivity) {
@@ -167,7 +167,6 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
     var confirmReset by remember { mutableStateOf(false) }
     LaunchedEffect(confirmReset) { if (confirmReset) { delay(4_000); confirmReset = false } }
     val s = a.settings
-    val scope = a.scope
     val tiles = s.panelTiles
 
     val wifi = PanelItem("Wi-Fi", "Wi-Fi", a.wifiState, a.wifiState, Icons.Rounded.Wifi, { a.openWifi() }, lit = a.wifiState != "Off")
@@ -272,18 +271,9 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
             PanelItem("Load a save", "Saves", "", "Save states, in-game saves, backups or a file", Icons.Rounded.Save, { a.openSaves() }),
             first,
         )
-        if (profileRow) ListRow(profile, if (savesRow) null else first)
-        // The game's settings show only with its profile on: they can't be mistaken for every game's.
-        val top = if (savesRow || profileRow) null else first
-        if (a.profileOn) {
-            ProfileNote(a.title)
-            if (tiles) game.chunked(3).forEachIndexed { i, it -> TileRow(it, if (i == 0) top else null) }
-            else game.forEachIndexed { i, it -> ListRow(it, if (i == 0) top else null) }
-            if (s.panelRows.isNotEmpty()) PanelLabel("Device")
-        }
-        // Its own rows, as Settings → Right side menu orders them.
+        // Its own rows, as Settings → Right side menu orders them: always here, whether the profile is on or not.
         PanelRows(
-            s.panelRows, tiles, if (a.profileOn) null else top,
+            s.panelRows, tiles, if (savesRow) null else first,
             item = {
                 when (it) {
                     app.deckard.data.PanelRow.Wifi -> wifi
@@ -300,7 +290,7 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
                 "Brightness", Icons.Rounded.BrightnessMedium,
                 value = s.brightness ?: a.systemBrightness,
                 valueLabel = s.brightness?.let { "${Math.round(it * 100)}%" } ?: "System (default)",
-                subtitle = scope + if (s.brightness == null) " · follows the system's" else " · A follows the system's",
+                subtitle = "While playing, every game" + if (s.brightness == null) " · follows the system's" else " · A follows the system's",
                 onStep = { a.stepBrightness(it) },
                 onSet = { a.setBrightness(it) },
                 onClick = { a.followSystemBrightness() },
@@ -314,6 +304,15 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
                 onSet = { a.changeVolume(Math.round(it * a.volumeMax)) },
                 requester = rq,
             )
+        }
+        // The game's settings show only with its profile on: they can't be mistaken for every game's.
+        val top = if (savesRow || s.panelRows.isNotEmpty()) null else first
+        if (profileRow) ListRow(profile, top)
+        if (a.profileOn) {
+            val next = if (profileRow) null else top
+            ProfileNote(a.title)
+            if (tiles) game.chunked(3).forEachIndexed { i, it -> TileRow(it, if (i == 0) next else null) }
+            else game.forEachIndexed { i, it -> ListRow(it, if (i == 0) next else null) }
         }
         Spacer(Modifier.height(8.dp))
     }

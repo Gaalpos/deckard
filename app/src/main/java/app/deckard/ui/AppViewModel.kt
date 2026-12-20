@@ -1861,6 +1861,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleButtonGuide() = updatePlayer { it.copy(buttonGuide = !it.buttonGuide) }
     fun toggleQuickOnHome() = updatePlayer { it.copy(quickOnHome = !it.quickOnHome) }
     fun toggleMenuTogether() = updatePlayer { it.copy(menuTogether = !it.menuTogether) }
+    fun toggleHoldForMenu() = updatePlayer { it.copy(holdForMenu = !it.holdForMenu) }
     fun toggleHomeTogether() = updatePlayer { it.copy(homeTogether = !it.homeTogether) }
     fun toggleTogetherOnHome() = updatePlayer { it.copy(togetherOnHome = !it.togetherOnHome) }
 
@@ -2678,8 +2679,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The round menu button under a Retroid Classic's screen: the side menu, on any of Deckard's screens. */
     fun onMenuButton() {
         if (screen == Screen.Setup) return
-        // Over a game, the right button is the game's: its quick settings.
-        if (homeMenu && menuOverGame) { toRunningGame(panel = true); return }
+        // Over a game, the right button is the game's: its quick settings. The only button closes the menu it opened.
+        if (homeMenu && menuOverGame) { toRunningGame(panel = twoMenuButtons); return }
         menuOverGame = false
         refreshRunning()
         if (twoMenuButtons && bothOnBack) { toggleBoth(); return }

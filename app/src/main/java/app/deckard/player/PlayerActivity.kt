@@ -224,12 +224,6 @@ class PlayerActivity : ComponentActivity() {
     /** The core has its own settings switched on (a game's own still come first). */
     internal var coreProfileOn by mutableStateOf(false)
 
-    /** Whose settings a change here goes to: "This game", "mGBA games" or "Every game". */
-    internal val scope: String get() = when {
-        profileOn -> "This game"
-        coreProfileOn -> "$coreName games"
-        else -> "Every game"
-    }
     private var keyBits: Map<Int, Int> = dpadBits
     internal var system = "other"
     internal var filter by mutableStateOf(ScreenFilter.Sharp)
@@ -272,6 +266,14 @@ class PlayerActivity : ComponentActivity() {
     private var menuHeld = false
     private var comboUsed = false
     private var menuUpAt = 0L
+    /** The only menu button, held on its own: Deckard's left side menu. Letting go of it then does nothing more. */
+    private val menuHold = Runnable {
+        if (!menuHeld || comboUsed || loadError != null || isFinishing) return@Runnable
+        menuHeld = false
+        homeButton()
+    }
+    /** Deckard's side menu was asked for here, and the game's picture for it hasn't been taken yet. */
+    private var openingDeckard = false
     /** The key holding rewind on through a shortcut, so letting go of it stops rewinding. */
     private var rewindShortcutKey = 0
 
@@ -633,9 +635,14 @@ class PlayerActivity : ComponentActivity() {
 
     /** [f] on the whole of player.json (this game's settings on or off, or reset). */
     private fun changeAll(f: (PlayerSettings) -> PlayerSettings) {
+        changeShared(f)
+        Native.setRewindEnabled(settings.rewind)
+    }
+
+    /** [f] on what every game shares, whatever profile is on (brightness). */
+    private fun changeShared(f: (PlayerSettings) -> PlayerSettings) {
         raw = f(raw)
         applySettings()
-        Native.setRewindEnabled(settings.rewind)
         io.execute { PlayerSettings.update(this, f) }
     }
 
@@ -689,10 +696,10 @@ class PlayerActivity : ComponentActivity() {
 
     internal fun setBrightness(v: Float) {
         val b = (Math.round(v.coerceIn(0.05f, 1f) * 20) / 20f)
-        change { it.copy(brightness = b) }
+        changeShared { it.copy(brightness = b) }
     }
 
-    internal fun followSystemBrightness() = change { it.copy(brightness = null) }
+    internal fun followSystemBrightness() = changeShared { it.copy(brightness = null) }
 
     private val audio by lazy { getSystemService(AudioManager::class.java) }
 
@@ -977,8 +984,9 @@ class PlayerActivity : ComponentActivity() {
         app.deckard.data.RunningGame.noteFront(this, true)
         rotationKeeper.start()
         // Deckard's Settings may have been used meanwhile, with the game waiting (loading also sets the button guide).
-        val menuTiles = PlayerSettings.load(this).menuTiles
-        raw = raw.copy(menuTiles = menuTiles)
+        val now = PlayerSettings.load(this)
+        val menuTiles = now.menuTiles
+        raw = raw.copy(menuTiles = menuTiles, holdForMenu = now.holdForMenu)
         settings = settings.copy(menuTiles = menuTiles)
         if (loadError != null || isFinishing) return
         glView?.onResume()
@@ -990,6 +998,9 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
+        handler.removeCallbacks(menuHold)
+        menuHeld = false
+        if (openingDeckard && loadError == null && !isFinishing) leaveUnderMenu()
         app.deckard.data.RunningGame.noteFront(this, false)
         rotationKeeper.stop()
         handler.removeCallbacks(autosave)
@@ -1045,7 +1056,12 @@ class PlayerActivity : ComponentActivity() {
     // Home leaves the game: with two menu buttons, Deckard brings it back with the menu open.
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (!twoButtons || loadError != null || isFinishing) return
+        if (!twoButtons && !openingDeckard || loadError != null || isFinishing) return
+        leaveUnderMenu()
+    }
+
+    private fun leaveUnderMenu() {
+        openingDeckard = false
         app.deckard.data.MenuButtons.noteLeft(this)
         // Before Deckard comes up, which waits for this: its side menu opens over this picture.
         running = false
@@ -1073,9 +1089,10 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    /** Home, the left of two buttons, where Android hands it over: Deckard's side menu, with the game waiting here. */
+    /** Home, the left of two buttons, where Android hands it over, or the only button held: Deckard's side menu, with the game waiting here. */
     private fun homeButton() {
         if (loadError != null) return
+        openingDeckard = true
         runCatching {
             startActivity(
                 android.content.Intent(this, app.deckard.MainActivity::class.java)
@@ -1083,7 +1100,7 @@ class PlayerActivity : ComponentActivity() {
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
                 android.app.ActivityOptions.makeCustomAnimation(this, 0, 0).toBundle(),
             )
-        }
+        }.onFailure { openingDeckard = false }
     }
 
     /** Side by side, which one takes focus when they open: 0 the menu, 1 the quick settings. */
@@ -1230,6 +1247,7 @@ class PlayerActivity : ComponentActivity() {
         if (menuHeld) {
             // Menu button held: this button is a shortcut, and the game doesn't see it.
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                handler.removeCallbacks(menuHold)
                 settings.shortcutFor(event.keyCode)?.let {
                     comboUsed = true
                     shortcut(it, event.keyCode)
@@ -1268,8 +1286,12 @@ class PlayerActivity : ComponentActivity() {
                 comboUsed = false
                 keyMask = 0
                 Native.setButtons(stickMask)
+                if (!twoButtons && raw.holdForMenu && loadError == null && !editingScreens && capturing == null && capturingShortcut == null) {
+                    handler.postDelayed(menuHold, app.deckard.data.MenuButtons.HOLD_MS)
+                }
             }
             KeyEvent.ACTION_UP -> {
+                handler.removeCallbacks(menuHold)
                 if (!menuHeld) return
                 menuHeld = false
                 menuUpAt = e.eventTime
@@ -1498,7 +1520,17 @@ class PlayerActivity : ComponentActivity() {
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }
-            AnimatedVisibility(menuOpen, enter = fadeIn(app.deckard.ui.Motion.enter()) + scaleIn(app.deckard.ui.Motion.enter(), initialScale = 0.98f), exit = fadeOut(app.deckard.ui.Motion.exit())) {
+            AnimatedVisibility(menuOpen, enter = fadeIn(app.deckard.ui.Motion.enter()), exit = fadeOut(app.deckard.ui.Motion.exit())) {
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)))
+            }
+            // With the quick settings coming in on the right, the menu comes in on the left.
+            val sides = together
+            AnimatedVisibility(
+                menuOpen,
+                enter = fadeIn(app.deckard.ui.Motion.enter()) +
+                    if (sides) slideInHorizontally(app.deckard.ui.Motion.settle()) { -it / 6 } else scaleIn(app.deckard.ui.Motion.enter(), initialScale = 0.98f),
+                exit = if (sides) fadeOut(app.deckard.ui.Motion.exit()) + slideOutHorizontally(app.deckard.ui.Motion.exit()) { -it / 6 } else fadeOut(app.deckard.ui.Motion.exit()),
+            ) {
                 PauseMenu()
             }
             AnimatedVisibility(panelOpen, enter = fadeIn(app.deckard.ui.Motion.enter()) + slideInHorizontally(app.deckard.ui.Motion.settle()) { it / 3 }, exit = fadeOut(app.deckard.ui.Motion.exit()) + slideOutHorizontally(app.deckard.ui.Motion.exit()) { it / 3 }) {
@@ -1527,14 +1559,15 @@ class PlayerActivity : ComponentActivity() {
     private fun PauseMenu() {
         val first = remember { FocusRequester() }
         val last = remember { FocusRequester() }
-        val beside = panelOpen
+        // Kept while it closes, or it would jump to the middle as it goes.
+        val beside = remember { together }
         LaunchedEffect(Unit) { if (!beside || startSide == 0) requestFocusWhenReady(first) }
         DisposableEffect(first) {
             menuFirst = first
             onDispose { if (menuFirst === first) menuFirst = null }
         }
         // Beside the quick settings: the room they leave on the left.
-        BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f))) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
         val panelW = if (beside) maxOf(maxWidth / 2, 300.dp) else 0.dp
         val menuW = minOf(maxWidth - panelW, 520.dp) - 48.dp
         Column(Modifier.fillMaxSize().padding(end = panelW)) {

@@ -2,7 +2,7 @@ package app.deckard.data
 
 /**
  * The right side menu's (quick settings') own rows, the same on home and in
- * games (a game's own come before them there). Settings → Look and feel →
+ * games (a game's own come after them there). Settings → Look and feel →
  * Right side menu orders and hides them. Settings is the left side menu's.
  */
 enum class PanelRow(val label: String, val about: String) {
@@ -16,7 +16,7 @@ enum class PanelRow(val label: String, val about: String) {
     Volume("Volume", "For every app"),
 }
 
-/** The rows only games have, before the right side menu's own; each can be hidden too. */
+/** The rows only games have, after the right side menu's own; each can be hidden too. */
 enum class GameRow(val label: String, val about: String) {
     ThisGame("Game profile", "Gives a game its own settings, shown only while it's on"),
     DsLayout("Screen layout (DS)", "How the DS's two screens sit"),

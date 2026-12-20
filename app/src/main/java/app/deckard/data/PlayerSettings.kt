@@ -234,7 +234,7 @@ data class PlayerSettings(
     val dsScreensTall: DsScreens? = null,
     /** Custom 2 and 3: "2", "2t" (tall), "3", "3t". Custom 1 is [dsScreens] and [dsScreensTall]. */
     val dsMore: Map<String, DsScreens> = emptyMap(),
-    /** The player's screen brightness, 0..1; null follows the system's. */
+    /** The player's screen brightness, 0..1; null follows the system's. Every game's: never a game's or an emulator's own. */
     val brightness: Float? = null,
     /** The picture turns with the device (portrait suits the DS's stacked screens). */
     val rotate: Boolean = false,
@@ -265,7 +265,9 @@ data class PlayerSettings(
      * side (L1 and R1 switch between them), instead of the quick settings on
      * their own shortcut. In games and on Deckard's screens.
      */
-    val menuTogether: Boolean = false,
+    val menuTogether: Boolean = true,
+    /** With one menu button: holding it in a game opens Deckard's left side menu, as Home does with two. Every game's, never a game's own. */
+    val holdForMenu: Boolean = true,
     /** The same two on Deckard's own screens (Settings → Look and feel), apart from games'. */
     val homeTogether: Boolean = false,
     /** With two menu buttons and [homeTogether]: Home (left) opens both instead of Back (right); the other keeps its own side. */
@@ -294,7 +296,7 @@ data class PlayerSettings(
             rewind = p.rewind, keys = p.keys, shortcuts = p.shortcuts,
             // A core plays several systems (mGBA: Game Boy and GBA): each keeps its own.
             filters = filters + p.filters, scalings = scalings + p.scalings, bezels = bezels + p.bezels,
-            dsLayout = p.dsLayout, dsScreens = p.dsScreens, dsScreensTall = p.dsScreensTall, dsMore = p.dsMore, brightness = p.brightness, rotate = p.rotate,
+            dsLayout = p.dsLayout, dsScreens = p.dsScreens, dsScreensTall = p.dsScreensTall, dsMore = p.dsMore,
         )
     }
 
@@ -312,7 +314,7 @@ data class PlayerSettings(
             rewind = p.rewind, keys = p.keys, shortcuts = p.shortcuts,
             filters = base.filters + (system to p.filter(system)), scalings = base.scalings + (system to p.scaling(system)),
             bezels = base.bezels + (system to p.bezel(system)),
-            dsLayout = p.dsLayout, dsScreens = p.dsScreens, dsScreensTall = p.dsScreensTall, dsMore = p.dsMore, brightness = p.brightness, rotate = p.rotate,
+            dsLayout = p.dsLayout, dsScreens = p.dsScreens, dsScreensTall = p.dsScreensTall, dsMore = p.dsMore,
         )
     }
 
@@ -452,7 +454,8 @@ data class PlayerSettings(
         .put("quickOnHome", quickOnHome)
         .put("buttonGuide", buttonGuide)
         .put("menuTiles", menuTiles)
-        .put("menuTogether", menuTogether)
+        .put("gameMenusTogether", menuTogether)
+        .put("holdForMenu", holdForMenu)
         .put("homeTogether", homeTogether)
         .put("togetherOnHome", togetherOnHome)
         .put("tilesHome", homeTiles)
@@ -507,8 +510,10 @@ data class PlayerSettings(
                 quickOnHome = j.optBoolean("quickOnHome", false),
                 buttonGuide = j.optBoolean("buttonGuide", true),
                 menuTiles = j.optBoolean("menuTiles", false),
-                menuTogether = j.optBoolean("menuTogether", false),
+                // Not the old "menuTogether": it was always written, so its false says nothing of what was chosen.
+                menuTogether = j.optBoolean("gameMenusTogether", true),
                 // Until home had its own: as games had them.
+                holdForMenu = j.optBoolean("holdForMenu", true),
                 homeTogether = j.optBoolean("homeTogether", j.optBoolean("menuTogether", false)),
                 homeTiles = j.optBoolean("tilesHome", true),
                 togetherOnHome = j.optBoolean("togetherOnHome", false),

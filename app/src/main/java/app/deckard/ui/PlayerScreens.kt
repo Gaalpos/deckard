@@ -129,12 +129,21 @@ fun PlayerSection(
     MenuButtonsCard(vm)
     if (!vm.twoMenuButtons) OptionCard(
         title = "Menu button",
-        subtitle = if (p.menuTogether) "Opens the pause menu and the quick settings side by side · L1 R1 or the D-pad switch"
+        subtitle = if (p.menuTogether) "Opens the pause menu on the left and the quick settings on the right · L1 R1 or the D-pad switch"
         else "Opens the pause menu; the quick settings have their own button",
         icon = Icons.Rounded.Tune, showCheck = false,
         onClick = { vm.toggleMenuTogether() },
-        onDefault = { vm.playerDefault { it.copy(menuTogether = false) } },
-        trailing = { Tag(if (p.menuTogether) "Together" else "Separate", default = !p.menuTogether) },
+        onDefault = { vm.playerDefault { it.copy(menuTogether = true) } },
+        trailing = { Tag(if (p.menuTogether) "Together" else "Separate", default = p.menuTogether) },
+    )
+    if (!vm.twoMenuButtons) OptionCard(
+        title = "Hold the menu button",
+        subtitle = if (p.holdForMenu) "Opens the left side menu over the game, which waits · a press still opens the pause menu"
+        else "Off: holding it is only for its shortcuts",
+        icon = Icons.Rounded.Tune, showCheck = false,
+        onClick = { vm.toggleHoldForMenu() },
+        onDefault = { vm.playerDefault { it.copy(holdForMenu = true) } },
+        trailing = { if (p.holdForMenu) Tag("Left side menu", default = true) else Tag("Off", Palette.Dim) },
     )
     OptionCard(
         title = "Quick settings button",
@@ -183,7 +192,7 @@ fun GameProfilesScreen(vm: AppViewModel) {
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
         Text("Game and emulator profiles", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
         Text(
-            "While they're on, a game's or an emulator's own screen, controls, speed, brightness and rotation are used instead of every game's: " +
+            "While they're on, a game's or an emulator's own screen, controls and speed are used instead of every game's: " +
                 "a game's own first, then its emulator's. A game's are changed while playing it: menu button + Y, then Game profile. An emulator's are turned on here.",
             style = Type.body, color = Palette.Dim,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),

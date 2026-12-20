@@ -17,8 +17,14 @@ import java.io.File
  * while it's on the screen comes back to it as an intent. In a game, the player
  * notes the moment it was left, and Deckard opens its side menu over it: the game
  * waits (see [RunningGame]) and is the menu's first item. Where the key does reach apps, [isHomeButton] catches it.
+ *
+ * With one button (Retroid Pocket Classic), holding it in a game does what Home does
+ * with two ([PlayerSettings.holdForMenu]); a press is still the game's menu.
  */
 object MenuButtons {
+    /** How long the only menu button is held for the left side menu: long enough to press a shortcut's button first. */
+    const val HOLD_MS = 700L
+
     /** A real controller with both buttons. */
     fun detected(): Boolean = InputDevice.getDeviceIds().any { id ->
         val d = InputDevice.getDevice(id) ?: return@any false

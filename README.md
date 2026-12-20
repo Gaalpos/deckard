@@ -89,7 +89,14 @@ any custom collection or All games.
   the left side menu's first item, and B or Home again goes back to it.
   Starting another game closes it, keeping its place. Deckard finds them on
   its own; Settings → Emulation or Look and feel → Menu buttons sets One or
-  Two by hand. With one button (Retroid Pocket Classic) nothing changes.
+  Two by hand.
+- **One button under the screen** (Retroid Pocket Classic): in a game, a
+  press opens the game's menu on the left and the quick settings on the
+  right, and holding it (under a second) opens the
+  left side menu over the game, as Home does with two. For a shortcut, press
+  the other button before that. Settings → Emulation → Side panels in games →
+  Hold the menu button turns it off. On Deckard's own screens a press already
+  opens the left side menu.
 - **Pinned** is the shelf's bottom row: collections, systems and parts of
   Deckard (Achievements, Play time, Search, Library, Apps, Settings) a press
   away. Its tiles keep one size; the game rows share the rest of the
@@ -356,12 +363,6 @@ copied, so the other emulator keeps its own file.
 Menu button + Y (or Y in the game's menu) opens a panel on the right over
 the paused game, like SteamOS's quick access menu:
 
-- **Game profile**, first: off, the game plays like every other one. On, it
-  has its own settings, shown right under the switch with a note saying
-  they're only for this game (they start as a copy of the ones it plays with
-  and are kept if it's turned off again): the DS's screen layout and screens,
-  shader, scaling, bezel, fast-forward, rewind, and **controls and
-  shortcuts**. The settings for every game are in Settings → Emulation.
 - **Button layout**: Retro (the default) keeps the face buttons as the
   device sends them; Xbox swaps A with B and X with Y in Deckard's menus and
   its games, like the Retroid's own Controller style switch (which Android
@@ -381,11 +382,19 @@ the paused game, like SteamOS's quick access menu:
   brightness. Android doesn't let apps change them, so Deckard asks
   Retroid's own system service, which runs as root; it's only ever sent the
   lights' three settings (see `data/StickLights.kt`).
+- **Game profile**, below those: off, the game plays like every other one.
+  On, it has its own settings, shown right under the switch with a note
+  saying they're only for this game (they start as a copy of the ones it
+  plays with and are kept if it's turned off again): the DS's screen layout
+  and screens, shader, scaling, bezel, fast-forward, rewind, and **controls
+  and shortcuts**. The rest of the panel stays as it is: brightness and
+  volume are the same for every game. The settings for every game are in
+  Settings → Emulation.
 
 Settings → Emulation → Side panels in games picks how they open in
 a game, and Settings → Look and feel → Side panels on home on Deckard's own
-screens, each on its own. Menu button: Separate (the default) is as above.
-Together: the menu button opens the menu and the quick settings side by
+screens, each on its own. Menu button: Separate (the default on home) is as
+above. Together (the default in games): the menu button opens the menu and the quick settings side by
 side, the menu on the left and the quick settings on the right; L1 and R1
 switch between them, and so does the D-pad (right from the menu, left from
 the quick settings' left edge). In a game that's the pause menu; on the

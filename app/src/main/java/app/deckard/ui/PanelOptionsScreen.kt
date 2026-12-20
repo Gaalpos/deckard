@@ -77,7 +77,7 @@ fun PanelOptionsScreen(vm: AppViewModel) {
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
         Text("Right side menu", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
         Text(
-            "The quick settings on the right, on Deckard's screens and in games (a game's own rows come before " +
+            "The quick settings on the right, on Deckard's screens and in games (a game's own rows come after " +
                 "these, and can be hidden below). A shows or hides a row; Y picks it up to move it with up and down, or hold it and drag it.",
             style = Type.body, color = Palette.Dim,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
