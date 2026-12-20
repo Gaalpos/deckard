@@ -17,8 +17,8 @@ android {
         // Empty (RetroShelf hidden in Settings) until one is set.
         buildConfigField("String", "RETROSHELF_CLIENT_ID", "\"" + (project.findProperty("retroshelfClientId") as String? ?: "") + "\"")
         targetSdk = 36
-        versionCode = 45
-        versionName = "0.41"
+        versionCode = 46
+        versionName = "0.42"
         // The built-in player and its cores are 64-bit ARM only (handhelds).
         ndk { abiFilters += "arm64-v8a" }
     }

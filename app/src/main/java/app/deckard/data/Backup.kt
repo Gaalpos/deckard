@@ -2,6 +2,7 @@ package app.deckard.data
 
 import android.content.Context
 import android.os.Build
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.time.LocalDateTime
@@ -20,12 +21,13 @@ import java.time.format.DateTimeFormatter
  */
 object Backup {
     const val PREFIX = "deckard-"
-    private const val FORMAT = 1
+    /** 2: lists of words too (the side menu's hidden items); an older Deckard still reads the rest. */
+    private const val FORMAT = 2
 
     /** Prefs left out: secrets, and what belongs to this device or this run. */
     private val skipped = setOf(
         "raKey", "raToken", "syncKey", "deviceId", "sessionPath", "sessionStart",
-        "played",
+        "played", "raOfflinePaths",
     )
 
     /** Files in Deckard's own folder that go in a backup. */
@@ -52,6 +54,8 @@ object Backup {
                 is Long -> JSONObject().put("l", v)
                 is Float -> JSONObject().put("f", v.toDouble())
                 is String -> JSONObject().put("s", v)
+                // Sorted: the same list always hashes the same.
+                is Set<*> -> JSONObject().put("ss", JSONArray(v.map { it.toString() }.sorted()))
                 else -> null
             }
             typed?.let { prefs.put(k, it) }
@@ -139,7 +143,9 @@ object Backup {
         val e = sp.edit()
         // Sign-ins and the backup settings themselves belong to this device.
         fun local(k: String) = k in skipped || k.startsWith("backup") || (k.startsWith("ra") && k != "raMode")
-        sp.all.keys.filter { !local(it) }.forEach { e.remove(it) }
+        // A backup from before lists were kept doesn't know about them: this device's stay.
+        val lists = j.optInt("deckardBackup") >= 2
+        sp.all.filter { (k, v) -> !local(k) && (lists || v !is Set<*>) }.keys.forEach { e.remove(it) }
         val prefs = j.optJSONObject("prefs") ?: JSONObject()
         prefs.keys().forEach { k ->
             if (local(k)) return@forEach
@@ -150,6 +156,7 @@ object Backup {
                 v.has("l") -> e.putLong(k, v.getLong("l"))
                 v.has("f") -> e.putFloat(k, v.getDouble("f").toFloat())
                 v.has("s") -> e.putString(k, v.getString("s"))
+                v.has("ss") -> v.getJSONArray("ss").let { a -> e.putStringSet(k, (0 until a.length()).map { a.getString(it) }.toSet()) }
             }
         }
         e.commit()
