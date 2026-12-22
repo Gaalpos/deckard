@@ -252,9 +252,10 @@ games people are playing together now: each game, how long is left and whether
 it's in your library. A opens the game's details, or the club's web page when
 you don't have it; Y always opens the web page and Start reloads.
 
-X follows a club, or stops following it. L1 and R1 switch between
-**Following** and **All clubs**; with clubs followed, the section opens on
-Following. Following is only in Deckard (and its backups): it doesn't join the
+X follows a club, or stops following it. L1 and R1 switch between the tabs:
+**Following**, with the followed ones from both sites, and one for each site,
+**Play Retro Games Club** and **RetroShelf**. With clubs followed, the section
+opens on Following. Following is only in Deckard (and its backups): it doesn't join the
 club on its website.
 
 - [Play Retro Games Club](https://www.playretrogamesclub.com): its game of the
@@ -330,11 +331,13 @@ default unless you picked another emulator for that system in Deckard
 | N64 | [joey64-core](https://github.com/JoeysRetroHandhelds/joey64-core), Joey64's Mupen64Plus-Next fork, drawn with GLideN64 on OpenGL ES | GPL-2.0-or-later |
 | PSP | [PPSSPP](https://github.com/hrydgard/ppsspp), on OpenGL ES | GPL-2.0-or-later |
 | PS1 | [PCSX-ReARMed](https://github.com/libretro/pcsx_rearmed) | GPL-2.0-or-later |
-| GameCube (experimental) | [Dolphin](https://github.com/libretro/dolphin), libretro's build, on OpenGL ES 3.2; standalone Dolphin stays the default when it's installed | GPL-2.0-or-later |
+| GameCube (experimental) | [Dolphin](https://github.com/libretro/dolphin), libretro's build, on OpenGL ES 3.2 | GPL-2.0-or-later |
 
 N64, PS1 and PSP games read the left stick as an analog stick (on other systems
 it works as the D-pad); on the N64 the right stick is the C buttons and L2 is
-Z. The PSP core's fonts and data are copied to `<BIOS folder>/PPSSPP` the
+Z. GameCube games use both sticks (the right one is the C stick), L2 and R2 as
+L and R, with how far they're pressed where the handheld reports it, and R1 as
+Z; fast-forward and rewind are on the menu button's shortcuts there. The PSP core's fonts and data are copied to `<BIOS folder>/PPSSPP` the
 first time a PSP game starts. Both use OpenGL ES: the player has no Vulkan
 for cores, so Joey64's parallel-RDP renderer isn't used. PS1 games get a
 DualShock (digital-only games still play on the D-pad) and need no BIOS: the
@@ -396,6 +399,10 @@ the paused game, like SteamOS's quick access menu:
   the lights' three settings, the controller style's three and turning
   the device off (see `data/RetroidService.kt`). An effect changes
   the color setting several times a second.
+- **Resolution** (3D consoles): how big the emulator draws the picture, for
+  every game on it. A picks the next one, X goes back to the default (the one
+  that fills the screen), marked "(default)". An N64 game takes it from its
+  next start. The Resolution row in Settings → Right side menu hides it.
 - **Game profile**, below those: off, the game plays like every other one.
   On, it has its own settings, shown right under the switch with a note
   saying they're only for this game (they start as a copy of the ones it
@@ -590,8 +597,11 @@ The cores are built from source with the NDK and ship inside the APK:
 native/build-cores.sh            # all cores; or name one: fceumm, mgba, mesens, melondsds, joey64, ppsspp, pcsx, dolphin
 ```
 
-It clones each core's repository into `native/cores/` (pinned
-commits) and copies the stripped libraries to
+Each core's source is a git submodule in `native/cores/` at a pinned commit,
+and so are the libraries melonDS DS would otherwise download while configuring
+(`native/cores/melonds-deps/`), so the build needs no network. Clone with
+`git clone --recurse-submodules` (the script also checks out missing ones). It
+copies the stripped libraries to
 `app/src/main/jniLibs/arm64-v8a/libcore_<name>.so`. It needs the Android NDK
 and the SDK's CMake.
 

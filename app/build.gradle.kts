@@ -5,6 +5,10 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// -Pfdroid: F-Droid's build. F-Droid delivers updates itself, so Deckard's own update
+// (GitHub download + REQUEST_INSTALL_PACKAGES) is left out, and F-Droid signs the APK.
+val fdroid = providers.gradleProperty("fdroid").isPresent
+
 android {
     namespace = "app.deckard"
     compileSdk = 36
@@ -17,8 +21,9 @@ android {
         // Empty (RetroShelf hidden in Settings) until one is set.
         buildConfigField("String", "RETROSHELF_CLIENT_ID", "\"" + (project.findProperty("retroshelfClientId") as String? ?: "") + "\"")
         targetSdk = 36
-        versionCode = 47
-        versionName = "0.43"
+        buildConfigField("boolean", "SELF_UPDATE", (!fdroid).toString())
+        versionCode = 48
+        versionName = "0.44"
         // The built-in player and its cores are 64-bit ARM only (handhelds).
         ndk { abiFilters += "arm64-v8a" }
     }
@@ -39,8 +44,8 @@ android {
                 "proguard-rules.pro",
             )
             // Sideloaded app: sign release with the debug key so the APK
-            // installs without setting up a keystore.
-            signingConfig = signingConfigs.getByName("debug")
+            // installs without setting up a keystore. F-Droid signs its own build.
+            if (!fdroid) signingConfig = signingConfigs.getByName("debug")
         }
     }
 
@@ -48,6 +53,9 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
+    // The install permission only in builds that update themselves.
+    if (!fdroid) listOf("debug", "release").forEach { sourceSets.getByName(it).manifest.srcFile("src/selfupdate/AndroidManifest.xml") }
 
     buildFeatures {
         compose = true

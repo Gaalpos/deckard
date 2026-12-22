@@ -109,6 +109,14 @@ private fun stateLine(s: UpdateState, version: String): String = when (s) {
  */
 @Composable
 fun UpdateSection(vm: AppViewModel, version: String, open: () -> Unit, requester: FocusRequester?) {
+    if (!app.deckard.BuildConfig.SELF_UPDATE) {
+        // F-Droid build: updates come through F-Droid.
+        OptionCard(
+            title = "Deckard $version", subtitle = "Installed from F-Droid, which keeps it up to date",
+            icon = Icons.Rounded.Info, showCheck = false, onClick = {}, requester = requester,
+        )
+        return
+    }
     val rel = vm.newRelease
     val u = vm.update
     // One row for the version and its updates: A checks, or opens the new version when there is one.

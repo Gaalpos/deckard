@@ -5,6 +5,6 @@ local.properties
 .idea/
 *.iml
 .kotlin/
-native/cores/
+native/cores/melonds-ds/
 PHASE7-NOTES.md
 app/.cxx/

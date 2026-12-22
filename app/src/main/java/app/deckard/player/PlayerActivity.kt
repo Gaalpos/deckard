@@ -517,6 +517,19 @@ class PlayerActivity : ComponentActivity() {
         io.execute { PlayerSettings.update(this) { it.edit(sys, game, f, core) } }
     }
 
+    /**
+     * [change] for the buttons. A core with usual ones of its own (the
+     * GameCube's) keeps its changes too, so they don't move every game's.
+     */
+    internal fun changeControls(f: (PlayerSettings) -> PlayerSettings) {
+        val core = coreId
+        if (!profileOn && !coreProfileOn && PlayerAction.ownDefaults(core)) {
+            raw = raw.withCoreProfile(core, true)
+            io.execute { PlayerSettings.update(this) { it.withCoreProfile(core, true) } }
+        }
+        change(f)
+    }
+
     /** The core's options, as it has them now. */
     internal fun readCoreOptions() {
         coreOptions = app.deckard.data.CoreOptions.parse(Native.coreOptions(), app.deckard.data.CoreOptions.defaults(this, coreId))
@@ -1269,8 +1282,8 @@ class PlayerActivity : ComponentActivity() {
             event.repeatCount == 0 && KeyEvent.isGamepadButton(event.keyCode)
         ) {
             val code = event.keyCode
-            capturing?.let { a -> change { it.assign(a, code) } }
-            capturingShortcut?.let { sc -> change { it.assignShortcut(sc, code) } }
+            capturing?.let { a -> changeControls { it.assign(a, code) } }
+            capturingShortcut?.let { sc -> changeControls { it.assignShortcut(sc, code) } }
             capturing = null
             capturingShortcut = null
             swallowUp = code
@@ -1493,7 +1506,17 @@ class PlayerActivity : ComponentActivity() {
         if (x > 0.5f) m = m or (1 shl 7)
         stickMask = m and DPAD_BITS
         Native.setButtons(keyMask or stickMask)
-        // The right stick: the DS's touch cursor (other cores ignore it).
+        if (system == "gc") {
+            // Pads name their triggers' axes one way or the other. With the menu button held they're a shortcut's.
+            fun axis(a: Int, b: Int) = if (menuHeld) 0f else maxOf(event.getAxisValue(a), event.getAxisValue(b))
+            fun travel(a: PlayerAction) = when (settings.key(a)) {
+                KeyEvent.KEYCODE_BUTTON_L2 -> axis(MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_BRAKE)
+                KeyEvent.KEYCODE_BUTTON_R2 -> axis(MotionEvent.AXIS_RTRIGGER, MotionEvent.AXIS_GAS)
+                else -> 0f
+            }
+            Native.setTriggers(travel(PlayerAction.L2), travel(PlayerAction.R2))
+        }
+        // The right stick: the DS's touch cursor, the N64's C buttons, the GameCube's C stick (cores without one ignore it).
         Native.setRightStick(event.getAxisValue(MotionEvent.AXIS_Z), event.getAxisValue(MotionEvent.AXIS_RZ))
         return true
     }

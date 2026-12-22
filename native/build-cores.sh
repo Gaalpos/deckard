@@ -2,11 +2,13 @@
 # Builds Deckard's built-in libretro cores from source for arm64-v8a and
 # copies them to app/src/main/jniLibs/arm64-v8a/ as libcore_<name>.so.
 #
-#   native/build-cores.sh            clone (if missing) and build all cores
+#   native/build-cores.sh            build all cores (checks out missing submodules)
 #   native/build-cores.sh fceumm     build one (fceumm, mgba, mesens, melondsds, joey64, ppsspp)
 #
-# Needs the Android NDK and the SDK's CMake (for mGBA and melonDS DS). Sources go to
-# native/cores/ (not in git). Each core keeps its own license (see README).
+# Needs the Android NDK and the SDK's CMake (for mGBA and melonDS DS). Each core's source is a
+# git submodule under native/cores/ at a pinned commit, and so are the libraries melonDS DS
+# would otherwise download while configuring (native/cores/melonds-deps/), so the build
+# needs no network (F-Droid builds it this way). Each core keeps its own license (see README).
 set -euo pipefail
 
 SDK="${ANDROID_HOME:-$HOME/Android/Sdk}"
@@ -19,27 +21,23 @@ SRC="$HERE/cores"
 OUT="$HERE/../app/src/main/jniLibs/$ABI"
 JOBS="$(nproc)"
 
-# name  repo (github.com/..., libretro/ if no owner)  commit (pinned; "" = latest)
+# name  source folder in native/cores/ (a submodule; its commit is pinned in the Deckard repo)
 CORES=(
-  "fceumm      libretro-fceumm     fb919fb"
-  "mgba        mgba                1cf9aba"
-  "mesens      Mesen-S             9e4fdeb"
-  "melondsds   Rodrigo14090/melonds-es3  f1bcafeb"
-  "joey64      JoeysRetroHandhelds/joey64-core  ad57eeb"
-  "ppsspp      hrydgard/ppsspp     cff8ff8"
-  "pcsx        pcsx_rearmed        e18c5746"
-  "dolphin     dolphin             255dd775"
+  "fceumm      libretro-fceumm"
+  "mgba        mgba"
+  "mesens      Mesen-S"
+  "melondsds   melonds-es3"
+  "joey64      joey64-core"
+  "ppsspp      ppsspp"
+  "pcsx        pcsx_rearmed"
+  "dolphin     dolphin"
 )
 
-fetch() {  # repo dir commit
-  local repo=$1 dir=$2 commit=$3
-  [[ "$repo" == */* ]] || repo="libretro/$repo"
-  if [ ! -d "$dir/.git" ]; then
-    git clone --quiet "https://github.com/$repo.git" "$dir"
-  fi
-  if [ -n "$commit" ] && ! git -C "$dir" rev-parse --short HEAD | grep -q "^$commit"; then
-    git -C "$dir" fetch --quiet --unshallow 2>/dev/null || git -C "$dir" fetch --quiet
-    git -C "$dir" checkout --quiet "$commit"
+# Checks out a core's submodule (and its own submodules) if it isn't there yet.
+fetch() {  # dir
+  local rel="native/cores/$(basename "$1")"
+  if [ ! -e "$1/.git" ]; then
+    git -C "$HERE/.." submodule update --init --recursive "$rel" >&2
   fi
 }
 
@@ -127,22 +125,32 @@ build_mgba() {
 # software renderer stays the default; OpenGL (Classic or Compute) scales the
 # 3D up to 8x. Its GL calls come through the player's get_proc_address.
 build_melondsds() {
-  local b="$SRC/melonds-es3/build-android"
+  local b="$SRC/melonds-es3/build-android" d="$SRC/melonds-deps" dep deps=()
+  # Textures swirling on the ground with "Improved Polygon Splitting" (Animal Crossing)
+  git -C "$SRC/melonds-es3" apply --check "$HERE/patches/melondsds-texcoords.patch" 2>/dev/null \
+    && git -C "$SRC/melonds-es3" apply "$HERE/patches/melondsds-texcoords.patch"
+  for dep in libretro-common embed-binaries glm libslirp pntr fmt yamc span-lite date zlib; do
+    [ -e "$d/$dep/.git" ] || git -C "$HERE/.." submodule update --init "native/cores/melonds-deps/$dep" >&2
+    # FetchContent reads FETCHCONTENT_SOURCE_DIR_<NAME> with the hyphen kept (SPAN-LITE);
+    # melonDS DS's own check uses an underscore (SPAN_LITE). Set both.
+    local v="${dep^^}"; deps+=("-DFETCHCONTENT_SOURCE_DIR_$v=$d/$dep" "-DFETCHCONTENT_SOURCE_DIR_${v//-/_}=$d/$dep")
+  done
   "$CMAKE" -S "$SRC/melonds-es3" -B "$b" -G Ninja -DCMAKE_MAKE_PROGRAM="$(dirname "$CMAKE")/ninja" \
     -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
     -DANDROID_ABI=$ABI -DANDROID_PLATFORM=$API -DCMAKE_BUILD_TYPE=Release \
-    -DENABLE_OPENGL=ON -DOPENGL_PROFILE=OpenGLES32 -DENABLE_COMPUTE_RENDERER=ON -DBUILD_TESTING=OFF >&2
+    -DENABLE_OPENGL=ON -DOPENGL_PROFILE=OpenGLES32 -DENABLE_COMPUTE_RENDERER=ON -DBUILD_TESTING=OFF \
+    -DFETCHCONTENT_FULLY_DISCONNECTED=ON "${deps[@]}" -DCMAKE_MODULE_PATH="$d/embed-binaries/cmake" >&2
   "$CMAKE" --build "$b" -j"$JOBS" >&2
   find "$b/src/libretro" -maxdepth 1 -name '*_libretro*.so' | head -1
 }
 
 mkdir -p "$SRC" "$OUT"
 for line in "${CORES[@]}"; do
-  read -r name repo commit <<<"$line"
+  read -r name repo <<<"$line"
   [ $# -gt 0 ] && [[ " $* " != *" $name "* ]] && continue
-  dir="$SRC/${repo##*/}"
+  dir="$SRC/$repo"
   echo "== $name ($repo)"
-  fetch "$repo" "$dir" "$commit"
+  fetch "$dir"
   so="$("build_$name")"
   "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded -o "$OUT/libcore_$name.so" "$so"
   ls -lh "$OUT/libcore_$name.so" | awk '{print "   " $5 "  " $9}'

@@ -17,6 +17,7 @@ enum class PanelRow(val label: String, val about: String) {
 
 /** The rows only games have, after the right side menu's own; each can be hidden too. */
 enum class GameRow(val label: String, val about: String) {
+    Resolution("Resolution", "How sharp 3D games are drawn, for every game on that emulator"),
     ThisGame("Game profile", "Gives a game its own settings, shown only while it's on"),
     DsLayout("Screen layout (DS)", "How the DS's two screens sit"),
     DsMove("Move and resize screens (DS)", "The custom layouts' editor"),

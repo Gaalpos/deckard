@@ -181,6 +181,7 @@ std::atomic<bool> pointerDown{false};
 std::atomic<bool> pointerTapped{false};   // went down since the last poll, so a quick tap still counts
 bool pointerPolled = false;
 std::atomic<int> stickRX{0}, stickRY{0};
+std::atomic<int> triggerL{0}, triggerR{0};   // how far L2 and R2 are in (GameCube); 0 where only the buttons count
 std::atomic<int> stickLX{0}, stickLY{0};   // only for analog systems (N64, PSP); else the stick is the D-pad
 /** Where the picture was drawn last, in view pixels: touches are placed relative to it. */
 std::atomic<float> quadL{0}, quadT{0}, quadW{1}, quadH{1};
@@ -640,6 +641,11 @@ int16_t inputState(unsigned port, unsigned device, unsigned index, unsigned id) 
         case RETRO_DEVICE_ANALOG:
             if (index == RETRO_DEVICE_INDEX_ANALOG_LEFT)
                 return int16_t(id == RETRO_DEVICE_ID_ANALOG_X ? stickLX.load(std::memory_order_relaxed) : stickLY.load(std::memory_order_relaxed));
+            if (index == RETRO_DEVICE_INDEX_ANALOG_BUTTON) {
+                if (id == RETRO_DEVICE_ID_JOYPAD_L2) return int16_t(triggerL.load(std::memory_order_relaxed));
+                if (id == RETRO_DEVICE_ID_JOYPAD_R2) return int16_t(triggerR.load(std::memory_order_relaxed));
+                return 0;
+            }
             if (index != RETRO_DEVICE_INDEX_ANALOG_RIGHT) return 0;
             return int16_t(id == RETRO_DEVICE_ID_ANALOG_X ? stickRX.load(std::memory_order_relaxed) : stickRY.load(std::memory_order_relaxed));
         case RETRO_DEVICE_JOYPAD:
@@ -1343,6 +1349,8 @@ Java_app_deckard_player_Native_load(JNIEnv *env, jclass, jstring coreLib, jstrin
     stickRY = 0;
     stickLX = 0;
     stickLY = 0;
+    triggerL = 0;
+    triggerR = 0;
     optionsChanged = false;
     return nullptr;
 }
@@ -1408,6 +1416,8 @@ JNIEXPORT void JNICALL Java_app_deckard_player_Native_setButtons(JNIEnv *, jclas
 JNIEXPORT void JNICALL Java_app_deckard_player_Native_clearButtons(JNIEnv *, jclass) {
     buttons.store(0, std::memory_order_relaxed);
     pressed.store(0, std::memory_order_relaxed);
+    triggerL = 0;
+    triggerR = 0;
 }
 
 JNIEXPORT jboolean JNICALL Java_app_deckard_player_Native_saveSram(JNIEnv *, jclass) {
@@ -1660,6 +1670,11 @@ JNIEXPORT void JNICALL Java_app_deckard_player_Native_setLeftStick(JNIEnv *, jcl
 JNIEXPORT void JNICALL Java_app_deckard_player_Native_setRightStick(JNIEnv *, jclass, jfloat x, jfloat y) {
     stickRX = int(std::lround(std::clamp(x, -1.0f, 1.0f) * 0x7FFF));
     stickRY = int(std::lround(std::clamp(y, -1.0f, 1.0f) * 0x7FFF));
+}
+
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_setTriggers(JNIEnv *, jclass, jfloat l, jfloat r) {
+    triggerL = int(std::lround(std::clamp(l, 0.0f, 1.0f) * 0x7FFF));
+    triggerR = int(std::lround(std::clamp(r, 0.0f, 1.0f) * 0x7FFF));
 }
 
 JNIEXPORT void JNICALL Java_app_deckard_player_Native_audioStart(JNIEnv *, jclass) { audioStart(); }

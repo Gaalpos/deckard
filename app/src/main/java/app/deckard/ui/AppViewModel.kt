@@ -179,8 +179,12 @@ const val WANT = "want"
 /** Tile colors for custom collections, in turn. */
 private val collectionColors = listOf(0xFF8E5BD6, 0xFF2BA59A, 0xFFD2563E, 0xFF4E7BD9, 0xFFC0438A, 0xFF6C9A2F)
 
-/** The Clubs section's two lists. */
-enum class ClubTab(val label: String) { Following("Following"), All("All clubs") }
+/** The Clubs section's lists: the followed ones from everywhere, then every club of each [source]. */
+enum class ClubTab(val source: app.deckard.data.Clubs.Source?) {
+    Following(null), Prgc(app.deckard.data.Clubs.Source.Prgc), Shelf(app.deckard.data.Clubs.Source.Shelf);
+
+    val label: String get() = source?.label ?: "Following"
+}
 
 /** The shelf's side menu items, in their default order. */
 enum class MenuItem(val label: String) {
@@ -252,7 +256,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (s == Screen.Games(WANT)) loadWant()
         if (s == Screen.Clubs) {
             clubFocus = null; clubNote = null
-            clubTab = if (clubsFollowed.isEmpty()) ClubTab.All else ClubTab.Following
+            clubTab = if (clubsFollowed.isEmpty()) ClubTab.Prgc else ClubTab.Following
         }
         if (s == Screen.Settings) { settingsReturn = null; settingsSectionReturn = null }
         // Search opened anew starts ready to type; only coming back (from a game's details) returns to a result.
@@ -1425,12 +1429,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var clubsFollowed by mutableStateOf(prefs.clubsFollowed)
         private set
     /** Opens on the followed ones, when there are any. */
-    var clubTab by mutableStateOf(ClubTab.All)
+    var clubTab by mutableStateOf(ClubTab.Prgc)
         private set
 
     /** The clubs [clubTab] shows from [source]. */
     fun clubsShown(source: Clubs.Source): List<Clubs.Pick> =
-        clubs[source]?.picks.orEmpty().filter { clubTab == ClubTab.All || it.key in clubsFollowed }
+        clubs[source]?.picks.orEmpty().filter { if (clubTab == ClubTab.Following) it.key in clubsFollowed else clubTab.source == source }
 
     private fun clubsShown() = Clubs.Source.entries.flatMap { clubsShown(it) }
 
@@ -1860,7 +1864,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val core = (screen as? Screen.CoreControls)?.core ?: return@updatePlayer change(p)
         val on = if (p.hasCoreProfile(core)) p else p.withCoreProfile(core, true)
         val own = on.coreProfiles.getValue(core)
-        on.copy(coreProfiles = on.coreProfiles + (core to own.copy(s = change(own.s))))
+        on.copy(coreProfiles = on.coreProfiles + (core to own.copy(s = change(own.s.keysOn(core)))))
     }
 
     /** 2× → 3× → 4× → off → 2×. */
@@ -2383,6 +2387,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Asks GitHub for the newest release. [quiet]: in the background, errors not shown. */
     fun checkUpdate(quiet: Boolean = false) {
+        if (!app.deckard.BuildConfig.SELF_UPDATE) return
         if (updateJob?.isActive == true) return
         val app = getApplication<Application>()
         updateJob = viewModelScope.launch {
@@ -2406,6 +2411,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** A: download the new version, then open Android's installer. */
     fun installUpdate() {
+        if (!app.deckard.BuildConfig.SELF_UPDATE) return
         val rel = newRelease ?: return
         if (updateJob?.isActive == true) return
         val app = getApplication<Application>()
@@ -2654,7 +2660,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             Screen.Apps -> appsFocus?.let { openAppInfo(getApplication(), it) }
             Screen.ScreenOptions -> screenFocus?.let { cycleSystemBezel(it) }
             Screen.Controls, is Screen.CoreControls -> shortcutFocus?.let { s -> updateControls { it.defaultShortcut(s) } }
-                ?: controlFocus?.let { a -> updateControls { it.assignDefault(a) } }
+                ?: controlFocus?.let { a -> updateControls { it.assignDefault(a, (screen as? Screen.CoreControls)?.core) } }
             Screen.MenuOptions -> menuFocus?.let { menuMoving = if (menuMoving == it) null else it }
             Screen.PanelOptions -> panelFocus?.let { panelMoving = if (panelMoving == it) null else it }
             Screen.PinOptions -> pinFocus?.takeIf { it in pinKeys }?.let { pinMoving = if (pinMoving == it) null else it }

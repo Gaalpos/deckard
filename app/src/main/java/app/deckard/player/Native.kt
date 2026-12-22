@@ -64,6 +64,8 @@ object Native {
     /** The left stick as an analog stick (N64, PSP); other systems use it as the D-pad. */
     @JvmStatic external fun setLeftStick(x: Float, y: Float)
     @JvmStatic external fun setRightStick(x: Float, y: Float)
+    /** How far L2 and R2 are pressed, 0..1, for the cores that read it (the GameCube's triggers); [clearButtons] lets go of them. */
+    @JvmStatic external fun setTriggers(left: Float, right: Float)
     /** The DS's Custom layout: on or off, and each screen's left, top and width as fractions of the view (width 0 hides it). */
     @JvmStatic external fun setDsScreens(on: Boolean, tx: Float, ty: Float, tw: Float, bx: Float, by: Float, bw: Float)
     /** A bezel: RGBA pixels (premultiplied) [w] × [h] and its see-through window, in its pixels; null pixels for none. */

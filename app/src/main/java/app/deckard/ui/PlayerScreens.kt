@@ -394,9 +394,10 @@ fun ControlsScreen(vm: AppViewModel, core: String? = null) {
                 Shortcut.entries.forEach { ShortcutRow(vm, it, core) }
                 OptionCard(
                     title = "Back to the usual buttons",
-                    subtitle = if (confirmReset) "Press A again to reset every button and shortcut" else "R2 fast-forward, L2 rewind, the rest as printed",
+                    subtitle = if (confirmReset) "Press A again to reset every button and shortcut" else if (PlayerAction.ownDefaults(core)) "L2 and R2 are its triggers, R1 is Z, the rest as printed"
+                    else "R2 fast-forward, L2 rewind, the rest as printed",
                     icon = Icons.Rounded.RestartAlt, showCheck = false,
-                    enabled = p.keys.isNotEmpty() || p.shortcuts.isNotEmpty(),
+                    enabled = PlayerAction.entries.any { p.key(it) != it.defaultKeyOn(core) } || p.shortcuts.isNotEmpty(),
                     onClick = { if (confirmReset) { confirmReset = false; vm.resetControls() } else confirmReset = true },
                 )
                 Spacer(Modifier.height(12.dp))
@@ -426,7 +427,7 @@ private fun ControlRow(vm: AppViewModel, a: PlayerAction, requester: FocusReques
             if (a.hotkey) { if (it.isFocused) vm.hotkeyFocus = a else if (vm.hotkeyFocus == a) vm.hotkeyFocus = null }
         },
         onClick = { vm.startCapture(a) },
-        trailing = { Tag(if (waiting) "…" else if (key == null && a.hotkey) "Off" else keyName(key), if (key == null && !waiting) Palette.Dim else Palette.Accent, default = !waiting && key == a.defaultKey) },
+        trailing = { Tag(if (waiting) "…" else if (key == null && a.hotkey) "Off" else keyName(key), if (key == null && !waiting) Palette.Dim else Palette.Accent, default = !waiting && key == a.defaultKeyOn(core)) },
     )
 }
 

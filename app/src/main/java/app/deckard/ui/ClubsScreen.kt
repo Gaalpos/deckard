@@ -40,7 +40,7 @@ import coil3.compose.AsyncImage
 
 /**
  * Clubs: the games people are playing together now, and whether each is in
- * the library. The followed ones have a tab of their own.
+ * the library. A tab for the followed ones, and one for each site.
  */
 @Composable
 fun ClubsScreen(vm: AppViewModel) {
@@ -74,18 +74,19 @@ fun ClubsScreen(vm: AppViewModel) {
             Column(Modifier.widthIn(max = 820.dp).fillMaxWidth().padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val following = vm.clubTab == ClubTab.Following
                 if (following && picks.isEmpty() && !vm.clubsLoading) Text(
-                    if (vm.clubsFollowed.isEmpty()) "You don't follow any clubs yet. In All clubs, X on one follows it."
+                    if (vm.clubsFollowed.isEmpty()) "You don't follow any clubs yet. On the other tabs, X on one follows it."
                     else "The clubs you follow aren't on the lists right now.",
                     style = Type.body, color = Palette.Dim, modifier = Modifier.padding(horizontal = 6.dp, vertical = 12.dp),
                 )
                 Clubs.Source.entries.forEach { source ->
                     val answer = vm.clubs[source] ?: return@forEach
                     val shown = vm.clubsShown(source)
-                    // Only the sites with a followed club.
-                    if (following && shown.isEmpty()) return@forEach
+                    // A site's own tab, or in Following only the sites with a followed club.
+                    if (if (following) shown.isEmpty() else vm.clubTab.source != source) return@forEach
                     // Nothing yet and still asking: the line above says so.
                     if (answer.picks.isEmpty() && answer.error == null && vm.clubsLoading) return@forEach
-                    Section(source.label)
+                    // On its own tab, the tab already names it.
+                    if (following) Section(source.label)
                     if (answer.error != null || answer.picks.isEmpty()) Text(
                         (answer.error ?: "Nothing running right now") + if (answer.picks.isNotEmpty()) " · this is the last list" else "",
                         style = Type.body, color = Palette.Dim, modifier = Modifier.padding(horizontal = 6.dp),
@@ -143,7 +144,7 @@ private fun ClubRow(vm: AppViewModel, p: Clubs.Pick, requester: FocusRequester?,
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 // In Following, every one is.
-                if (vm.clubTab == ClubTab.All && p.key in vm.clubsFollowed) Tag("Following")
+                if (vm.clubTab != ClubTab.Following && p.key in vm.clubsFollowed) Tag("Following")
                 if (p.title == null) Text("No game now", style = Type.label, color = Palette.Dim)
                 else {
                     timeLeft(p.ends)?.let { Text(it, color = Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1) }

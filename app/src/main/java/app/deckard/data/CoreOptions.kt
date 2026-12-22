@@ -53,6 +53,20 @@ data class CoreOptionList(val options: List<CoreOption>, val categories: Map<Str
     /** Whether it has a resolution to choose. */
     val hasResolution: Boolean get() = shown.any { CoreOptions.isResolution(it.key) }
 
+    /**
+     * The one option that sets how big the picture is drawn now, for the quick
+     * settings; null when the core has none (2D consoles). The N64 has three:
+     * the factor when it's on, else the size for the picture's shape.
+     */
+    val resolution: CoreOption? get() {
+        fun find(key: String) = shown.firstOrNull { it.key == key }
+        find("mupen64plus-EnableNativeResFactor")?.takeIf { it.value != "0" }?.let { return it }
+        val wide = options.firstOrNull { it.key == "mupen64plus-aspect" }?.value?.startsWith("16:9") == true
+        return find(if (wide) "mupen64plus-169screensize" else "mupen64plus-43screensize")
+            ?: shown.firstOrNull { CoreOptions.isResolution(it.key) && !it.key.startsWith("mupen64plus") }
+            ?: find(CoreOptions.PS1_SHARPER)
+    }
+
     /** The ones Deckard shows: visible, with a choice to make, and not one Deckard sets itself. */
     val shown: List<CoreOption> get() = options.filter { it.visible && it.values.size > 1 && !CoreOptions.managed(it.key) }
 
@@ -113,6 +127,16 @@ object CoreOptions {
     )
     fun isResolution(key: String) = key in resolutionKeys
 
+    /** The PS1's only step up: twice its own resolution. */
+    const val PS1_SHARPER = "pcsx_rearmed_neon_enhancement_enable"
+
+    /** [o]'s value in a few words, for the quick settings: "1440×1080", "3× · 1920×1584", the PS1's "2×". */
+    fun resolutionLabel(o: CoreOption): String = when {
+        o.key == PS1_SHARPER -> when (o.value) { "enabled" -> "2×"; "disabled" -> "1×"; "width" -> "2× wide"; "height" -> "2× tall"; else -> o.valueLabel }
+        isFactor(o.key) -> o.valueLabel
+        else -> sizeOf(o.key, o.value)?.let { (w, h) -> (if (o.key == "ppsspp_internal_resolution") "${w / 480}× · " else "") + "$w×$h" } ?: o.valueLabel
+    }
+
     /** The resolutions given as a factor, and the size they multiply (the N64's usual 320×240, the DS's 256×192 screen, the GameCube's 640×528). */
     private val factorBase = mapOf("mupen64plus-EnableNativeResFactor" to (320 to 240), "melonds_opengl_resolution" to (256 to 192),
         "dolphin_efb_scale" to (640 to 528))
@@ -150,7 +174,7 @@ object CoreOptions {
     /** What a core needs on for a higher resolution: the DS draws its 3D with OpenGL, the PS1 has just "twice as sharp". */
     private val sharper: Map<String, Map<String, String>> = mapOf(
         "melondsds" to mapOf("melonds_render_mode" to "opengl"),
-        "pcsx" to mapOf("pcsx_rearmed_neon_enhancement_enable" to "enabled"),
+        "pcsx" to mapOf(PS1_SHARPER to "enabled"),
     )
 
     /**

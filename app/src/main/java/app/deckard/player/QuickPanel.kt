@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.BrightnessMedium
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Gamepad
+import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.OpenWith
 import androidx.compose.material.icons.rounded.Person
@@ -209,6 +210,17 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
         "On or off, effect, brightness and colors",
         Icons.Rounded.Lightbulb, { a.panelLights = true }, lit = sticks.state.on, dim = !sticks.state.on,
     )
+    // The emulator's own, so for every game on it: with or without a game profile.
+    LaunchedEffect(Unit) { a.readCoreOptions() }
+    val resolution = a.coreOptions.resolution?.takeIf { !s.isHidden(app.deckard.data.GameRow.Resolution) }?.let { o ->
+        val console = app.deckard.player.BuiltInCores.byId(a.coreId)?.plays ?: a.coreName
+        PanelItem(
+            "Resolution", "Resolution", app.deckard.data.CoreOptions.resolutionLabel(o),
+            "For every $console game" + if (o.key.startsWith("mupen64plus")) " · from the next start" else "",
+            Icons.Rounded.HighQuality, { a.cycleCoreOption(o) },
+            isDefault = o.value == o.def, onDefault = { if (o.value != o.def) a.cycleCoreOptionTo(o, o.def) },
+        )
+    }
     // The game profile's settings.
     val game = buildList {
         if (a.isDs) {
@@ -310,7 +322,8 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
             )
         }
         // The game's settings show only with its profile on: they can't be mistaken for every game's.
-        val top = if (savesRow || s.panelRows.isNotEmpty()) null else first
+        val top = if (savesRow || s.panelRows.isNotEmpty() || resolution != null) null else first
+        if (resolution != null) ListRow(resolution, if (savesRow || s.panelRows.isNotEmpty()) null else first)
         if (profileRow) ListRow(profile, top)
         if (a.profileOn) {
             val next = if (profileRow) null else top
@@ -447,7 +460,7 @@ private fun ColumnScope.ControlsPage(a: PlayerActivity) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { requestFocusWhenReady(first) }
     val s = a.settings
-    PanelHeader("Controls", when { a.profileOn -> "Game profile · only for this game"; a.coreProfileOn -> "For ${a.coreName} games"; else -> "For every game" })
+    PanelHeader("Controls", when { a.profileOn -> "Game profile · only for this game"; a.coreProfileOn || PlayerAction.ownDefaults(a.coreId) -> "For ${a.coreName} games"; else -> "For every game" })
     Column(
         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -460,8 +473,8 @@ private fun ColumnScope.ControlsPage(a: PlayerActivity) {
                 subtitle = if (waiting) "Press the button for ${act.labelOn(a.coreId)}…" else null,
                 icon = Icons.Rounded.SportsEsports, showCheck = false, compact = true,
                 requester = if (i == 0) first else null,
-                modifier = Modifier.onY { a.change { it.assignDefault(act) } },
-                trailing = { Tag(if (waiting) "…" else keyName(s.key(act)), if (s.key(act) == null && !waiting) Palette.Dim else Palette.Accent, default = !waiting && s.key(act) == act.defaultKey) },
+                modifier = Modifier.onY { a.changeControls { it.assignDefault(act, a.coreId) } },
+                trailing = { Tag(if (waiting) "…" else keyName(s.key(act)), if (s.key(act) == null && !waiting) Palette.Dim else Palette.Accent, default = !waiting && s.key(act) == act.defaultKeyOn(a.coreId)) },
             )
         }
         PanelLabel("Player")
@@ -476,8 +489,8 @@ private fun ColumnScope.ControlsPage(a: PlayerActivity) {
                     else -> "X turns it off"
                 },
                 icon = Icons.Rounded.Gamepad, showCheck = false, compact = true,
-                modifier = Modifier.onX { a.change { it.copy(keys = it.keys + (act to null)) } }.onY { a.change { it.assignDefault(act) } },
-                trailing = { Tag(if (waiting) "…" else if (key == null) "Off" else keyName(key), if (key == null && !waiting) Palette.Dim else Palette.Accent, default = !waiting && key == act.defaultKey) },
+                modifier = Modifier.onX { a.changeControls { it.copy(keys = it.keys + (act to null)) } }.onY { a.changeControls { it.assignDefault(act, a.coreId) } },
+                trailing = { Tag(if (waiting) "…" else if (key == null) "Off" else keyName(key), if (key == null && !waiting) Palette.Dim else Palette.Accent, default = !waiting && key == act.defaultKeyOn(a.coreId)) },
             )
         }
         PanelLabel("Menu button shortcuts")
@@ -492,7 +505,7 @@ private fun ColumnScope.ControlsPage(a: PlayerActivity) {
                     else -> sc.about
                 },
                 icon = Icons.Rounded.RadioButtonChecked, showCheck = false, compact = true,
-                modifier = Modifier.onX { a.change { it.copy(shortcuts = it.shortcuts + (sc to null)) } }.onY { a.change { it.defaultShortcut(sc) } },
+                modifier = Modifier.onX { a.changeControls { it.copy(shortcuts = it.shortcuts + (sc to null)) } }.onY { a.changeControls { it.defaultShortcut(sc) } },
                 trailing = { Tag(if (waiting) "…" else if (key == null) "Off" else "Menu + ${keyName(key)}", if (key == null && !waiting) Palette.Dim else Palette.Accent, default = !waiting && key == sc.defaultKey) },
             )
         }

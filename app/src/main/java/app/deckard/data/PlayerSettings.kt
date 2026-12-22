@@ -123,8 +123,27 @@ enum class PlayerAction(val label: String, val bit: Int, val defaultKey: Int?) {
 
     val hotkey get() = bit >= 16
 
-    /** The button's name on the console [core] plays: a PlayStation's shapes. */
-    fun labelOn(core: String?): String = if (core != "ppsspp" && core != "pcsx") label else when (this) {
+    /**
+     * Its button in [core]'s games until another is chosen. A GameCube's L and
+     * R are triggers its games can't do without: they get the handheld's, and
+     * fast-forward and rewind stay on the menu button's shortcuts.
+     */
+    fun defaultKeyOn(core: String?): Int? = if (!ownDefaults(core)) defaultKey else when (this) {
+        L2 -> KeyEvent.KEYCODE_BUTTON_L2
+        R2 -> KeyEvent.KEYCODE_BUTTON_R2
+        FastForward, Rewind -> null
+        else -> defaultKey
+    }
+
+    /** The button's name on the console [core] plays: a PlayStation's shapes, a GameCube's L, R and Z. */
+    fun labelOn(core: String?): String = if (core == "dolphin") when (this) {
+        L2 -> "L"
+        R2 -> "R"
+        R -> "Z"
+        L3 -> "L without its click"
+        R3 -> "R without its click"
+        else -> label
+    } else if (core != "ppsspp" && core != "pcsx") label else when (this) {
         A -> "Circle"
         B -> "Cross"
         X -> "Triangle"
@@ -134,8 +153,17 @@ enum class PlayerAction(val label: String, val bit: Int, val defaultKey: Int?) {
         else -> label
     }
 
-    /** Whether [core]'s console has it: a PSP has no L2, R2, L3 or R3. */
-    fun usedBy(core: String?): Boolean = core != "ppsspp" || this !in setOf(L2, R2, L3, R3)
+    /** Whether [core]'s console has it: a PSP has no L2, R2, L3 or R3; a GameCube no Select and just the three on its shoulders. */
+    fun usedBy(core: String?): Boolean = when (core) {
+        "ppsspp" -> this !in setOf(L2, R2, L3, R3)
+        "dolphin" -> this != L && this != Select
+        else -> true
+    }
+
+    companion object {
+        /** Cores whose usual buttons aren't every core's (see [defaultKeyOn]). */
+        fun ownDefaults(core: String?) = core == "dolphin"
+    }
 }
 
 /**
@@ -290,7 +318,7 @@ data class PlayerSettings(
 
     /** These settings with [core]'s own in place of the all-games ones, when it has them switched on. */
     fun forCore(core: String?): PlayerSettings {
-        val p = core?.let { coreProfiles[it] }?.takeIf { it.on }?.s ?: return this
+        val p = core?.let { coreProfiles[it] }?.takeIf { it.on }?.s?.keysOn(core) ?: return keysFromAll(core)
         return copy(
             fastForward = p.fastForward, fastForwardSpeed = p.fastForwardSpeed, fastForwardToggle = p.fastForwardToggle,
             rewind = p.rewind, keys = p.keys, shortcuts = p.shortcuts,
@@ -298,6 +326,23 @@ data class PlayerSettings(
             filters = filters + p.filters, scalings = scalings + p.scalings, bezels = bezels + p.bezels,
             dsLayout = p.dsLayout, dsScreens = p.dsScreens, dsScreensTall = p.dsScreensTall, dsMore = p.dsMore,
         )
+    }
+
+    /** [core]'s (or its game's) own settings with every button filled in, where [core] has usual ones of its own. */
+    fun keysOn(core: String?): PlayerSettings =
+        if (!PlayerAction.ownDefaults(core)) this
+        else copy(keys = PlayerAction.entries.associateWith { if (keys.containsKey(it)) keys[it] else it.defaultKeyOn(core) })
+
+    /**
+     * The all-games buttons for [core]: the ones that were changed, and its
+     * own usual ones for the rest. Changing one button writes all of them
+     * down, so those still on every core's default don't count as chosen.
+     */
+    private fun keysFromAll(core: String?): PlayerSettings {
+        if (!PlayerAction.ownDefaults(core)) return this
+        val s = copy(keys = keys.filter { (a, k) -> k != a.defaultKey }).keysOn(core)
+        // The console's own buttons keep theirs before anything it doesn't use.
+        return s.copy(keys = oneEach(s.keys, PlayerAction.entries.sortedBy { !it.usedBy(core) }, s::key) { it.defaultKeyOn(core) })
     }
 
     fun hasCoreProfile(core: String?) = core != null && coreProfiles[core]?.on == true
@@ -308,7 +353,7 @@ data class PlayerSettings(
      */
     fun forGame(system: String, game: String, core: String? = null): PlayerSettings {
         val base = forCore(core)
-        val p = profiles[game]?.takeIf { it.on }?.s ?: return base
+        val p = profiles[game]?.takeIf { it.on }?.s?.keysOn(core) ?: return base
         return base.copy(
             fastForward = p.fastForward, fastForwardSpeed = p.fastForwardSpeed, fastForwardToggle = p.fastForwardToggle,
             rewind = p.rewind, keys = p.keys, shortcuts = p.shortcuts,
@@ -345,7 +390,7 @@ data class PlayerSettings(
 
     /** [core]'s own settings on or off; the first time, they start as a copy of the all-games ones. */
     fun withCoreProfile(core: String, on: Boolean): PlayerSettings {
-        val p = coreProfiles[core] ?: if (on) GameProfile(true, trimmedCore()) else return this
+        val p = coreProfiles[core] ?: if (on) GameProfile(true, forCore(core).trimmedCore()) else return this
         return copy(coreProfiles = coreProfiles + (core to p.copy(on = on)))
     }
 
@@ -397,8 +442,8 @@ data class PlayerSettings(
         copy(keys = moved(PlayerAction.entries.associateWith { key(it) }, a, code))
 
     /** [a] back on its usual button; whatever had it takes [a]'s old one. */
-    fun assignDefault(a: PlayerAction): PlayerSettings =
-        a.defaultKey?.let { assign(a, it) } ?: copy(keys = keys - a)
+    fun assignDefault(a: PlayerAction, core: String? = null): PlayerSettings =
+        a.defaultKeyOn(core)?.let { assign(a, it) } ?: copy(keys = keys + (a to null))
 
     private fun <T> moved(keys: Map<T, Int?>, to: T, code: Int): Map<T, Int?> {
         val old = keys[to]

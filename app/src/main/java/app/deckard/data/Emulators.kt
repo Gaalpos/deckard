@@ -123,7 +123,7 @@ object Emulators {
         standalone(armsx1, Arg.Data(RomRef.Saf)),
     )
 
-    /** Options per system, in the order they're offered; the first installed one is the default. */
+    /** Options per system, in the order they're offered: Deckard's own core first where there is one (the default, see [resolve]). */
     private val bySystem: Map<String, List<LaunchOption>> = mapOf(
         "nes" to nesCores,
         "fds" to nesCores.take(4),
@@ -147,10 +147,9 @@ object Emulators {
             standalone(m64fz, Arg.Action(VIEW), Arg.Data(RomRef.Saf)),
             standalone(mupenAe, Arg.Action(VIEW), Arg.Data(RomRef.Saf)),
         ),
-        // Built-in Dolphin is new: offered, but standalone Dolphin stays the default.
         "gc" to listOf(
-            standalone(dolphin, Arg.Action(MAIN), Arg.Category("android.intent.category.LEANBACK_LAUNCHER"), Arg.Extra("AutoStartFile", RomRef.Saf)),
             builtIn(app.deckard.player.BuiltInCores.dolphin),
+            standalone(dolphin, Arg.Action(MAIN), Arg.Category("android.intent.category.LEANBACK_LAUNCHER"), Arg.Extra("AutoStartFile", RomRef.Saf)),
             ra("Dolphin", "dolphin"),
         ),
         "wii" to listOf(

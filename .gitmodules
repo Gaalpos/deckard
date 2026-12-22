@@ -1,0 +1,62 @@
+[submodule "native/cores/libretro-fceumm"]
+	path = native/cores/libretro-fceumm
+	url = https://github.com/libretro/libretro-fceumm.git
+	ignore = dirty
+[submodule "native/cores/mgba"]
+	path = native/cores/mgba
+	url = https://github.com/libretro/mgba.git
+	ignore = dirty
+[submodule "native/cores/Mesen-S"]
+	path = native/cores/Mesen-S
+	url = https://github.com/libretro/Mesen-S.git
+	ignore = dirty
+[submodule "native/cores/melonds-es3"]
+	path = native/cores/melonds-es3
+	url = https://github.com/Rodrigo14090/melonds-es3.git
+	ignore = dirty
+[submodule "native/cores/joey64-core"]
+	path = native/cores/joey64-core
+	url = https://github.com/JoeysRetroHandhelds/joey64-core.git
+	ignore = dirty
+[submodule "native/cores/ppsspp"]
+	path = native/cores/ppsspp
+	url = https://github.com/hrydgard/ppsspp.git
+	ignore = dirty
+[submodule "native/cores/pcsx_rearmed"]
+	path = native/cores/pcsx_rearmed
+	url = https://github.com/libretro/pcsx_rearmed.git
+	ignore = dirty
+[submodule "native/cores/dolphin"]
+	path = native/cores/dolphin
+	url = https://github.com/libretro/dolphin.git
+	ignore = dirty
+[submodule "native/cores/melonds-deps/date"]
+	path = native/cores/melonds-deps/date
+	url = https://github.com/HowardHinnant/date
+[submodule "native/cores/melonds-deps/embed-binaries"]
+	path = native/cores/melonds-deps/embed-binaries
+	url = https://github.com/andoalon/embed-binaries
+[submodule "native/cores/melonds-deps/fmt"]
+	path = native/cores/melonds-deps/fmt
+	url = https://github.com/fmtlib/fmt
+[submodule "native/cores/melonds-deps/glm"]
+	path = native/cores/melonds-deps/glm
+	url = https://github.com/g-truc/glm
+[submodule "native/cores/melonds-deps/libretro-common"]
+	path = native/cores/melonds-deps/libretro-common
+	url = https://github.com/libretro/libretro-common
+[submodule "native/cores/melonds-deps/libslirp"]
+	path = native/cores/melonds-deps/libslirp
+	url = https://github.com/JesseTG/libslirp-mirror
+[submodule "native/cores/melonds-deps/pntr"]
+	path = native/cores/melonds-deps/pntr
+	url = https://github.com/robloach/pntr
+[submodule "native/cores/melonds-deps/span-lite"]
+	path = native/cores/melonds-deps/span-lite
+	url = https://github.com/martinmoene/span-lite
+[submodule "native/cores/melonds-deps/yamc"]
+	path = native/cores/melonds-deps/yamc
+	url = https://github.com/yohhoy/yamc
+[submodule "native/cores/melonds-deps/zlib"]
+	path = native/cores/melonds-deps/zlib
+	url = https://github.com/madler/zlib
