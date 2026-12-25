@@ -89,7 +89,7 @@ import app.deckard.data.Storage
 /** Settings' sections: each has its own page, listed on the first one with what's in it. */
 private enum class SettingsPage(val title: String, val about: String) {
     Library("Library", "ROM folder, rescan, new games on start, collections and the Search keyboard"),
-    Emulation("Emulation", "Each system's emulator and its settings, shaders, screen and bezels, the DS's screens, controls, the gamepad test and the menu button"),
+    Emulation("Emulation", "A page for each emulator, speed, controls, back buttons, the menu button and side panels"),
     Look("Look and feel", "Home screen, the shelf's rows, side menu, rotation, accent color and side panels"),
     Artwork("Artwork", "Where covers come from, and downloading missing ones"),
     Achievements("RetroAchievements", "Sign-in, Want to Play and achievements in the built-in player"),
@@ -209,6 +209,8 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                         openControls = { go(Screen.Controls) },
                         gamepadTestRequester = req(Screen.GamepadTest),
                         openGamepadTest = { go(Screen.GamepadTest) },
+                        backButtonsRequester = req(Screen.BackButtons),
+                        openBackButtons = { go(Screen.BackButtons) },
                     )
                 }
 
@@ -254,7 +256,7 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                 )
                 OptionCard(
                     title = "Left side menu look",
-                    subtitle = "Its buttons as " + (if (vm.player.menuTiles) "tiles" else "a list") + ", here and in games",
+                    subtitle = "Its buttons as " + (if (vm.player.menuTiles) "tiles" else "a list") + ", here and over a game · a game's own menu has its look in Emulation",
                     icon = Icons.Rounded.Menu, showCheck = false,
                     onClick = { vm.toggleMenuTiles() },
                     onDefault = { vm.playerDefault { it.copy(menuTiles = false) } },
@@ -567,8 +569,8 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
 }
 
 /**
- * Settings → Emulation's first part: each system's emulator (A changes it), each
- * built-in emulator's own settings, and the DS's screens.
+ * Settings → Emulation's first part: each system's emulator (A changes it), and each
+ * built-in emulator's page, with everything about its games.
  */
 @Composable
 private fun EmulationSystems(vm: AppViewModel, first: FocusRequester, req: (Screen) -> FocusRequester?, go: (Screen) -> Unit) {
@@ -583,7 +585,7 @@ private fun EmulationSystems(vm: AppViewModel, first: FocusRequester, req: (Scre
             title = sg.system.name,
             onDefault = { vm.resetEmulator(sg.system.id) },
             subtitle = (o?.label?.let { if (isDefault) withDefault(it) else it } ?: "No emulator installed") +
-                if (builtIn) " · " + vm.player.filter(sg.system.id).label + " · " + vm.player.scaling(sg.system.id).label else "",
+                if (builtIn) " · " + vm.systemSettings(sg.system.id).let { s -> s.filter(sg.system.id).label + " · " + s.scaling(sg.system.id).label } else "",
             icon = Icons.Rounded.Memory, showCheck = false,
             requester = req(Screen.Emulator(sg.system.id)) ?: if (i == 0) first else null,
             onClick = { vm.emulatorFocus = sg.system.id; go(Screen.Emulator(sg.system.id)) },
@@ -591,22 +593,9 @@ private fun EmulationSystems(vm: AppViewModel, first: FocusRequester, req: (Scre
         )
     }
     Section("Emulator settings")
-    run {
-        val on = vm.player.resolutionToScreen
-        val ctx = LocalContext.current
-        val screen = remember { app.deckard.data.CoreOptions.screenSize(ctx) }
-        OptionCard(
-            title = "Resolution up to the screen",
-            subtitle = (if (on) "Every emulator's resolution choices stop at the first that fills the screen" +
-                (screen?.let { " (${it.first}×${it.second})" } ?: "")
-            else "Every resolution each emulator has, even past the screen's") + " · N64, PSP, DS and GameCube",
-            icon = Icons.Rounded.AspectRatio, showCheck = false,
-            onClick = { vm.toggleResolutionToScreen() },
-            trailing = { Tag(if (on) "On" else "Off", if (on) Palette.Accent else Palette.Dim, default = on) },
-        )
-    }
     val used = remember(systems, vm.emulatorTick, vm.resumeTick) {
-        val ids = systems.mapNotNull { vm.launchOption(it.system.id)?.builtIn }.toSet()
+        // Every one that plays something here, in use or not: choosing another emulator on its page mustn't take the page away.
+        val ids = systems.mapNotNull { app.deckard.data.Emulators.coreOf(it.system.id) }.toSet()
         app.deckard.player.BuiltInCores.all.filter { it.id in ids }.ifEmpty { app.deckard.player.BuiltInCores.all }
     }
     used.forEachIndexed { i, core ->
@@ -614,41 +603,12 @@ private fun EmulationSystems(vm: AppViewModel, first: FocusRequester, req: (Scre
         val known = remember(core.id, vm.player) { vm.coreOptionList(core.id) != null }
         OptionCard(
             title = core.name,
-            subtitle = when {
-                !known -> "Its own settings show here once a game has run on it"
-                changed == 0 -> "Its own settings, all at their defaults"
-                else -> "$changed changed from the defaults"
-            },
+            subtitle = core.plays + " · emulator, screen, speed, controls" + if (known) " and its own options" else "",
             icon = Icons.Rounded.Tune, showCheck = false,
             requester = req(Screen.CoreOptions(core.id)) ?: if (systems.isEmpty() && i == 0) first else null,
-            onClick = { go(Screen.CoreOptions(core.id)) },
-            trailing = if (changed > 0) { { Tag("$changed changed") } } else null,
+            onClick = { vm.corePageReturn = null; go(Screen.CoreOptions(core.id)) },
+            trailing = if (changed > 0) { { Tag("$changed changed") } } else if (vm.player.hasCoreProfile(core.id)) { { Tag("Its own") } } else null,
         )
-    }
-    if (systems.any { it.system.id == "nds" }) {
-        Section("Nintendo DS screens")
-        OptionCard(
-            title = "Screen layout",
-            subtitle = vm.player.dsLayout.about,
-            icon = Icons.Rounded.ViewAgenda, showCheck = false,
-            onClick = { vm.cycleDsLayout() },
-            onDefault = { vm.playerDefault { it.copy(dsLayout = app.deckard.data.DsLayout.Stacked) } },
-            trailing = { Tag(vm.player.dsLayout.label, default = vm.player.dsLayout == app.deckard.data.DsLayout.Stacked) },
-        )
-        for (slot in 1..3) {
-            val layout = app.deckard.data.DsLayout.custom(slot)
-            val placed = vm.player.customScreens(slot, false) != null || vm.player.customScreens(slot, true) != null
-            OptionCard(
-                title = "${layout.label}: move and resize screens",
-                subtitle = (if (placed) "Your placement" else "Not placed yet") +
-                    (if (vm.player.dsLayout == layout) " · in use" else " · A edits it and puts it in use") +
-                    if (slot == 1) " · also in a game's menu" else "",
-                icon = Icons.Rounded.OpenWith, showCheck = false,
-                requester = req(Screen.DsLayoutEdit(slot)),
-                onClick = { go(Screen.DsLayoutEdit(slot)) },
-                trailing = if (vm.player.dsLayout == layout) { { Tag("In use") } } else null,
-            )
-        }
     }
 }
 

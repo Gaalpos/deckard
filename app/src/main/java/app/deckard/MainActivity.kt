@@ -433,8 +433,15 @@ class MainActivity : ComponentActivity() {
         }
         // Settings → Emulation → Controls waiting for a button: the next one pressed is it.
         val code = event.keyCode
+        if (vm.capturingBack && event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && vm.captureBack(event)) {
+            capturedKey = code
+            capturedAt = event.eventTime
+            return true
+        }
         // A fresh press only: A acts as it goes down, so its own repeats (still held) mustn't be taken.
-        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && KeyEvent.isGamepadButton(code) && vm.captureKey(code)) {
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && KeyEvent.isGamepadButton(code) && code !in vm.player.backButtons &&
+            !(code == lastKey && event.eventTime - lastKeyTime < 150) && vm.captureKey(code)   // not the second report of the press that asked
+        ) {
             capturedKey = code
             capturedAt = event.eventTime
             return true
@@ -546,6 +553,8 @@ private fun App(vm: AppViewModel, wasabi: app.deckard.wasabi.ui.AppViewModel) {
                 Screen.Controls -> ControlsScreen(vm)
                 is Screen.GameSaves -> app.deckard.ui.GameSavesScreen(vm, s)
                 is Screen.CoreControls -> ControlsScreen(vm, s.core)
+                Screen.BackButtons -> app.deckard.ui.BackButtonsScreen(vm)
+                is Screen.BackButtonPick -> app.deckard.ui.BackButtonPickScreen(vm, s.code)
                 Screen.GamepadTest -> app.deckard.ui.GamepadTestScreen(vm)
                 Screen.RetroShelfLink -> app.deckard.ui.RetroShelfScreen(vm)
                 Screen.ScreenOptions -> ScreenOptionsScreen(vm)

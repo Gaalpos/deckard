@@ -84,6 +84,8 @@ fun AchievementOverlay(
     trackers: List<String>,
     /** Achievements pinned to stay on screen while playing (top left). */
     pinned: List<RaAchievement> = emptyList(),
+    /** The top left is taken (the performance overlay): the pinned ones go on the right, under the speed note. */
+    pinnedRight: Boolean = false,
 ) {
     Box(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = 36.dp)) {
         AnimatedVisibility(
@@ -101,7 +103,7 @@ fun AchievementOverlay(
 
         // As wide as the widest card, so they line up.
         Column(
-            Modifier.align(Alignment.TopStart).width(androidx.compose.foundation.layout.IntrinsicSize.Max),
+            Modifier.align(if (pinnedRight) Alignment.TopEnd else Alignment.TopStart).padding(top = if (pinnedRight) 12.dp else 0.dp).width(androidx.compose.foundation.layout.IntrinsicSize.Max),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             pinned.forEach { PinnedCard(it) }

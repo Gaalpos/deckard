@@ -61,6 +61,7 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -89,6 +90,7 @@ import app.deckard.data.BIT_REWIND
 import app.deckard.data.PlayerSettings
 import app.deckard.data.Prefs
 import app.deckard.data.Scaling
+import app.deckard.data.step
 import app.deckard.data.ScreenFilter
 import app.deckard.data.Shortcut
 import app.deckard.data.isMenuButton
@@ -121,7 +123,7 @@ import javax.microedition.khronos.opengles.GL10
  * process (":player") so every game starts from a clean slate. Select + Start
  * (or Android's back gesture) opens the menu: resume, save or load the
  * state, screen filter, scaling, reset, quit. Buttons follow Settings →
- * Player → Controls; R2 fast-forwards and L2 rewinds unless remapped. The cartridge save is written every 10 seconds when it
+ * Player → Controls; with shortcuts on, R2 fast-forwards and L2 rewinds unless remapped. The cartridge save is written every 10 seconds when it
  * changed, and on pause and quit.
  *
  * With a RetroAchievements sign-in (Settings), achievements run here too:
@@ -213,6 +215,8 @@ class PlayerActivity : ComponentActivity() {
     @Volatile private var running = false
     private var glView: GLSurfaceView? = null
     private var keyMask = 0
+    /** The buttons held now: two can be on the same action, which lasts until both are let go. */
+    private val keysHeld = mutableSetOf<Int>()
     private var stickMask = 0
 
     // Controls, speed and screen (Settings → Emulation, the quick settings, this menu)
@@ -256,6 +260,17 @@ class PlayerActivity : ComponentActivity() {
     // Choosing a button in the panel's Controls page: the next button pressed.
     internal var capturing by mutableStateOf<PlayerAction?>(null)
     internal var capturingShortcut by mutableStateOf<Shortcut?>(null)
+    /** The button chosen is added to [capturing]'s, instead of taking its button's place. */
+    internal var capturingMore by mutableStateOf(false)
+    private var captureAsked = 0L
+
+    /** The next button pressed is [act]'s, or with [more] one more of its. */
+    internal fun capture(act: PlayerAction, more: Boolean = false) {
+        capturingShortcut = null
+        capturingMore = more
+        captureAsked = android.os.SystemClock.uptimeMillis()
+        capturing = act
+    }
     /** The button just chosen: its release mustn't reach the panel. */
     private var swallowUp = 0
     /** Shown at the top while it lasts: fast-forward or rewind. */
@@ -375,7 +390,7 @@ class PlayerActivity : ComponentActivity() {
         settings = raw.forGame(system, gameKey, coreId)
         profileOn = raw.hasProfile(gameKey)
         coreProfileOn = raw.hasCoreProfile(coreId)
-        keyBits = dpadBits + settings.keyBits()
+        readKeys()
         filter = settings.filter(system)
         scaling = settings.scaling(system)
         Native.setScreen(filter.ordinal, scaling.ordinal)
@@ -387,6 +402,13 @@ class PlayerActivity : ComponentActivity() {
         if (requestedOrientation != android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         if (isDs && !editingScreens) applyDsLayout()
         applyBezel()
+    }
+
+    /** What each button does: a back button's own comes before anything else on it. */
+    private fun readKeys() {
+        val back = settings.backButtons
+        keyBits = dpadBits + settings.keyBits().filterKeys { it !in back } +
+            back.mapNotNull { (c, t) -> (t as? app.deckard.data.BackTarget.Button)?.let { c to it.action.bit } }
     }
 
     /**
@@ -422,8 +444,8 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    internal fun cycleBezel() {
-        val b = Bezel.entries[(bezel.ordinal + 1) % Bezel.entries.size]
+    internal fun cycleBezel(by: Int = 1) {
+        val b = Bezel.entries.step(bezel, by)
         val sys = system
         change { it.copy(bezels = it.bezels + (sys to b)) }
     }
@@ -518,14 +540,14 @@ class PlayerActivity : ComponentActivity() {
     }
 
     /**
-     * [change] for the buttons. A core with usual ones of its own (the
-     * GameCube's) keeps its changes too, so they don't move every game's.
+     * [change] for the buttons and the speed: on this game's own settings when they're on,
+     * else on its emulator's, turned on for it (as on the emulator's page in Settings).
      */
     internal fun changeControls(f: (PlayerSettings) -> PlayerSettings) {
         val core = coreId
-        if (!profileOn && !coreProfileOn && PlayerAction.ownDefaults(core)) {
-            raw = raw.withCoreProfile(core, true)
-            io.execute { PlayerSettings.update(this) { it.withCoreProfile(core, true) } }
+        if (!profileOn && !coreProfileOn) {
+            raw = raw.withOwnCore(core)
+            io.execute { PlayerSettings.update(this) { it.withOwnCore(core) } }
         }
         change(f)
     }
@@ -557,6 +579,13 @@ class PlayerActivity : ComponentActivity() {
         io.execute { PlayerSettings.update(this) { it.copy(playerName = n) } }
     }
 
+    /** The performance overlay's settings: every game's, even with a game's or an emulator's own on. */
+    internal fun changePerf(f: (PlayerSettings) -> PlayerSettings) {
+        raw = f(raw)
+        settings = settings.copy(perfOverlay = raw.perfOverlay, perfLevel = raw.perfLevel, perfRight = raw.perfRight)
+        io.execute { PlayerSettings.update(this, f) }
+    }
+
     /** The resolution choices up to the screen's, or all of them; kept for every core. */
     internal fun toggleResolutionToScreen() {
         raw = raw.copy(resolutionToScreen = !raw.resolutionToScreen)
@@ -575,8 +604,23 @@ class PlayerActivity : ComponentActivity() {
         if (paused) nudge()
     }
 
+    /** The Emulator settings page's Controls was opened: coming back lands on its row. */
+    internal var coreFromControls = false
+
+    /** Everything about the emulator back to the defaults, as on its page in Settings. A game's own settings stay. */
+    internal fun resetCore() {
+        val core = coreId
+        val systems = app.deckard.data.Emulators.systemsOn(core).map { it.id }
+        raw = raw.resetCore(core, systems)
+        applySettings()
+        Native.setRewindEnabled(settings.rewind)
+        io.execute { PlayerSettings.update(this) { it.resetCore(core, systems) } }
+        resetCoreOptions()
+    }
+
     /** The quick settings on the Emulator settings page. */
     internal fun openCoreOptions() {
+        coreFromControls = false
         readCoreOptions()
         panelControls = false
         panelCore = true; panelCoreAdvanced = false
@@ -589,7 +633,7 @@ class PlayerActivity : ComponentActivity() {
 
     internal val canLoadSaves get() = !playingTogether
 
-    /** The quick settings' saves page. */
+    /** The saves page (the game menu's Load a save), where the quick settings are. */
     internal fun openSaves() {
         val rom = File(intent.getStringExtra(EXTRA_ROM).orEmpty())
         savesNote = if (raHardcore) "Hardcore: save states are off, in-game saves aren't." else null
@@ -598,7 +642,12 @@ class PlayerActivity : ComponentActivity() {
             Native.saveSram()
             // The save in use is what's playing: nothing to load.
             val list = app.deckard.data.GameSaves.list(rom, sys).filter { !it.inUse }
-            runOnUiThread { saves = list; panelSaves = true }
+            runOnUiThread {
+                saves = list
+                panelControls = false; panelCore = false; panelAch = false; panelLights = false
+                panelSaves = true
+                if (!panelOpen) openPanel()
+            }
         }
     }
 
@@ -683,8 +732,8 @@ class PlayerActivity : ComponentActivity() {
     /** The Xbox button layout on or off (for Deckard as a whole, not a game's own). */
     internal fun toggleXboxLayout() = changeAll { it.copy(xboxLayout = !it.xboxLayout) }
 
-    internal fun cycleDsLayout() {
-        val next = DsLayout.entries[(dsLayout.ordinal + 1) % DsLayout.entries.size]
+    internal fun cycleDsLayout(by: Int = 1) {
+        val next = DsLayout.entries.step(dsLayout, by)
         change { it.copy(dsLayout = next) }
     }
 
@@ -727,16 +776,10 @@ class PlayerActivity : ComponentActivity() {
     }
 
     /** Fast-forward: off, then 2×, 3×, 4×. */
-    internal fun cycleFastForward() = change {
-        when {
-            !it.fastForward -> it.copy(fastForward = true, fastForwardSpeed = 2)
-            it.fastForwardSpeed >= 4 -> it.copy(fastForward = false)
-            else -> it.copy(fastForwardSpeed = it.fastForwardSpeed + 1)
-        }
-    }
+    internal fun cycleFastForward(by: Int = 1) = changeControls { it.stepFastForward(by) }
 
     internal fun toggleRewind() {
-        change { it.copy(rewind = !it.rewind) }
+        changeControls { it.copy(rewind = !it.rewind) }
         Native.setRewindEnabled(settings.rewind)
     }
 
@@ -1007,9 +1050,9 @@ class PlayerActivity : ComponentActivity() {
         app.deckard.data.StickLights.start(this)
         // Deckard's Settings may have been used meanwhile, with the game waiting (loading also sets the button guide).
         val now = PlayerSettings.load(this)
-        val menuTiles = now.menuTiles
-        raw = raw.copy(menuTiles = menuTiles, holdForMenu = now.holdForMenu)
-        settings = settings.copy(menuTiles = menuTiles)
+        raw = raw.copy(gameMenuTiles = now.gameMenuTiles, holdForMenu = now.holdForMenu, backButtons = now.backButtons)
+        settings = settings.copy(gameMenuTiles = now.gameMenuTiles, backButtons = now.backButtons)
+        readKeys()
         if (loadError != null || isFinishing) return
         glView?.onResume()
         Native.audioStart()
@@ -1066,6 +1109,7 @@ class PlayerActivity : ComponentActivity() {
     private fun resumeGame() {
         if (paused) return
         keyMask = 0
+        keysHeld.clear()
         stickMask = 0
         Native.clearButtons()
         running = true
@@ -1268,7 +1312,8 @@ class PlayerActivity : ComponentActivity() {
             if (twoButtons && event.action == KeyEvent.ACTION_UP) homeButton()
             return true
         }
-        if (rewindShortcutKey != 0 && event.keyCode == rewindShortcutKey && event.action == KeyEvent.ACTION_UP) {
+        val code = app.deckard.data.BackButtons.code(event) ?: event.keyCode
+        if (rewindShortcutKey != 0 && code == rewindShortcutKey && event.action == KeyEvent.ACTION_UP) {
             rewindShortcutKey = 0
             hotkey(BIT_REWIND, false)
             return true
@@ -1279,10 +1324,12 @@ class PlayerActivity : ComponentActivity() {
         }
         // The panel's Controls page is waiting for a button: this one.
         if ((capturing != null || capturingShortcut != null) && event.action == KeyEvent.ACTION_DOWN &&
-            event.repeatCount == 0 && KeyEvent.isGamepadButton(event.keyCode)
+            event.repeatCount == 0 && KeyEvent.isGamepadButton(event.keyCode) && code !in settings.backButtons
         ) {
-            val code = event.keyCode
-            capturing?.let { a -> changeControls { it.assign(a, code) } }
+            // Start, which asked for it, reported a second time.
+            if (capturing != null && capturingMore && code == KeyEvent.KEYCODE_BUTTON_START && event.eventTime - captureAsked < 150) return true
+            val more = capturingMore
+            capturing?.let { a -> changeControls { if (more) it.addKey(a, code) else it.assign(a, code) } }
             capturingShortcut?.let { sc -> changeControls { it.assignShortcut(sc, code) } }
             capturing = null
             capturingShortcut = null
@@ -1303,6 +1350,17 @@ class PlayerActivity : ComponentActivity() {
             return true
         }
         if (loadError != null || paused) return super.dispatchKeyEvent(event)
+        // A back button with a shortcut of its own: no menu button needed.
+        (settings.backButtons[code] as? app.deckard.data.BackTarget.Direct)?.let { t ->
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                val duplicate = code == lastHotkey && event.eventTime - lastHotkeyTime < 150
+                lastHotkey = code
+                lastHotkeyTime = event.eventTime
+                if (menuHeld) { handler.removeCallbacks(menuHold); comboUsed = true }
+                if (!duplicate) shortcut(t.shortcut, code)
+            }
+            return true
+        }
         if (menuHeld) {
             // Menu button held: this button is a shortcut, and the game doesn't see it.
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
@@ -1314,12 +1372,18 @@ class PlayerActivity : ComponentActivity() {
             }
             return true
         }
-        val bit = keyBits[event.keyCode] ?: return super.dispatchKeyEvent(event)   // volume etc. stay Android's
+        val bit = keyBits[code] ?: return super.dispatchKeyEvent(event)   // volume etc. stay Android's
+        if (event.action == KeyEvent.ACTION_DOWN) keysHeld.add(code)
+        else if (event.action == KeyEvent.ACTION_UP) {
+            keysHeld.remove(code)
+            // Another button on the same action is still down.
+            if (keysHeld.any { keyBits[it] == bit }) return true
+        }
         if (bit >= 16) {
             val down = event.action == KeyEvent.ACTION_DOWN
             // Some handhelds report the pad twice: a second press within 150 ms is the same one.
-            val duplicate = down && event.keyCode == lastHotkey && event.eventTime - lastHotkeyTime < 150
-            if (down) { lastHotkey = event.keyCode; lastHotkeyTime = event.eventTime }
+            val duplicate = down && code == lastHotkey && event.eventTime - lastHotkeyTime < 150
+            if (down) { lastHotkey = code; lastHotkeyTime = event.eventTime }
             if (event.repeatCount == 0 && !duplicate) hotkey(bit, down)
             return true
         }
@@ -1344,6 +1408,7 @@ class PlayerActivity : ComponentActivity() {
                 menuHeld = true
                 comboUsed = false
                 keyMask = 0
+                keysHeld.clear()
                 Native.setButtons(stickMask)
                 if (!twoButtons && raw.holdForMenu && loadError == null && !editingScreens && capturing == null && capturingShortcut == null) {
                     handler.postDelayed(menuHold, app.deckard.data.MenuButtons.HOLD_MS)
@@ -1394,6 +1459,7 @@ class PlayerActivity : ComponentActivity() {
             }
             Shortcut.Quit -> quit()
             Shortcut.Screenshot -> screenshot()
+            Shortcut.Performance -> changePerf { it.copy(perfOverlay = !it.perfOverlay) }
         }
     }
 
@@ -1427,7 +1493,7 @@ class PlayerActivity : ComponentActivity() {
             return
         }
         if (stateSavedAt == null) {
-            if (!fromMenu) show(Popup(null, "Load state", "No saved state yet", "Menu button + ${keyName(settings.shortcutKey(Shortcut.SaveState))} saves one", short = true))
+            if (!fromMenu) show(Popup(null, "Load state", "No saved state yet", settings.shortcutKey(Shortcut.SaveState)?.let { "Menu button + ${keyName(it)} saves one" } ?: "Save state is in the game's menu", short = true))
             return
         }
         io.execute {
@@ -1475,14 +1541,14 @@ class PlayerActivity : ComponentActivity() {
         speedNote = null
     }
 
-    internal fun cycleFilter() {
-        val f = ScreenFilter.entries[(filter.ordinal + 1) % ScreenFilter.entries.size]
+    internal fun cycleFilter(by: Int = 1) {
+        val f = ScreenFilter.entries.step(filter, by)
         val sys = system
         change { it.copy(filters = it.filters + (sys to f)) }
     }
 
-    internal fun cycleScaling() {
-        val sc = Scaling.entries[(scaling.ordinal + 1) % Scaling.entries.size]
+    internal fun cycleScaling(by: Int = 1) {
+        val sc = Scaling.entries.step(scaling, by)
         val sys = system
         change { it.copy(scalings = it.scalings + (sys to sc)) }
     }
@@ -1504,20 +1570,31 @@ class PlayerActivity : ComponentActivity() {
         if (y > 0.5f) m = m or (1 shl 5)
         if (x < -0.5f) m = m or (1 shl 6)
         if (x > 0.5f) m = m or (1 shl 7)
+        val rx = event.getAxisValue(MotionEvent.AXIS_Z)
+        val ry = event.getAxisValue(MotionEvent.AXIS_RZ)
+        val rightDpad = system == "psp" && settings.rightStickDpad
+        if (rightDpad) {
+            if (ry < -0.5f) m = m or (1 shl 4)
+            if (ry > 0.5f) m = m or (1 shl 5)
+            if (rx < -0.5f) m = m or (1 shl 6)
+            if (rx > 0.5f) m = m or (1 shl 7)
+        }
         stickMask = m and DPAD_BITS
         Native.setButtons(keyMask or stickMask)
         if (system == "gc") {
             // Pads name their triggers' axes one way or the other. With the menu button held they're a shortcut's.
             fun axis(a: Int, b: Int) = if (menuHeld) 0f else maxOf(event.getAxisValue(a), event.getAxisValue(b))
-            fun travel(a: PlayerAction) = when (settings.key(a)) {
-                KeyEvent.KEYCODE_BUTTON_L2 -> axis(MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_BRAKE)
-                KeyEvent.KEYCODE_BUTTON_R2 -> axis(MotionEvent.AXIS_RTRIGGER, MotionEvent.AXIS_GAS)
-                else -> 0f
-            }
+            fun travel(a: PlayerAction) = settings.keysFor(a).maxOfOrNull {
+                when (it) {
+                    KeyEvent.KEYCODE_BUTTON_L2 -> axis(MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_BRAKE)
+                    KeyEvent.KEYCODE_BUTTON_R2 -> axis(MotionEvent.AXIS_RTRIGGER, MotionEvent.AXIS_GAS)
+                    else -> 0f
+                }
+            } ?: 0f
             Native.setTriggers(travel(PlayerAction.L2), travel(PlayerAction.R2))
         }
         // The right stick: the DS's touch cursor, the N64's C buttons, the GameCube's C stick (cores without one ignore it).
-        Native.setRightStick(event.getAxisValue(MotionEvent.AXIS_Z), event.getAxisValue(MotionEvent.AXIS_RZ))
+        Native.setRightStick(if (rightDpad) 0f else rx, if (rightDpad) 0f else ry)
         return true
     }
 
@@ -1567,7 +1644,10 @@ class PlayerActivity : ComponentActivity() {
             } else {
                 LoadErrorView(loadError!!)
             }
+            // Under an open menu or panel only where it can be seen, holding its last numbers.
+            val perf = loadError == null && settings.perfOverlay && !menuOpen && !editingScreens && !(panelOpen && settings.perfRight)
             if (loadError == null) AchievementOverlay(
+                pinnedRight = perf && !settings.perfRight,
                 popup = popups.firstOrNull(),
                 onPopupDone = { if (popups.isNotEmpty()) popups.removeAt(0) },
                 trackers = trackers.values.toList(),
@@ -1581,13 +1661,17 @@ class PlayerActivity : ComponentActivity() {
                     delay(1_500)
                 }
             }
+            if (perf && !settings.perfRight) PerfOverlay(settings.perfLevel, coreName, !panelOpen, Modifier.align(Alignment.TopStart).padding(12.dp))
+            Column(Modifier.align(Alignment.TopEnd).padding(12.dp), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (perf && settings.perfRight) PerfOverlay(settings.perfLevel, coreName, true)
             speedNote?.let {
                 Text(
                     it, style = Type.label, color = Palette.Text,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)
+                    modifier = Modifier.padding(4.dp)
                         .clip(RoundedCornerShape(10.dp)).background(Palette.Surface.copy(alpha = 0.85f))
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 )
+            }
             }
             AnimatedVisibility(menuOpen, enter = fadeIn(app.deckard.ui.Motion.enter()), exit = fadeOut(app.deckard.ui.Motion.exit())) {
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)))
@@ -1645,7 +1729,7 @@ class PlayerActivity : ComponentActivity() {
                     Modifier.widthIn(max = 520.dp).fillMaxWidth()
                         // Beside the quick settings: right goes there (from tiles, at the end of a row).
                         .onPreviewKeyEvent { e ->
-                            if (settings.menuTiles || !beside || e.key.nativeKeyCode != KeyEvent.KEYCODE_DPAD_RIGHT) return@onPreviewKeyEvent false
+                            if (settings.gameMenuTiles || !beside || e.key.nativeKeyCode != KeyEvent.KEYCODE_DPAD_RIGHT) return@onPreviewKeyEvent false
                             if (e.type == KeyEventType.KeyDown) panelFirst?.let { runCatching { it.requestFocus() } }
                             true
                         }
@@ -1662,7 +1746,7 @@ class PlayerActivity : ComponentActivity() {
                     }
                     // Always takes its line, so the cards don't move when a note shows.
                     Text(note ?: "", style = Type.label, color = Palette.Accent, maxLines = 1)
-                    if (settings.menuTiles) TileMenu(
+                    if (settings.gameMenuTiles) TileMenu(
                         head = MenuTile("Resume", Icons.Rounded.PlayArrow, { closeMenu() }),
                         tiles = listOfNotNull(
                             MenuTile(
@@ -1674,6 +1758,7 @@ class PlayerActivity : ComponentActivity() {
                                 note = if (raHardcore) "Off in hardcore" else stateSavedAt?.let { ago(it) } ?: "None yet",
                                 enabled = stateSavedAt != null && !raHardcore,
                             ),
+                            if (canLoadSaves) MenuTile("Load a save", Icons.Rounded.FolderOpen, { openSaves() }) else null,
                             if (raGame != null) MenuTile(
                                 "Achievements", Icons.Rounded.EmojiEvents, { openAchievements() },
                                 note = if (raTotal > 0) "$raUnlocked of $raTotal" else "None yet",
@@ -1706,6 +1791,10 @@ class PlayerActivity : ComponentActivity() {
                             },
                             icon = Icons.Rounded.Download, showCheck = false, enabled = stateSavedAt != null && !raHardcore,
                         )
+                        if (canLoadSaves) OptionCard(
+                            "Load a save", { openSaves() }, subtitle = "Save states, in-game saves, backups or a file",
+                            icon = Icons.Rounded.FolderOpen, showCheck = false,
+                        )
                         // No Quick settings card: Y (or R1 beside it) opens the right side menu, as the hints say.
                         if (isDs) OptionCard(
                             "Move and resize screens", { menuOpen = false; editScreens() },
@@ -1720,7 +1809,7 @@ class PlayerActivity : ComponentActivity() {
                         )
                         OptionCard(
                             "Emulator settings", { openCoreOptions() },
-                            subtitle = "$coreName's own settings, for every game on it",
+                            subtitle = "Screen, speed, controls and $coreName's options",
                             icon = Icons.Rounded.Tune, showCheck = false,
                         )
                         OptionCard("Reset", { if (playingTogether) notTogether("Reset") else { Native.reset(); closeMenu() } }, subtitle = "Restarts the game", icon = Icons.Rounded.RestartAlt, showCheck = false)

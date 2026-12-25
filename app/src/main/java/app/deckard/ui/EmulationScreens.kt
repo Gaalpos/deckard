@@ -18,6 +18,25 @@ import androidx.compose.material.icons.rounded.Gamepad
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.rounded.FastRewind
+import androidx.compose.material.icons.rounded.HighQuality
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.OpenWith
+import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.ViewAgenda
+import androidx.compose.material.icons.rounded.Wallpaper
+import app.deckard.data.Bezel
+import app.deckard.data.CoreOption
+import app.deckard.data.DsLayout
+import app.deckard.data.PlayerAction
+import app.deckard.data.Scaling
+import app.deckard.data.ScreenFilter
+import app.deckard.data.keyNames
+import app.deckard.data.step
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -45,31 +64,38 @@ import app.deckard.player.DsLayoutEditor
 import kotlinx.coroutines.delay
 
 /**
- * Settings → Emulation → a built-in emulator: its own settings, for every
- * game on it. A or right: the next value; left: the one before; X: back to
- * the emulator's own. Known once a game has run on it (the emulator says
- * what they are when it starts).
+ * Settings → Emulation → a built-in emulator: everything about its games on
+ * one page. What runs them, how they look (shader, scaling, bezel, resolution, the DS's
+ * screens), speed, controls, then the emulator's own options, known once a
+ * game has run on it (the emulator says what they are when it starts).
+ * A or right: the next value; left: the one before; X: the default.
  */
 @Composable
 fun CoreOptionsScreen(vm: AppViewModel, s: Screen.CoreOptions) {
     val core = BuiltInCores.byId(s.core)
+    val name = core?.name ?: s.core
     val list = remember(s.core, vm.player) { vm.coreOptionList(s.core) }
-    val basics = list?.basics(s.core).orEmpty()
-    // A core with a basics list: those first, the rest on their own page (Advanced)
-    val split = basics.isNotEmpty()
+    // A core with a basics list: those here, the rest on their own page (Advanced)
+    val split = list?.basics(s.core).orEmpty().isNotEmpty()
+    val res = list?.resolution.takeIf { !s.advanced }
     val groups = when {
         list == null -> emptyList()
         split && !s.advanced -> list.basicsGrouped(s.core)
         else -> list.grouped(s.core, advanced = split)
-    }
+    }.map { (title, opts) -> title to opts.filter { it.key != res?.key } }.filter { it.second.isNotEmpty() }
     val first = remember { FocusRequester() }
+    // Back from a page opened here: on the row that opened it.
+    val returning = remember { if (s.advanced) null else vm.corePageReturn.also { vm.corePageReturn = null } }
     LaunchedEffect(Unit) { requestFocusWhenReady(first) }
+    fun focusOn(row: String) = first.takeIf { row == returning }
+    fun go(row: String, to: Screen) { vm.corePageReturn = row; vm.open(to) }
     var confirmReset by remember { mutableStateOf(false) }
     LaunchedEffect(confirmReset) { if (confirmReset) { delay(4_000); confirmReset = false } }
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
-        Text((core?.name ?: s.core) + if (s.advanced) " · Advanced" else "", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
+        Text(name + if (s.advanced) " · Advanced" else "", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
         Text(
-            "Its own settings, for every game on it. In a game, its menu has them too (Emulator settings).",
+            if (s.advanced) "$name's other options, for every game on it."
+            else "Everything about ${core?.plays ?: "its"} games, also while playing: a game's menu, Emulator settings.",
             style = Type.body, color = Palette.Dim, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
         )
         Column(
@@ -77,67 +103,55 @@ fun CoreOptionsScreen(vm: AppViewModel, s: Screen.CoreOptions) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                when {
-                    list == null -> Text(
-                        "Start a game on ${core?.name ?: "it"} once: its settings show here from then on.",
-                        style = Type.body, color = Palette.Dim,
-                    )
-                    groups.isEmpty() -> Text("${core?.name ?: "It"} has no settings of its own to change.", style = Type.body, color = Palette.Dim)
-                }
-                var firstDone = false
-                if (!s.advanced) OptionCard(
-                    title = "Controls",
-                    subtitle = "Which button does what, for ${core?.name ?: "its"} games",
-                    icon = Icons.Rounded.Gamepad, showCheck = false, requester = first.also { firstDone = true },
-                    onClick = { vm.open(Screen.CoreControls(s.core)) },
-                )
-                if (list?.hasResolution == true && !s.advanced) {
-                    val screen = app.deckard.data.CoreOptions.screenSize(androidx.compose.ui.platform.LocalContext.current)
+                if (!s.advanced) {
+                    CoreScreenRows(vm, s.core, res, if (returning == null) first else null, ::focusOn, ::go)
+                    CoreSpeedRows(vm, s.core)
+                    Section("Controls")
                     OptionCard(
-                        title = "Resolution up to the screen",
-                        subtitle = if (vm.player.resolutionToScreen) "For every emulator: choices stop at the first that fills the screen" + (screen?.let { " (${it.first}×${it.second})" } ?: "")
-                        else "Every resolution the emulator has, even past the screen's",
-                        icon = Icons.Rounded.Tune, showCheck = false,
-                        onClick = { vm.toggleResolutionToScreen() },
-                        trailing = { Tag(if (vm.player.resolutionToScreen) "On" else "Off", if (vm.player.resolutionToScreen) Palette.Accent else Palette.Dim, default = vm.player.resolutionToScreen) },
+                        title = "Controls and shortcuts",
+                        subtitle = "Which button does what in $name's games",
+                        icon = Icons.Rounded.Gamepad, showCheck = false, requester = focusOn("controls"),
+                        onClick = { go("controls", Screen.CoreControls(s.core)) },
                     )
+                    val own = vm.player.hasCoreProfile(s.core)
+                    OptionCard(
+                        title = "Own settings",
+                        subtitle = if (own) "$name's games keep their own speed, controls and screen, apart from every emulator's"
+                        else "Off: speed and controls are every emulator's · changing one here turns this on",
+                        icon = Icons.Rounded.Person, showCheck = false,
+                        onClick = { vm.toggleCoreProfile(s.core) },
+                        trailing = { if (own) Tag("On") else Tag("Off", Palette.Dim, default = true) },
+                    )
+                    Section("$name's options")
+                    if (list == null) Text(
+                        "Start a game on $name once: its own options show here from then on.",
+                        style = Type.body, color = Palette.Dim, modifier = Modifier.padding(start = 6.dp),
+                    )
+                    if (s.core == "ppsspp") PlayerNameCard(vm)
                 }
-                if (s.core == "ppsspp" && !s.advanced) PlayerNameCard(vm)
-                groups.forEach { (name, opts) ->
-                    if (name.isNotEmpty()) Section(name)
-                    opts.forEach { o ->
-                        val req = if (!firstDone) first.also { firstDone = true } else null
-                        OptionCard(
-                            title = o.label,
-                            subtitle = o.info.lineSequence().firstOrNull()?.takeIf { it.isNotBlank() }
-                                ?: if (o.value == o.def) "The default" else "Default: ${o.labelOf(o.def)}",
-                            icon = Icons.Rounded.Tune, showCheck = false, requester = req,
-                            modifier = Modifier.onPreviewKeyEvent { e ->
-                                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                                when (e.key.nativeKeyCode) {
-                                    KeyEvent.KEYCODE_DPAD_RIGHT -> { vm.setCoreOption(s.core, o, o.next(1)); true }
-                                    KeyEvent.KEYCODE_DPAD_LEFT -> { vm.setCoreOption(s.core, o, o.next(-1)); true }
-                                    KeyEvent.KEYCODE_BUTTON_X -> { vm.setCoreOption(s.core, o, o.def); true }
-                                    else -> false
-                                }
-                            },
-                            onClick = { vm.setCoreOption(s.core, o, o.next(1)) },
-                            onDefault = { vm.setCoreOption(s.core, o, o.def) },
-                            trailing = { Tag(o.valueLabel, if (o.value == o.def) Palette.Dim else Palette.Accent, default = o.value == o.def) },
-                        )
-                    }
+                var firstDone = !s.advanced
+                groups.forEach { (title, opts) ->
+                    if (title.isNotEmpty()) Section(title)
+                    opts.forEach { o -> CoreOptionCard(vm, s.core, o, if (!firstDone) first.also { firstDone = true } else null) }
                 }
                 if (split && !s.advanced) OptionCard(
                     title = "Advanced settings",
                     subtitle = "${list?.grouped(s.core, advanced = true)?.sumOf { it.second.size } ?: 0} more: accuracy, timing, textures, controllers",
-                    icon = Icons.Rounded.Tune, showCheck = false,
-                    onClick = { vm.open(Screen.CoreOptions(s.core, advanced = true)) },
+                    icon = Icons.Rounded.Tune, showCheck = false, requester = focusOn("advanced"),
+                    onClick = { go("advanced", Screen.CoreOptions(s.core, advanced = true)) },
                 )
-                if (groups.isNotEmpty()) OptionCard(
+                if (groups.isNotEmpty() || !s.advanced) OptionCard(
                     title = "Back to the defaults",
-                    subtitle = if (confirmReset) "Press A again: every setting here goes back" else "Every setting on this page",
+                    subtitle = when {
+                        confirmReset -> "Press A again: they all go back"
+                        s.advanced -> "All of $name's own options"
+                        else -> "Everything about $name: screen, speed, controls and its own options"
+                    },
                     icon = Icons.Rounded.RestartAlt, showCheck = false,
-                    onClick = { if (confirmReset) { confirmReset = false; vm.resetCoreOptions(s.core) } else confirmReset = true },
+                    onClick = {
+                        if (!confirmReset) confirmReset = true
+                        else { confirmReset = false; if (s.advanced) vm.resetCoreOptions(s.core) else vm.resetCore(s.core) }
+                    },
                 )
                 Spacer(Modifier.height(12.dp))
             }
@@ -146,8 +160,164 @@ fun CoreOptionsScreen(vm: AppViewModel, s: Screen.CoreOptions) {
     }
 }
 
+/** A setting with a few values: A or right the next, left the one before, X the default. */
+@Composable
+private fun StepCard(
+    title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector,
+    value: String, isDefault: Boolean, requester: FocusRequester? = null, dim: Boolean = false,
+    onDefault: () -> Unit, step: (Int) -> Unit,
+) = OptionCard(
+    title = title, subtitle = subtitle, icon = icon, showCheck = false, requester = requester,
+    modifier = Modifier.onPreviewKeyEvent { e ->
+        if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+        when (e.key.nativeKeyCode) {
+            KeyEvent.KEYCODE_DPAD_RIGHT -> { step(1); true }
+            KeyEvent.KEYCODE_DPAD_LEFT -> { step(-1); true }
+            else -> false
+        }
+    },
+    onClick = { step(1) },
+    onDefault = onDefault,
+    trailing = { Tag(value, if (dim) Palette.Dim else Palette.Accent, default = isDefault) },
+)
+
+/** One of an emulator's own options. */
+@Composable
+private fun CoreOptionCard(vm: AppViewModel, core: String, o: CoreOption, requester: FocusRequester?) = StepCard(
+    title = o.label,
+    subtitle = o.info.lineSequence().firstOrNull()?.takeIf { it.isNotBlank() }
+        ?: if (o.value == o.def) "The default" else "Default: ${o.labelOf(o.def)}",
+    icon = Icons.Rounded.Tune, value = o.valueLabel, isDefault = o.value == o.def, dim = o.value == o.def, requester = requester,
+    onDefault = { vm.setCoreOption(core, o, o.def) },
+) { vm.setCoreOption(core, o, o.next(it)) }
+
+/** Per system it plays (mGBA has three), what runs it and how its games look; then its resolution and the DS's screens. */
+@Composable
+private fun CoreScreenRows(
+    vm: AppViewModel, core: String, res: CoreOption?, first: FocusRequester?,
+    focusOn: (String) -> FocusRequester?, go: (String, Screen) -> Unit,
+) {
+    val p = vm.player.forCore(core)
+    val systems = vm.coreSystems(core)
+    systems.forEachIndexed { i, sys ->
+        val id = sys.id
+        Section(sys.name)
+        val o = remember(id, vm.emulatorTick, vm.resumeTick) { vm.launchOption(id) }
+        val usual = remember(id, vm.emulatorTick, vm.resumeTick) { vm.defaultLaunchOption(id)?.id }
+        OptionCard(
+            title = "Emulator",
+            subtitle = when {
+                o == null -> "None installed: A to see the choices"
+                o.builtIn == core -> "What runs ${sys.name} games: built in, RetroArch's cores or another app"
+                else -> "${sys.name} games run on this now, so the settings here aren't used for them"
+            },
+            icon = Icons.Rounded.Memory, showCheck = false,
+            requester = if (i == 0 && first != null) first else focusOn("emu-$id"),
+            onClick = { go("emu-$id", Screen.Emulator(id)) },
+            onDefault = { vm.resetEmulator(id) },
+            trailing = { if (o == null) Tag("Missing", Palette.Error) else Tag(o.label, if (o.builtIn == core) Palette.Accent else Palette.Dim, default = o.id == usual) },
+        )
+        val f = p.filter(id)
+        StepCard(
+            "Shader", f.about, Icons.Rounded.Tv, f.label, f == ScreenFilter.Sharp,
+            onDefault = { vm.editSystem(id) { it.copy(filters = it.filters + (id to ScreenFilter.Sharp)) } },
+        ) { by -> vm.editSystem(id) { it.copy(filters = it.filters + (id to ScreenFilter.entries.step(it.filter(id), by))) } }
+        val sc = p.scaling(id)
+        StepCard(
+            "Scaling", sc.about, Icons.Rounded.AspectRatio, sc.label, sc == Scaling.Fit,
+            onDefault = { vm.editSystem(id) { it.copy(scalings = it.scalings + (id to Scaling.Fit)) } },
+        ) { by -> vm.editSystem(id) { it.copy(scalings = it.scalings + (id to Scaling.entries.step(it.scaling(id), by))) } }
+        val b = p.bezel(id)
+        StepCard(
+            "Bezel", b.about, Icons.Rounded.Wallpaper, b.label, b == Bezel.Off, dim = b == Bezel.Off,
+            onDefault = { vm.editSystem(id) { it.copy(bezels = it.bezels + (id to app.deckard.data.Bezel.Off)) } },
+        ) { by -> vm.editSystem(id) { it.copy(bezels = it.bezels + (id to Bezel.entries.step(it.bezel(id), by))) } }
+    }
+    if (core == "mgba" && systems.any { it.id == "gb" || it.id == "gbc" }) OptionCard(
+        title = "Super Game Boy borders",
+        subtitle = if (p.sgbBorders) "The frame some Game Boy games draw around the picture" else "Off: no frame around Game Boy games",
+        icon = Icons.Rounded.SportsEsports, showCheck = false,
+        onClick = { vm.toggleSgbBorders() },
+        onDefault = { vm.playerDefault { it.copy(sgbBorders = false) } },
+        trailing = { if (p.sgbBorders) Tag("On") else Tag("Off", Palette.Dim, default = true) },
+    )
+    if (res != null) StepCard(
+        "Resolution", "How big the picture is drawn", Icons.Rounded.HighQuality,
+        app.deckard.data.CoreOptions.resolutionLabel(res), res.value == res.def,
+        onDefault = { vm.setCoreOption(core, res, res.def) },
+    ) { vm.setCoreOption(core, res, res.next(it)) }
+    if (vm.coreOptionList(core)?.hasResolution == true) {
+        val on = vm.player.resolutionToScreen
+        val screen = app.deckard.data.CoreOptions.screenSize(LocalContext.current)
+        OptionCard(
+            title = "Resolution up to the screen",
+            subtitle = if (on) "For every emulator: choices stop at the first that fills the screen" + (screen?.let { " (${it.first}×${it.second})" } ?: "")
+            else "Every resolution the emulator has, even past the screen's",
+            icon = Icons.Rounded.AspectRatio, showCheck = false,
+            onClick = { vm.toggleResolutionToScreen() },
+            onDefault = { vm.playerDefault { it.copy(resolutionToScreen = true) } },
+            trailing = { Tag(if (on) "On" else "Off", if (on) Palette.Accent else Palette.Dim, default = on) },
+        )
+    }
+    if (core == "melondsds") {
+        Section("The DS's two screens")
+        StepCard(
+            "Screen layout", p.dsLayout.about, Icons.Rounded.ViewAgenda, p.dsLayout.label, p.dsLayout == DsLayout.Stacked,
+            onDefault = { vm.editSystem("nds") { it.copy(dsLayout = DsLayout.Stacked) } },
+        ) { by -> vm.editSystem("nds") { it.copy(dsLayout = DsLayout.entries.step(it.dsLayout, by)) } }
+        for (slot in 1..3) {
+            val layout = DsLayout.custom(slot)
+            val placed = p.customScreens(slot, false) != null || p.customScreens(slot, true) != null
+            OptionCard(
+                title = "${layout.label}: move and resize screens",
+                subtitle = (if (placed) "Your placement" else "Not placed yet") +
+                    if (p.dsLayout == layout) " · in use" else " · A edits it and puts it in use",
+                icon = Icons.Rounded.OpenWith, showCheck = false, requester = focusOn("ds$slot"),
+                onClick = { go("ds$slot", Screen.DsLayoutEdit(slot)) },
+                trailing = if (p.dsLayout == layout) { { Tag("In use") } } else null,
+            )
+        }
+    }
+}
+
+/** An emulator's games' speed: changing it gives them their own settings. */
+@Composable
+private fun CoreSpeedRows(vm: AppViewModel, core: String) {
+    val p = vm.player.forCore(core)
+    val ff = p.keysFor(PlayerAction.FastForward)
+    val rw = p.keysFor(PlayerAction.Rewind)
+    Section("Speed")
+    StepCard(
+        "Fast-forward",
+        when {
+            !p.fastForward -> "Off: its button and shortcut do nothing"
+            ff.isEmpty() -> "No button set · choose one in Controls and shortcuts"
+            p.fastForwardToggle -> "${keyNames(ff)} switches it on and off"
+            else -> "Hold ${keyNames(ff)}"
+        },
+        Icons.Rounded.FastForward, if (p.fastForward) "${p.fastForwardSpeed}×" else "Off",
+        p.fastForward && p.fastForwardSpeed == 3, dim = !p.fastForward,
+        onDefault = { vm.editCore(core) { it.copy(fastForward = true, fastForwardSpeed = 3) } },
+    ) { by -> vm.editCore(core) { it.stepFastForward(by) } }
+    StepCard(
+        "Fast-forward button", if (p.fastForwardToggle) "Press once to start, again to stop" else "Fast only while it's held",
+        Icons.Rounded.TouchApp, if (p.fastForwardToggle) "Toggle" else "Hold", !p.fastForwardToggle,
+        onDefault = { vm.editCore(core) { it.copy(fastForwardToggle = false) } },
+    ) { vm.editCore(core) { it.copy(fastForwardToggle = !it.fastForwardToggle) } }
+    StepCard(
+        "Rewind",
+        when {
+            !p.rewind -> "Off: no memory set aside for it"
+            rw.isEmpty() -> "No button set · choose one in Controls and shortcuts"
+            else -> "Hold ${keyNames(rw)} to go back up to 20 seconds · not in hardcore"
+        },
+        Icons.Rounded.FastRewind, if (p.rewind) "On" else "Off", p.rewind, dim = !p.rewind,
+        onDefault = { vm.editCore(core) { it.copy(rewind = true) } },
+    ) { vm.editCore(core) { it.copy(rewind = !it.rewind) } }
+}
+
 /**
- * Settings → Emulation → Custom 1, 2 or 3: that custom DS layout, edited
+ * melonDS DS's page → Custom 1, 2 or 3: that custom DS layout, edited
  * on the whole screen without a game (placeholders stand in for the DS's
  * screens). Wide and tall views each keep their own; this edits the one the
  * device is in. Kept on leaving (B or the menu button).
@@ -166,7 +336,7 @@ fun DsLayoutEditScreen(vm: AppViewModel, slot: Int) {
     val (w, h) = size
     val tall = h > w
     LaunchedEffect(size) {
-        if (w > 0 && h > 0) screens = vm.player.customScreens(slot, tall) ?: DsScreens.stacked(w.toFloat(), h.toFloat())
+        if (w > 0 && h > 0) screens = vm.systemSettings("nds").customScreens(slot, tall) ?: DsScreens.stacked(w.toFloat(), h.toFloat())
     }
     DisposableEffect(Unit) {
         onDispose { screens?.let { vm.saveDsScreens(slot, it, size.second > size.first) } }

@@ -212,6 +212,12 @@ object Emulators {
         "pico8" to listOf(ra("fake-08", "fake08")),
     )
 
+    /** The built-in emulator that plays [systemId], if one does. */
+    fun coreOf(systemId: String): String? = options(systemId).firstNotNullOfOrNull { it.builtIn }
+
+    /** The systems the built-in emulator [core] plays. */
+    fun systemsOn(core: String): List<GameSystem> = Systems.all.filter { coreOf(it.id) == core }
+
     fun options(systemId: String): List<LaunchOption> = bySystem[systemId].orEmpty()
 
     /** The installed component for [app], or null if the app isn't installed. */

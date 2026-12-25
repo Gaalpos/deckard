@@ -560,8 +560,32 @@ bool environment(unsigned cmd, void *data) {
     }
 }
 
+// The performance overlay's counts, kept on the GL thread under coreLock and
+// only ever growing: what reads them takes the difference.
+struct Perf {
+    static const int GAPS = 600;
+    bool picture = false;       // the core drew something new since the last display frame
+    double pictures = 0, frames = 0;
+    int64_t lastPicture = 0;    // 0: paused since, so the next gap doesn't count
+    float gaps[GAPS] = {};      // ms between pictures, a ring
+    int next = 0, count = 0;
+
+    void shown(int64_t now) {
+        if (!picture) return;
+        picture = false;
+        pictures++;
+        if (lastPicture) {
+            gaps[next] = float((now - lastPicture) / 1e6);
+            next = (next + 1) % GAPS;
+            count = std::min(count + 1, GAPS);
+        }
+        lastPicture = now;
+    }
+} perf;
+
 /** Converts the core's frame (any of its three formats) to RGBA. NULL data repeats the last one. */
 void videoRefresh(const void *data, unsigned w, unsigned h, size_t pitch) {
+    if (data && w > 0 && h > 0) perf.picture = true;
     if (data == RETRO_HW_FRAME_BUFFER_VALID) {   // drawn into hwFbo
         if (w == 0 || h == 0) return;
         hwW = w;
@@ -1177,6 +1201,7 @@ void runFrames(int n, double fps, bool fast) {
     for (int i = 0; i < n; i++) {
         muted = fast && i < n - 1;
         core.run();
+        perf.frames++;
         if (hwReady && !hwStarted) {
             hwStarted = true;
             runGlTasks();   // what waited for the core to start (a resume point)
@@ -1398,13 +1423,31 @@ Java_app_deckard_player_Native_drawFrame(JNIEnv *, jclass, jlong nowNanos, jfloa
         if (loaded) hwPrepare();
         if (!hwRequested || hwStarted) runGlTasks();
         ach::pump();
-        if (loaded && !paused) step(nowNanos, refresh);
+        if (loaded && !paused) {
+            step(nowNanos, refresh);
+            perf.shown(nowNanos);
+        }
         if (paused) {
+            perf.lastPicture = 0;
             lastNanos = 0;
             ach::idle();
         }
     }
     glDraw();
+}
+
+/** Pictures shown, frames run, the picture's size, the console's frames per second, then the ms between the last pictures. */
+JNIEXPORT jdoubleArray JNICALL Java_app_deckard_player_Native_perf(JNIEnv *env, jclass) {
+    std::vector<double> out;
+    {
+        std::lock_guard<std::recursive_mutex> lock(coreLock);
+        out = {perf.pictures, perf.frames, double(frameW), double(frameH), loaded ? av.timing.fps : 0.0};
+        for (int i = 0; i < perf.count; i++)
+            out.push_back(perf.gaps[(perf.next - perf.count + i + Perf::GAPS) % Perf::GAPS]);
+    }
+    jdoubleArray a = env->NewDoubleArray(jsize(out.size()));
+    if (a) env->SetDoubleArrayRegion(a, 0, jsize(out.size()), out.data());
+    return a;
 }
 
 JNIEXPORT void JNICALL Java_app_deckard_player_Native_setButtons(JNIEnv *, jclass, jint mask) {

@@ -70,6 +70,8 @@ object Native {
     @JvmStatic external fun setDsScreens(on: Boolean, tx: Float, ty: Float, tw: Float, bx: Float, by: Float, bw: Float)
     /** A bezel: RGBA pixels (premultiplied) [w] × [h] and its see-through window, in its pixels; null pixels for none. */
     @JvmStatic external fun setBezel(pixels: ByteArray?, w: Int, h: Int, holeX: Int, holeY: Int, holeW: Int, holeH: Int)
+    /** How the game is running, for the performance overlay (see [PerfCount]). */
+    @JvmStatic external fun perf(): DoubleArray
     @JvmStatic external fun audioStart()
     @JvmStatic external fun audioStop()
 }

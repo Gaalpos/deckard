@@ -83,7 +83,7 @@ any custom collection or All games.
   menu (hold an item and drag it, or Y picks it up and up and down move it)
   and hides items (A); Settings always stays, and only the left side menu
   has it. Left side menu look shows its buttons as tiles instead of a list,
-  here and in games. On a Retroid its last item is Turn off: hold A (or a
+  here and over a game; a game's own menu has its look in Settings → Emulation. On a Retroid its last item is Turn off: hold A (or a
   finger) on it for 2 seconds and the device turns off; letting go earlier
   cancels it. Settings → Look and feel → Right side menu does the same for the
   quick settings on the right (Wi-Fi, Bluetooth, Rotation, Button layout,
@@ -121,18 +121,32 @@ comes back to the list with the same section focused.
 **Emulation** has everything about running games, on one page:
 - **Systems:** each system's emulator (A changes it: the built-in player,
   RetroArch or a standalone app), with its shader and scaling.
-- **Emulator settings:** each built-in emulator's own settings (mGBA's,
-  melonDS DS's…), grouped as the emulator groups them. A or right picks the
-  next value, left the one before; "Back to how it comes" resets them all.
-  They're for every game on that emulator, and show once a game has run on
-  it (the emulator says what they are when it starts). In a game, the
-  menu's Emulator settings has the same, changed while you play (some take
-  effect after Reset or the next start).
-- **Nintendo DS screens:** the layout, and Move and resize screens (below).
-- Playing (resume, fast-forward, rewind), controls, Screen (shader, scaling
-  and bezel per system, brightness, rotation, the Super Game Boy border),
-  the menu button and quick settings, and emulators and games with their
-  own settings.
+- **Emulator settings:** a page for each built-in emulator (mGBA, melonDS
+  DS…) with everything about its games:
+  - **Emulator:** what runs each system it plays, the same choice as under
+    Systems (X: Deckard's pick).
+  - **Screen:** shader, scaling and bezel for each system, the
+    resolution, the Super Game Boy borders, and the DS's screen layout and
+    Move and resize screens (below).
+  - **Speed:** fast-forward, its button and rewind.
+  - **Controls** and shortcuts.
+  - **Its own options**, the everyday ones first and the rest under Advanced
+    settings. They show once a game has run on it (the emulator says what
+    they are when it starts).
+
+  A or right picks the next value, left the one before, X the default, and
+  "Back to the defaults" resets the whole page. Speed and controls are every
+  game's until you change one on an emulator's page: from then on its games
+  keep their own (Own settings, on the page, turns that off and on). In a game, the
+  menu's Emulator settings has these too (all but the emulator choice, the
+  Super Game Boy borders and that switch); some options take effect after
+  Reset or the next start. A game with its own profile keeps its own screen,
+  speed and controls.
+- **Every emulator:** resume, fast-forward and rewind, controls, back
+  buttons, Screen (every system's shader, scaling and bezel at a glance, the
+  same ones as on the emulators' pages, with brightness and rotation), the
+  menu button and quick settings, and emulators and games with their own
+  settings.
 
 ## Starting up
 
@@ -340,10 +354,11 @@ default unless you picked another emulator for that system in Deckard
 | GameCube (experimental) | [Dolphin](https://github.com/libretro/dolphin), libretro's build, on OpenGL ES 3.2 | GPL-2.0-or-later |
 
 N64, PS1 and PSP games read the left stick as an analog stick (on other systems
-it works as the D-pad); on the N64 the right stick is the C buttons and L2 is
+it works as the D-pad). PSP games have no right stick: Controls can make it the
+D-pad there. On the N64 the right stick is the C buttons and L2 is
 Z. GameCube games use both sticks (the right one is the C stick), L2 and R2 as
 L and R, with how far they're pressed where the handheld reports it, and R1 as
-Z; fast-forward and rewind are on the menu button's shortcuts there. The PSP core's fonts and data are copied to `<BIOS folder>/PPSSPP` the
+Z; with shortcuts on, fast-forward and rewind are only on the menu button's there. The PSP core's fonts and data are copied to `<BIOS folder>/PPSSPP` the
 first time a PSP game starts. Both use OpenGL ES: the player has no Vulkan
 for cores, so Joey64's parallel-RDP renderer isn't used. PS1 games get a
 DualShock (digital-only games still play on the D-pad) and need no BIOS: the
@@ -363,7 +378,7 @@ closing a game, or leaving it with the Home button, keeps its exact place
 in `<game>.resume.state`, and starting the game again picks up from there.
 Not in hardcore, where save states aren't allowed.
 
-**Load a save**, in a game's options (Start) and in the quick settings while
+**Load a save**, in a game's options (Start) and in the game's own menu while
 playing, lists the game's save states, its in-game save, the copies in
 `Deckard/backups/`, same-named `.srm` and `.sav` files next to the ROM and
 in `RetroArch/saves`, and opens any other file. An in-game save restarts the
@@ -439,6 +454,9 @@ feel → Rotation): every Rotation switch in Deckard is that one. Brightness
 and rotation need Android's "Modify system settings" for Deckard once: A
 on either opens that page. Quick settings
 look, on each page, shows the panel as tiles (the default), the text beside the icon, or as a list.
+Brightness and Volume are sliders in both.
+Game menu look (in the game page) does the same for the game's own menu (Resume, Save state,
+Emulator settings…), a list at first, apart from the left side menu's.
 Deckard runs full screen, with Android's status bar hidden (a swipe from the
 top shows it); Settings → Look and feel → Full screen turns that off. Button guide, next to it, hides the row at the bottom that
 says what each button does, here and in the menus in games.
@@ -452,12 +470,12 @@ A turns one on or off, X forgets it (a game's own still come first).
 - **Touch screen:** touch the DS's lower screen on the device's screen.
   A small cursor shows the last touch for a moment.
 - **Screen layout**, in the quick settings (or Settings → Emulation →
-  Nintendo DS screens): Stacked (like the DS), Side by side, Large top,
+  melonDS DS): Stacked (like the DS), Side by side, Large top,
   Large touch, Hybrid, Top only, Touch only, or Custom 1, 2 and 3.
 - **Custom 1, 2 and 3:** three placements of your own, kept apart.
   "Move and resize screens" puts each screen where you want it,
   in a game (its menu, or the quick settings) over the game, or in
-  Settings → Emulation → Nintendo DS screens (a row for each of the three) on
+  Settings → Emulation → melonDS DS (a row for each of the three) on
   the whole screen with stand-ins for the two screens. A picks the other screen, the D-pad moves it, L1 and
   R1 snap it to the next whole multiple of the DS's 256 × 192 (1×, 2×, 3×…
   as far as it fits), L2 and R2 resize it a little, Select centers it
@@ -488,10 +506,29 @@ A turns one on or off, X forgets it (a game's own still come first).
   the device's screen, or the next one up when none matches it. On a
   1920×1080 screen: N64 1440×1080, PSP 4×, DS 6×, GameCube 3×. The PS1 only
   has twice its own, which is on. Each emulator's settings change it.
-- **Fast-forward:** hold R2 for 2×, 3× or 4× speed (Settings → Emulation).
+- **Performance overlay** shows how a game is running, in the top left or top
+  right corner. Off at first: turn it on in Settings → Emulation or in a game's
+  quick settings (Performance overlay shows or hides it; Detail and Position appear
+  beside it), or give it a menu-button shortcut or a back button. Its levels:
+  - **FPS:** new pictures shown each second.
+  - **Basic:** also the speed (100% is the console's own) and the time from
+    one picture to the next, with the longest in the last second.
+  - **Detailed:** also Deckard's share of the processor, the graphics chip's load
+    (where Android lets apps read it), and the battery's charge and temperature.
+  - **Full:** also the 1% low, battery power (not while charging), memory in use,
+    the picture's size, the emulator, and a graph of the time between pictures.
+- **Shortcuts** in games are off at first, so every button is the game's.
+  Setup asks if you want them, and Settings → Emulation → Controls →
+  Shortcuts in games turns them all on or off: fast-forward (R2), rewind (L2)
+  and the menu button's, below. While R2 and L2 are theirs, the game's own R2
+  and L2 (the PS1's, the N64's Z) need other buttons; off, they get them back.
+  Quick settings (menu button + Y) always works. Updating from 0.45 or earlier
+  keeps them on, as they were. A game or an emulator with its own settings
+  keeps its own buttons.
+- **Fast-forward:** with shortcuts on, hold R2 for 2×, 3× or 4× speed (Settings → Emulation).
   It can also switch on and off with one press instead, or be turned Off,
   so its button and shortcut do nothing.
-- **Rewind:** hold L2 to go back up to about 20 seconds. The player keeps
+- **Rewind:** with shortcuts on, hold L2 to go back up to about 20 seconds. The player keeps
   recent save states in up to 48 MB of memory: every frame on small
   consoles, less often for the GBA. Rewind is off in hardcore, as
   RetroAchievements requires.
@@ -513,14 +550,18 @@ A turns one on or off, X forgets it (a game's own still come first).
   artwork shows. DS bezels fit the Stacked layout only.
 - **Settings → Emulation → Screen** lists every built-in system: A changes
   its shader, X its scaling, Y its bezel, without starting a game. Brightness, rotation
-  (Android's auto-rotate) and the DS's screens for every game are there too.
+  (Android's auto-rotate) and the DS's screens are there too. Each emulator's
+  page has the same settings for its own systems.
 - **Super Game Boy borders** are off by default, so Game Boy games that
   support the Super Game Boy fill the screen instead of sitting inside a
-  decorative frame. Turn them on in Settings → Emulation → Screen.
+  decorative frame. Turn them on in Settings → Emulation → mGBA or Screen.
 - **Controls** (Settings → Emulation → Controls): press A on a game button or
-  hotkey, then the button you want. A button already in use swaps over.
+  hotkey, then the button you want. A button already in use swaps over. Start adds one
+  more button to the same row ("A or R2"), taking it off whatever had it; X takes the last
+  one off and Y goes back to the default. The game's quick settings have the same page;
+  there, a change is for that emulator's games, or only that game with its profile on.
   The D-pad isn't remappable.
-- **Menu button shortcuts:** hold the menu button and press another
+- **Menu button shortcuts** (with shortcuts on): hold the menu button and press another
   button: R1 save state, L1 load state, R2 fast-forward on/off, L2 rewind
   (while held), X next shader, Y quick settings, R3 (the right stick pressed
   in) screenshot, and for the DS Select swap
@@ -528,6 +569,12 @@ A turns one on or off, X forgets it (a game's own still come first).
   button too. Change them in Settings → Emulation → Controls and shortcuts
   (A to set, X to turn a shortcut off, Y back to its default). The game never
   sees the second button.
+- **Back buttons** (Settings → Emulation → Back buttons), for handhelds and
+  pads with extra ones: Add a back button, press it, then choose what it does
+  in every game, a game button or any shortcut, without holding the menu
+  button. X on one forgets it. This needs the button to reach Android as one of its
+  own; one the device's own software already turned into A, L1 and so on
+  can't be told apart from it, and Deckard says so.
 - **Screenshots** are PNGs in `Pictures/Deckard`, named after the game, with
   the picture as it's on the screen (shader and bezel too).
 - **Gamepad test:** Settings → Emulation → Gamepad test shows every button,
@@ -718,6 +765,7 @@ app/src/main/java/app/deckard/
   data/Artwork.kt        covers: ES-DE media, libretro-thumbnails downloads, picked covers
   data/CoverSearch.kt    Find a cover: libretro-thumbnails and Wikipedia lookups
   data/MenuButtons.kt    one or two buttons under the screen (Retroid Pocket 6's Home)
+  data/BackButtons.kt    buttons on the back: telling them apart, and what each does
   data/Screenshots.kt    the Screenshot shortcut: the game's picture as a PNG
   ui/StickLightsScreen.kt the joystick lights' page, in Settings and the quick settings
   data/RetroidService.kt Retroid's system service: the few settings Deckard may change through it, and turning off
@@ -743,12 +791,13 @@ app/src/main/java/app/deckard/
   ui/BrandIcons.kt       the About links' logos (Simple Icons, CC0)
   ui/CoverSearchScreen.kt a game's Find a cover page
   ui/GamepadTestScreen.kt Settings → Emulation → Gamepad test
+  ui/BackButtonsScreen.kt Settings → Emulation → Back buttons
   ui/SetupScreen.kt      first-run wizard
   ui/HomeScreen.kt       system carousel and grid, Library screen
   ui/ShelfScreen.kt      shelf home: game rows, backdrop, side menu
   ui/GamesScreen.kt      a system's games with the focused game's cover
   ui/EmulatorScreen.kt   pick a system's emulator
-  ui/EmulationScreens.kt an emulator's own settings, the DS layout editor without a game
+  ui/EmulationScreens.kt an emulator's page (screen, speed, controls, its own options), the DS layout editor without a game
   data/CoreOptions.kt    the built-in emulators' own settings (what they are, kept between games)
   ui/CollectionScreens.kt game options (Start), new and edit collection
   ui/DetailsState.kt     details page state, tabs and filters
@@ -768,6 +817,7 @@ app/src/main/java/app/deckard/
   ui/SearchScreen.kt     Search: query field, optional D-pad keyboard, results
   ui/BackupScreen.kt     Settings → Backups: folder, automatic backups, restore
   player/PlayerActivity.kt built-in player: controls, pause menu, saves (own process)
+  player/PerfOverlay.kt  the performance overlay: what it measures and shows
   player/QuickPanel.kt   the quick settings panel (list or tiles) and its Controls page
   ui/HomeQuickPanel.kt   the quick settings on Deckard's own screens
   player/DsScreenEditor.kt moving and resizing the DS's screens (Custom layout)

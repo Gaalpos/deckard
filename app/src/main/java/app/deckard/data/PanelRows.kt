@@ -18,6 +18,7 @@ enum class PanelRow(val label: String, val about: String) {
 /** The rows only games have, after the right side menu's own; each can be hidden too. */
 enum class GameRow(val label: String, val about: String) {
     Resolution("Resolution", "How sharp 3D games are drawn, for every game on that emulator"),
+    Performance("Performance overlay", "Frames per second and more, in a corner"),
     ThisGame("Game profile", "Gives a game its own settings, shown only while it's on"),
     DsLayout("Screen layout (DS)", "How the DS's two screens sit"),
     DsMove("Move and resize screens (DS)", "The custom layouts' editor"),
@@ -27,7 +28,6 @@ enum class GameRow(val label: String, val about: String) {
     Speed("Fast-forward", "Its speed, or off"),
     Rewind("Rewind", "On or off"),
     Controls("Controls and shortcuts", "Which button does what"),
-    Saves("Load a save", "Save states, in-game saves and backups"),
 }
 
 fun PlayerSettings.isHidden(row: GameRow) = row.name in gameRowsHidden

@@ -34,6 +34,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.HideImage
@@ -83,12 +84,13 @@ private enum class Step(val title: String) {
     Artwork("Artwork"),
     Achievements("Achievements"),
     Layout("Home screen"),
+    Shortcuts("Shortcuts"),
     Scan("Library"),
 }
 
 /**
  * First-run setup: storage access → ROM folder → artwork → RetroAchievements
- * → home layout → scan. B goes back a step; every choice can be changed
+ * → home layout → shortcuts in games → scan. B goes back a step; every choice can be changed
  * later in Settings.
  */
 @Composable
@@ -132,6 +134,7 @@ fun SetupScreen(vm: AppViewModel) {
                 Step.Artwork -> ArtworkStep(vm, esde, ::next)
                 Step.Achievements -> AchievementsStep(vm, ::next)
                 Step.Layout -> LayoutStep(vm, ::next)
+                Step.Shortcuts -> ShortcutsStep(vm, ::next)
                 Step.Scan -> ScanStep(vm)
             }
         }
@@ -438,6 +441,40 @@ private fun LayoutStep(vm: AppViewModel, onNext: () -> Unit) {
                 Icons.Rounded.GridView, vm.homeLayout == HomeLayout.Grid,
                 { vm.chooseHomeLayout(HomeLayout.Grid) }, Modifier.weight(1f), null,
             ) { GridPreview() }
+        }
+    }
+}
+
+/** Fast-forward, rewind and the menu button's shortcuts: off unless wanted. */
+@Composable
+private fun ShortcutsStep(vm: AppViewModel, onNext: () -> Unit) {
+    val first = remember { FocusRequester() }
+    val on = vm.player.shortcutsOn
+    StepFrame(
+        title = "Shortcuts in games?",
+        body = "For the games Deckard runs itself. Everything they do is in the game's menu too, and you can change each one in " +
+            "Settings → Emulation → Controls.",
+        onNext = onNext,
+        firstFocus = first,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            OptionCard(
+                title = "No shortcuts",
+                subtitle = "Every button is the game's; the menu button opens the menus",
+                icon = Icons.Rounded.SportsEsports,
+                selected = !on,
+                onClick = { vm.setShortcuts(false) },
+                requester = if (!on) first else null,
+            )
+            OptionCard(
+                title = "Turn them on",
+                subtitle = "Hold R2 to fast-forward and L2 to rewind (games that use L2 and R2, like the PlayStation's, then need other buttons for them). Hold the menu button with another one to save or load a state, " +
+                    "change the shader, take a screenshot and more",
+                icon = Icons.Rounded.FastForward,
+                selected = on,
+                onClick = { vm.setShortcuts(true) },
+                requester = if (on) first else null,
+            )
         }
     }
 }

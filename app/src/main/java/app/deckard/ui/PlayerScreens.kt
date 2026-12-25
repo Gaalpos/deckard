@@ -25,6 +25,9 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.BrightnessMedium
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.ViewAgenda
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
+import app.deckard.data.step
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,6 +41,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.dp
 import app.deckard.data.PlayerAction
 import app.deckard.data.keyName
+import app.deckard.data.keyNames
 import app.deckard.data.Shortcut
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.material.icons.rounded.RadioButtonChecked
@@ -54,11 +58,13 @@ fun PlayerSection(
     openControls: () -> Unit = { vm.open(Screen.Controls) },
     gamepadTestRequester: FocusRequester? = null,
     openGamepadTest: () -> Unit = { vm.open(Screen.GamepadTest) },
+    backButtonsRequester: FocusRequester? = null,
+    openBackButtons: () -> Unit = { vm.open(Screen.BackButtons) },
 ) {
     val p = vm.player
-    val ffKey = p.key(PlayerAction.FastForward)
-    val rwKey = p.key(PlayerAction.Rewind)
-    Section("Playing")
+    val ffKeys = p.keysFor(PlayerAction.FastForward)
+    val rwKeys = p.keysFor(PlayerAction.Rewind)
+    Section("Every emulator")
     OptionCard(
         title = "Resume where you left off",
         requester = firstRequester,
@@ -72,9 +78,9 @@ fun PlayerSection(
         title = "Fast-forward",
         subtitle = when {
             !p.fastForward -> "Off: its button and shortcut do nothing · A turns it on"
-            ffKey == null -> "No button set · choose one in Controls"
-            p.fastForwardToggle -> "${keyName(ffKey)} switches it on and off · A changes the speed or turns it off"
-            else -> "Hold ${keyName(ffKey)} · A changes the speed or turns it off"
+            ffKeys.isEmpty() -> "No button set · choose one in Controls"
+            p.fastForwardToggle -> "${keyNames(ffKeys)} switches it on and off · A changes the speed or turns it off"
+            else -> "Hold ${keyNames(ffKeys)} · A changes the speed or turns it off"
         },
         icon = Icons.Rounded.FastForward, showCheck = false,
         onClick = { vm.cycleFastForwardSpeed() },
@@ -93,13 +99,38 @@ fun PlayerSection(
         title = "Rewind",
         subtitle = when {
             !p.rewind -> "Off: no memory set aside for it"
-            rwKey == null -> "No button set · choose one in Controls"
-            else -> "Hold ${keyName(rwKey)} to go back up to 20 seconds · not in hardcore"
+            rwKeys.isEmpty() -> "No button set · choose one in Controls"
+            else -> "Hold ${keyNames(rwKeys)} to go back up to 20 seconds · not in hardcore"
         },
         icon = Icons.Rounded.FastRewind, showCheck = false,
         onClick = { vm.toggleRewind() },
         onDefault = { vm.playerDefault { it.copy(rewind = true) } },
         trailing = { if (p.rewind) Tag("On", default = true) else Tag("Off", Palette.Dim) },
+    )
+    Section("Performance overlay")
+    OptionCard(
+        title = "Performance overlay",
+        subtitle = if (p.perfOverlay) "In a corner while you play · also in a game's quick settings" else "Off · on, it shows frames per second and more while you play",
+        icon = Icons.Rounded.Speed, showCheck = false,
+        onClick = { vm.playerDefault { it.copy(perfOverlay = !it.perfOverlay) } },
+        onDefault = { vm.playerDefault { it.copy(perfOverlay = false) } },
+        trailing = { if (p.perfOverlay) Tag("On") else Tag("Off", Palette.Dim, default = true) },
+    )
+    OptionCard(
+        title = "Detail",
+        subtitle = p.perfLevel.about,
+        icon = Icons.Rounded.Tune, showCheck = false,
+        onClick = { vm.playerDefault { it.copy(perfLevel = app.deckard.data.PerfLevel.entries.step(it.perfLevel, 1)) } },
+        onDefault = { vm.playerDefault { it.copy(perfLevel = app.deckard.data.PerfLevel.Fps) } },
+        trailing = { Tag(p.perfLevel.label, default = p.perfLevel == app.deckard.data.PerfLevel.Fps) },
+    )
+    OptionCard(
+        title = "Position",
+        subtitle = "The corner of the screen it's in",
+        icon = Icons.Rounded.PictureInPictureAlt, showCheck = false,
+        onClick = { vm.playerDefault { it.copy(perfRight = !it.perfRight) } },
+        onDefault = { vm.playerDefault { it.copy(perfRight = false) } },
+        trailing = { Tag(if (p.perfRight) "Top right" else "Top left", default = !p.perfRight) },
     )
     Section("Controls and screen")
     OptionCard(
@@ -110,6 +141,14 @@ fun PlayerSection(
         requester = controlsRequester,
     )
     OptionCard(
+        title = "Back buttons",
+        subtitle = if (p.backButtons.isEmpty()) "Extra buttons on the back of a handheld or a pad: make them a game button or a shortcut"
+        else p.backButtons.entries.joinToString(" · ") { (c, t) -> app.deckard.data.BackButtons.name(c) + ": " + (t?.label ?: "nothing") },
+        icon = Icons.Rounded.Gamepad, showCheck = false,
+        onClick = openBackButtons,
+        requester = backButtonsRequester,
+    )
+    OptionCard(
         title = "Gamepad test",
         subtitle = "Check every button, stick and trigger: each lights up as you press it",
         icon = Icons.Rounded.SportsEsports, showCheck = false,
@@ -118,7 +157,7 @@ fun PlayerSection(
     )
     OptionCard(
         title = "Screen",
-        subtitle = "Shader, scaling and bezel for each system, brightness, rotation, the DS's screens and the Super Game Boy border",
+        subtitle = "Every system's shader, scaling and bezel at a glance, brightness and rotation",
         icon = Icons.Rounded.AspectRatio, showCheck = false,
         onClick = openScreen,
         requester = screenRequester,
@@ -167,6 +206,14 @@ fun PlayerSection(
         onClick = { vm.togglePanelTiles() },
         onDefault = { vm.playerDefault { it.copy(panelTiles = true) } },
         trailing = { Tag(if (p.panelTiles) "Tiles" else "List", default = p.panelTiles) },
+    )
+    OptionCard(
+        title = "Game menu look",
+        subtitle = "Resume, Save state, Emulator settings… as " + (if (p.gameMenuTiles) "square tiles" else "a list") + " · the left side menu has its own, in Look and feel",
+        icon = Icons.Rounded.Tune, showCheck = false,
+        onClick = { vm.toggleGameMenuTiles() },
+        onDefault = { vm.playerDefault { it.copy(gameMenuTiles = false) } },
+        trailing = { Tag(if (p.gameMenuTiles) "Tiles" else "List", default = !p.gameMenuTiles) },
     )
     val own = p.profiles.size
     val cores = p.coreProfiles.count { it.value.on }
@@ -260,7 +307,7 @@ fun ScreenOptionsScreen(vm: AppViewModel) {
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
         Text("Screen", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
         Text(
-            "For every game in the built-in player. A changes a system's shader, X its scaling, Y its bezel. " +
+            "Every system at a glance, the same as on each emulator's page. A changes a system's shader, X its scaling, Y its bezel. " +
                 "In a game, menu button + Y opens its quick settings, where Game profile gives a game its own.",
             style = Type.body, color = Palette.Dim,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
@@ -271,9 +318,10 @@ fun ScreenOptionsScreen(vm: AppViewModel) {
         ) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 systems.forEachIndexed { i, sys ->
-                    val f = p.filter(sys.id)
-                    val sc = p.scaling(sys.id)
-                    val bz = p.bezel(sys.id)
+                    val own = vm.systemSettings(sys.id)
+                    val f = own.filter(sys.id)
+                    val sc = own.scaling(sys.id)
+                    val bz = own.bezel(sys.id)
                     OptionCard(
                         title = sys.name,
                         subtitle = f.about,
@@ -310,13 +358,14 @@ fun ScreenOptionsScreen(vm: AppViewModel) {
                     onClick = { autoRotate.value = app.deckard.data.SystemRotation.toggle(context) },
                     trailing = { if (autoRotate.value) Tag("On") else Tag("Off", Palette.Dim) },
                 )
+                val ds = vm.systemSettings("nds").dsLayout
                 if (systems.any { it.id == "nds" }) OptionCard(
                     title = "Nintendo DS screens",
-                    subtitle = p.dsLayout.about + if (p.dsLayout.isCustom) " · placed in Emulation → Nintendo DS screens" else "",
+                    subtitle = ds.about + if (ds.isCustom) " · placed on melonDS DS's page" else "",
                     icon = Icons.Rounded.ViewAgenda, showCheck = false, modifier = focusNone,
                     onClick = { vm.cycleDsLayout() },
-                    onDefault = { vm.playerDefault { it.copy(dsLayout = app.deckard.data.DsLayout.Stacked) } },
-                    trailing = { Tag(p.dsLayout.label, default = p.dsLayout == app.deckard.data.DsLayout.Stacked) },
+                    onDefault = { vm.editSystem("nds") { it.copy(dsLayout = app.deckard.data.DsLayout.Stacked) } },
+                    trailing = { Tag(ds.label, default = ds == app.deckard.data.DsLayout.Stacked) },
                 )
                 OptionCard(
                     title = "Super Game Boy borders",
@@ -347,13 +396,16 @@ fun ControlsScreen(vm: AppViewModel, core: String? = null) {
     LaunchedEffect(Unit) { requestFocusWhenReady(first) }
     var confirmReset by remember { mutableStateOf(false) }
     LaunchedEffect(confirmReset) { if (confirmReset) { delay(4_000); confirmReset = false } }
+    var confirmOff by remember { mutableStateOf(false) }
+    LaunchedEffect(confirmOff) { if (confirmOff) { delay(4_000); confirmOff = false } }
     val p = vm.player.forCore(core)
     val name = core?.let { app.deckard.player.BuiltInCores.byId(it)?.name }
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
         Text(if (name != null) "$name · Controls" else "Controls", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
         Text(
             (if (name != null) "For $name games: a change here turns on their own settings. " else "For games in the built-in player. ") + "A on a row, then press the button you want. " +
-                "A button that was already used by something else swaps over. The D-pad stays the D-pad.",
+                "A button that was already used by something else swaps over. Start adds one more button to a row, " +
+                "taking it off whatever had it; X takes the last one off. The D-pad stays the D-pad.",
             style = Type.body, color = Palette.Dim,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
         )
@@ -383,6 +435,35 @@ fun ControlsScreen(vm: AppViewModel, core: String? = null) {
                 PlayerAction.entries.filter { !it.hotkey && it.usedBy(core) }.forEachIndexed { i, a ->
                     ControlRow(vm, a, if (core != null && i == 0) first else null, core)
                 }
+                if (core == null || core == "ppsspp") {
+                    val on = vm.player.forCore("ppsspp").rightStickDpad
+                    OptionCard(
+                        title = if (core == null) "PSP: right stick as the D-pad" else "Right stick as the D-pad",
+                        subtitle = if (on) "Up, down, left and right, as the D-pad does" else "Off: PSP games have no right stick",
+                        icon = Icons.Rounded.Gamepad, showCheck = false,
+                        onClick = { vm.setPspRightStick(!on) },
+                        onDefault = { vm.setPspRightStick(false) },
+                        trailing = { if (on) Tag("On") else Tag("Off", Palette.Dim, default = true) },
+                    )
+                }
+                if (core == null) {
+                    ControlsLabel("Shortcuts")
+                    val on = p.shortcutsOn
+                    OptionCard(
+                        title = "Shortcuts in games",
+                        subtitle = when {
+                            confirmOff -> "Press A again: the buttons you chose for them are forgotten"
+                            on -> "Fast-forward, rewind and the menu button's shortcuts, below · A turns them all off"
+                            else -> "Off · A turns on fast-forward (R2), rewind (L2) and the menu button's: save and load state, shader, screenshot…"
+                        },
+                        icon = Icons.Rounded.RadioButtonChecked, showCheck = false,
+                        onClick = {
+                            if (on && p.shortcutsChanged && !confirmOff) confirmOff = true
+                            else { confirmOff = false; vm.setShortcuts(!on) }
+                        },
+                        trailing = { if (on) Tag("On") else Tag("Off", Palette.Dim, default = true) },
+                    )
+                }
                 ControlsLabel("Player")
                 PlayerAction.entries.filter { it.hotkey }.forEach { ControlRow(vm, it, null, core) }
                 ControlsLabel("Menu button shortcuts")
@@ -395,27 +476,29 @@ fun ControlsScreen(vm: AppViewModel, core: String? = null) {
                 OptionCard(
                     title = "Back to the usual buttons",
                     subtitle = if (confirmReset) "Press A again to reset every button and shortcut" else if (PlayerAction.ownDefaults(core)) "L2 and R2 are its triggers, R1 is Z, the rest as printed"
-                    else "R2 fast-forward, L2 rewind, the rest as printed",
+                    else "Every button as printed, and shortcuts off",
                     icon = Icons.Rounded.RestartAlt, showCheck = false,
-                    enabled = PlayerAction.entries.any { p.key(it) != it.defaultKeyOn(core) } || p.shortcuts.isNotEmpty(),
+                    enabled = PlayerAction.entries.any { !p.usual(it, core) } || Shortcut.entries.any { p.shortcutKey(it) != it.defaultKey },
                     onClick = { if (confirmReset) { confirmReset = false; vm.resetControls() } else confirmReset = true },
                 )
                 Spacer(Modifier.height(12.dp))
             }
         }
-        HintBar("A" to "Change", "X" to "Turn off", "Y" to "Default", "B" to "Back")
+        HintBar("A" to "Change", "Start" to "Add another", "X" to "Remove", "Y" to "Default", "B" to "Back")
     }
 }
 
 @Composable
 private fun ControlRow(vm: AppViewModel, a: PlayerAction, requester: FocusRequester?, core: String?) {
     val waiting = vm.capturing == a
-    val key = vm.player.forCore(core).key(a)
+    val s = vm.player.forCore(core)
+    val keys = s.keysFor(a)
     OptionCard(
         title = a.labelOn(core),
         subtitle = when {
-            waiting -> "Press the button for ${a.labelOn(core)}…"
-            a.hotkey && key == null -> "Off · A to give it a button"
+            waiting -> "Press ${if (vm.capturingMore) "another" else "the"} button for ${a.labelOn(core)}…"
+            keys.size > 1 -> "Any of them · X takes the last one off"
+            a.hotkey && keys.isEmpty() -> "Off · A to give it a button"
             a == PlayerAction.FastForward -> "Hold for faster play · X turns it off"
             a == PlayerAction.Rewind -> "Hold to go back in time · X turns it off"
             else -> null
@@ -424,10 +507,9 @@ private fun ControlRow(vm: AppViewModel, a: PlayerAction, requester: FocusReques
         requester = requester,
         modifier = Modifier.onFocusChanged {
             if (it.isFocused) vm.controlFocus = a else if (vm.controlFocus == a) vm.controlFocus = null
-            if (a.hotkey) { if (it.isFocused) vm.hotkeyFocus = a else if (vm.hotkeyFocus == a) vm.hotkeyFocus = null }
         },
         onClick = { vm.startCapture(a) },
-        trailing = { Tag(if (waiting) "…" else if (key == null && a.hotkey) "Off" else keyName(key), if (key == null && !waiting) Palette.Dim else Palette.Accent, default = !waiting && key == a.defaultKeyOn(core)) },
+        trailing = { Tag(if (waiting) "…" else if (keys.isEmpty() && a.hotkey) "Off" else keyNames(keys), if (keys.isEmpty() && !waiting) Palette.Dim else Palette.Accent, default = !waiting && s.usual(a, core)) },
     )
 }
 

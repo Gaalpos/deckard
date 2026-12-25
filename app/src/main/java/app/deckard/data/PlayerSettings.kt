@@ -105,7 +105,13 @@ data class GameProfile(val on: Boolean, val s: PlayerSettings)
  * What a button does in the built-in player: a game button (a libretro
  * joypad bit) or one of the player's hotkeys. The D-pad isn't remappable.
  */
-enum class PlayerAction(val label: String, val bit: Int, val defaultKey: Int?) {
+enum class PlayerAction(
+    val label: String,
+    val bit: Int,
+    val defaultKey: Int?,
+    /** Its button once shortcuts are turned on ([PlayerSettings.withShortcuts]). */
+    val suggestedKey: Int? = defaultKey,
+) {
     A("A", 8, KeyEvent.KEYCODE_BUTTON_A),
     B("B", 0, KeyEvent.KEYCODE_BUTTON_B),
     X("X", 9, KeyEvent.KEYCODE_BUTTON_X),
@@ -114,19 +120,19 @@ enum class PlayerAction(val label: String, val bit: Int, val defaultKey: Int?) {
     R("R", 11, KeyEvent.KEYCODE_BUTTON_R1),
     Select("Select", 2, KeyEvent.KEYCODE_BUTTON_SELECT),
     Start("Start", 3, KeyEvent.KEYCODE_BUTTON_START),
-    L2("L2", 12, null),
-    R2("R2", 13, null),
+    L2("L2", 12, KeyEvent.KEYCODE_BUTTON_L2),
+    R2("R2", 13, KeyEvent.KEYCODE_BUTTON_R2),
     L3("L3", 14, KeyEvent.KEYCODE_BUTTON_THUMBL),
     R3("R3", 15, KeyEvent.KEYCODE_BUTTON_THUMBR),
-    FastForward("Fast-forward", BIT_FAST_FORWARD, KeyEvent.KEYCODE_BUTTON_R2),
-    Rewind("Rewind", BIT_REWIND, KeyEvent.KEYCODE_BUTTON_L2);
+    FastForward("Fast-forward", BIT_FAST_FORWARD, null, KeyEvent.KEYCODE_BUTTON_R2),
+    Rewind("Rewind", BIT_REWIND, null, KeyEvent.KEYCODE_BUTTON_L2);
 
     val hotkey get() = bit >= 16
 
     /**
      * Its button in [core]'s games until another is chosen. A GameCube's L and
-     * R are triggers its games can't do without: they get the handheld's, and
-     * fast-forward and rewind stay on the menu button's shortcuts.
+     * R are triggers its games can't do without: they keep the handheld's even with
+     * shortcuts on, and fast-forward and rewind stay on the menu button's.
      */
     fun defaultKeyOn(core: String?): Int? = if (!ownDefaults(core)) defaultKey else when (this) {
         L2 -> KeyEvent.KEYCODE_BUTTON_L2
@@ -168,9 +174,11 @@ enum class PlayerAction(val label: String, val bit: Int, val defaultKey: Int?) {
 
 /**
  * What the menu button (the round button under a Retroid Classic's screen)
- * does when held with another button. A press on its own opens the menu.
+ * does when held with another button. A press on its own opens the menu. Only the
+ * quick settings have a button at first; the rest get [suggestedKey] when
+ * shortcuts are turned on (at setup, or in Settings → Emulation → Controls).
  */
-enum class Shortcut(val label: String, val about: String, val defaultKey: Int?) {
+enum class Shortcut(val label: String, val about: String, val suggestedKey: Int?) {
     SaveState("Save state", "Saves exactly where you are", KeyEvent.KEYCODE_BUTTON_R1),
     LoadState("Load state", "Back to the saved state", KeyEvent.KEYCODE_BUTTON_L1),
     FastForward("Fast-forward", "On, and again for off", KeyEvent.KEYCODE_BUTTON_R2),
@@ -183,6 +191,17 @@ enum class Shortcut(val label: String, val about: String, val defaultKey: Int?) 
     Quit("Quit", "Back to Deckard", null),
     // Last: where someone already gave its button to another shortcut, that one keeps it.
     Screenshot("Screenshot", "Saves the game's picture in Pictures/Deckard", KeyEvent.KEYCODE_BUTTON_THUMBR),
+    Performance("Performance overlay", "Frames per second and more: on, and again for off", null);
+
+    val defaultKey: Int? get() = if (this == QuickSettings) suggestedKey else null
+}
+
+/** How much the performance overlay shows; each has everything the one before has. */
+enum class PerfLevel(val label: String, val about: String) {
+    Fps("FPS", "Just the frames per second"),
+    Basic("Basic", "FPS, the game's speed and the time between frames"),
+    Detailed("Detailed", "Basic, with processor, graphics, battery and temperature"),
+    Full("Full", "Detailed, with 1% low, power, memory, picture size and a graph"),
 }
 
 /**
@@ -219,6 +238,9 @@ fun keyName(code: Int?): String = when (code) {
     else -> KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_").removePrefix("BUTTON_").lowercase().replaceFirstChar { it.uppercase() }
 }
 
+/** Several buttons that do the same: "A or R2". */
+fun keyNames(codes: List<Int>): String = if (codes.isEmpty()) keyName(null) else codes.joinToString(" or ") { keyName(it) }
+
 /**
  * Whether the button guide shows, for every guide on screen: as in the
  * settings last read or written ([PlayerSettings.buttonGuide]), in Deckard
@@ -248,6 +270,12 @@ data class PlayerSettings(
     val sgbBorders: Boolean = false,
     /** Physical key code for each action; a missing entry means its default, null means none. */
     val keys: Map<PlayerAction, Int?> = emptyMap(),
+    /** More buttons that do the same as an action's own ([keys]). No button is ever on two actions. */
+    val extraKeys: Map<PlayerAction, List<Int>> = emptyMap(),
+    /** PSP: the right stick, which its games don't have, works as the D-pad. */
+    val rightStickDpad: Boolean = false,
+    /** Buttons on the back, by [BackButtons.code], and what each does (null: nothing). Every game's, never a game's own. */
+    val backButtons: Map<Int, BackTarget?> = emptyMap(),
     val filters: Map<String, ScreenFilter> = emptyMap(),
     val scalings: Map<String, Scaling> = emptyMap(),
     /** Artwork around the picture, by system. */
@@ -278,6 +306,10 @@ data class PlayerSettings(
     val gameRowsHidden: Set<String> = emptySet(),
     /** The emulators' resolution choices stop at the first that fills the screen. */
     val resolutionToScreen: Boolean = true,
+    /** How the game is running, in a corner while it plays: on or off, how much, and which corner. Every game's. */
+    val perfOverlay: Boolean = false,
+    val perfLevel: PerfLevel = PerfLevel.Fps,
+    val perfRight: Boolean = false,
     /** The name games show (PSP's nickname); blank: the device's name. */
     val playerName: String = "",
     /** The quick settings panel as square tiles instead of a list. Every game's, never a game's own. */
@@ -286,8 +318,10 @@ data class PlayerSettings(
     val quickOnHome: Boolean = false,
     /** The button guide along the bottom of Deckard's screens and the menus in games (see [ButtonGuide]). */
     val buttonGuide: Boolean = true,
-    /** The left side menu's buttons as tiles instead of a list, on Deckard's screens and in games. */
+    /** The left side menu's buttons as tiles instead of a list, on Deckard's screens and over a game. */
     val menuTiles: Boolean = false,
+    /** The same for a game's own menu (Resume, Save state, Emulator settings…). Every game's, never a game's own. */
+    val gameMenuTiles: Boolean = false,
     /**
      * The menu button opens the menu and the quick settings together, side by
      * side (L1 and R1 switch between them), instead of the quick settings on
@@ -321,7 +355,7 @@ data class PlayerSettings(
         val p = core?.let { coreProfiles[it] }?.takeIf { it.on }?.s?.keysOn(core) ?: return keysFromAll(core)
         return copy(
             fastForward = p.fastForward, fastForwardSpeed = p.fastForwardSpeed, fastForwardToggle = p.fastForwardToggle,
-            rewind = p.rewind, keys = p.keys, shortcuts = p.shortcuts,
+            rewind = p.rewind, keys = p.keys, extraKeys = p.extraKeys, rightStickDpad = p.rightStickDpad, shortcuts = p.shortcuts,
             // A core plays several systems (mGBA: Game Boy and GBA): each keeps its own.
             filters = filters + p.filters, scalings = scalings + p.scalings, bezels = bezels + p.bezels,
             dsLayout = p.dsLayout, dsScreens = p.dsScreens, dsScreensTall = p.dsScreensTall, dsMore = p.dsMore,
@@ -331,7 +365,7 @@ data class PlayerSettings(
     /** [core]'s (or its game's) own settings with every button filled in, where [core] has usual ones of its own. */
     fun keysOn(core: String?): PlayerSettings =
         if (!PlayerAction.ownDefaults(core)) this
-        else copy(keys = PlayerAction.entries.associateWith { if (keys.containsKey(it)) keys[it] else it.defaultKeyOn(core) })
+        else copy(keys = PlayerAction.entries.associateWith { if (keys.containsKey(it)) keys[it] else it.defaultKeyOn(core) }).tidied()
 
     /**
      * The all-games buttons for [core]: the ones that were changed, and its
@@ -340,9 +374,18 @@ data class PlayerSettings(
      */
     private fun keysFromAll(core: String?): PlayerSettings {
         if (!PlayerAction.ownDefaults(core)) return this
-        val s = copy(keys = keys.filter { (a, k) -> k != a.defaultKey }).keysOn(core)
+        val s = copy(keys = keys.filter { (a, k) ->
+            // L2 and R2 without a button gave it to rewind and fast-forward: not here.
+            k != a.defaultKey && k != a.suggestedKey && !(k == null && (a == PlayerAction.L2 || a == PlayerAction.R2))
+        }).keysOn(core)
         // The console's own buttons keep theirs before anything it doesn't use.
-        return s.copy(keys = oneEach(s.keys, PlayerAction.entries.sortedBy { !it.usedBy(core) }, s::key) { it.defaultKeyOn(core) })
+        return s.copy(keys = oneEach(s.keys, PlayerAction.entries.sortedBy { !it.usedBy(core) }, s::key) { it.defaultKeyOn(core) }).tidied()
+    }
+
+    /** [rightStickDpad] on [core]'s own settings when they're on, else on every game's. */
+    fun setRightStickDpad(core: String, on: Boolean): PlayerSettings {
+        val p = coreProfiles[core]?.takeIf { it.on } ?: return copy(rightStickDpad = on)
+        return copy(coreProfiles = coreProfiles + (core to p.copy(s = p.s.copy(rightStickDpad = on))))
     }
 
     fun hasCoreProfile(core: String?) = core != null && coreProfiles[core]?.on == true
@@ -356,7 +399,7 @@ data class PlayerSettings(
         val p = profiles[game]?.takeIf { it.on }?.s?.keysOn(core) ?: return base
         return base.copy(
             fastForward = p.fastForward, fastForwardSpeed = p.fastForwardSpeed, fastForwardToggle = p.fastForwardToggle,
-            rewind = p.rewind, keys = p.keys, shortcuts = p.shortcuts,
+            rewind = p.rewind, keys = p.keys, extraKeys = p.extraKeys, rightStickDpad = p.rightStickDpad, shortcuts = p.shortcuts,
             filters = base.filters + (system to p.filter(system)), scalings = base.scalings + (system to p.scaling(system)),
             bezels = base.bezels + (system to p.bezel(system)),
             dsLayout = p.dsLayout, dsScreens = p.dsScreens, dsScreensTall = p.dsScreensTall, dsMore = p.dsMore,
@@ -394,6 +437,33 @@ data class PlayerSettings(
         return copy(coreProfiles = coreProfiles + (core to p.copy(on = on)))
     }
 
+    /** [change] on [core]'s own settings, turned on for it if they weren't: speed and buttons, which are else every game's. */
+    fun editCore(core: String, change: (PlayerSettings) -> PlayerSettings): PlayerSettings =
+        withOwnCore(core).edit("", "", change, core)
+
+    /**
+     * [core]'s own settings on because one of them is about to change: they start as the ones its
+     * games play with now, not as an older copy switched off before, so nothing else changes.
+     */
+    fun withOwnCore(core: String): PlayerSettings =
+        if (hasCoreProfile(core)) this else copy(coreProfiles = coreProfiles + (core to GameProfile(true, forCore(core).trimmedCore())))
+
+    /** Everything about [core] back to the defaults: its options, its own settings and the screen of [systems], the ones it plays. */
+    fun resetCore(core: String, systems: List<String>): PlayerSettings = copy(
+        coreOptions = coreOptions - core, coreProfiles = coreProfiles - core,
+        filters = filters - systems.toSet(), scalings = scalings - systems.toSet(), bezels = bezels - systems.toSet(),
+        dsLayout = if ("nds" in systems) DsLayout.Stacked else dsLayout,
+        sgbBorders = if ("gb" in systems) false else sgbBorders,
+        rightStickDpad = if ("psp" in systems) false else rightStickDpad,
+    )
+
+    /** Fast-forward's choices, [by] steps on: off, 2×, 3×, 4×. */
+    fun stepFastForward(by: Int): PlayerSettings {
+        val now = if (fastForward) fastForwardSpeed - 1 else 0
+        val next = Math.floorMod(now + by, 4)
+        return if (next == 0) copy(fastForward = false) else copy(fastForward = true, fastForwardSpeed = next + 1)
+    }
+
     /** Just what a game's own settings keep. */
     private fun trimmed(system: String) = copy(
         filters = mapOf(system to filter(system)), scalings = mapOf(system to scaling(system)),
@@ -403,6 +473,50 @@ data class PlayerSettings(
     /** Just what a core's own settings keep (the screen settings of every system, as a core may play several). */
     private fun trimmedCore() = copy(profiles = emptyMap(), coreProfiles = emptyMap(), coreOptions = emptyMap(), raPins = emptyMap())
 
+
+    /** Fast-forward, rewind or a menu-button shortcut (besides the quick settings') has a button. */
+    val shortcutsOn: Boolean
+        get() = PlayerAction.entries.any { it.hotkey && key(it) != null } || Shortcut.entries.any { it.defaultKey == null && shortcutKey(it) != null }
+
+    /** Some of them aren't where turning them on puts them. */
+    val shortcutsChanged: Boolean
+        get() = PlayerAction.entries.any { it.hotkey && keysFor(it) != listOfNotNull(it.suggestedKey) } ||
+            Shortcut.entries.any { it.defaultKey == null && shortcutKey(it) != it.suggestedKey }
+
+    /**
+     * On: each one without a button gets its suggested one, where that's free;
+     * fast-forward and rewind take R2 and L2 from the game's own R2 and L2. Off: none has one, and those two go back.
+     */
+    fun withShortcuts(on: Boolean): PlayerSettings {
+        val own = PlayerAction.entries.associateWith { key(it) }
+        val cuts = Shortcut.entries.associateWith { shortcutKey(it) }
+        val shoulders = setOf(PlayerAction.L2, PlayerAction.R2)
+        if (!on) return copy(
+            keys = PlayerAction.entries.filter { !it.hotkey }.flatMap { keysFor(it) }.toMutableSet().let { used ->
+                own.mapValues { (a, k) -> if (a.hotkey) null else k ?: a.defaultKey?.takeIf { a in shoulders && used.add(it) } }
+            },
+            extraKeys = extraKeys.filterKeys { !it.hotkey },
+            shortcuts = cuts.mapValues { (s, k) -> k.takeIf { s.defaultKey != null } },
+        )
+        fun gives(a: PlayerAction) = a in shoulders && own[a] == a.defaultKey &&
+            PlayerAction.entries.any { it.hotkey && own[it] == null && it.suggestedKey == a.defaultKey }
+        val taken = PlayerAction.entries.flatMap { a -> keysFor(a).filterNot { gives(a) && it == own[a] } }.toMutableSet()
+        val cutsTaken = cuts.values.filterNotNull().toMutableSet()
+        return copy(
+            keys = own.mapValues { (a, k) -> if (gives(a)) null else k ?: a.suggestedKey?.takeIf { a.hotkey && taken.add(it) } },
+            shortcuts = cuts.mapValues { (s, k) -> k ?: s.suggestedKey?.takeIf { cutsTaken.add(it) } },
+        )
+    }
+
+    /**
+     * Settings from before shortcuts were off at first (0.45): those never changed stay on the
+     * buttons they had. A GameCube's own ([gc]) already had L2 and R2 for the game.
+     */
+    private fun withOldShortcuts(gc: Boolean): PlayerSettings = copy(
+        keys = if (gc) keys else PlayerAction.entries.filter { it.hotkey }.associateWith { it.suggestedKey } +
+            mapOf(PlayerAction.L2 to null, PlayerAction.R2 to null) + keys,
+        shortcuts = Shortcut.entries.filter { it.suggestedKey != null }.associateWith { it.suggestedKey } + shortcuts,
+    )
 
     fun shortcutKey(s: Shortcut): Int? = if (shortcuts.containsKey(s)) shortcuts[s] else s.defaultKey
 
@@ -427,23 +541,72 @@ data class PlayerSettings(
 
     fun key(a: PlayerAction): Int? = if (keys.containsKey(a)) keys[a] else a.defaultKey
 
+    /** Every button on [a]: its own first, then the ones added to it. */
+    fun keysFor(a: PlayerAction): List<Int> = listOfNotNull(key(a)) + extraKeys[a].orEmpty()
+
+    /** [a] on its usual button in [core]'s games, and only that. */
+    fun usual(a: PlayerAction, core: String?) = keysFor(a) == listOfNotNull(a.defaultKeyOn(core))
+
     /** Physical key code → bit (a libretro joypad bit, or a hotkey's). Rewind and fast-forward hold no button while they're off. */
     fun keyBits(): Map<Int, Int> = PlayerAction.entries
         .filter { it != PlayerAction.Rewind || rewind }
         .filter { it != PlayerAction.FastForward || fastForward }
-        .mapNotNull { a -> key(a)?.let { it to a.bit } }.toMap()
+        .flatMap { a -> keysFor(a).map { it to a.bit } }.toMap()
 
     fun filter(system: String) = filters[system] ?: ScreenFilter.Sharp
     fun scaling(system: String) = scalings[system] ?: Scaling.Fit
     fun bezel(system: String) = bezels[system] ?: Bezel.Off
 
-    /** [a] on [code]; whatever had [code] before takes [a]'s old button, so nothing ends up on two. */
-    fun assign(a: PlayerAction, code: Int): PlayerSettings =
-        copy(keys = moved(PlayerAction.entries.associateWith { key(it) }, a, code))
+    /**
+     * [a]'s own button is [code]; whatever had it as its own takes [a]'s old one, so
+     * nothing ends up on two. The buttons added to [a] stay.
+     */
+    fun assign(a: PlayerAction, code: Int): PlayerSettings {
+        val old = key(a)
+        // One of its added ones becomes its own: they trade places.
+        val traded = if (old != null && code in extraKeys[a].orEmpty()) mapOf(a to extraKeys[a].orEmpty().map { if (it == code) old else it }) else emptyMap()
+        return copy(
+            keys = moved(PlayerAction.entries.associateWith { key(it) }, a, code),
+            extraKeys = extrasWithout(code) + traded,
+        )
+    }
 
-    /** [a] back on its usual button; whatever had it takes [a]'s old one. */
+    /** [code] does [a] too, besides the buttons it has. Taken off whatever had it, which may be left with none. */
+    fun addKey(a: PlayerAction, code: Int): PlayerSettings {
+        if (code in keysFor(a)) return this
+        val own = PlayerAction.entries.associateWith { x -> key(x)?.takeIf { it != code } }
+        return copy(keys = own, extraKeys = extrasWithout(code).let { it + (a to it[a].orEmpty() + code) }).tidied()
+    }
+
+    /** Takes off the button added to [a] last; with none added, a hotkey's own (a game button keeps its one). */
+    fun removeKey(a: PlayerAction): PlayerSettings {
+        val more = extraKeys[a].orEmpty()
+        return when {
+            more.isNotEmpty() -> copy(extraKeys = (extraKeys + (a to more.dropLast(1))).filterValues { it.isNotEmpty() })
+            a.hotkey -> copy(keys = PlayerAction.entries.associateWith { key(it) } + (a to null))
+            else -> this
+        }
+    }
+
+    private fun extrasWithout(code: Int) = extraKeys.mapValues { (_, l) -> l - code }.filterValues { it.isNotEmpty() }
+
+    /** Added buttons only where they're nothing else's; an action without its own takes the first of them. */
+    private fun tidied(): PlayerSettings {
+        if (extraKeys.isEmpty()) return this
+        val taken = PlayerAction.entries.mapNotNull { key(it) }.toMutableSet()
+        val own = keys.toMutableMap()
+        val more = mutableMapOf<PlayerAction, List<Int>>()
+        PlayerAction.entries.forEach { a ->
+            var l = extraKeys[a].orEmpty().filter { taken.add(it) }
+            if (key(a) == null && l.isNotEmpty()) { own[a] = l.first(); l = l.drop(1) }
+            if (l.isNotEmpty()) more[a] = l
+        }
+        return copy(keys = own, extraKeys = more)
+    }
+
+    /** [a] back on just its usual button; whatever had it takes [a]'s old one. */
     fun assignDefault(a: PlayerAction, core: String? = null): PlayerSettings =
-        a.defaultKeyOn(core)?.let { assign(a, it) } ?: copy(keys = keys + (a to null))
+        copy(extraKeys = extraKeys - a).let { s -> a.defaultKeyOn(core)?.let { s.assign(a, it) } ?: s.copy(keys = keys + (a to null)) }
 
     private fun <T> moved(keys: Map<T, Int?>, to: T, code: Int): Map<T, Int?> {
         val old = keys[to]
@@ -459,7 +622,7 @@ data class PlayerSettings(
     private fun untangled(): PlayerSettings = copy(
         keys = oneEach(keys, PlayerAction.entries, ::key) { it.defaultKey },
         shortcuts = oneEach(shortcuts, Shortcut.entries, ::shortcutKey) { it.defaultKey },
-    )
+    ).tidied()
 
     private fun <T> oneEach(set: Map<T, Int?>, all: List<T>, key: (T) -> Int?, usual: (T) -> Int?): Map<T, Int?> {
         val taken = all.mapNotNull(key).toMutableSet()
@@ -477,6 +640,11 @@ data class PlayerSettings(
         .put("resume", resume)
         .put("sgb", sgbBorders)
         .put("keys", JSONObject().apply { keys.forEach { (a, c) -> put(a.name, c ?: -1) } })
+        .put("extraKeys", JSONObject().apply { extraKeys.forEach { (a, l) -> put(a.name, org.json.JSONArray(l)) } })
+        .put("rightStickDpad", rightStickDpad)
+        .put("backButtons", JSONObject().apply { backButtons.forEach { (c, t) -> put("$c", t?.id ?: "") } })
+        // Shortcuts are off unless given a button; a file without this is from when they were on.
+        .put("shortcutsOptIn", true)
         .put("filters", JSONObject().apply { filters.forEach { (s, f) -> put(s, f.name) } })
         .put("scalings", JSONObject().apply { scalings.forEach { (s, f) -> put(s, f.name) } })
         .put("bezels", JSONObject().apply { bezels.forEach { (s, b) -> put(s, b.name) } })
@@ -493,12 +661,14 @@ data class PlayerSettings(
         .put("panelHidden", org.json.JSONArray(panelRowsHidden.toList()))
         .put("gameRowsHidden", org.json.JSONArray(gameRowsHidden.toList()))
         .put("resolutionToScreen", resolutionToScreen)
+        .put("perf", perfOverlay).put("perfLevel", perfLevel.name).put("perfRight", perfRight)
         .put("playerName", playerName)
         // Saved under new names since tiles became the default (0.17): the old "false" was the old default, not a choice.
         .put("tilesGame", panelTiles)
         .put("quickOnHome", quickOnHome)
         .put("buttonGuide", buttonGuide)
         .put("menuTiles", menuTiles)
+        .put("gameMenuTiles", gameMenuTiles)
         .put("gameMenusTogether", menuTogether)
         .put("holdForMenu", holdForMenu)
         .put("homeTogether", homeTogether)
@@ -512,10 +682,14 @@ data class PlayerSettings(
     companion object {
         private fun file(context: Context) = File(context.filesDir, "player.json")
 
-        fun load(context: Context): PlayerSettings = runCatching { parse(JSONObject(file(context).readText())) }.getOrDefault(PlayerSettings())
+        fun load(context: Context): PlayerSettings = runCatching { parse(JSONObject(file(context).readText())) }.getOrElse {
+                // Never changed a thing before shortcuts were off at first: as they were. Setup writes the file.
+                val before = !file(context).exists() && Prefs(context).setupDone
+                if (before) PlayerSettings().withShortcuts(true) else PlayerSettings()
+            }
             .also { ButtonGuide.shown = it.buttonGuide }
 
-        private fun parse(j: JSONObject): PlayerSettings =
+        private fun parse(j: JSONObject, gc: Boolean = false): PlayerSettings =
             PlayerSettings(
                 fastForward = j.optBoolean("ff", true),
                 fastForwardSpeed = j.optInt("ffSpeed", 3).coerceIn(2, 4),
@@ -527,6 +701,16 @@ data class PlayerSettings(
                     o.keys().asSequence().mapNotNull { n ->
                         PlayerAction.entries.firstOrNull { it.name == n }?.let { it to o.optInt(n, -1).takeIf { c -> c > 0 } }
                     }.toMap()
+                } ?: emptyMap(),
+                extraKeys = j.optJSONObject("extraKeys")?.let { o ->
+                    o.keys().asSequence().mapNotNull { n ->
+                        val a = PlayerAction.entries.firstOrNull { it.name == n } ?: return@mapNotNull null
+                        o.optJSONArray(n)?.let { l -> a to (0 until l.length()).map { l.optInt(it) }.filter { it > 0 } }
+                    }.filter { it.second.isNotEmpty() }.toMap()
+                } ?: emptyMap(),
+                rightStickDpad = j.optBoolean("rightStickDpad", false),
+                backButtons = j.optJSONObject("backButtons")?.let { o ->
+                    o.keys().asSequence().mapNotNull { c -> c.toIntOrNull()?.let { it to BackTarget.from(o.optString(c)) } }.toMap()
                 } ?: emptyMap(),
                 filters = enumMap(j.optJSONObject("filters")) { n -> ScreenFilter.entries.firstOrNull { it.name == n } },
                 scalings = enumMap(j.optJSONObject("scalings")) { n -> Scaling.entries.firstOrNull { it.name == n } },
@@ -549,12 +733,17 @@ data class PlayerSettings(
                 panelRowOrder = j.optJSONArray("panelOrder")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList(),
                 panelRowsHidden = j.optJSONArray("panelHidden")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet(),
                 resolutionToScreen = j.optBoolean("resolutionToScreen", true),
+                perfOverlay = j.optBoolean("perf", false),
+                perfLevel = PerfLevel.entries.firstOrNull { it.name == j.optString("perfLevel") } ?: PerfLevel.Fps,
+                perfRight = j.optBoolean("perfRight", false),
                 playerName = j.optString("playerName", ""),
                 gameRowsHidden = j.optJSONArray("gameRowsHidden")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet(),
                 panelTiles = j.optBoolean("tilesGame", true),
                 quickOnHome = j.optBoolean("quickOnHome", false),
                 buttonGuide = j.optBoolean("buttonGuide", true),
                 menuTiles = j.optBoolean("menuTiles", false),
+                // Until it had its own: as the side menu looked.
+                gameMenuTiles = j.optBoolean("gameMenuTiles", j.optBoolean("menuTiles", false)),
                 // Not the old "menuTogether": it was always written, so its false says nothing of what was chosen.
                 menuTogether = j.optBoolean("gameMenusTogether", true),
                 // Until home had its own: as games had them.
@@ -564,12 +753,12 @@ data class PlayerSettings(
                 togetherOnHome = j.optBoolean("togetherOnHome", false),
                 profiles = j.optJSONObject("profiles")?.let { o ->
                     o.keys().asSequence().mapNotNull { g ->
-                        o.optJSONObject(g)?.let { p -> g to GameProfile(p.optBoolean("on", true), parse(p.optJSONObject("s") ?: JSONObject())) }
+                        o.optJSONObject(g)?.let { p -> g to GameProfile(p.optBoolean("on", true), parse(p.optJSONObject("s") ?: JSONObject(), gc = g.startsWith("gc/"))) }
                     }.toMap()
                 } ?: emptyMap(),
                 coreProfiles = j.optJSONObject("coreProfiles")?.let { o ->
                     o.keys().asSequence().mapNotNull { c ->
-                        o.optJSONObject(c)?.let { p -> c to GameProfile(p.optBoolean("on", true), parse(p.optJSONObject("s") ?: JSONObject())) }
+                        o.optJSONObject(c)?.let { p -> c to GameProfile(p.optBoolean("on", true), parse(p.optJSONObject("s") ?: JSONObject(), gc = PlayerAction.ownDefaults(c))) }
                     }.toMap()
                 } ?: emptyMap(),
                 raPins = j.optJSONObject("raPins")?.let { o ->
@@ -582,7 +771,7 @@ data class PlayerSettings(
                         o.optJSONObject(c)?.let { m -> c to m.keys().asSequence().associateWith { m.optString(it) } }
                     }.toMap()
                 } ?: emptyMap(),
-            ).untangled()
+            ).let { if (j.optBoolean("shortcutsOptIn", false)) it else it.withOldShortcuts(gc) }.untangled()
 
         /** A game's key for [PlayerSettings.profiles]: its system and file name. */
         fun gameKey(system: String, rom: String) = "$system/" + File(rom).nameWithoutExtension
@@ -603,3 +792,6 @@ data class PlayerSettings(
             o?.keys()?.asSequence()?.mapNotNull { s -> parse(o.optString(s))?.let { s to it } }?.toMap() ?: emptyMap()
     }
 }
+
+/** The value [by] steps on from [now], going around. */
+fun <T> List<T>.step(now: T, by: Int): T = this[Math.floorMod(indexOf(now).coerceAtLeast(0) + by, size)]

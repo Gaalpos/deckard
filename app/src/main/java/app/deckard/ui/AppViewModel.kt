@@ -108,6 +108,9 @@ sealed interface Screen {
     data object RetroShelfLink : Screen
     /** Settings → Emulation → Gamepad test: every press, stick and trigger, live. */
     data object GamepadTest : Screen
+    /** Settings → Emulation → Back buttons, and what one of them ([code]) does. */
+    data object BackButtons : Screen
+    data class BackButtonPick(val code: Int) : Screen
     /** Find a game by name. */
     data object Search : Screen
     /** Settings → Emulation → Screen: filter and scaling per system, brightness, rotation, the DS's layout. */
@@ -263,7 +266,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (s == Screen.Search) { searchOnKeys = true; searchResultIndex = 0 }
         stack = stack + s
     }
-    fun back() { if (stack.size > 1) stack = stack.dropLast(1) }
+    fun back() { capturingBack = false; if (stack.size > 1) stack = stack.dropLast(1) }
     private fun reset(s: Screen) { stack = listOf(s) }
     /** The Home button, with Deckard as the home app: back to home, menus and panels closed. */
     fun goHome() {
@@ -1862,7 +1865,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** A button changed on a Controls screen: every game's, or on an emulator's the own settings of its games. */
     private fun updateControls(change: (PlayerSettings) -> PlayerSettings) = updatePlayer { p ->
         val core = (screen as? Screen.CoreControls)?.core ?: return@updatePlayer change(p)
-        val on = if (p.hasCoreProfile(core)) p else p.withCoreProfile(core, true)
+        val on = p.withOwnCore(core)
         val own = on.coreProfiles.getValue(core)
         on.copy(coreProfiles = on.coreProfiles + (core to own.copy(s = change(own.s.keysOn(core)))))
     }
@@ -1892,16 +1895,42 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Custom DS layout [slot] from Settings: for wide or tall views ([tall]), and the layout in use from now on. */
     fun saveDsScreens(slot: Int, d: app.deckard.data.DsScreens, tall: Boolean) =
-        updatePlayer { it.withCustomScreens(slot, tall, d).copy(dsLayout = app.deckard.data.DsLayout.custom(slot)) }
-    fun cycleSystemFilter(id: String) = updatePlayer {
+        editSystem("nds") { it.withCustomScreens(slot, tall, d).copy(dsLayout = app.deckard.data.DsLayout.custom(slot)) }
+
+    /**
+     * [change] on how [id]'s games look: on its emulator's own settings when they're on, else
+     * on every game's, so the Screen page and the emulator's own page always show the same.
+     */
+    fun editSystem(id: String, change: (PlayerSettings) -> PlayerSettings) =
+        updatePlayer { it.edit("", "", change, Emulators.coreOf(id)) }
+
+    /** The settings [id]'s games play with. */
+    fun systemSettings(id: String): PlayerSettings = player.forCore(Emulators.coreOf(id))
+
+    /** Speed for one built-in emulator's games: turns on its own settings. */
+    fun editCore(core: String, change: (PlayerSettings) -> PlayerSettings) = updatePlayer { it.editCore(core, change) }
+
+    /** The systems [core] plays: the library's, or all of them when it has none. */
+    fun coreSystems(core: String): List<GameSystem> {
+        val all = Emulators.systemsOn(core)
+        return all.filter { s -> systems.any { it.system.id == s.id } }.ifEmpty { all }
+    }
+
+    /** Everything on [core]'s page back to the defaults. */
+    fun resetCore(core: String) = updatePlayer { it.resetCore(core, Emulators.systemsOn(core).map { s -> s.id }) }
+
+    /** The row of an emulator's page that opened another page: focused again on coming back. */
+    var corePageReturn: String? = null
+
+    fun cycleSystemFilter(id: String) = editSystem(id) {
         val f = it.filter(id)
         it.copy(filters = it.filters + (id to ScreenFilter.entries[(f.ordinal + 1) % ScreenFilter.entries.size]))
     }
-    fun cycleSystemBezel(id: String) = updatePlayer {
+    fun cycleSystemBezel(id: String) = editSystem(id) {
         val b = it.bezel(id)
         it.copy(bezels = it.bezels + (id to app.deckard.data.Bezel.entries[(b.ordinal + 1) % app.deckard.data.Bezel.entries.size]))
     }
-    fun cycleSystemScaling(id: String) = updatePlayer {
+    fun cycleSystemScaling(id: String) = editSystem(id) {
         val s = it.scaling(id)
         it.copy(scalings = it.scalings + (id to Scaling.entries[(s.ordinal + 1) % Scaling.entries.size]))
     }
@@ -1915,6 +1944,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun togglePanelTiles() = updatePlayer { it.copy(panelTiles = !it.panelTiles) }
     fun toggleXboxLayout() = updatePlayer { it.copy(xboxLayout = !it.xboxLayout) }
     fun toggleMenuTiles() = updatePlayer { it.copy(menuTiles = !it.menuTiles) }
+    fun toggleGameMenuTiles() = updatePlayer { it.copy(gameMenuTiles = !it.gameMenuTiles) }
+
+    /** PSP games' right stick as the D-pad: on PPSSPP's own settings when they're on. */
+    fun setPspRightStick(on: Boolean) = updatePlayer { it.setRightStickDpad("ppsspp", on) }
     fun toggleButtonGuide() = updatePlayer { it.copy(buttonGuide = !it.buttonGuide) }
     fun toggleQuickOnHome() = updatePlayer { it.copy(quickOnHome = !it.quickOnHome) }
     fun toggleMenuTogether() = updatePlayer { it.copy(menuTogether = !it.menuTogether) }
@@ -1932,7 +1965,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var fullscreen by mutableStateOf(prefs.fullscreen)
         private set
     fun toggleFullscreen() { fullscreen = !fullscreen; prefs.fullscreen = fullscreen }
-    fun cycleDsLayout() = updatePlayer { it.copy(dsLayout = DsLayout.entries[(it.dsLayout.ordinal + 1) % DsLayout.entries.size]) }
+    fun cycleDsLayout() = editSystem("nds") { it.copy(dsLayout = DsLayout.entries[(it.dsLayout.ordinal + 1) % DsLayout.entries.size]) }
 
     /** A game's own settings on or off (they're kept while off). */
     fun toggleGameProfile(key: String) = updatePlayer { p ->
@@ -1960,7 +1993,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val mine = all.filter { s -> systems.any { it.system.id == s.id } }
         return mine.ifEmpty { all }
     }
-    fun resetControls() = updateControls { it.copy(keys = emptyMap(), shortcuts = emptyMap()) }
+    fun resetControls() = updateControls { it.copy(keys = emptyMap(), extraKeys = emptyMap(), shortcuts = emptyMap()) }
 
     /** The menu-button shortcut waiting for its button, if any. */
     var capturingShortcut by mutableStateOf<Shortcut?>(null)
@@ -1976,21 +2009,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The shortcut row with focus on the Controls screen, for X. */
     var shortcutFocus by mutableStateOf<Shortcut?>(null)
 
-    /** The hotkey row (fast-forward, rewind) with focus on the Controls screen, for X. */
-    var hotkeyFocus by mutableStateOf<PlayerAction?>(null)
-
-    /** Takes a hotkey off its button, so it's off until one is set again. */
     /** The focused row on Controls (any button). */
     var controlFocus by mutableStateOf<PlayerAction?>(null)
 
-    fun clearHotkey(a: PlayerAction) = updateControls { it.copy(keys = PlayerAction.entries.associateWith { x -> it.key(x) } + (a to null)) }
+    /** X: takes [a]'s last added button off, or a hotkey off its only one (off until one is set again). */
+    fun removeKey(a: PlayerAction) = updateControls { it.removeKey(a) }
 
     /** Takes a shortcut off its button. */
     fun clearShortcut(s: Shortcut) = updateControls { it.copy(shortcuts = Shortcut.entries.associateWith { x -> it.shortcutKey(x) } + (s to null)) }
 
-    /** The next controller button pressed becomes [a]'s (gives up after 6 seconds). */
-    fun startCapture(a: PlayerAction) {
+    /** The button chosen is added to [capturing]'s, instead of taking its button's place. */
+    var capturingMore by mutableStateOf(false)
+        private set
+
+    /** The next controller button pressed becomes [a]'s, or with [more] one more of its (gives up after 6 seconds). */
+    fun startCapture(a: PlayerAction, more: Boolean = false) {
         capturingShortcut = null
+        capturingMore = more
         capturing = a
         captureTimeout?.cancel()
         captureTimeout = viewModelScope.launch { delay(6_000); capturing = null }
@@ -2007,9 +2042,52 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val a = capturing ?: return false
         captureTimeout?.cancel()
         capturing = null
-        updateControls { it.assign(a, code) }
+        updateControls { if (capturingMore) it.addKey(a, code) else it.assign(a, code) }
         return true
     }
+
+    /** Fast-forward, rewind and the menu button's shortcuts: all on their usual buttons, or none. */
+    fun setShortcuts(on: Boolean) = updatePlayer { it.withShortcuts(on) }
+
+    // ---- back buttons ----
+
+    /** Settings → Back buttons waits for the press of the one to add. */
+    var capturingBack by mutableStateOf(false)
+        private set
+    /** Why the last press couldn't be added. */
+    var backNote by mutableStateOf<String?>(null)
+        private set
+    private var backAsked = 0L
+
+    fun startBackCapture() {
+        backNote = null
+        capturingBack = true
+        backAsked = android.os.SystemClock.uptimeMillis()
+        captureTimeout?.cancel()
+        captureTimeout = viewModelScope.launch {
+            delay(8_000)
+            if (capturingBack) { capturingBack = false; backNote = "Nothing came through: Android doesn't pass that button on, or it needs turning on in the device's settings" }
+        }
+    }
+
+    /** Called by MainActivity with every key while [capturingBack]; true when it was taken. */
+    fun captureBack(e: android.view.KeyEvent): Boolean {
+        if (e.eventTime - backAsked < 200) return true   // the press that asked, reported twice
+        val code = app.deckard.data.BackButtons.code(e)
+        if (code == null && !android.view.KeyEvent.isGamepadButton(e.keyCode)) return false
+        captureTimeout?.cancel()
+        capturingBack = false
+        if (code == null) {
+            backNote = "That came through as ${app.deckard.data.keyName(e.keyCode)}, an ordinary button. If it's on the back, the device's own settings decide what it does"
+            return true
+        }
+        if (code !in player.backButtons) setBackButton(code, null)
+        open(Screen.BackButtonPick(code))
+        return true
+    }
+
+    fun setBackButton(code: Int, t: app.deckard.data.BackTarget?) = updatePlayer { it.copy(backButtons = it.backButtons + (code to t)) }
+    fun forgetBackButton(code: Int) = updatePlayer { it.copy(backButtons = it.backButtons - code) }
 
     fun chooseRaMode(m: RaMode) { raMode = m; prefs.raMode = m }
     fun chooseHomeCollection(key: String) { homeCollection = key; prefs.homeCollection = key; homeKey = key }
@@ -2023,7 +2101,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun defaultLaunchOption(systemId: String): LaunchOption? =
         Emulators.resolve(getApplication(), systemId, null, esDeChoices[systemId])
     /** A system's shader, scaling and bezel back to the defaults. */
-    fun resetSystemScreen(id: String) = updatePlayer { it.copy(filters = it.filters - id, scalings = it.scalings - id, bezels = it.bezels - id) }
+    fun resetSystemScreen(id: String) = editSystem(id) { it.copy(filters = it.filters + (id to ScreenFilter.Sharp), scalings = it.scalings + (id to Scaling.Fit), bezels = it.bezels + (id to app.deckard.data.Bezel.Off)) }
 
     fun cycleRaMode() {
         val all = RaMode.entries
@@ -2132,6 +2210,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Ends setup: saves the choices and shows Home. */
     fun finishSetup() {
+        updatePlayer { it }   // written even if nothing was changed: see PlayerSettings.load
         prefs.setupDone = true
         reset(Screen.Home)
     }
@@ -2356,7 +2435,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             is Screen.Games -> focusedGame?.let { toggleFavorite(it.path) }
             Screen.Home -> shelfTarget?.let { toggleFavorite(it.path) }
             is Screen.Details -> toggleFavorite(s.path)
-            Screen.Controls, is Screen.CoreControls -> shortcutFocus?.let { clearShortcut(it) } ?: hotkeyFocus?.let { clearHotkey(it) }
+            Screen.Controls, is Screen.CoreControls -> shortcutFocus?.let { clearShortcut(it) } ?: controlFocus?.let { removeKey(it) }
             Screen.ScreenOptions -> screenFocus?.let { cycleSystemScaling(it) }
             Screen.GameProfiles -> profileFocus?.let { if (it.startsWith(CORE_FOCUS)) forgetCoreProfile(it.removePrefix(CORE_FOCUS)) else forgetGameProfile(it) }
             Screen.Search -> if (searchOnKeys) searchDelete() else focusedGame?.let { toggleFavorite(it.path) }
@@ -2691,6 +2770,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun onStart() {
         // Settings → Shaders and scaling: the focused system back to the defaults.
         if (screen == Screen.ScreenOptions) { screenFocus?.let { resetSystemScreen(it) }; return }
+        // Controls: one more button for the focused row.
+        if (screen == Screen.Controls || screen is Screen.CoreControls) { controlFocus?.let { startCapture(it, more = true) }; return }
         // Clubs: the lists again, from the web.
         if (screen == Screen.Clubs) { loadClubs(force = true); return }
         // On the shelf's Pinned row: what's pinned.
