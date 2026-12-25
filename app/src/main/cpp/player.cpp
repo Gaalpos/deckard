@@ -275,8 +275,9 @@ uint64_t glTasksQueued = 0, glTasksRun = 0;
 void runGlTasks();
 bool frameDirty = false;
 
-struct Program { GLuint id = 0; GLint aPos = -1, aUv = -1, uTex = -1, uTexSize = -1, uOutSize = -1; };
-Program programs[8];
+struct Program { GLuint id = 0; GLint aPos = -1, aUv = -1, uTex = -1, uTexSize = -1, uOutSize = -1, uLineSize = -1; };
+constexpr int FILTERS = 16;
+Program programs[FILTERS];
 GLuint texture = 0;
 std::atomic<int> filter{0};    // ScreenFilter's ordinal
 std::atomic<int> scaling{0};   // Scaling's ordinal: fit, integer, stretch
@@ -790,6 +791,7 @@ varying vec2 vUv;
 uniform sampler2D uTex;
 uniform vec2 uTexSize;
 uniform vec2 uOutSize;
+uniform vec2 uLineSize;   // the console's own pixels, also when a core draws more of them
 vec3 sharp(vec2 texel) {
     vec2 scale = max(floor(uOutSize / uTexSize), vec2(1.0));
     vec2 fl = floor(texel);
@@ -798,9 +800,20 @@ vec3 sharp(vec2 texel) {
     vec2 f = (d - clamp(d, -range, range)) * scale + 0.5;
     return texture2D(uTex, (fl + f) / uTexSize).rgb;
 }
+float lumOf(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
+// 0 in the middle of one of the console's lines, 1 between two.
+float between(float line) { return abs(fract(line) - 0.5) * 2.0; }
+// The thin dark lines around a handheld's pixels.
+float grid(vec2 cell, float dark, float wide) {
+    vec2 px = uOutSize / uLineSize;
+    vec2 g = fract(cell);
+    vec2 edge = min(g, 1.0 - g) * px;
+    return mix(dark, 1.0, smoothstep(0.0, max(px.x * wide, 0.8), min(edge.x, edge.y)));
+}
 )";
 
-// Indexed like ScreenFilter in Kotlin: Sharp, Smooth, CRT, LCD, Curved CRT, Dot matrix, Pocket, Vivid.
+// Indexed like ScreenFilter in Kotlin: Sharp, Smooth, CRT, LCD, Curved CRT, Dot matrix, Pocket, Vivid,
+// Scanlines, Trinitron, Arcade, Composite, Rounded, Sharpen, GBA, GBC.
 const char *kFilters[] = {
     // Sharp
     R"(void main() { gl_FragColor = vec4(sharp(vUv * uTexSize), 1.0); })",
@@ -810,7 +823,7 @@ const char *kFilters[] = {
     R"(void main() {
         vec2 texel = vUv * uTexSize;
         vec3 c = sharp(texel);
-        float d = abs(fract(texel.y) - 0.5) * 2.0;
+        float d = between(vUv.y * uLineSize.y);
         float lum = dot(c, vec3(0.3, 0.6, 0.1));
         c *= 1.0 - mix(0.55, 0.25, lum) * d * d;
         float m = mod(gl_FragCoord.x, 3.0);
@@ -821,11 +834,7 @@ const char *kFilters[] = {
     R"(void main() {
         vec2 texel = vUv * uTexSize;
         vec3 c = sharp(texel);
-        vec2 px = uOutSize / uTexSize;
-        vec2 g = fract(texel);
-        vec2 edge = min(g, 1.0 - g) * px;
-        float line = min(edge.x, edge.y);
-        c *= mix(0.72, 1.0, smoothstep(0.0, max(px.x * 0.12, 0.8), line));
+        c *= grid(vUv * uLineSize, 0.72, 0.12);
         gl_FragColor = vec4(c, 1.0);
     })",
     // Curved CRT: the CRT's lines on a bulging tube, darker towards the corners
@@ -836,7 +845,7 @@ const char *kFilters[] = {
         if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
         vec2 texel = uv * uTexSize;
         vec3 c = sharp(texel);
-        float d = abs(fract(texel.y) - 0.5) * 2.0;
+        float d = between(uv.y * uLineSize.y);
         float lum = dot(c, vec3(0.3, 0.6, 0.1));
         c *= 1.0 - mix(0.5, 0.2, lum) * d * d;
         float m = mod(gl_FragCoord.x, 3.0);
@@ -881,8 +890,96 @@ const char *kFilters[] = {
         c = (c - 0.5) * 1.08 + 0.5;
         gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
     })",
+    // Scanlines: just the dark gaps, no color mask
+    R"(void main() {
+        vec3 c = sharp(vUv * uTexSize);
+        c *= mix(1.0, 0.42, smoothstep(0.3, 0.8, between(vUv.y * uLineSize.y)));
+        gl_FragColor = vec4(min(c * 1.15, 1.0), 1.0);
+    })",
+    // Trinitron: unbroken vertical stripes of color, thin gaps between the lines, softer sideways
+    R"(void main() {
+        vec3 c = mix(sharp(vUv * uTexSize), texture2D(uTex, vUv).rgb, 0.5);
+        float d = between(vUv.y * uLineSize.y);
+        c *= 1.0 - mix(0.6, 0.15, lumOf(c)) * d * d * d;
+        float m = mod(gl_FragCoord.x, 3.0);
+        c *= m < 1.0 ? vec3(1.0, 0.72, 0.72) : m < 2.0 ? vec3(0.72, 1.0, 0.72) : vec3(0.72, 0.72, 1.0);
+        gl_FragColor = vec4(min(c * 1.32, 1.0), 1.0);
+    })",
+    // Arcade: a slot mask (short stripes, every other column half a slot down), strong lines and a glow
+    R"(void main() {
+        vec3 c = sharp(vUv * uTexSize);
+        vec2 o = 1.2 / uLineSize;
+        vec3 glow = (texture2D(uTex, vUv + vec2(o.x, 0.0)).rgb + texture2D(uTex, vUv - vec2(o.x, 0.0)).rgb
+            + texture2D(uTex, vUv + vec2(0.0, o.y)).rgb + texture2D(uTex, vUv - vec2(0.0, o.y)).rgb) * 0.25;
+        float d = between(vUv.y * uLineSize.y);
+        c *= 1.0 - mix(0.7, 0.35, lumOf(c)) * d * d;
+        float m = mod(gl_FragCoord.x, 3.0);
+        c *= m < 1.0 ? vec3(1.0, 0.8, 0.8) : m < 2.0 ? vec3(0.8, 1.0, 0.8) : vec3(0.8, 0.8, 1.0);
+        float slot = mod(gl_FragCoord.y + 3.0 * mod(floor(gl_FragCoord.x / 3.0), 2.0), 6.0);
+        c *= slot < 1.0 ? 0.7 : 1.0;
+        gl_FragColor = vec4(min(c * 1.35 + glow * glow * 0.22, 1.0), 1.0);
+    })",
+    // Composite: the yellow cable, color smeared sideways and dithering blended, on a TV's lines
+    R"(void main() {
+        float y = 0.0, ys = 0.0, cs = 0.0;
+        vec2 iq = vec2(0.0);
+        for (int i = -4; i <= 4; i++) {
+            float x = float(i) * 0.6;
+            vec3 s = sharp((vUv + vec2(x / uLineSize.x, 0.0)) * uTexSize);
+            float wy = exp(-x * x * 0.9), wc = exp(-x * x * 0.22);
+            y += lumOf(s) * wy;
+            iq += vec2(dot(s, vec3(0.596, -0.274, -0.322)), dot(s, vec3(0.211, -0.523, 0.312))) * wc;
+            ys += wy;
+            cs += wc;
+        }
+        y /= ys;
+        iq /= cs;
+        vec3 c = clamp(vec3(y + 0.956 * iq.x + 0.621 * iq.y, y - 0.272 * iq.x - 0.647 * iq.y, y - 1.106 * iq.x + 1.703 * iq.y), 0.0, 1.0);
+        float d = between(vUv.y * uLineSize.y);
+        c *= 1.0 - mix(0.4, 0.15, y) * d * d;
+        gl_FragColor = vec4(min(c * 1.1, 1.0), 1.0);
+    })",
+    // Rounded: where two neighbors of a pixel match, the corner between them is cut (Scale2x's rule, drawn as a clean diagonal)
+    R"(vec3 at(vec2 t) { return texture2D(uTex, (floor(t) + 0.5) / uTexSize).rgb; }
+    bool same(vec3 a, vec3 b) { return dot(abs(a - b), vec3(1.0)) < 0.09; }
+    void main() {
+        vec2 t = vUv * uTexSize;
+        vec3 c = sharp(t);
+        vec2 f = fract(t) - 0.5;
+        vec2 s = vec2(f.x < 0.0 ? -1.0 : 1.0, f.y < 0.0 ? -1.0 : 1.0);
+        vec3 h = at(t + vec2(s.x, 0.0)), v = at(t + vec2(0.0, s.y));
+        if (same(h, v) && !same(at(t), h) && !same(at(t), at(t + s))
+            && !same(v, at(t - vec2(s.x, 0.0))) && !same(h, at(t - vec2(0.0, s.y)))) {
+            float soft = min(0.7 * uTexSize.y / uOutSize.y, 0.4);
+            c = mix(c, (h + v) * 0.5, smoothstep(0.5 - soft, 0.5 + soft, abs(f.x) + abs(f.y)));
+        }
+        gl_FragColor = vec4(c, 1.0);
+    })",
+    // Sharpen: finer detail in 3D games, held back where there's contrast already (after AMD's CAS)
+    R"(void main() {
+        vec2 o = 1.0 / uTexSize;
+        vec3 c = texture2D(uTex, vUv).rgb;
+        vec3 a = texture2D(uTex, vUv + vec2(o.x, 0.0)).rgb, b = texture2D(uTex, vUv - vec2(o.x, 0.0)).rgb;
+        vec3 d = texture2D(uTex, vUv + vec2(0.0, o.y)).rgb, e = texture2D(uTex, vUv - vec2(0.0, o.y)).rgb;
+        vec3 lo = min(c, min(min(a, b), min(d, e))), hi = max(c, max(max(a, b), max(d, e)));
+        vec3 w = -0.17 * sqrt(clamp(min(lo, 1.0 - hi) / max(hi, 0.001), 0.0, 1.0));
+        gl_FragColor = vec4(clamp((c + (a + b + d + e) * w) / (1.0 + 4.0 * w), 0.0, 1.0), 1.0);
+    })",
+    // GBA: the first Game Boy Advance's muted colors, with its pixel grid
+    R"(void main() {
+        vec3 c = pow(sharp(vUv * uTexSize), vec3(2.5)) * 0.94;
+        c = vec3(dot(c, vec3(0.82, 0.24, -0.06)), dot(c, vec3(0.125, 0.665, 0.21)), dot(c, vec3(0.195, 0.075, 0.73)));
+        c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
+        gl_FragColor = vec4(c * grid(vUv * uLineSize, 0.78, 0.12), 1.0);
+    })",
+    // GBC: the Game Boy Color's softer colors, with its pixel grid
+    R"(void main() {
+        vec3 c = sharp(vUv * uTexSize);
+        c = vec3(dot(c, vec3(0.8125, 0.125, 0.0625)), dot(c, vec3(0.0, 0.75, 0.25)), dot(c, vec3(0.1875, 0.125, 0.6875)));
+        gl_FragColor = vec4(c * grid(vUv * uLineSize, 0.78, 0.12), 1.0);
+    })",
 };
-constexpr int FILTERS = 8;
+static_assert(sizeof(kFilters) / sizeof(kFilters[0]) == FILTERS);
 
 GLuint compile(GLenum type, const char *src) {
     GLuint s = glCreateShader(type);
@@ -1016,6 +1113,7 @@ void glSetup() {
         p.uTex = glGetUniformLocation(p.id, "uTex");
         p.uTexSize = glGetUniformLocation(p.id, "uTexSize");
         p.uOutSize = glGetUniformLocation(p.id, "uOutSize");
+        p.uLineSize = glGetUniformLocation(p.id, "uLineSize");
     }
     bezelProgram.id = glCreateProgram();
     glAttachShader(bezelProgram.id, vs);
@@ -1046,6 +1144,14 @@ void glSetup() {
     frameDirty = frameW > 0;   // a new context needs the picture again
 }
 
+/** How many of the picture's lines make one of the console's: more than 1 when a core draws at a higher resolution (or interlaced). */
+unsigned lineScale() {
+    if (dsStacked()) return std::max(1u, frameW / 256);
+    unsigned n = 1;
+    while (frameH / n > 300) n++;
+    return n;
+}
+
 /** One textured quad: view pixels (l, t, w, h), texture rows v0..v1. [outH] is the whole picture's height for the filters. */
 void drawQuad(float l, float t, float w, float h, float v0, float v1, float outH) {
     float x0 = l / float(viewW) * 2 - 1, x1 = (l + w) / float(viewW) * 2 - 1;
@@ -1061,6 +1167,8 @@ void drawQuad(float l, float t, float w, float h, float v0, float v1, float outH
     glUniform1i(p.uTex, 0);
     glUniform2f(p.uTexSize, float(frameW), float(frameH));
     glUniform2f(p.uOutSize, w, outH);
+    float n = float(lineScale());
+    glUniform2f(p.uLineSize, float(frameW) / n, float(frameH) / n);
     glVertexAttribPointer(GLuint(p.aPos), 2, GL_FLOAT, GL_FALSE, 16, verts);
     glVertexAttribPointer(GLuint(p.aUv), 2, GL_FLOAT, GL_FALSE, 16, verts + 2);
     glEnableVertexAttribArray(GLuint(p.aPos));
@@ -1079,7 +1187,8 @@ void drawDsScreens() {
     }
 }
 
-void glDraw() {
+/** Draws the picture, or for black frame insertion nothing at all ([black]). */
+void glDraw(bool black) {
     if (hwRequested) hwRestoreState();
     if (hwFrame && hwFrameNew && hwReady) {
         hwCopyFrame();
@@ -1088,7 +1197,7 @@ void glDraw() {
     glViewport(0, 0, viewW, viewH);
     glClearColor(0, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
-    if (frameW == 0) return;
+    if (frameW == 0 || black) return;
     glBindTexture(GL_TEXTURE_2D, texture);
     if (frameDirty && !hwFrame) {
         glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
@@ -1195,6 +1304,14 @@ void glDraw() {
 double timeAcc = 0;
 int64_t lastNanos = 0;
 
+// Black frame insertion: on a screen at twice the game's rate or more, each
+// picture is followed by black, so moving things smear less.
+std::atomic<bool> blackFrames{false};
+std::atomic<bool> blackRunning{false};   // on, and this game and screen suit it
+std::atomic<int64_t> steadyUntil{0};     // pictures only until then (one is being copied)
+int blackPhase = 0;
+bool blackNow = false;
+
 /** One frame forward: fast-forward runs several, with only the last one's sound. */
 void runFrames(int n, double fps, bool fast) {
     bool keep = rewindOn.load() && !ach::hardcore();
@@ -1229,6 +1346,24 @@ void step(int64_t now, float refresh) {
         return;
     }
     int ff = std::clamp(fastForward.load(), 1, 8);
+    int every = refresh > 0 ? int(std::lround(refresh / fps)) : 1;
+    if (blackFrames.load() && every >= 2 && std::fabs(refresh / every - fps) / fps < 0.02) {
+        // In step with the screen, for an even flicker; by the clock only once it has fallen behind.
+        blackRunning = true;
+        if (lastNanos == 0) lastNanos = now;
+        timeAcc += std::min((now - lastNanos) / 1e9, 0.1);
+        lastNanos = now;
+        if (blackPhase >= every) blackPhase = 0;
+        if (blackPhase == 0) {
+            double ft = 1.0 / fps;
+            int n = timeAcc > 3 * ft ? 2 : 1;
+            timeAcc = std::clamp(timeAcc - n * ft, -ft, 6 * ft);
+            runFrames(n * ff, fps, n * ff > 1);
+        }
+        blackNow = blackPhase >= (every + 1) / 2;
+        blackPhase = (blackPhase + 1) % every;
+        return;
+    }
     if (refresh > 0 && std::fabs(refresh - fps) / fps < 0.02) {
         runFrames(ff, fps, ff > 1);
         lastNanos = now;
@@ -1423,6 +1558,8 @@ Java_app_deckard_player_Native_drawFrame(JNIEnv *, jclass, jlong nowNanos, jfloa
         if (loaded) hwPrepare();
         if (!hwRequested || hwStarted) runGlTasks();
         ach::pump();
+        blackNow = false;
+        blackRunning = false;
         if (loaded && !paused) {
             step(nowNanos, refresh);
             perf.shown(nowNanos);
@@ -1430,10 +1567,11 @@ Java_app_deckard_player_Native_drawFrame(JNIEnv *, jclass, jlong nowNanos, jfloa
         if (paused) {
             perf.lastPicture = 0;
             lastNanos = 0;
+            blackPhase = 0;
             ach::idle();
         }
     }
-    glDraw();
+    glDraw(blackNow && nowNanos >= steadyUntil.load());
 }
 
 /** Pictures shown, frames run, the picture's size, the console's frames per second, then the ms between the last pictures. */
@@ -1648,6 +1786,19 @@ JNIEXPORT jstring JNICALL Java_app_deckard_player_Native_raAchievements(JNIEnv *
 JNIEXPORT void JNICALL Java_app_deckard_player_Native_setScreen(JNIEnv *, jclass, jint filterIndex, jint scalingIndex) {
     filter = filterIndex;
     scaling = scalingIndex;
+}
+
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_setBlackFrames(JNIEnv *, jclass, jboolean on) {
+    blackFrames = on;
+}
+
+/** Only pictures, no black, for the next 300 ms: one is about to be copied. True: black frames were running, so give it a few refreshes. */
+JNIEXPORT jboolean JNICALL Java_app_deckard_player_Native_steady(JNIEnv *, jclass) {
+    if (!blackRunning.load()) return false;
+    timespec t{};
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    steadyUntil = int64_t(t.tv_sec) * 1000000000 + t.tv_nsec + 300000000;
+    return true;
 }
 
 /**

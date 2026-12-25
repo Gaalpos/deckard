@@ -353,8 +353,9 @@ default unless you picked another emulator for that system in Deckard
 | PS1 | [PCSX-ReARMed](https://github.com/libretro/pcsx_rearmed) | GPL-2.0-or-later |
 | GameCube (experimental) | [Dolphin](https://github.com/libretro/dolphin), libretro's build, on OpenGL ES 3.2 | GPL-2.0-or-later |
 
-N64, PS1 and PSP games read the left stick as an analog stick (on other systems
-it works as the D-pad). PSP games have no right stick: Controls can make it the
+N64, PS1 and PSP games read the left stick as an analog stick (on systems whose
+controllers had none it works as the D-pad; Controls can turn that off, for every
+game, one emulator or one game). PSP games have no right stick: Controls can make it the
 D-pad there. On the N64 the right stick is the C buttons and L2 is
 Z. GameCube games use both sticks (the right one is the C stick), L2 and R2 as
 L and R, with how far they're pressed where the handheld reports it, and R1 as
@@ -536,7 +537,22 @@ A turns one on or off, X forgets it (a game's own still come first).
   (crisp, even pixels), Smooth, CRT (scanlines and a faint RGB mask), LCD
   (a pixel grid), Curved CRT (the CRT on a bulging tube, darker at the
   corners), Dot matrix (the original Game Boy's green dots), Pocket (the
-  Game Boy Pocket's gray dots) or Vivid (crisp pixels, richer color).
+  Game Boy Pocket's gray dots), Vivid (crisp pixels, richer color),
+  Scanlines (dark lines only), Trinitron (unbroken stripes of color and thin
+  lines), Arcade (an arcade monitor's short stripes, strong lines and glow),
+  Composite (the yellow cable: smeared color, blended dithering), Rounded
+  (pixel art with its corners smoothed), Sharpen (more detail in 3D games),
+  GBA (the first Game Boy Advance's muted colors) or GBC (the Game Boy
+  Color's softer ones), both with a pixel grid. Lines and grids follow the
+  console's own pixels, also when a 3D game is drawn at a higher resolution.
+- **Black frame insertion** (off by default, for every game): a black frame
+  after each picture, so moving things smear less. It needs a 120 Hz screen
+  (or a higher multiple of 60) and a game that runs at 60 pictures a second: European
+  games that run at 50 play as usual, and the tile says so. The picture gets
+  about half as bright, so turn the brightness up. **It flickers: leave it off if
+  flashing light affects you**, and on an LCD screen it can leave a faint image
+  behind for a while. Menus and screenshots aren't affected. It's in a
+  game's quick settings and in Settings → Emulation → Screen.
 - **Scaling**, also for each system: Fit (as big as the screen allows, in
   the game's shape), Integer (whole multiples only) or Stretch.
 - **Bezel**, also for each system: Off, Console (the console's artwork

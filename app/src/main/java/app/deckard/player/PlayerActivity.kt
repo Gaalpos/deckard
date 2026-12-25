@@ -156,7 +156,6 @@ class PlayerActivity : ComponentActivity() {
         private const val START = 3
         private const val DPAD_BITS = (1 shl 4) or (1 shl 5) or (1 shl 6) or (1 shl 7)
         /** Systems whose games read the left stick as an analog stick. */
-        val ANALOG_SYSTEMS = setOf("n64", "psp", "psx", "gc")
     }
 
     private val io = Executors.newSingleThreadExecutor()
@@ -306,6 +305,8 @@ class PlayerActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        refresh = display?.refreshRate ?: 60f
+        getSystemService(android.hardware.display.DisplayManager::class.java).registerDisplayListener(watchDisplay, handler)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowCompat.getInsetsController(window, window.decorView).apply {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -385,6 +386,28 @@ class PlayerActivity : ComponentActivity() {
         Native.setOption("melonds_show_cursor", "timeout")
     }
 
+    /** The screen's refresh rate now, for the drawing thread. */
+    @Volatile private var refresh = 60f
+
+    private val watchDisplay = object : android.hardware.display.DisplayManager.DisplayListener {
+        override fun onDisplayAdded(id: Int) {}
+        override fun onDisplayRemoved(id: Int) {}
+        override fun onDisplayChanged(id: Int) { display?.let { if (it.displayId == id) refresh = it.refreshRate } }
+    }
+
+    /** Whether the open game's pictures come at a rate black frames can follow (a European game's 50 a second don't, at 120 Hz). */
+    internal val blackFramesFit: Boolean get() = Native.perf().getOrNull(4)?.let { it <= 0 || kotlin.math.abs(it - 60) < 1.2 } ?: true
+
+    internal val blackFramesMode by lazy { app.deckard.data.BlackFrames.mode(display) }
+
+    /** Black frame insertion on or off, asking for a fast enough refresh rate while it's on. */
+    private fun applyBlackFrames() {
+        val on = settings.blackFrames && blackFramesMode != null
+        Native.setBlackFrames(on)
+        val mode = if (on) blackFramesMode?.modeId ?: 0 else 0
+        if (window.attributes.preferredDisplayModeId != mode) window.attributes = window.attributes.apply { preferredDisplayModeId = mode }
+    }
+
     /** The settings in effect, worked out again and put to use: after loading and after every change. */
     private fun applySettings() {
         settings = raw.forGame(system, gameKey, coreId)
@@ -394,6 +417,7 @@ class PlayerActivity : ComponentActivity() {
         filter = settings.filter(system)
         scaling = settings.scaling(system)
         Native.setScreen(filter.ordinal, scaling.ordinal)
+        applyBlackFrames()
         bezel = settings.bezel(system)
         window.attributes = window.attributes.apply {
             screenBrightness = settings.brightness ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
@@ -579,10 +603,11 @@ class PlayerActivity : ComponentActivity() {
         io.execute { PlayerSettings.update(this) { it.copy(playerName = n) } }
     }
 
-    /** The performance overlay's settings: every game's, even with a game's or an emulator's own on. */
+    /** The performance overlay's settings and black frames: every game's, even with a game's or an emulator's own on. */
     internal fun changePerf(f: (PlayerSettings) -> PlayerSettings) {
         raw = f(raw)
-        settings = settings.copy(perfOverlay = raw.perfOverlay, perfLevel = raw.perfLevel, perfRight = raw.perfRight)
+        settings = settings.copy(perfOverlay = raw.perfOverlay, perfLevel = raw.perfLevel, perfRight = raw.perfRight, blackFrames = raw.blackFrames)
+        applyBlackFrames()
         io.execute { PlayerSettings.update(this, f) }
     }
 
@@ -1082,6 +1107,7 @@ class PlayerActivity : ComponentActivity() {
         super.onDestroy()
         RaBridge.listener = null
         handler.removeCallbacks(watchRoom)
+        getSystemService(android.hardware.display.DisplayManager::class.java).unregisterDisplayListener(watchDisplay)
         if (isFinishing) {
             if (playingTogether) Native.netplayAbort()   // a wait on the room ends at once
             // Saves the cartridge, then ends the player's process for a clean next start.
@@ -1465,9 +1491,12 @@ class PlayerActivity : ComponentActivity() {
 
     private fun screenshot() {
         val view = glView ?: return
-        app.deckard.data.Screenshots.take(this, view, title, io) { ok ->
-            show(Popup(null, "Screenshot", if (ok) "Saved" else "Couldn't save it", if (ok) "In Pictures/Deckard" else null, short = true))
+        val take = Runnable {
+            app.deckard.data.Screenshots.take(this, view, title, io) { ok ->
+                show(Popup(null, "Screenshot", if (ok) "Saved" else "Couldn't save it", if (ok) "In Pictures/Deckard" else null, short = true))
+            }
         }
+        if (Native.steady()) handler.postDelayed(take, 40) else take.run()   // not one of the black frames
     }
 
     private fun saveState(fromMenu: Boolean) {
@@ -1554,17 +1583,18 @@ class PlayerActivity : ComponentActivity() {
     }
 
     /** Systems whose games read an analog stick: there the left stick is a stick, not the D-pad. */
-    internal val analogStick get() = system in ANALOG_SYSTEMS
+    internal val analogStick get() = system in app.deckard.data.ANALOG_SYSTEMS
 
-    /** Hat and left stick work as the D-pad (on analog systems the left stick is the stick). */
+    /** The hat is the D-pad, and so is the left stick unless it's a stick of its own or turned off for that. */
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         if (loadError != null || paused || event.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK) {
             return super.dispatchGenericMotionEvent(event)
         }
         val analog = analogStick
         if (analog) Native.setLeftStick(event.getAxisValue(MotionEvent.AXIS_X), event.getAxisValue(MotionEvent.AXIS_Y))
-        val x = event.getAxisValue(MotionEvent.AXIS_HAT_X).takeIf { it != 0f || analog } ?: event.getAxisValue(MotionEvent.AXIS_X)
-        val y = event.getAxisValue(MotionEvent.AXIS_HAT_Y).takeIf { it != 0f || analog } ?: event.getAxisValue(MotionEvent.AXIS_Y)
+        val hatOnly = analog || !settings.leftStickDpad
+        val x = event.getAxisValue(MotionEvent.AXIS_HAT_X).takeIf { it != 0f || hatOnly } ?: event.getAxisValue(MotionEvent.AXIS_X)
+        val y = event.getAxisValue(MotionEvent.AXIS_HAT_Y).takeIf { it != 0f || hatOnly } ?: event.getAxisValue(MotionEvent.AXIS_Y)
         var m = 0
         if (y < -0.5f) m = m or (1 shl 4)
         if (y > 0.5f) m = m or (1 shl 5)
@@ -1617,7 +1647,6 @@ class PlayerActivity : ComponentActivity() {
                 AndroidView(
                     modifier = Modifier.fillMaxSize(),
                     factory = { ctx ->
-                        val refresh = ctx.display?.refreshRate ?: 60f
                         GLSurfaceView(ctx).apply {
                             // OpenGL ES 3: a core may draw with it (melonDS's upscaling); keep it while paused.
                             setEGLContextClientVersion(3)

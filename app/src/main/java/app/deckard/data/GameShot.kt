@@ -44,6 +44,7 @@ object GameShot {
         shownFile(c).delete()
         runCatching {
             if (view.width <= 0 || view.height <= 0 || !view.holder.surface.isValid) return
+            if (app.deckard.player.Native.steady()) Thread.sleep(40)   // not one of the black frames
             val shot = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
             val thread = HandlerThread("game-shot").apply { start() }
             val done = CountDownLatch(1)

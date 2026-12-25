@@ -8,7 +8,7 @@ import android.view.KeyEvent
 import org.json.JSONObject
 import java.io.File
 
-/** How the built-in player draws the picture: its shader. */
+/** How the built-in player draws the picture: its shader. In the same order as kFilters in player.cpp. */
 enum class ScreenFilter(val label: String, val about: String) {
     Sharp("Sharp", "Crisp pixels, evenly sized"),
     Smooth("Smooth", "Soft, blended pixels"),
@@ -18,7 +18,18 @@ enum class ScreenFilter(val label: String, val about: String) {
     DotMatrix("Dot matrix", "The original Game Boy's green dots"),
     Pocket("Pocket", "The Game Boy Pocket's gray dots"),
     Vivid("Vivid", "Crisp pixels, richer color"),
+    Scanlines("Scanlines", "Dark lines only, with no color mask"),
+    Trinitron("Trinitron", "Unbroken stripes of color and thin lines, like Sony's tubes"),
+    Arcade("Arcade", "An arcade monitor's short stripes, strong lines and glow"),
+    Composite("Composite", "The yellow cable: smeared color, blended dithering"),
+    Rounded("Rounded", "Pixel art with its corners smoothed"),
+    Sharpen("Sharpen", "More detail in 3D games"),
+    Gba("GBA", "The first Game Boy Advance's muted colors and grid"),
+    Gbc("GBC", "The Game Boy Color's softer colors and grid"),
 }
+
+/** Systems whose games read an analog stick: there the left stick is a stick, not the D-pad. */
+val ANALOG_SYSTEMS = setOf("n64", "psp", "psx", "gc")
 
 /** How big the picture is. */
 enum class Scaling(val label: String, val about: String) {
@@ -274,6 +285,8 @@ data class PlayerSettings(
     val extraKeys: Map<PlayerAction, List<Int>> = emptyMap(),
     /** PSP: the right stick, which its games don't have, works as the D-pad. */
     val rightStickDpad: Boolean = false,
+    /** The left stick works as the D-pad too, on systems whose controllers had no stick ([ANALOG_SYSTEMS] are the others). */
+    val leftStickDpad: Boolean = true,
     /** Buttons on the back, by [BackButtons.code], and what each does (null: nothing). Every game's, never a game's own. */
     val backButtons: Map<Int, BackTarget?> = emptyMap(),
     val filters: Map<String, ScreenFilter> = emptyMap(),
@@ -310,6 +323,8 @@ data class PlayerSettings(
     val perfOverlay: Boolean = false,
     val perfLevel: PerfLevel = PerfLevel.Fps,
     val perfRight: Boolean = false,
+    /** Black between pictures, on a screen fast enough for it ([BlackFrames]). Every game's. */
+    val blackFrames: Boolean = false,
     /** The name games show (PSP's nickname); blank: the device's name. */
     val playerName: String = "",
     /** The quick settings panel as square tiles instead of a list. Every game's, never a game's own. */
@@ -355,7 +370,7 @@ data class PlayerSettings(
         val p = core?.let { coreProfiles[it] }?.takeIf { it.on }?.s?.keysOn(core) ?: return keysFromAll(core)
         return copy(
             fastForward = p.fastForward, fastForwardSpeed = p.fastForwardSpeed, fastForwardToggle = p.fastForwardToggle,
-            rewind = p.rewind, keys = p.keys, extraKeys = p.extraKeys, rightStickDpad = p.rightStickDpad, shortcuts = p.shortcuts,
+            rewind = p.rewind, keys = p.keys, extraKeys = p.extraKeys, rightStickDpad = p.rightStickDpad, leftStickDpad = p.leftStickDpad, shortcuts = p.shortcuts,
             // A core plays several systems (mGBA: Game Boy and GBA): each keeps its own.
             filters = filters + p.filters, scalings = scalings + p.scalings, bezels = bezels + p.bezels,
             dsLayout = p.dsLayout, dsScreens = p.dsScreens, dsScreensTall = p.dsScreensTall, dsMore = p.dsMore,
@@ -399,7 +414,7 @@ data class PlayerSettings(
         val p = profiles[game]?.takeIf { it.on }?.s?.keysOn(core) ?: return base
         return base.copy(
             fastForward = p.fastForward, fastForwardSpeed = p.fastForwardSpeed, fastForwardToggle = p.fastForwardToggle,
-            rewind = p.rewind, keys = p.keys, extraKeys = p.extraKeys, rightStickDpad = p.rightStickDpad, shortcuts = p.shortcuts,
+            rewind = p.rewind, keys = p.keys, extraKeys = p.extraKeys, rightStickDpad = p.rightStickDpad, leftStickDpad = p.leftStickDpad, shortcuts = p.shortcuts,
             filters = base.filters + (system to p.filter(system)), scalings = base.scalings + (system to p.scaling(system)),
             bezels = base.bezels + (system to p.bezel(system)),
             dsLayout = p.dsLayout, dsScreens = p.dsScreens, dsScreensTall = p.dsScreensTall, dsMore = p.dsMore,
@@ -642,6 +657,7 @@ data class PlayerSettings(
         .put("keys", JSONObject().apply { keys.forEach { (a, c) -> put(a.name, c ?: -1) } })
         .put("extraKeys", JSONObject().apply { extraKeys.forEach { (a, l) -> put(a.name, org.json.JSONArray(l)) } })
         .put("rightStickDpad", rightStickDpad)
+        .put("leftStickDpad", leftStickDpad)
         .put("backButtons", JSONObject().apply { backButtons.forEach { (c, t) -> put("$c", t?.id ?: "") } })
         // Shortcuts are off unless given a button; a file without this is from when they were on.
         .put("shortcutsOptIn", true)
@@ -662,6 +678,7 @@ data class PlayerSettings(
         .put("gameRowsHidden", org.json.JSONArray(gameRowsHidden.toList()))
         .put("resolutionToScreen", resolutionToScreen)
         .put("perf", perfOverlay).put("perfLevel", perfLevel.name).put("perfRight", perfRight)
+        .put("blackFrames", blackFrames)
         .put("playerName", playerName)
         // Saved under new names since tiles became the default (0.17): the old "false" was the old default, not a choice.
         .put("tilesGame", panelTiles)
@@ -709,6 +726,7 @@ data class PlayerSettings(
                     }.filter { it.second.isNotEmpty() }.toMap()
                 } ?: emptyMap(),
                 rightStickDpad = j.optBoolean("rightStickDpad", false),
+                leftStickDpad = j.optBoolean("leftStickDpad", true),
                 backButtons = j.optJSONObject("backButtons")?.let { o ->
                     o.keys().asSequence().mapNotNull { c -> c.toIntOrNull()?.let { it to BackTarget.from(o.optString(c)) } }.toMap()
                 } ?: emptyMap(),
@@ -736,6 +754,7 @@ data class PlayerSettings(
                 perfOverlay = j.optBoolean("perf", false),
                 perfLevel = PerfLevel.entries.firstOrNull { it.name == j.optString("perfLevel") } ?: PerfLevel.Fps,
                 perfRight = j.optBoolean("perfRight", false),
+                blackFrames = j.optBoolean("blackFrames", false),
                 playerName = j.optString("playerName", ""),
                 gameRowsHidden = j.optJSONArray("gameRowsHidden")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet(),
                 panelTiles = j.optBoolean("tilesGame", true),

@@ -48,6 +48,10 @@ object Native {
     @JvmStatic external fun coreOptions(): String
     /** ScreenFilter's and Scaling's ordinals. */
     @JvmStatic external fun setScreen(filter: Int, scaling: Int)
+    /** Black between pictures, where the game's rate and the screen's suit it. */
+    @JvmStatic external fun setBlackFrames(on: Boolean)
+    /** Only pictures for a moment, to copy one. True: black frames were running, so wait a few refreshes first. */
+    @JvmStatic external fun steady(): Boolean
 
     // RetroAchievements (achievements.cpp)
     @JvmStatic external fun raStart(user: String, token: String, hardcore: Boolean, consoleId: Int, rom: String)

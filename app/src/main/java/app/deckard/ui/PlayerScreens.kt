@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
@@ -349,8 +350,17 @@ fun ScreenOptionsScreen(vm: AppViewModel) {
                     onDefault = { vm.playerDefault { it.copy(brightness = null) } },
                     trailing = { Tag(p.brightness?.let { "${Math.round(it * 100)}%" } ?: "System", default = p.brightness == null) },
                 )
-                val autoRotate = rememberAutoRotate()
                 val context = androidx.compose.ui.platform.LocalContext.current
+                val canBlack = remember { app.deckard.data.BlackFrames.mode(context.display) != null }
+                OptionCard(
+                    title = "Black frame insertion",
+                    subtitle = if (canBlack) app.deckard.data.BlackFrames.ABOUT else app.deckard.data.BlackFrames.UNAVAILABLE,
+                    icon = Icons.Rounded.Animation, showCheck = false, modifier = focusNone,
+                    onClick = { if (canBlack) vm.playerDefault { it.copy(blackFrames = !it.blackFrames) } },
+                    onDefault = { vm.playerDefault { it.copy(blackFrames = false) } },
+                    trailing = { if (p.blackFrames && canBlack) Tag("On") else Tag("Off", Palette.Dim, default = true) },
+                )
+                val autoRotate = rememberAutoRotate()
                 OptionCard(
                     title = "Rotation",
                     subtitle = if (autoRotate.value) "Android's auto-rotate: the screen turns with the device" else "Android's auto-rotate is off",
@@ -435,6 +445,16 @@ fun ControlsScreen(vm: AppViewModel, core: String? = null) {
                 PlayerAction.entries.filter { !it.hotkey && it.usedBy(core) }.forEachIndexed { i, a ->
                     ControlRow(vm, a, if (core != null && i == 0) first else null, core)
                 }
+                if (core == null || app.deckard.data.Emulators.systemsOn(core).any { it.id !in app.deckard.data.ANALOG_SYSTEMS }) OptionCard(
+                    title = "Left stick as the D-pad",
+                    subtitle = if (!p.leftStickDpad) "Off: only the D-pad moves"
+                    else if (core == null) "On systems without a stick: NES, SNES, Game Boy, Mega Drive, DS…"
+                    else "Up, down, left and right, as the D-pad does",
+                    icon = Icons.Rounded.Gamepad, showCheck = false,
+                    onClick = { vm.setLeftStickDpad(core, !p.leftStickDpad) },
+                    onDefault = { vm.setLeftStickDpad(core, true) },
+                    trailing = { if (p.leftStickDpad) Tag("On", default = true) else Tag("Off", Palette.Dim) },
+                )
                 if (core == null || core == "ppsspp") {
                     val on = vm.player.forCore("ppsspp").rightStickDpad
                     OptionCard(

@@ -1946,6 +1946,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleMenuTiles() = updatePlayer { it.copy(menuTiles = !it.menuTiles) }
     fun toggleGameMenuTiles() = updatePlayer { it.copy(gameMenuTiles = !it.gameMenuTiles) }
 
+    /** The left stick as the D-pad: every game's, or [core]'s. */
+    fun setLeftStickDpad(core: String?, on: Boolean) {
+        if (core == null) playerDefault { it.copy(leftStickDpad = on) } else editCore(core) { it.copy(leftStickDpad = on) }
+    }
+
     /** PSP games' right stick as the D-pad: on PPSSPP's own settings when they're on. */
     fun setPspRightStick(on: Boolean) = updatePlayer { it.setRightStickDpad("ppsspp", on) }
     fun toggleButtonGuide() = updatePlayer { it.copy(buttonGuide = !it.buttonGuide) }

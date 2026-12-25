@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BrightnessMedium
@@ -251,6 +252,14 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
             isDefault = !s.perfRight, onDefault = { a.changePerf { it.copy(perfRight = false) } },
         ),
     )
+    val blackFit = remember { a.blackFramesFit }
+    val black = if (s.isHidden(app.deckard.data.GameRow.BlackFrames) || a.blackFramesMode == null) null else PanelItem(
+        "Black frame insertion", "Black frames", if (!s.blackFrames) "Off" else if (blackFit) "On" else "Not at 50 Hz",
+        if (blackFit) app.deckard.data.BlackFrames.ABOUT else app.deckard.data.BlackFrames.NOT_AT_50,
+        Icons.Rounded.Animation, { a.changePerf { it.copy(blackFrames = !it.blackFrames) } }, lit = s.blackFrames, dim = !s.blackFrames,
+        step = { a.changePerf { it.copy(blackFrames = !it.blackFrames) } },
+        isDefault = !s.blackFrames, onDefault = { a.changePerf { it.copy(blackFrames = false) } },
+    )
     // The game profile's settings.
     val game = buildList {
         screenItems(a).forEach { (row, item) -> if (!s.isHidden(row)) add(item) }
@@ -289,7 +298,7 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
         // The first row showing takes the focus. (Load a save is in the game's menu, by Save state and Load state.)
         val profileRow = !s.isHidden(app.deckard.data.GameRow.ThisGame)
         // Its own rows, as Settings → Right side menu orders them: always here, whether the profile is on or not.
-        val after = listOfNotNull(resolution) + perf + listOfNotNull(profile.takeIf { profileRow })
+        val after = listOfNotNull(resolution, black) + perf + listOfNotNull(profile.takeIf { profileRow })
         PanelRows(
             s.panelRows, tiles, columns, first, after = after,
             item = {
@@ -518,11 +527,18 @@ private fun ColumnScope.ControlsPage(a: PlayerActivity) {
                 trailing = { Tag(if (waiting) "…" else keyNames(s.keysFor(act)), if (s.key(act) == null && !waiting) Palette.Dim else Palette.Accent, default = !waiting && s.usual(act, a.coreId)) },
             )
         }
+        if (!a.analogStick) OptionCard(
+            "Left stick as the D-pad", { a.changeControls { it.copy(leftStickDpad = !it.leftStickDpad) } },
+            subtitle = if (s.leftStickDpad) "Up, down, left and right, as the D-pad does" else "Off: only the D-pad moves",
+            icon = Icons.Rounded.Gamepad, showCheck = false, compact = true,
+            modifier = Modifier.onX { a.changeControls { it.copy(leftStickDpad = true) } }.onY { a.changeControls { it.copy(leftStickDpad = true) } },
+            trailing = { if (s.leftStickDpad) Tag("On", default = true) else Tag("Off", Palette.Dim) },
+        )
         if (a.system == "psp") OptionCard(
             "Right stick as the D-pad", { a.change { it.copy(rightStickDpad = !it.rightStickDpad) } },
             subtitle = if (s.rightStickDpad) "Up, down, left and right, as the D-pad does" else "Off: PSP games have no right stick",
             icon = Icons.Rounded.Gamepad, showCheck = false, compact = true,
-            modifier = Modifier.onX { a.change { it.copy(rightStickDpad = false) } },
+            modifier = Modifier.onX { a.change { it.copy(rightStickDpad = false) } }.onY { a.change { it.copy(rightStickDpad = false) } },
             trailing = { if (s.rightStickDpad) Tag("On") else Tag("Off", Palette.Dim, default = true) },
         )
         PanelLabel("Player")

@@ -19,6 +19,7 @@ enum class PanelRow(val label: String, val about: String) {
 enum class GameRow(val label: String, val about: String) {
     Resolution("Resolution", "How sharp 3D games are drawn, for every game on that emulator"),
     Performance("Performance overlay", "Frames per second and more, in a corner"),
+    BlackFrames("Black frame insertion", "Sharper movement, on a 120 Hz screen"),
     ThisGame("Game profile", "Gives a game its own settings, shown only while it's on"),
     DsLayout("Screen layout (DS)", "How the DS's two screens sit"),
     DsMove("Move and resize screens (DS)", "The custom layouts' editor"),
