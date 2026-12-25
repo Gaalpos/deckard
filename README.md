@@ -659,7 +659,8 @@ once. Later updates work as usual.
 3. Uninstall Deckard, then install the new APK from
    [Releases](https://github.com/Gaalpos/deckard/releases).
 4. After the setup, pick the same folder in Settings → Your data → Backups and restore the
-   backup. Leave "Play time from other devices" on: your earlier play time is counted that way.
+   backup you made, marked "Other device". Not the newest one: picking the folder makes a new
+   backup of the empty install. Leave "Play time from other devices" on: your earlier play time is counted that way.
 
 Settings, collections and play time come back with the backup. Game saves and save states
 are in the `Deckard` folder in the device's storage, which uninstalling doesn't touch. You'll need to sign in

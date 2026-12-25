@@ -30,8 +30,8 @@ android {
         buildConfigField("String", "RETROSHELF_CLIENT_ID", "\"" + (project.findProperty("retroshelfClientId") as String? ?: "") + "\"")
         targetSdk = 36
         buildConfigField("boolean", "SELF_UPDATE", (!fdroid).toString())
-        versionCode = 48
-        versionName = "0.44"
+        versionCode = 49
+        versionName = "0.45"
         // The built-in player and its cores are 64-bit ARM only (handhelds).
         ndk { abiFilters += "arm64-v8a" }
     }
