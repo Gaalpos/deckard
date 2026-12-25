@@ -6,6 +6,12 @@ Classic first. Material 3 Expressive, controller-first, free software
 
 Download the APK from [Releases](https://github.com/Gaalpos/deckard/releases).
 
+> [!IMPORTANT]
+> **Have 0.44 or earlier? You'll need to reinstall Deckard once to get 0.45 or later.**
+> I lost the key that signed Deckard up to 0.44, and Android only updates an app when the
+> new version is signed with the same key. The update will download, but Android won't
+> install it. Sorry about that! See [how to reinstall and keep your settings](#reinstalling-for-045).
+
 ## Screenshots
 
 | | |
@@ -639,6 +645,26 @@ to allow Deckard to install apps.
 
 Settings → About links here (Source code), along with the maker's website,
 Bluesky, Codeberg and Ko-fi.
+
+### Reinstalling for 0.45
+
+Versions from 0.45 on are signed with a new key, because the old one was lost. Android
+can't update 0.44 or earlier to them, so Deckard has to be uninstalled and installed again,
+once. Later updates work as usual.
+
+1. Played offline? Connect to the internet and open Deckard, so achievements still waiting
+   are sent (Settings → RetroAchievements).
+2. In Settings → Your data → Backups, pick a folder and choose **Back up now**.
+   Check that the `deckard-….json` file is in it.
+3. Uninstall Deckard, then install the new APK from
+   [Releases](https://github.com/Gaalpos/deckard/releases).
+4. After the setup, pick the same folder in Settings → Your data → Backups and restore the
+   backup. Leave "Play time from other devices" on: your earlier play time is counted that way.
+
+Settings, collections and play time come back with the backup. Game saves and save states
+are in the `Deckard` folder in the device's storage, which uninstalling doesn't touch. You'll need to sign in
+again (RetroAchievements, Syncthing, RetroShelf), and covers downloaded or picked in Deckard
+have to be downloaded or picked again.
 
 ## Artwork
 
