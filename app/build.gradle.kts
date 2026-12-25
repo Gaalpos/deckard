@@ -1,4 +1,5 @@
 import com.android.build.api.artifact.SingleArtifact
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -8,6 +9,13 @@ plugins {
 // -Pfdroid: F-Droid's build. F-Droid delivers updates itself, so Deckard's own update
 // (GitHub download + REQUEST_INSTALL_PACKAGES) is left out, and F-Droid signs the APK.
 val fdroid = providers.gradleProperty("fdroid").isPresent
+
+// Deckard's release key, kept outside the repository: a folder with signing.properties (storeFile,
+// storePassword, keyAlias, keyPassword) and the key store. -PdeckardKeys=… for another folder.
+val keysDir = file(providers.gradleProperty("deckardKeys").getOrElse(System.getProperty("user.home") + "/Keys/deckard"))
+val keys = Properties().apply {
+    providers.fileContents(layout.projectDirectory.file(keysDir.path + "/signing.properties")).asText.orNull?.let { load(it.reader()) }
+}
 
 android {
     namespace = "app.deckard"
@@ -35,7 +43,20 @@ android {
         }
     }
 
+    signingConfigs {
+        create("deckard") {
+            storeFile = File(keysDir, keys.getProperty("storeFile") ?: "deckard-release.p12")
+            storePassword = keys.getProperty("storePassword")
+            keyAlias = keys.getProperty("keyAlias")
+            keyPassword = keys.getProperty("keyPassword")
+        }
+    }
+
     buildTypes {
+        debug {
+            // The same key when it's here, so debug and release install over each other.
+            if (keys.isNotEmpty()) signingConfig = signingConfigs.getByName("deckard")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -43,9 +64,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            // Sideloaded app: sign release with the debug key so the APK
-            // installs without setting up a keystore. F-Droid signs its own build.
-            if (!fdroid) signingConfig = signingConfigs.getByName("debug")
+            // Without the key the build stops here: an APK signed with another one can't
+            // update Deckard. F-Droid signs its own build.
+            if (!fdroid) signingConfig = signingConfigs.getByName("deckard")
         }
     }
 

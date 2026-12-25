@@ -669,6 +669,12 @@ JAVA_HOME=~/Android/jdk ./gradlew assembleDebug
 
 The APK lands in `app/build/outputs/deckard/` as `deckard-<version>[-debug].apk`.
 
+Release builds (`assembleRelease`) need Deckard's signing key in `~/Keys/deckard/`
+(or `-PdeckardKeys=<folder>`): `signing.properties`, with `storeFile`, `storePassword`,
+`keyAlias` and `keyPassword`, and the key store it names. Android only updates an app
+with an APK signed by the same key. Debug builds use it when it's there, and `-Pfdroid`
+builds are left unsigned.
+
 ## Layout
 
 ```
