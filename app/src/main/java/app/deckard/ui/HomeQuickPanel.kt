@@ -197,7 +197,7 @@ fun HomeQuickPanel(vm: AppViewModel) {
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                // As Settings → Right side menu orders them. Settings is in the left side menu.
+                // As Settings → Right panel orders them. Settings is in the left panel.
                 PanelRows(
                     vm.player.panelRows, tiles, app.deckard.player.tileColumns(width), first,
                     item = {

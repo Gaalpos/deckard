@@ -562,6 +562,7 @@ private fun App(vm: AppViewModel, wasabi: app.deckard.wasabi.ui.AppViewModel) {
                 Screen.Update -> UpdateScreen(vm)
                 Screen.MenuOptions -> MenuOptionsScreen(vm)
                 Screen.PanelOptions -> app.deckard.ui.PanelOptionsScreen(vm)
+                Screen.GameMenuOptions -> app.deckard.ui.GameMenuOptionsScreen(vm)
                 Screen.StickLights -> app.deckard.ui.StickLightsScreen()
                 Screen.PinOptions -> PinOptionsScreen(vm)
                 Screen.Search -> SearchScreen(vm)

@@ -31,8 +31,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -63,13 +66,15 @@ fun menuIcon(item: MenuItem): ImageVector = when (item) {
 }
 
 /**
- * Settings → Look → Left side menu: A shows or hides an item, Y picks it up,
+ * Settings → Left panel: A shows or hides an item, Y picks it up,
  * up and down move it, A, Y or B put it down.
  */
 @Composable
 fun MenuOptionsScreen(vm: AppViewModel) {
     val first = remember { FocusRequester() }
     val last = remember { FocusRequester() }
+    // On the cards above the list, X puts one back to its default and Y does nothing.
+    var onCards by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) { requestFocusWhenReady(first) }
     // Leaving with an item still picked up just puts it down.
     DisposableEffect(Unit) { onDispose { vm.menuMoving = null } }
@@ -78,9 +83,9 @@ fun MenuOptionsScreen(vm: AppViewModel) {
     val drag = remember { DragState() }
     val gap = with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.toPx() }
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
-        Text("Left side menu", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
+        Text("Left panel", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
         Text(
-            "The menu on the left, opened with the menu button. A shows or hides an item; Y picks it up to move it with " +
+            "Home, Library, Settings…, on Deckard's screens and over a game. Below, A shows or hides an item; Y picks it up to move it with " +
                 "up and down, or hold it and drag it. Favorites or Recently played stays out while it's the shelf's own row.",
             style = Type.body, color = Palette.Dim,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
@@ -90,7 +95,12 @@ fun MenuOptionsScreen(vm: AppViewModel) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                vm.menuOrder.filter { it != MenuItem.Power || app.deckard.data.RetroidService.available }.forEachIndexed { i, item ->
+                Column(
+                    Modifier.onFocusChanged { onCards = it.hasFocus; if (it.hasFocus) vm.menuFocus = null },
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) { LeftPanelCards(vm, first, Modifier.wrapFocus(up = last)) }
+                Section("What it shows")
+                vm.menuOrder.filter { it != MenuItem.Power || app.deckard.data.RetroidService.available }.forEach { item ->
                     // Keyed, so the row keeps its focus while it moves.
                     key(item) {
                         val hidden = item in vm.menuHidden
@@ -106,7 +116,6 @@ fun MenuOptionsScreen(vm: AppViewModel) {
                             },
                             icon = menuIcon(item), showCheck = false,
                             selected = isMoving,
-                            requester = if (i == 0) first else null,
                             modifier = Modifier
                                 .dragToReorder(item, drag, gap) { vm.moveMenuItem(item, it) }
                                 .onFocusChanged { if (it.isFocused) vm.menuFocus = item }
@@ -118,8 +127,7 @@ fun MenuOptionsScreen(vm: AppViewModel) {
                                         Key.DirectionLeft, Key.DirectionRight -> true
                                         else -> false
                                     }
-                                }
-                                .then(if (i == 0) Modifier.wrapFocus(up = last) else Modifier),
+                                },
                             onClick = { if (isMoving) vm.menuMoving = null else vm.toggleMenuItem(item) },
                             trailing = {
                                 when {
@@ -133,7 +141,7 @@ fun MenuOptionsScreen(vm: AppViewModel) {
                 }
                 Spacer(Modifier.height(4.dp))
                 OptionCard(
-                    title = "Default menu",
+                    title = "Default items",
                     subtitle = "Every item, in the original order",
                     icon = Icons.Rounded.RestartAlt, showCheck = false,
                     requester = last,
@@ -144,6 +152,7 @@ fun MenuOptionsScreen(vm: AppViewModel) {
             }
         }
         if (moving != null) HintBar("DPad" to "Move it", "A" to "Put down")
+        else if (onCards) HintBar("DPad" to "Move", "A" to "Change", "X" to "Default", "B" to "Back")
         else HintBar("DPad" to "Move", "A" to "Show/Hide", "Y" to "Pick up", "B" to "Back")
     }
 }

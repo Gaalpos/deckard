@@ -4,6 +4,7 @@ Everything Deckard does, in detail. New here? Start with the [README](../README.
 
 - [Home screens](#home-screens)
 - [Settings](#settings)
+  - [Panels and the game menu](#panels-and-the-game-menu)
 - [Starting up](#starting-up)
 - [Apps and the home app](#apps-and-the-home-app)
 - [Search](#search)
@@ -41,32 +42,26 @@ any custom collection or All games.
   last card, or the menu's Library, opens every collection and system, with
   All games first. The menu (the round button) also has Achievements (see
   [Achievements](#achievements)), Play time, Search and Apps. Menus wrap around: up from the top
-  item goes to the bottom one. Settings → Look and feel → Left side menu reorders the
-  menu (hold an item and drag it, or Y picks it up and up and down move it)
-  and hides items (A); Settings always stays, and only the left side menu
-  has it. Left side menu look shows its buttons as tiles instead of a list,
-  here and over a game; a game's own menu has its look in Settings → Emulation. On a Retroid its last item is Turn off: hold A (or a
-  finger) on it for 2 seconds and the device turns off; letting go earlier
-  cancels it. Settings → Look and feel → Right side menu does the same for the
-  quick settings on the right (Wi-Fi, Bluetooth, Rotation, Button layout,
-  Brightness, Volume), on home and in games. The menu button opens the side
-  menu on every one of Deckard's screens, not just home (Home in it goes
+  item goes to the bottom one. What it shows,
+  and how it opens, is in Settings → Left panel (see [Panels and the game menu](#panels-and-the-game-menu)).
+  On a Retroid its last item is Turn off: hold A (or a finger) on it for 2 seconds
+  and the device turns off; letting go earlier cancels it. The menu button opens the
+  left panel on every one of Deckard's screens, not just home (Home in it goes
   back to home).
 - **Two buttons under the screen** (Retroid Pocket 6): each opens the menu
-  on its side. Home (left) opens the left side menu and the menu button
+  on its side. Home (left) opens the left panel and the menu button
   (right) the quick settings; in a game, the right one opens the game's menu
   and the quick settings side by side. Home in a game keeps it running: it's
-  the left side menu's first item, and B or Home again goes back to it.
+  the left panel's first item, and B or Home again goes back to it.
   Starting another game closes it, keeping its place. Deckard finds them on
-  its own; Settings → Emulation or Look and feel → Menu buttons sets One or
-  Two by hand.
+  its own; Menu buttons, in any of the three panel sections, sets One or Two by hand.
 - **One button under the screen** (Retroid Pocket Classic): in a game, a
   press opens the game's menu on the left and the quick settings on the
   right, and holding it (under a second) opens the
-  left side menu over the game, as Home does with two. For a shortcut, press
-  the other button before that. Settings → Emulation → Side panels in games →
-  Hold the menu button turns it off. On Deckard's own screens a press already
-  opens the left side menu.
+  left panel over the game, as Home does with two. For a shortcut, press
+  the other button before that. Settings → Left panel → In games: hold the menu
+  button turns it off. On Deckard's own screens a press already
+  opens the left panel.
 - **Pinned** is a row of tiles: collections, systems and parts of
   Deckard (Achievements, Play time, Screenshots, Clubs, Search, Library, Apps, Settings) a press
   away. Its tiles keep one size; the game rows share the rest of the
@@ -79,7 +74,7 @@ any custom collection or All games.
 ## Settings
 
 Settings opens on a list of sections, each with a line on what's inside:
-Library, Emulation, Look and feel, Artwork, RetroAchievements,
+Library, Emulation, Look and feel, Left panel, Right panel, Game menu, Artwork, RetroAchievements,
 Sync, Your data and Deckard (updates, the home app, setup and links). A opens one, B
 comes back to the list with the same section focused.
 
@@ -109,9 +104,34 @@ comes back to the list with the same section focused.
   speed and controls.
 - **Every emulator:** resume, fast-forward and rewind, controls, back
   buttons, Screen (every system's shader, scaling and bezel at a glance, the
-  same ones as on the emulators' pages, with brightness and rotation), the
-  menu button and quick settings, and emulators and games with their own
-  settings.
+  same ones as on the emulators' pages, with brightness and rotation), and
+  emulators and games with their own settings.
+
+### Panels and the game menu
+
+Each has its own section in Settings, with everything about it:
+
+- **Left panel** (Home, Library, Settings…): its look (a list, or tiles), how it
+  opens, and its items. A hides or shows one; Y picks it up and up and down move it, or
+  hold it and drag it. Settings always stays.
+- **Right panel** (the quick settings): its look on home and in games (tiles, or a
+  list), how it opens, and its rows, moved and hidden the same way. The rows only
+  games have can be hidden too.
+- **Game menu** (Resume, Save state, Emulator settings…): its look (a list, or tiles) and
+  how it opens.
+
+How they open:
+
+- **Menu buttons:** one or two under the screen. Deckard finds out on its own. It's
+  the same setting in all three sections.
+- **On home, with the other panel:** Separate (the default), or Together: one press
+  opens both, side by side, and L1 and R1 or the D-pad switch between them. With two
+  menu buttons, Button for both picks which one does it.
+- **In games** (one menu button): Together (the default) opens the game menu and the
+  right panel side by side; Separate leaves the right panel to its shortcut. With two
+  buttons they always open together.
+- **Shortcut** (Right panel): the button that opens it while the menu button is held, Y
+  at first. Shortcut on home makes it work on Deckard's screens too.
 
 ## Starting up
 
@@ -217,7 +237,7 @@ B on the first screen goes back to Deckard.
 
 Two to four devices on the same Wi-Fi can play one N64 or PSP game together.
 One hosts: the game's menu → **Host this game**, then **Start** once the others
-are in. The others open **Play together** in the left side menu and pick the
+are in. The others open **Play together** in the left panel and pick the
 room. Each device needs the same game (Deckard matches it by file name, then
 size, then title).
 
@@ -232,7 +252,7 @@ show (the device's name when empty).
 
 ## Clubs
 
-**Clubs** in the left side menu (it can also be pinned to the shelf) shows the
+**Clubs** in the left panel (it can also be pinned to the shelf) shows the
 games people are playing together now: each game, how long is left and whether
 it's in your library. A opens the game's details, or the club's web page when
 you don't have it; Y always opens the web page and Start reloads.
@@ -389,7 +409,7 @@ the paused game, like SteamOS's quick access menu:
 - **Resolution** (3D consoles): how big the emulator draws the picture, for
   every game on it. A picks the next one, X goes back to the default (the one
   that fills the screen), marked "(default)". An N64 game takes it from its
-  next start. The Resolution row in Settings → Right side menu hides it.
+  next start. The Resolution row in Settings → Right panel hides it.
 - **Game profile**, below those: off, the game plays like every other one.
   On, it has its own settings, shown right under the switch with a note
   saying they're only for this game (they start as a copy of the ones it
@@ -399,30 +419,15 @@ the paused game, like SteamOS's quick access menu:
   volume are the same for every game. The settings for every game are in
   Settings → Emulation.
 
-Settings → Emulation → Side panels in games picks how they open in
-a game, and Settings → Look and feel → Side panels on home on Deckard's own
-screens, each on its own. Menu button: Separate (the default on home) is as
-above. Together (the default in games): the menu button opens the menu and the quick settings side by
-side, the menu on the left and the quick settings on the right; L1 and R1
-switch between them, and so does the D-pad (right from the menu, left from
-the quick settings' left edge). In a game that's the pause menu; on the
-Deckard's screens it's the side menu.
-The quick settings shortcut then opens both, with the quick settings first.
+How the panel looks and opens is in Settings → Right panel, and the game menu's in
+Settings → Game menu (see [Panels and the game menu](#panels-and-the-game-menu)).
 
-Quick settings button (in the game page) changes the button held with the
-menu button to open it (Y at first; the same as its shortcut in Controls).
-On home, Quick settings turns that shortcut on for Deckard's own screens
-(Together doesn't need it): Wi-Fi, Bluetooth, rotation, the screen's
-brightness and the volume, plus a way into Settings. There the menu button
-on its own counts when it's let go, so it can be held for the shortcut.
+On home it has Wi-Fi, Bluetooth, rotation, the screen's brightness and the volume.
 Rotation is Android's auto-rotate there too (and in Settings → Look and
 feel → Rotation): every Rotation switch in Deckard is that one. Brightness
 and rotation need Android's "Modify system settings" for Deckard once: A
-on either opens that page. Quick settings
-look, on each page, shows the panel as tiles (the default), the text beside the icon, or as a list.
-Brightness and Volume are sliders in both.
-Game menu look (in the game page) does the same for the game's own menu (Resume, Save state,
-Emulator settings…), a list at first, apart from the left side menu's.
+on either opens that page. Brightness and Volume are
+sliders as tiles and as a list.
 Deckard runs full screen, with Android's status bar hidden (a swipe from the
 top shows it); Settings → Look and feel → Full screen turns that off. Button guide, next to it, hides the row at the bottom that
 says what each button does, here and in the menus in games.
@@ -559,7 +564,7 @@ A turns one on or off, X forgets it (a game's own still come first).
   while playing (menus aren't affected), until X forgets it. A back button has to reach Android as one of its
   own; one the device's own software already turned into A, L1 and so on
   can't be told apart from it, and Deckard says so.
-- **Screenshots** (left side menu, or pinned) shows the ones you took, newest
+- **Screenshots** (left panel, or pinned) shows the ones you took, newest
   first: A opens one (left and right for the next), Y shares it, X twice
   deletes it. They're PNGs in `Pictures/Deckard`, named after the game, with
   the picture as it's on the screen (shader and bezel too).

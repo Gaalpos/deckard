@@ -26,8 +26,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -56,7 +59,7 @@ fun panelIcon(row: PanelRow): ImageVector = when (row) {
 }
 
 /**
- * Settings → Look and feel → Right side menu: the quick settings' own rows,
+ * Settings → Right panel: the quick settings' own rows,
  * on home and in games. A shows or hides one, Y picks it up (up and down move
  * it), or hold it and drag it.
  */
@@ -64,6 +67,8 @@ fun panelIcon(row: PanelRow): ImageVector = when (row) {
 fun PanelOptionsScreen(vm: AppViewModel) {
     val first = remember { FocusRequester() }
     val last = remember { FocusRequester() }
+    // On the cards above the list, X puts one back to its default and Y does nothing.
+    var onCards by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) { requestFocusWhenReady(first) }
     DisposableEffect(Unit) { onDispose { vm.panelMoving = null } }
     BackHandler(enabled = vm.panelMoving != null) { vm.panelMoving = null }
@@ -73,10 +78,9 @@ fun PanelOptionsScreen(vm: AppViewModel) {
     val p = vm.player
     app.deckard.data.rememberStickLights()
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
-        Text("Right side menu", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
+        Text("Right panel", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
         Text(
-            "The quick settings on the right, on Deckard's screens and in games (a game's own rows come after " +
-                "these, and can be hidden below). A shows or hides a row; Y picks it up to move it with up and down, or hold it and drag it.",
+            "The quick settings, on Deckard's screens and in games. Below, A shows or hides a row; Y picks it up to move it with up and down, or hold it and drag it.",
             style = Type.body, color = Palette.Dim,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
         )
@@ -85,7 +89,12 @@ fun PanelOptionsScreen(vm: AppViewModel) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                p.panelOrder.forEachIndexed { i, row ->
+                Column(
+                    Modifier.onFocusChanged { onCards = it.hasFocus; if (it.hasFocus) vm.panelFocus = null },
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) { RightPanelCards(vm, first, Modifier.wrapFocus(up = last)) }
+                Section("What it shows")
+                p.panelOrder.forEach { row ->
                     // Keyed, so the row keeps its focus while it moves.
                     key(row) {
                         val hidden = p.isHidden(row)
@@ -99,7 +108,6 @@ fun PanelOptionsScreen(vm: AppViewModel) {
                             },
                             icon = panelIcon(row), showCheck = false,
                             selected = isMoving,
-                            requester = if (i == 0) first else null,
                             modifier = Modifier
                                 .dragToReorder(row, drag, gap) { vm.movePanelRow(row, it) }
                                 .onFocusChanged { if (it.isFocused) vm.panelFocus = row }
@@ -111,8 +119,7 @@ fun PanelOptionsScreen(vm: AppViewModel) {
                                         Key.DirectionLeft, Key.DirectionRight -> true
                                         else -> false
                                     }
-                                }
-                                .then(if (i == 0) Modifier.wrapFocus(up = last) else Modifier),
+                                },
                             onClick = { if (isMoving) vm.panelMoving = null else vm.togglePanelRow(row) },
                             trailing = {
                                 when {
@@ -125,7 +132,7 @@ fun PanelOptionsScreen(vm: AppViewModel) {
                     }
                 }
                 Text(
-                    "IN GAMES", style = Type.label, color = Palette.Accent,
+                    "ONLY IN GAMES", style = Type.label, color = Palette.Accent,
                     modifier = Modifier.padding(start = 6.dp, top = 10.dp),
                 )
                 app.deckard.data.GameRow.entries.forEach { row ->
@@ -140,7 +147,7 @@ fun PanelOptionsScreen(vm: AppViewModel) {
                 }
                 Spacer(Modifier.height(4.dp))
                 OptionCard(
-                    title = "Default right side menu",
+                    title = "Default rows",
                     subtitle = "Every row, shown, in the original order",
                     icon = Icons.Rounded.RestartAlt, showCheck = false,
                     requester = last,
@@ -151,6 +158,7 @@ fun PanelOptionsScreen(vm: AppViewModel) {
             }
         }
         if (moving != null) HintBar("DPad" to "Move it", "A" to "Put down")
+        else if (onCards) HintBar("DPad" to "Move", "A" to "Change", "X" to "Default", "B" to "Back")
         else HintBar("DPad" to "Move", "A" to "Show/Hide", "Y" to "Pick up", "B" to "Back")
     }
 }

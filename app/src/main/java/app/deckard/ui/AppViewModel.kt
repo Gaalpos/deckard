@@ -118,9 +118,10 @@ sealed interface Screen {
     data object ScreenOptions : Screen
     /** Settings → Emulation → Games with their own settings. */
     data object GameProfiles : Screen
-    /** Settings → Look → Side menu: the shelf menu's order and what shows. */
+    /** Settings → Left panel, Right panel and Game menu: look, how each opens, order and what shows. */
     data object MenuOptions : Screen
     data object PanelOptions : Screen
+    data object GameMenuOptions : Screen
     /** Settings → Look and feel → Joystick lights. */
     data object StickLights : Screen
     /** Settings → Look → Pinned: what the shelf's Pinned row shows, in order. */
@@ -1953,10 +1954,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val i = steps.indexOfFirst { s -> s == it.brightness }.let { i -> if (i < 0) 0 else i }
         it.copy(brightness = steps[(i + 1) % steps.size])
     }
-    fun togglePanelTiles() = updatePlayer { it.copy(panelTiles = !it.panelTiles) }
     fun toggleXboxLayout() = updatePlayer { it.copy(xboxLayout = !it.xboxLayout) }
-    fun toggleMenuTiles() = updatePlayer { it.copy(menuTiles = !it.menuTiles) }
-    fun toggleGameMenuTiles() = updatePlayer { it.copy(gameMenuTiles = !it.gameMenuTiles) }
 
     /** The left stick as the D-pad: every game's, or [core]'s. */
     fun setLeftStickDpad(core: String?, on: Boolean) {
@@ -1976,7 +1974,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun cycleMenuButtons() = updatePlayer {
         it.copy(twoMenuButtons = when (it.twoMenuButtons) { null -> false; false -> true; true -> null })
     }
-    fun toggleHomeTiles() = updatePlayer { it.copy(homeTiles = !it.homeTiles) }
 
     /** Android's status bar hidden on Deckard's screens (Settings → Look and feel → Full screen). */
     var fullscreen by mutableStateOf(prefs.fullscreen)

@@ -33,7 +33,7 @@ else to install. Free software (GPL-3.0).
 | X | Add to Favorites, or take it off |
 | Start | The game's options |
 | Select | Search |
-| Menu button | The side menu |
+| Menu button | The left panel |
 
 In a game, the menu button (or Select + Start) opens the game's menu: save, load,
 quick settings, quit.

@@ -191,7 +191,7 @@ private fun HostPart(vm: AppViewModel, t: TogetherModel, game: Game, first: Focu
             else -> "Start with ${t.seats.size} players"
         },
         subtitle = t.hostError ?: if (t.hostStarted) "Everyone's game is starting" else
-            "On the other devices: Play together in the side menu, then this game. Same Wi-Fi, same game file.",
+            "On the other devices: Play together in the left panel, then this game. Same Wi-Fi, same game file.",
         icon = Icons.Rounded.PlayArrow, showCheck = false, enabled = ready,
         onClick = { if (ready) t.startHosted() },
         requester = first,

@@ -93,8 +93,9 @@ app/src/main/java/app/deckard/
   ui/ClubsScreen.kt      Clubs: what people are playing together now
   ui/PlayTimeScreen.kt   time played per game, as a list or a grid
   ui/UpdateScreen.kt     new version page, Settings' update row and About links
-  ui/MenuOptionsScreen.kt Settings → Left side menu: order and hidden items
-  ui/PanelOptionsScreen.kt Settings → Right side menu: the quick settings' order and hidden rows
+  ui/MenuOptionsScreen.kt Settings → Left panel: options, order and hidden items
+  ui/PanelOptionsScreen.kt Settings → Right panel: the quick settings' options, order and hidden rows
+  ui/PanelCards.kt       how the panels and the game menu look and open, and Settings → Game menu
   ui/PinOptionsScreen.kt Settings → Pinned: what the shelf's Pinned row shows
   ui/SearchScreen.kt     Search: query field, optional D-pad keyboard, results
   ui/BackupScreen.kt     Settings → Backups: folder, automatic backups, restore

@@ -179,7 +179,7 @@ fun GameMenuScreen(vm: AppViewModel, s: Screen.GameMenu) {
                         MenuSection("Play together")
                         OptionCard(
                             title = "Host this game",
-                            subtitle = "Others on the same Wi-Fi join from Play together in the side menu",
+                            subtitle = "Others on the same Wi-Fi join from Play together in the left panel",
                             icon = Icons.Rounded.Groups, showCheck = false,
                             onClick = { vm.open(Screen.Together(game.path)) },
                         )

@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Keyboard
+import androidx.compose.material.icons.rounded.Gamepad
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
@@ -92,8 +93,11 @@ import app.deckard.data.Storage
 /** Settings' sections: each has its own page, listed on the first one with what's in it. */
 private enum class SettingsPage(val title: String, val about: String) {
     Library("Library", "ROM folder, rescan, new games on start, collections and the Search keyboard"),
-    Emulation("Emulation", "A page for each emulator, speed, controls, back buttons, the menu button and side panels"),
-    Look("Look and feel", "Home screen, the shelf's rows, side menu, rotation, accent color and side panels"),
+    Emulation("Emulation", "A page for each emulator, speed, controls, back buttons and the screen"),
+    Look("Look and feel", "Home screen, the shelf's rows, rotation, accent color, effects and sounds"),
+    LeftPanel("Left panel", "Home, Library, Settings…: look, how it opens, order and what shows"),
+    RightPanel("Right panel", "The quick settings: look, how they open, order and what shows"),
+    GameMenu("Game menu", "Resume, Save state…: look and how it opens"),
     Artwork("Artwork", "Where covers come from, and downloading missing ones"),
     Achievements("RetroAchievements", "Sign-in, Want to Play and achievements in the built-in player"),
     Sync("Sync", "Syncthing-Fork around play, and how your folders are doing"),
@@ -264,34 +268,6 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     trailing = { Tag(vm.pinnedPlace.label, default = vm.pinnedPlace == PinnedPlace.Bottom) },
                 )
                 OptionCard(
-                    title = "Left side menu",
-                    subtitle = run {
-                        val hidden = vm.menuHidden.size
-                        "Home, Library, Settings…: order and what shows" + if (hidden > 0) " · $hidden hidden" else ""
-                    },
-                    icon = Icons.Rounded.Menu, showCheck = false,
-                    onClick = { go(Screen.MenuOptions) },
-                    requester = req(Screen.MenuOptions),
-                )
-                OptionCard(
-                    title = "Left side menu look",
-                    subtitle = "Its buttons as " + (if (vm.player.menuTiles) "tiles" else "a list") + ", here and over a game · a game's own menu has its look in Emulation",
-                    icon = Icons.Rounded.Menu, showCheck = false,
-                    onClick = { vm.toggleMenuTiles() },
-                    onDefault = { vm.playerDefault { it.copy(menuTiles = false) } },
-                    trailing = { Tag(if (vm.player.menuTiles) "Tiles" else "List", default = !vm.player.menuTiles) },
-                )
-                OptionCard(
-                    title = "Right side menu",
-                    subtitle = run {
-                        val hidden = vm.player.panelOrder.count { vm.player.isHidden(it) }
-                        "Quick settings, on home and in games: order and what shows" + if (hidden > 0) " · $hidden hidden" else ""
-                    },
-                    icon = Icons.Rounded.Tune, showCheck = false,
-                    onClick = { go(Screen.PanelOptions) },
-                    requester = req(Screen.PanelOptions),
-                )
-                OptionCard(
                     title = "Start on",
                     subtitle = if (vm.homeLayout == HomeLayout.Shelf) "The games in the shelf's row" else "The tile home opens on",
                     icon = Icons.Rounded.Bookmark, showCheck = false,
@@ -390,8 +366,6 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     roomy = true,
                     onDefault = { vm.chooseSoundVolume(50, sample = true) },
                 )
-                HomePanelSection(vm)
-
                 }
 
                 if (page == SettingsPage.Artwork) {
@@ -634,7 +608,14 @@ private fun EmulationSystems(vm: AppViewModel, first: FocusRequester, req: (Scre
 /** The first page: each section with what's in it. */
 @Composable
 private fun SectionList(vm: AppViewModel, first: FocusRequester, last: FocusRequester, returning: FocusRequester, returnTo: Screen?) {
-    fun open(p: SettingsPage) { vm.settingsSectionReturn = p.name; vm.open(Screen.SettingsSection(p.name)) }
+    fun open(p: SettingsPage) { vm.settingsSectionReturn = p.name; vm.open(
+        when (p) {
+            SettingsPage.LeftPanel -> Screen.MenuOptions
+            SettingsPage.RightPanel -> Screen.PanelOptions
+            SettingsPage.GameMenu -> Screen.GameMenuOptions
+            else -> Screen.SettingsSection(p.name)
+        },
+    ) }
     fun req(p: SettingsPage, default: FocusRequester?) = if (returnTo == Screen.SettingsSection(p.name)) returning else default
     val missing = remember(vm.systems, vm.emulatorTick, vm.resumeTick) {
         vm.systems.count { vm.launchOption(it.system.id) == null }
@@ -649,6 +630,9 @@ private fun SectionList(vm: AppViewModel, first: FocusRequester, last: FocusRequ
     card(SettingsPage.Library, Icons.Rounded.Folder, first, Modifier.wrapFocus(up = last))
     card(SettingsPage.Emulation, Icons.Rounded.SportsEsports, trailing = if (missing > 0) { { Tag("$missing missing", Palette.Error) } } else null)
     card(SettingsPage.Look, Icons.Rounded.Palette)
+    card(SettingsPage.LeftPanel, Icons.Rounded.Menu)
+    card(SettingsPage.RightPanel, Icons.Rounded.Tune)
+    card(SettingsPage.GameMenu, Icons.Rounded.Gamepad)
     card(SettingsPage.Artwork, Icons.Rounded.Image)
     card(SettingsPage.Achievements, Icons.Rounded.EmojiEvents, trailing = vm.raUser?.let { u -> { Tag(u) } })
     card(SettingsPage.Sync, Icons.Rounded.Sync)

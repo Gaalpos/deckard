@@ -1,9 +1,9 @@
 package app.deckard.data
 
 /**
- * The right side menu's (quick settings') own rows, the same on home and in
+ * The right panel's (quick settings') own rows, the same on home and in
  * games (a game's own come after them there). Settings → Look and feel →
- * Right side menu orders and hides them. Settings is the left side menu's.
+ * Right panel orders and hides them. Settings is the left panel's.
  */
 enum class PanelRow(val label: String, val about: String) {
     Wifi("Wi-Fi", "Opens Android's Wi-Fi"),
@@ -15,7 +15,7 @@ enum class PanelRow(val label: String, val about: String) {
     Volume("Volume", "For every app"),
 }
 
-/** The rows only games have, after the right side menu's own; each can be hidden too. */
+/** The rows only games have, after the right panel's own; each can be hidden too. */
 enum class GameRow(val label: String, val about: String) {
     Resolution("Resolution", "How sharp 3D games are drawn, for every game on that emulator"),
     Performance("Performance overlay", "Frames per second and more, in a corner"),

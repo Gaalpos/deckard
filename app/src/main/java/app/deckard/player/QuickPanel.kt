@@ -297,7 +297,7 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
     ) {
         // The first row showing takes the focus. (Load a save is in the game's menu, by Save state and Load state.)
         val profileRow = !s.isHidden(app.deckard.data.GameRow.ThisGame)
-        // Its own rows, as Settings → Right side menu orders them: always here, whether the profile is on or not.
+        // Its own rows, as Settings → Right panel orders them: always here, whether the profile is on or not.
         val after = listOfNotNull(resolution, black) + perf + listOfNotNull(profile.takeIf { profileRow })
         PanelRows(
             s.panelRows, tiles, columns, first, after = after,
