@@ -47,6 +47,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
+import app.deckard.tr
 
 /** A side menu item's icon, the same here and in the menu. */
 fun menuIcon(item: MenuItem): ImageVector = when (item) {
@@ -83,10 +84,9 @@ fun MenuOptionsScreen(vm: AppViewModel) {
     val drag = remember { DragState() }
     val gap = with(androidx.compose.ui.platform.LocalDensity.current) { 10.dp.toPx() }
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
-        Text("Left panel", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
+        Text(tr("Left panel"), style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
         Text(
-            "Home, Library, Settings…, on Deckard's screens and over a game. Below, A shows or hides an item; Y picks it up to move it with " +
-                "up and down, or hold it and drag it. Favorites or Recently played stays out while it's the shelf's own row.",
+            tr("Home, Library, Settings…, on Deckard's screens and over a game. Below, A shows or hides an item; Y picks it up to move it with up and down, or hold it and drag it. Favorites or Recently played stays out while it's the shelf's own row."),
             style = Type.body, color = Palette.Dim,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
         )
@@ -99,7 +99,7 @@ fun MenuOptionsScreen(vm: AppViewModel) {
                     Modifier.onFocusChanged { onCards = it.hasFocus; if (it.hasFocus) vm.menuFocus = null },
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) { LeftPanelCards(vm, first, Modifier.wrapFocus(up = last)) }
-                Section("What it shows")
+                Section(tr("What it shows"))
                 vm.menuOrder.filter { it != MenuItem.Power || app.deckard.data.RetroidService.available }.forEach { item ->
                     // Keyed, so the row keeps its focus while it moves.
                     key(item) {
@@ -108,10 +108,10 @@ fun MenuOptionsScreen(vm: AppViewModel) {
                         OptionCard(
                             title = item.label,
                             subtitle = when {
-                                drag.dragging == item -> "Drag it up or down, then let go"
-                                isMoving -> "Up and down to move · A to put it down"
-                                item == MenuItem.Settings -> "Always shown · Start opens it too"
-                                item == MenuItem.Power -> "Turns the device off · hold A on it for 2 seconds"
+                                drag.dragging == item -> tr("Drag it up or down, then let go")
+                                isMoving -> tr("Up and down to move · A to put it down")
+                                item == MenuItem.Settings -> tr("Always shown · Start opens it too")
+                                item == MenuItem.Power -> tr("Turns the device off · hold A on it for 2 seconds")
                                 else -> null
                             },
                             icon = menuIcon(item), showCheck = false,
@@ -131,9 +131,9 @@ fun MenuOptionsScreen(vm: AppViewModel) {
                             onClick = { if (isMoving) vm.menuMoving = null else vm.toggleMenuItem(item) },
                             trailing = {
                                 when {
-                                    isMoving -> Tag("Moving")
-                                    hidden -> Tag("Hidden", Palette.Dim)
-                                    else -> Tag("Shown")
+                                    isMoving -> Tag(tr("Moving"))
+                                    hidden -> Tag(tr("Hidden"), Palette.Dim)
+                                    else -> Tag(tr("Shown"))
                                 }
                             },
                         )
@@ -141,8 +141,8 @@ fun MenuOptionsScreen(vm: AppViewModel) {
                 }
                 Spacer(Modifier.height(4.dp))
                 OptionCard(
-                    title = "Default items",
-                    subtitle = "Every item, in the original order",
+                    title = tr("Default items"),
+                    subtitle = tr("Every item, in the original order"),
                     icon = Icons.Rounded.RestartAlt, showCheck = false,
                     requester = last,
                     modifier = Modifier.onFocusChanged { if (it.isFocused) vm.menuFocus = null }.wrapFocus(down = first),
@@ -151,8 +151,8 @@ fun MenuOptionsScreen(vm: AppViewModel) {
                 Spacer(Modifier.height(12.dp))
             }
         }
-        if (moving != null) HintBar("DPad" to "Move it", "A" to "Put down")
-        else if (onCards) HintBar("DPad" to "Move", "A" to "Change", "X" to "Default", "B" to "Back")
-        else HintBar("DPad" to "Move", "A" to "Show/Hide", "Y" to "Pick up", "B" to "Back")
+        if (moving != null) HintBar("DPad" to tr("Move it"), "A" to tr("Put down"))
+        else if (onCards) HintBar("DPad" to tr("Move"), "A" to tr("Change"), "X" to tr("Default"), "B" to tr("Back"))
+        else HintBar("DPad" to tr("Move"), "A" to "Show/Hide", "Y" to tr("Pick up"), "B" to tr("Back"))
     }
 }

@@ -22,6 +22,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.ContentTransform
+import app.deckard.Lang
+import app.deckard.tr
 import kotlin.math.abs
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -106,18 +108,18 @@ import java.time.format.FormatStyle
 /** Accent colors offered in Settings. */
 enum class AccentColor(val label: String, val color: Color) {
     Wasabi("Wasabi", Color(0xFF9DC93B)),
-    Teal("Teal", Color(0xFF2EC4B6)),
-    Sky("Sky", Color(0xFF5AB0FF)),
-    Violet("Violet", Color(0xFFB48CFF)),
-    Pink("Pink", Color(0xFFFF6FB5)),
-    Coral("Coral", Color(0xFFFF7A5C)),
-    Gold("Gold", Color(0xFFF5B700)),
+    Teal(tr("Teal"), Color(0xFF2EC4B6)),
+    Sky(tr("Sky"), Color(0xFF5AB0FF)),
+    Violet(tr("Violet"), Color(0xFFB48CFF)),
+    Pink(tr("Pink"), Color(0xFFFF6FB5)),
+    Coral(tr("Coral"), Color(0xFFFF7A5C)),
+    Gold(tr("Gold"), Color(0xFFF5B700)),
 }
 
 /** The app's look, chosen in Settings → Design. */
 enum class DesignStyle(val label: String, val blurb: String) {
-    Expressive("Material 3 Expressive", "Rounder shapes that morph on focus, colors tinted by your accent, bouncy motion and wavy progress"),
-    Classic("Classic", "Flat and compact: true black, outlines and thin progress bars"),
+    Expressive("Material 3 Expressive", tr("Rounder shapes that morph on focus, colors tinted by your accent, bouncy motion and wavy progress")),
+    Classic(tr("Classic"), tr("Flat and compact: true black, outlines and thin progress bars")),
 }
 
 /**
@@ -318,7 +320,7 @@ fun Pill(
 enum class RefreshButton(val label: String, val keyCode: Int) {
     R2("R2", android.view.KeyEvent.KEYCODE_BUTTON_R2),
     L2("L2", android.view.KeyEvent.KEYCODE_BUTTON_L2),
-    Select("Select", android.view.KeyEvent.KEYCODE_BUTTON_SELECT),
+    Select(tr("Select"), android.view.KeyEvent.KEYCODE_BUTTON_SELECT),
 }
 
 /** Controller settings that hint bars and key handling read. */
@@ -447,10 +449,10 @@ fun ProgressLine(fraction: Float, hardcore: Boolean, modifier: Modifier = Modifi
 @Composable
 fun AwardTag(kind: String?) {
     val (label, color) = when (kind) {
-        "mastered" -> "Mastered" to Palette.Accent
-        "completed" -> "Completed" to Palette.Soft
-        "beaten-hardcore" -> "Beaten" to Palette.Accent
-        "beaten-softcore" -> "Beaten" to Palette.Soft
+        "mastered" -> tr("Mastered") to Palette.Accent
+        "completed" -> tr("Completed") to Palette.Soft
+        "beaten-hardcore" -> tr("Beaten") to Palette.Accent
+        "beaten-softcore" -> tr("Beaten") to Palette.Soft
         else -> return
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -492,7 +494,7 @@ fun ErrorView(message: String, vm: AppViewModel, onRetry: () -> Unit) {
     ) {
         Text(message, color = Palette.Error, textAlign = TextAlign.Center, fontSize = 14.sp)
         Spacer(Modifier.height(12.dp))
-        Pill("Retry", onRetry, focusKey = "retry", vm = vm, icon = Icons.Rounded.Refresh)
+        Pill(tr("Retry"), onRetry, focusKey = "retry", vm = vm, icon = Icons.Rounded.Refresh)
     }
     LaunchedEffect(message) { vm.focusTarget = "retry" }
 }
@@ -536,7 +538,7 @@ fun HintBar(vararg hints: Pair<String, String>) {
 // ---- formatting ----
 
 private val apiDate = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
-private val shortDate = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
+private val shortDate = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Lang.locale)
 
 /** RetroAchievements dates are UTC, as "2024-03-01 18:22:10" or ISO-8601. */
 fun parseDate(s: String?): Instant? {
@@ -550,10 +552,10 @@ fun ago(s: String?): String {
     val t = parseDate(s) ?: return ""
     val d = Duration.between(t, Instant.now())
     return when {
-        d.toMinutes() < 1 -> "just now"
-        d.toMinutes() < 60 -> "${d.toMinutes()}m ago"
-        d.toHours() < 24 -> "${d.toHours()}h ago"
-        d.toDays() < 30 -> "${d.toDays()}d ago"
+        d.toMinutes() < 1 -> tr("just now")
+        d.toMinutes() < 60 -> tr("{0}m ago", d.toMinutes())
+        d.toHours() < 24 -> tr("{0}h ago", d.toHours())
+        d.toDays() < 30 -> tr("{0}d ago", d.toDays())
         else -> shortDate.format(t.atZone(ZoneId.systemDefault()))
     }
 }
@@ -577,7 +579,7 @@ fun WantToggle(vm: AppViewModel, gameId: Int) {
             wanted -> Icons.Rounded.Check
             else -> Icons.Rounded.Add
         },
-        contentDescription = if (wanted) "On Want to Play" else "Add to Want to Play",
+        contentDescription = if (wanted) tr("On Want to Play") else tr("Add to Want to Play"),
         tint = if (wanted) Palette.Accent else Palette.Dim,
         modifier = Modifier
             .size(26.dp)
@@ -603,14 +605,14 @@ fun SignOutDialog(vm: AppViewModel) {
         titleContentColor = Palette.Text,
         textContentColor = Palette.Dim,
         title = {
-            Text(if (kind == SignOutKind.App) "Sign out of Wasabi?" else "Sign out of retroachievements.org?")
+            Text(if (kind == SignOutKind.App) tr("Sign out of Wasabi?") else tr("Sign out of retroachievements.org?"))
         },
         text = {
             Text(
                 if (kind == SignOutKind.App) {
-                    "You'll need your username and Web API key to sign in again. Your settings, favorites and hidden games stay on this device."
+                    tr("You'll need your username and Web API key to sign in again. Your settings, favorites and hidden games stay on this device.")
                 } else {
-                    "Deckard will ask you to sign in to the website again the next time you add a game to Want to Play."
+                    tr("Deckard will ask you to sign in to the website again the next time you add a game to Want to Play.")
                 }
             )
         },
@@ -618,11 +620,11 @@ fun SignOutDialog(vm: AppViewModel) {
             Button(
                 onClick = { vm.confirmSignOutNow() },
                 colors = ButtonDefaults.buttonColors(containerColor = Palette.Error, contentColor = Color.Black),
-            ) { Text("Sign out", fontWeight = FontWeight.SemiBold) }
+            ) { Text(tr("Sign out"), fontWeight = FontWeight.SemiBold) }
         },
         dismissButton = {
             OutlinedButton(onClick = { vm.cancelSignOut() }, modifier = Modifier.focusRequester(cancelFocus)) {
-                Text("Cancel", color = Palette.Text)
+                Text(tr("Cancel"), color = Palette.Text)
             }
         },
     )
@@ -665,7 +667,7 @@ fun tabTransition(direction: Int): ContentTransform =
 fun OfflineBanner() {
     if (!app.deckard.wasabi.data.RaApi.offline) return
     Text(
-        "Offline · showing saved data",
+        tr("Offline · showing saved data"),
         color = Color.Black,
         fontSize = 12.sp,
         fontWeight = FontWeight.SemiBold,
@@ -719,7 +721,7 @@ fun beatText(seconds: Int): String {
 fun beatLabel(vm: AppViewModel, gameId: Int): String? {
     LaunchedEffect(gameId) { vm.ensureBeatTime(gameId) }
     val t = vm.beatTimes[gameId] ?: return null
-    return if (t > 0) beatText(t) + " to beat" else null
+    return if (t > 0) beatText(t) + tr(" to beat") else null
 }
 
 /**

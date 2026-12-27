@@ -4,6 +4,8 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- The games' rumble. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Only to show in the player's quick settings whether Wi-Fi and Bluetooth are on. -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <!-- Play together: hearing the games hosted on the same Wi-Fi (broadcasts). -->
@@ -28,6 +30,7 @@
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
 
     <application
+        android:name=".DeckardApp"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
@@ -84,5 +87,13 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/rom_paths" />
         </provider>
+
+        <!-- Starts Deckard over when its language changes; a process of its own, so it can end Deckard's. -->
+        <activity
+            android:name=".RestartActivity"
+            android:process=":restart"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
     </application>
 </manifest>

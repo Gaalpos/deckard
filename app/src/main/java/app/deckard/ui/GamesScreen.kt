@@ -4,6 +4,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.layout.ContentScale
+import app.deckard.tr
 import coil3.compose.AsyncImage
 import app.deckard.data.RaWant
 import androidx.compose.animation.AnimatedContent
@@ -81,9 +82,9 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(Modifier.weight(1f)) {
-                Text(list?.title ?: "Games", style = Type.headline, color = Palette.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(list?.title ?: tr("Games"), style = Type.headline, color = Palette.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    if (want) "${games.size} of ${games.size + missing.size} in your library · from RetroAchievements" else gameCount(games.size),
+                    if (want) tr("{0} of {1} in your library · from RetroAchievements", games.size, games.size + missing.size) else gameCount(games.size),
                     style = Type.label, color = Palette.Dim,
                 )
             }
@@ -96,7 +97,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(Icons.Rounded.Memory, contentDescription = null, tint = Palette.Accent, modifier = Modifier.size(16.dp))
-                Text(option?.label ?: "No emulator", style = Type.label, color = if (option == null) Palette.Error else Palette.Text, maxLines = 1)
+                Text(option?.label ?: tr("No emulator"), style = Type.label, color = if (option == null) Palette.Error else Palette.Text, maxLines = 1)
             }
         }
         AnimatedVisibility(vm.launchError != null) {
@@ -110,11 +111,11 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
             Column(Modifier.weight(1f)) {
                 EmptyView(
                     when {
-                        s.systemId == FAVORITES -> "No favorites yet.\nPress X on any game to add it here."
-                        want && vm.raUser == null -> "Sign in to RetroAchievements in Settings to see your Want to Play list."
-                        want -> "Your Want to Play list is empty.\nAdd a game from its options: Start on the game."
-                        list?.collectionId != null -> "This collection is empty.\nPress Select on any game to add it."
-                        else -> "No games here."
+                        s.systemId == FAVORITES -> tr("No favorites yet.\nPress X on any game to add it here.")
+                        want && vm.raUser == null -> tr("Sign in to RetroAchievements in Settings to see your Want to Play list.")
+                        want -> tr("Your Want to Play list is empty.\nAdd a game from its options: Start on the game.")
+                        list?.collectionId != null -> tr("This collection is empty.\nPress Select on any game to add it.")
+                        else -> tr("No games here.")
                     },
                 )
             }
@@ -154,16 +155,16 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
                                         val sub = listOfNotNull(system?.short?.takeIf { sg == null }, g.tags.ifEmpty { null }).joinToString(" · ")
                                         if (sub.isNotEmpty()) Text(sub, style = Type.label, color = Palette.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
-                                    if (favorite) Icon(Icons.Rounded.Star, contentDescription = "Favorite", tint = FavoriteColor, modifier = Modifier.size(18.dp))
+                                    if (favorite) Icon(Icons.Rounded.Star, contentDescription = tr("Favorite"), tint = FavoriteColor, modifier = Modifier.size(18.dp))
                                     if (record != null && !showArt) Tag(playedAgo(record.last), Palette.Dim)
-                                    if (focused) Icon(Icons.Rounded.PlayArrow, contentDescription = "Play", tint = Palette.Accent, modifier = Modifier.size(22.dp))
+                                    if (focused) Icon(Icons.Rounded.PlayArrow, contentDescription = tr("Play"), tint = Palette.Accent, modifier = Modifier.size(22.dp))
                                 }
                             }
                         }
                         if (missing.isNotEmpty()) {
                             item(key = "missing") {
                                 Text(
-                                    "NOT IN YOUR LIBRARY · ${missing.size}", style = Type.label, color = Palette.Accent,
+                                    tr("NOT IN YOUR LIBRARY · {0}", missing.size), style = Type.label, color = Palette.Accent,
                                     modifier = Modifier.widthIn(max = 760.dp).fillMaxWidth().padding(start = 6.dp, top = 10.dp),
                                 )
                             }
@@ -197,7 +198,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
                             RaIcon(w.iconUrl, Modifier.fillMaxWidth(0.7f).aspectRatio(1f), radius = 14.dp)
                             Text(w.title, style = Type.title, color = Palette.Text, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(
-                                "Not in your library: add its ROM to play it here.",
+                                tr("Not in your library: add its ROM to play it here."),
                                 style = Type.label, color = Palette.Dim, textAlign = TextAlign.Center, maxLines = 3,
                             )
                         }
@@ -244,16 +245,16 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
                 }
             }
         }
-        if (focusedMissing != null) HintBar("DPad" to "Move", "B" to "Back")
-        else HintBar("A" to "Play", "Y" to "Details", "X" to "Favorite", "Start" to "Options", "B" to "Back")
+        if (focusedMissing != null) HintBar("DPad" to tr("Move"), "B" to tr("Back"))
+        else HintBar("A" to tr("Play"), "Y" to tr("Details"), "X" to tr("Favorite"), "Start" to tr("Options"), "B" to tr("Back"))
     }
 }
 
 /** "Game Boy Advance · 42 achievements · 400 points" */
 private fun wantLine(w: RaWant): String = listOfNotNull(
     w.console.ifEmpty { null },
-    w.achievements.takeIf { it > 0 }?.let { "$it achievements" },
-    w.points.takeIf { it > 0 }?.let { "$it points" },
+    w.achievements.takeIf { it > 0 }?.let { tr("{0} achievements", it) },
+    w.points.takeIf { it > 0 }?.let { tr("{0} points", it) },
 ).joinToString(" · ")
 
 /** A RetroAchievements game icon, or a plain tile while there's none. */
@@ -265,7 +266,7 @@ private fun RaIcon(url: String?, modifier: Modifier, radius: Dp = 8.dp) {
 }
 
 /** "1 game", "12 games". */
-fun gameCount(n: Int) = if (n == 1) "1 game" else "$n games"
+fun gameCount(n: Int) = if (n == 1) tr("1 game") else tr("{0} games", n)
 
 /** Gold for favorite stars, the same in every accent. */
 val FavoriteColor = androidx.compose.ui.graphics.Color(0xFFF2B53A)
@@ -274,16 +275,16 @@ val FavoriteColor = androidx.compose.ui.graphics.Color(0xFFF2B53A)
 /** "Played today · 3h 12m" (or how many times, before any time was counted). */
 fun playedLine(r: PlayRecord): String = playedAgo(r.last) + when {
     r.seconds >= 60 -> " · " + playtime(r.seconds)
-    r.count > 1 -> " · ${r.count} times"
+    r.count > 1 -> tr(" · {0} times", r.count)
     else -> ""
 }
 
 fun playedAgo(millis: Long): String {
     val d = Duration.between(Instant.ofEpochMilli(millis), Instant.now())
     return when {
-        d.toHours() < 24 -> "Played today"
-        d.toDays() < 2 -> "Played yesterday"
-        d.toDays() < 30 -> "Played ${d.toDays()}d ago"
-        else -> "Played ${d.toDays() / 30}mo ago"
+        d.toHours() < 24 -> tr("Played today")
+        d.toDays() < 2 -> tr("Played yesterday")
+        d.toDays() < 30 -> tr("Played {0}d ago", d.toDays())
+        else -> tr("Played {0}mo ago", d.toDays() / 30)
     }
 }

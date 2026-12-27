@@ -1,6 +1,7 @@
 package app.deckard.data
 
 import android.view.Display
+import app.deckard.tr
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -10,9 +11,9 @@ import kotlin.math.roundToInt
  * second, or more.
  */
 object BlackFrames {
-    const val ABOUT = "Sharper movement, but darker, and it flickers"
-    const val NOT_AT_50 = "This game runs at 50 pictures a second (a European version), which a 120 Hz screen can't alternate evenly"
-    const val UNAVAILABLE = "Needs a 120 Hz screen"
+    val ABOUT = tr("Sharper movement, but darker, and it flickers")
+    val NOT_AT_50 = tr("This game runs at 50 pictures a second (a European version), which a 120 Hz screen can't alternate evenly")
+    val UNAVAILABLE = tr("Needs a 120 Hz screen")
 
     /** The slowest of [d]'s modes that's fast enough, at the resolution it's in now; null: it has none. */
     fun mode(d: Display?): Display.Mode? {

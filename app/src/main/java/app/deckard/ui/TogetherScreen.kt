@@ -31,6 +31,7 @@ import app.deckard.data.Game
 import app.deckard.data.Together
 import app.deckard.data.RunningGame
 import app.deckard.player.PlayerActivity
+import app.deckard.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -119,7 +120,7 @@ class TogetherModel(private val vm: AppViewModel) {
 
     private fun startJoined(room: Together.Room, game: Game, go: org.json.JSONObject) {
         val seat = go.optInt("yourSeat", mySeat)
-        note = "Starting…"
+        note = tr("Starting…")
         vm.viewModelScope.launch {
             val intent = withContext(Dispatchers.IO) {
                 RunningGame.close(app)   // another game still open in the player
@@ -133,10 +134,10 @@ class TogetherModel(private val vm: AppViewModel) {
                 }
             }
             joined = null
-            if (intent == null) { note = "The host's game didn't open its room. Try again."; return@launch }
+            if (intent == null) { note = tr("The host's game didn't open its room. Try again."); return@launch }
             note = null
             vm.noteLaunch(game)
-            runCatching { app.startActivity(intent) }.onFailure { note = "Couldn't start the game: ${it.message}" }
+            runCatching { app.startActivity(intent) }.onFailure { note = tr("Couldn't start the game: {0}", it.message) }
         }
     }
 
@@ -161,10 +162,10 @@ fun TogetherScreen(vm: AppViewModel, s: Screen.Together) {
     val first = remember { FocusRequester() }
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
         Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 8.dp)) {
-            Text("Play together", style = Type.headline, color = Palette.Text)
+            Text(tr("Play together"), style = Type.headline, color = Palette.Text)
             Text(
                 if (game != null) "${game.title} · ${vm.systemOf(game)?.name.orEmpty()}"
-                else "Games hosted on this Wi-Fi by other devices with Deckard",
+                else tr("Games hosted on this Wi-Fi by other devices with Deckard"),
                 style = Type.body, color = Palette.Dim,
             )
         }
@@ -175,7 +176,7 @@ fun TogetherScreen(vm: AppViewModel, s: Screen.Together) {
             if (game != null) HostPart(vm, t, game, first) else JoinPart(vm, t, first)
             Spacer(Modifier.height(12.dp))
         }
-        HintBar("A" to "Select", "B" to "Back")
+        HintBar("A" to tr("Select"), "B" to tr("Back"))
     }
 }
 
@@ -186,27 +187,27 @@ private fun HostPart(vm: AppViewModel, t: TogetherModel, game: Game, first: Focu
     val ready = t.seats.size >= 2 && t.hostError == null && !t.hostStarted
     OptionCard(
         title = when {
-            t.hostStarted -> "Started"
-            t.seats.size < 2 -> "Waiting for players…"
-            else -> "Start with ${t.seats.size} players"
+            t.hostStarted -> tr("Started")
+            t.seats.size < 2 -> tr("Waiting for players…")
+            else -> tr("Start with {0} players", t.seats.size)
         },
-        subtitle = t.hostError ?: if (t.hostStarted) "Everyone's game is starting" else
-            "On the other devices: Play together in the left panel, then this game. Same Wi-Fi, same game file.",
+        subtitle = t.hostError ?: if (t.hostStarted) tr("Everyone's game is starting") else
+            tr("On the other devices: Play together in the left panel, then this game. Same Wi-Fi, same game file."),
         icon = Icons.Rounded.PlayArrow, showCheck = false, enabled = ready,
         onClick = { if (ready) t.startHosted() },
         requester = first,
     )
-    Text("PLAYERS ${t.seats.size}/$max", style = Type.label, color = Palette.Accent, modifier = Modifier.padding(start = 6.dp, top = 10.dp))
+    Text(tr("PLAYERS {0}/{1}", t.seats.size, max), style = Type.label, color = Palette.Accent, modifier = Modifier.padding(start = 6.dp, top = 10.dp))
     t.seats.forEach { seat ->
         OptionCard(
             title = seat.name,
-            subtitle = "Player ${seat.seat}" + if (seat.seat == 1) " · you, the host" else "",
+            subtitle = tr("Player {0}", seat.seat) + if (seat.seat == 1) tr(" · you, the host") else "",
             icon = Icons.Rounded.Person, showCheck = false, onClick = {},
         )
     }
     Text(
-        "No save states, rewind or fast-forward while playing together: every game has to stay in step. " +
-            (if (game.systemId == "psp") "Pick the game's own multiplayer (Ad Hoc) once it's running." else "Player 1's save is used by everyone."),
+        tr("No save states, rewind or fast-forward while playing together: every game has to stay in step. ") +
+            (if (game.systemId == "psp") tr("Pick the game's own multiplayer (Ad Hoc) once it's running.") else tr("Player 1's save is used by everyone.")),
         style = Type.body, color = Palette.Dim, modifier = Modifier.padding(6.dp),
     )
 }
@@ -217,15 +218,15 @@ private fun JoinPart(vm: AppViewModel, t: TogetherModel, first: FocusRequester) 
     if (room != null) {
         LaunchedEffect(room.address) { requestFocusWhenReady(first) }
         OptionCard(
-            title = "Waiting for ${room.host} to start",
-            subtitle = (if (t.mySeat > 0) "You're player ${t.mySeat} · " else "") + "${room.title} · A leaves",
+            title = tr("Waiting for {0} to start", room.host),
+            subtitle = (if (t.mySeat > 0) tr("You're player {0} · ", t.mySeat) else "") + tr("{0} · A leaves", room.title),
             icon = Icons.Rounded.Groups, showCheck = false,
             onClick = { t.leave() }, requester = first,
         )
         t.seats.forEach { seat ->
             OptionCard(
                 title = seat.name,
-                subtitle = "Player ${seat.seat}" + when (seat.seat) { 1 -> " · host"; t.mySeat -> " · you"; else -> "" },
+                subtitle = tr("Player {0}", seat.seat) + when (seat.seat) { 1 -> tr(" · host"); t.mySeat -> tr(" · you"); else -> "" },
                 icon = Icons.Rounded.Person, showCheck = false, onClick = {},
             )
         }
@@ -236,8 +237,8 @@ private fun JoinPart(vm: AppViewModel, t: TogetherModel, first: FocusRequester) 
     t.note?.let { Text(it, style = Type.body, color = Palette.Text, modifier = Modifier.padding(6.dp)) }
     if (t.rooms.isEmpty()) {
         OptionCard(
-            title = "Looking for games nearby…",
-            subtitle = "On the host: a game's Options (Select) → Play together. N64 and PSP games, on the same Wi-Fi.",
+            title = tr("Looking for games nearby…"),
+            subtitle = tr("On the host: a game's Options (Select) → Play together. N64 and PSP games, on the same Wi-Fi."),
             icon = Icons.Rounded.Wifi, showCheck = false, onClick = {}, requester = first,
         )
         return
@@ -248,10 +249,10 @@ private fun JoinPart(vm: AppViewModel, t: TogetherModel, first: FocusRequester) 
         OptionCard(
             title = r.title,
             subtitle = when {
-                mine == null -> "$system · hosted by ${r.host} · you don't have this game"
-                r.started -> "$system · hosted by ${r.host} · already started"
-                r.players >= r.max -> "$system · hosted by ${r.host} · full"
-                else -> "$system · hosted by ${r.host} · ${r.players}/${r.max} players"
+                mine == null -> tr("{0} · hosted by {1} · you don't have this game", system, r.host)
+                r.started -> tr("{0} · hosted by {1} · already started", system, r.host)
+                r.players >= r.max -> tr("{0} · hosted by {1} · full", system, r.host)
+                else -> tr("{0} · hosted by {1} · {2}/{3} players", system, r.host, r.players, r.max)
             },
             icon = Icons.Rounded.Groups, showCheck = false,
             enabled = mine != null && !r.started && r.players < r.max,

@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.deckard.data.HomeLayout
+import app.deckard.tr
 import java.io.File
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -91,15 +92,15 @@ fun HomeScreen(vm: AppViewModel) {
             Box(Modifier.weight(1f)) {
                 when {
                     vm.systems.isEmpty() && vm.scanning -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ExpressiveLoading() }
-                    vm.systems.isEmpty() -> EmptyView("No games found.\nPress Start for Settings to pick your ROM folder or rescan.")
+                    vm.systems.isEmpty() -> EmptyView(tr("No games found.\nPress Start for Settings to pick your ROM folder or rescan."))
                     shelf -> ShelfHome(vm)
                     vm.homeLayout == HomeLayout.Carousel -> SystemCarousel(vm)
                     else -> SystemGrid(vm, vm.homeItems)
                 }
             }
-            if (shelf && vm.onPins) HintBar("A" to "Open", "Start" to "Edit pins", "Select" to "Search", "Menu" to "Menu")
-            else if (shelf) HintBar("A" to "Play", "Y" to "Details", "X" to "Favorite", "Start" to "Options", "Select" to "Search", "Menu" to "Menu")
-            else HintBar("DPad" to "Move", "A" to "Open", "Select" to "Search", "Start" to "Settings")
+            if (shelf && vm.onPins) HintBar("A" to tr("Open"), "Start" to tr("Edit pins"), "Select" to tr("Search"), "Menu" to tr("Menu"))
+            else if (shelf) HintBar("A" to tr("Play"), "Y" to tr("Details"), "X" to tr("Favorite"), "Start" to tr("Options"), "Select" to tr("Search"), "Menu" to tr("Menu"))
+            else HintBar("DPad" to tr("Move"), "A" to tr("Open"), "Select" to tr("Search"), "Start" to tr("Settings"))
         }
     }
 }
@@ -113,11 +114,11 @@ fun LibraryScreen(vm: AppViewModel) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Library", style = Type.headline, color = Palette.Text)
+            Text(tr("Library"), style = Type.headline, color = Palette.Text)
             Text(gameCount(vm.totalGames), style = Type.label, color = Palette.Dim)
         }
         Box(Modifier.weight(1f)) { SystemGrid(vm, vm.libraryItems, remember = false) }
-        HintBar("DPad" to "Move", "A" to "Open", "Y" to "Search", "B" to "Back")
+        HintBar("DPad" to tr("Move"), "A" to tr("Open"), "Y" to tr("Search"), "B" to tr("Back"))
     }
 }
 
@@ -158,7 +159,7 @@ fun StatusCluster(vm: AppViewModel) {
         Text(time, style = Type.label, color = Palette.Dim)
         Box {
             Icon(
-                Icons.Rounded.Settings, contentDescription = "Settings", tint = Palette.Dim,
+                Icons.Rounded.Settings, contentDescription = tr("Settings"), tint = Palette.Dim,
                 // Touch only: on the D-pad it would take focus with nothing showing it (Start opens Settings).
                 modifier = Modifier.size(34.dp).clip(Shape.chip).focusProperties { canFocus = false }
                     .clickable { vm.open(Screen.Settings) }.padding(6.dp),
@@ -402,7 +403,7 @@ fun BatteryIndicator() {
         else -> Palette.Dim
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        Icon(icon, contentDescription = "Battery", tint = tint, modifier = Modifier.size(16.dp).rotate(90f))
+        Icon(icon, contentDescription = tr("Battery"), tint = tint, modifier = Modifier.size(16.dp).rotate(90f))
         Text("$level%", style = Type.label, color = if (level <= 15 && !charging) Palette.Error else Palette.Dim)
     }
 }

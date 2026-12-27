@@ -5,27 +5,28 @@ import androidx.compose.runtime.setValue
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.view.KeyEvent
+import app.deckard.tr
 import org.json.JSONObject
 import java.io.File
 
 /** How the built-in player draws the picture: its shader. In the same order as kFilters in player.cpp. */
 enum class ScreenFilter(val label: String, val about: String) {
-    Sharp("Sharp", "Crisp pixels, evenly sized"),
-    Smooth("Smooth", "Soft, blended pixels"),
-    Crt("CRT", "Scanlines, like a tube TV"),
-    Lcd("LCD", "A pixel grid, like a handheld's screen"),
-    CurvedCrt("Curved CRT", "Scanlines on a curved tube, darker at the corners"),
-    DotMatrix("Dot matrix", "The original Game Boy's green dots"),
-    Pocket("Pocket", "The Game Boy Pocket's gray dots"),
-    Vivid("Vivid", "Crisp pixels, richer color"),
-    Scanlines("Scanlines", "Dark lines only, with no color mask"),
-    Trinitron("Trinitron", "Unbroken stripes of color and thin lines, like Sony's tubes"),
-    Arcade("Arcade", "An arcade monitor's short stripes, strong lines and glow"),
-    Composite("Composite", "The yellow cable: smeared color, blended dithering"),
-    Rounded("Rounded", "Pixel art with its corners smoothed"),
-    Sharpen("Sharpen", "More detail in 3D games"),
-    Gba("GBA", "The first Game Boy Advance's muted colors and grid"),
-    Gbc("GBC", "The Game Boy Color's softer colors and grid"),
+    Sharp(tr("Sharp"), tr("Crisp pixels, evenly sized")),
+    Smooth(tr("Smooth"), tr("Soft, blended pixels")),
+    Crt("CRT", tr("Scanlines, like a tube TV")),
+    Lcd("LCD", tr("A pixel grid, like a handheld's screen")),
+    CurvedCrt(tr("Curved CRT"), tr("Scanlines on a curved tube, darker at the corners")),
+    DotMatrix(tr("Dot matrix"), tr("The original Game Boy's green dots")),
+    Pocket("Pocket", tr("The Game Boy Pocket's gray dots")),
+    Vivid(tr("Vivid"), tr("Crisp pixels, richer color")),
+    Scanlines(tr("Scanlines"), tr("Dark lines only, with no color mask")),
+    Trinitron("Trinitron", tr("Unbroken stripes of color and thin lines, like Sony's tubes")),
+    Arcade(tr("Arcade"), tr("An arcade monitor's short stripes, strong lines and glow")),
+    Composite(tr("Composite"), tr("The yellow cable: smeared color, blended dithering")),
+    Rounded(tr("Rounded"), tr("Pixel art with its corners smoothed")),
+    Sharpen(tr("Sharpen"), tr("More detail in 3D games")),
+    Gba("GBA", tr("The first Game Boy Advance's muted colors and grid")),
+    Gbc("GBC", tr("The Game Boy Color's softer colors and grid")),
 }
 
 /** Systems whose games read an analog stick: there the left stick is a stick, not the D-pad. */
@@ -33,31 +34,31 @@ val ANALOG_SYSTEMS = setOf("n64", "psp", "psx", "gc")
 
 /** How big the picture is. */
 enum class Scaling(val label: String, val about: String) {
-    Fit("Fit", "As big as it gets, in the game's shape"),
-    Integer("Integer", "Whole multiples only: every pixel the same size"),
-    Stretch("Stretch", "Fills the screen, out of shape"),
+    Fit(tr("Fit"), tr("As big as it gets, in the game's shape")),
+    Integer(tr("Integer"), tr("Whole multiples only: every pixel the same size")),
+    Stretch(tr("Stretch"), tr("Fills the screen, out of shape")),
 }
 
 /** Artwork around the picture (from The Bezel Project, or your own in Deckard/bezels). */
 enum class Bezel(val label: String, val about: String) {
-    Off("Off", "Just the game"),
-    Console("Console", "The console's artwork around the game"),
-    Game("Game art", "Artwork for this game, or the console's"),
+    Off(tr("Off"), tr("Just the game")),
+    Console(tr("Console"), tr("The console's artwork around the game")),
+    Game(tr("Game art"), tr("Artwork for this game, or the console's")),
 }
 
 /** How the DS's two screens share the picture (melonDS DS's screen layouts). */
 enum class DsLayout(val label: String, val about: String, val value: String) {
-    Stacked("Stacked", "Top screen above the touch screen, like the DS", "top-bottom"),
-    SideBySide("Side by side", "Top screen on the left, touch screen on the right", "left-right"),
-    LargeTop("Large top", "The top screen big, the touch screen small beside it", "largescreen-top"),
-    LargeBottom("Large touch", "The touch screen big, the top screen small beside it", "largescreen-bottom"),
-    Hybrid("Hybrid", "The top screen big, both screens small beside it", "hybrid-top"),
-    TopOnly("Top only", "Just the top screen; touch needs another layout", "top"),
-    BottomOnly("Touch only", "Just the touch screen", "bottom"),
+    Stacked(tr("Stacked"), tr("Top screen above the touch screen, like the DS"), "top-bottom"),
+    SideBySide(tr("Side by side"), tr("Top screen on the left, touch screen on the right"), "left-right"),
+    LargeTop(tr("Large top"), tr("The top screen big, the touch screen small beside it"), "largescreen-top"),
+    LargeBottom(tr("Large touch"), tr("The touch screen big, the top screen small beside it"), "largescreen-bottom"),
+    Hybrid(tr("Hybrid"), tr("The top screen big, both screens small beside it"), "hybrid-top"),
+    TopOnly(tr("Top only"), tr("Just the top screen; touch needs another layout"), "top"),
+    BottomOnly(tr("Touch only"), tr("Just the touch screen"), "bottom"),
     /** Deckard draws the two screens itself, where [DsScreens] puts them (the core gives them stacked). */
-    Custom("Custom 1", "Both screens where you put them", "top-bottom"),
-    Custom2("Custom 2", "Your second placement of the screens", "top-bottom"),
-    Custom3("Custom 3", "Your third placement of the screens", "top-bottom");
+    Custom(tr("Custom 1"), tr("Both screens where you put them"), "top-bottom"),
+    Custom2(tr("Custom 2"), tr("Your second placement of the screens"), "top-bottom"),
+    Custom3(tr("Custom 3"), tr("Your third placement of the screens"), "top-bottom");
 
     /** 1, 2 or 3 for the custom layouts, else 0. */
     val slot: Int get() = when (this) { Custom -> 1; Custom2 -> 2; Custom3 -> 3; else -> 0 }
@@ -135,8 +136,8 @@ enum class PlayerAction(
     R2("R2", 13, KeyEvent.KEYCODE_BUTTON_R2),
     L3("L3", 14, KeyEvent.KEYCODE_BUTTON_THUMBL),
     R3("R3", 15, KeyEvent.KEYCODE_BUTTON_THUMBR),
-    FastForward("Fast-forward", BIT_FAST_FORWARD, null, KeyEvent.KEYCODE_BUTTON_R2),
-    Rewind("Rewind", BIT_REWIND, null, KeyEvent.KEYCODE_BUTTON_L2);
+    FastForward(tr("Fast-forward"), BIT_FAST_FORWARD, null, KeyEvent.KEYCODE_BUTTON_R2),
+    Rewind(tr("Rewind"), BIT_REWIND, null, KeyEvent.KEYCODE_BUTTON_L2);
 
     val hotkey get() = bit >= 16
 
@@ -157,14 +158,14 @@ enum class PlayerAction(
         L2 -> "L"
         R2 -> "R"
         R -> "Z"
-        L3 -> "L without its click"
-        R3 -> "R without its click"
+        L3 -> tr("L without its click")
+        R3 -> tr("R without its click")
         else -> label
     } else if (core != "ppsspp" && core != "pcsx") label else when (this) {
-        A -> "Circle"
-        B -> "Cross"
-        X -> "Triangle"
-        Y -> "Square"
+        A -> tr("Circle")
+        B -> tr("Cross")
+        X -> tr("Triangle")
+        Y -> tr("Square")
         L -> if (core == "pcsx") "L1" else label
         R -> if (core == "pcsx") "R1" else label
         else -> label
@@ -190,29 +191,29 @@ enum class PlayerAction(
  * shortcuts are turned on (at setup, or in Settings → Emulation → Controls).
  */
 enum class Shortcut(val label: String, val about: String, val suggestedKey: Int?) {
-    SaveState("Save state", "Saves exactly where you are", KeyEvent.KEYCODE_BUTTON_R1),
-    LoadState("Load state", "Back to the saved state", KeyEvent.KEYCODE_BUTTON_L1),
-    FastForward("Fast-forward", "On, and again for off", KeyEvent.KEYCODE_BUTTON_R2),
-    Rewind("Rewind", "While both are held", KeyEvent.KEYCODE_BUTTON_L2),
-    ScreenFilter("Next shader", "Sharp, Smooth, CRT, LCD and the rest", KeyEvent.KEYCODE_BUTTON_X),
-    SwapScreens("Swap the DS's screens", "The top and touch screens trade places", KeyEvent.KEYCODE_BUTTON_SELECT),
-    NextLayout("Next custom DS layout", "Custom 1, 2 and 3 in turn", KeyEvent.KEYCODE_BUTTON_START),
-    QuickSettings("Quick settings", "Brightness, volume and the game's profile", KeyEvent.KEYCODE_BUTTON_Y),
-    Reset("Reset", "Restarts the game", null),
-    Quit("Quit", "Back to Deckard", null),
+    SaveState(tr("Save state"), tr("Saves exactly where you are"), KeyEvent.KEYCODE_BUTTON_R1),
+    LoadState(tr("Load state"), tr("Back to the saved state"), KeyEvent.KEYCODE_BUTTON_L1),
+    FastForward(tr("Fast-forward"), tr("On, and again for off"), KeyEvent.KEYCODE_BUTTON_R2),
+    Rewind(tr("Rewind"), tr("While both are held"), KeyEvent.KEYCODE_BUTTON_L2),
+    ScreenFilter(tr("Next shader"), tr("Sharp, Smooth, CRT, LCD and the rest"), KeyEvent.KEYCODE_BUTTON_X),
+    SwapScreens(tr("Swap the DS's screens"), tr("The top and touch screens trade places"), KeyEvent.KEYCODE_BUTTON_SELECT),
+    NextLayout(tr("Next custom DS layout"), tr("Custom 1, 2 and 3 in turn"), KeyEvent.KEYCODE_BUTTON_START),
+    QuickSettings(tr("Quick settings"), tr("Brightness, volume and the game's profile"), KeyEvent.KEYCODE_BUTTON_Y),
+    Reset(tr("Reset"), tr("Restarts the game"), null),
+    Quit(tr("Quit"), tr("Back to Deckard"), null),
     // Last: where someone already gave its button to another shortcut, that one keeps it.
-    Screenshot("Screenshot", "Saves the game's picture: see it in Deckard's Screenshots", KeyEvent.KEYCODE_BUTTON_THUMBR),
-    Performance("Performance overlay", "Frames per second and more: on, and again for off", null);
+    Screenshot(tr("Screenshot"), tr("Saves the game's picture: see it in Deckard's Screenshots"), KeyEvent.KEYCODE_BUTTON_THUMBR),
+    Performance(tr("Performance overlay"), tr("Frames per second and more: on, and again for off"), null);
 
     val defaultKey: Int? get() = if (this == QuickSettings) suggestedKey else null
 }
 
 /** How much the performance overlay shows; each has everything the one before has. */
 enum class PerfLevel(val label: String, val about: String) {
-    Fps("FPS", "Just the frames per second"),
-    Basic("Basic", "FPS, the game's speed and the time between frames"),
-    Detailed("Detailed", "Basic, with processor, graphics, battery and temperature"),
-    Full("Full", "Detailed, with 1% low, power, memory, picture size and a graph"),
+    Fps("FPS", tr("Just the frames per second")),
+    Basic(tr("Basic"), tr("FPS, the game's speed and the time between frames")),
+    Detailed(tr("Detailed"), tr("Basic, with processor, graphics, battery and temperature")),
+    Full(tr("Full"), tr("Detailed, with 1% low, power, memory, picture size and a graph")),
 }
 
 /**
@@ -232,7 +233,7 @@ const val BIT_REWIND = 17
 
 /** A controller button's name, as printed on a Retroid-style pad. */
 fun keyName(code: Int?): String = when (code) {
-    null -> "Not set"
+    null -> tr("Not set")
     KeyEvent.KEYCODE_BUTTON_A -> "A"
     KeyEvent.KEYCODE_BUTTON_B -> "B"
     KeyEvent.KEYCODE_BUTTON_X -> "X"
@@ -243,9 +244,9 @@ fun keyName(code: Int?): String = when (code) {
     KeyEvent.KEYCODE_BUTTON_R2 -> "R2"
     KeyEvent.KEYCODE_BUTTON_THUMBL -> "L3"
     KeyEvent.KEYCODE_BUTTON_THUMBR -> "R3"
-    KeyEvent.KEYCODE_BUTTON_SELECT -> "Select"
+    KeyEvent.KEYCODE_BUTTON_SELECT -> tr("Select")
     KeyEvent.KEYCODE_BUTTON_START -> "Start"
-    KeyEvent.KEYCODE_BUTTON_MODE -> "Home"
+    KeyEvent.KEYCODE_BUTTON_MODE -> tr("Home")
     else -> KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_").removePrefix("BUTTON_").lowercase().replaceFirstChar { it.uppercase() }
 }
 
@@ -287,6 +288,8 @@ data class PlayerSettings(
     val rightStickDpad: Boolean = false,
     /** The left stick works as the D-pad too, on systems whose controllers had no stick ([ANALOG_SYSTEMS] are the others). */
     val leftStickDpad: Boolean = true,
+    /** The controller shakes when the game says so ([app.deckard.player.Rumble]). */
+    val rumble: Boolean = true,
     /** Buttons on the back, by [BackButtons.code], and what each does (null: nothing). Every game's, never a game's own. */
     val backButtons: Map<Int, BackTarget?> = emptyMap(),
     val filters: Map<String, ScreenFilter> = emptyMap(),
@@ -370,7 +373,7 @@ data class PlayerSettings(
         val p = core?.let { coreProfiles[it] }?.takeIf { it.on }?.s?.keysOn(core) ?: return keysFromAll(core)
         return copy(
             fastForward = p.fastForward, fastForwardSpeed = p.fastForwardSpeed, fastForwardToggle = p.fastForwardToggle,
-            rewind = p.rewind, keys = p.keys, extraKeys = p.extraKeys, rightStickDpad = p.rightStickDpad, leftStickDpad = p.leftStickDpad, shortcuts = p.shortcuts,
+            rewind = p.rewind, keys = p.keys, extraKeys = p.extraKeys, rightStickDpad = p.rightStickDpad, leftStickDpad = p.leftStickDpad, rumble = p.rumble, shortcuts = p.shortcuts,
             // A core plays several systems (mGBA: Game Boy and GBA): each keeps its own.
             filters = filters + p.filters, scalings = scalings + p.scalings, bezels = bezels + p.bezels,
             dsLayout = p.dsLayout, dsScreens = p.dsScreens, dsScreensTall = p.dsScreensTall, dsMore = p.dsMore,
@@ -414,7 +417,7 @@ data class PlayerSettings(
         val p = profiles[game]?.takeIf { it.on }?.s?.keysOn(core) ?: return base
         return base.copy(
             fastForward = p.fastForward, fastForwardSpeed = p.fastForwardSpeed, fastForwardToggle = p.fastForwardToggle,
-            rewind = p.rewind, keys = p.keys, extraKeys = p.extraKeys, rightStickDpad = p.rightStickDpad, leftStickDpad = p.leftStickDpad, shortcuts = p.shortcuts,
+            rewind = p.rewind, keys = p.keys, extraKeys = p.extraKeys, rightStickDpad = p.rightStickDpad, leftStickDpad = p.leftStickDpad, rumble = p.rumble, shortcuts = p.shortcuts,
             filters = base.filters + (system to p.filter(system)), scalings = base.scalings + (system to p.scaling(system)),
             bezels = base.bezels + (system to p.bezel(system)),
             dsLayout = p.dsLayout, dsScreens = p.dsScreens, dsScreensTall = p.dsScreensTall, dsMore = p.dsMore,
@@ -570,7 +573,7 @@ data class PlayerSettings(
 
     /** What one of [a]'s buttons does instead, when it was given something of its own ([backButtons]). */
     fun replaced(a: PlayerAction): String? = keysFor(a).firstOrNull { it in backButtons }
-        ?.let { "${keyName(it)} does ${backButtons[it]?.label ?: "nothing"} instead (Back buttons)" }
+        ?.let { tr("{0} does {1} instead (Back buttons)", keyName(it), backButtons[it]?.label ?: "nothing") }
 
     fun filter(system: String) = filters[system] ?: ScreenFilter.Sharp
     fun scaling(system: String) = scalings[system] ?: Scaling.Fit
@@ -662,6 +665,7 @@ data class PlayerSettings(
         .put("extraKeys", JSONObject().apply { extraKeys.forEach { (a, l) -> put(a.name, org.json.JSONArray(l)) } })
         .put("rightStickDpad", rightStickDpad)
         .put("leftStickDpad", leftStickDpad)
+        .put("rumble", rumble)
         .put("backButtons", JSONObject().apply { backButtons.forEach { (c, t) -> put("$c", t?.id ?: "") } })
         // Shortcuts are off unless given a button; a file without this is from when they were on.
         .put("shortcutsOptIn", true)
@@ -731,6 +735,7 @@ data class PlayerSettings(
                 } ?: emptyMap(),
                 rightStickDpad = j.optBoolean("rightStickDpad", false),
                 leftStickDpad = j.optBoolean("leftStickDpad", true),
+                rumble = j.optBoolean("rumble", true),
                 backButtons = j.optJSONObject("backButtons")?.let { o ->
                     o.keys().asSequence().mapNotNull { c -> c.toIntOrNull()?.let { it to BackTarget.from(o.optString(c)) } }.toMap()
                 } ?: emptyMap(),

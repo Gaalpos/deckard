@@ -2,6 +2,7 @@ package app.deckard.data
 
 import android.view.InputDevice
 import android.view.KeyEvent
+import app.deckard.tr
 
 /**
  * Buttons on the back of a handheld or a pad (M1, M2, paddles…). Android has no
@@ -27,7 +28,7 @@ object BackButtons {
     private fun isPad(e: KeyEvent) =
         e.device?.let { !it.isVirtual && it.sources and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD } == true
 
-    fun name(code: Int): String = if (code < 0) "Button ${-code}" else "Button ${keyName(code)}"
+    fun name(code: Int): String = if (code < 0) tr("Button {0}", -code) else tr("Button {0}", keyName(code))
 }
 
 /** What a back button does: game buttons, all pressed together, or one of the menu button's shortcuts, on its own. */

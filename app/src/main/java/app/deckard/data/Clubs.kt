@@ -1,6 +1,8 @@
 package app.deckard.data
 
 import android.content.Context
+import app.deckard.Lang
+import app.deckard.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -14,7 +16,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /**
  * The game clubs: what people are playing together now, from two places.
@@ -86,10 +87,10 @@ object Clubs {
         val kept = runCatching { parse(s, f.readText()) }.getOrNull()
         val age = System.currentTimeMillis() - f.lastModified()
         if (!force && kept != null && age in 0 until FRESH) return Answer(kept)
-        val text = runCatching { get(s.url) }.getOrElse { return Answer(kept.orEmpty(), "No connection to ${s.label}") }
-            ?: return Answer(kept.orEmpty(), "${s.label} didn't answer")
+        val text = runCatching { get(s.url) }.getOrElse { return Answer(kept.orEmpty(), tr("No connection to {0}", s.label)) }
+            ?: return Answer(kept.orEmpty(), tr("{0} didn't answer", s.label))
         val picks = runCatching { parse(s, text) }.getOrNull()
-            ?: return Answer(kept.orEmpty(), "Couldn't read ${s.label}'s list")
+            ?: return Answer(kept.orEmpty(), tr("Couldn't read {0}'s list", s.label))
         runCatching { f.writeText(text) }
         return Answer(picks)
     }
@@ -113,7 +114,7 @@ object Clubs {
     private fun JSONObject.text(k: String): String? = if (isNull(k)) null else optString(k).ifBlank { null }
     private fun time(iso: String?): Long = iso?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() } ?: 0L
     private fun day(ms: Long): String =
-        DateTimeFormatter.ofPattern("MMM d", Locale.US).format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()))
+        DateTimeFormatter.ofPattern(tr("MMM d"), Lang.locale).format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()))
     /** Links and pictures only ever open as web pages. */
     private fun web(url: String?): String? = url?.takeIf { it.startsWith("https://") }
 
@@ -125,18 +126,18 @@ object Clubs {
             val opens = time(vote?.text("opens"))
             val closes = time(vote?.text("closes"))
             Pick(
-                Source.Prgc, "prgc:" + j.optString("event"), j.text("event_name") ?: "Club game", j.text("label"),
+                Source.Prgc, "prgc:" + j.optString("event"), j.text("event_name") ?: tr("Club game"), j.text("label"),
                 j.getString("title"), j.text("console_short") ?: j.text("console"),
                 j.optInt("retroachievements_console_id"), j.optInt("retroachievements_id"),
                 web(j.text("cover")), time(j.text("ends")),
                 detail = listOfNotNull(
-                    if (j.isNull("hltb_hours")) null else "about ${number(j.optDouble("hltb_hours"))} h long",
-                    j.optInt("beaten").takeIf { it > 0 }?.let { "beaten by $it" },
-                    if (j.isNull("rating")) null else "rated ${number(j.optDouble("rating"))}",
+                    if (j.isNull("hltb_hours")) null else tr("about {0} h long", number(j.optDouble("hltb_hours"))),
+                    j.optInt("beaten").takeIf { it > 0 }?.let { tr("beaten by {0}", it) },
+                    if (j.isNull("rating")) null else tr("rated {0}", number(j.optDouble("rating"))),
                 ).joinToString(" · ").ifEmpty { null },
                 more = when (vote?.text("status")) {
-                    "not_open" -> if (opens > 0) "Vote for the next one from ${day(opens)}" else null
-                    "open" -> if (closes > 0) "Voting for the next one until ${day(closes)}" else null
+                    "not_open" -> if (opens > 0) tr("Vote for the next one from {0}", day(opens)) else null
+                    "open" -> if (closes > 0) tr("Voting for the next one until {0}", day(closes)) else null
                     else -> null
                 },
                 page = web(j.text("page")) ?: Source.Prgc.page,
@@ -144,7 +145,7 @@ object Clubs {
         }
     }
 
-    private fun number(d: Double): String = String.format(Locale.US, "%.1f", d).removeSuffix(".0")
+    private fun number(d: Double): String = String.format(Lang.locale, "%.1f", d).removeSuffix(".0").removeSuffix(",0")
 
     // ---- retroshelf ----
 
@@ -155,7 +156,7 @@ object Clubs {
         return clubs.distinctBy { it["slug"] }.map { c ->
             val slug = c["slug"].toString()
             val members = (c["memberCount"] as? Double)?.toInt() ?: 0
-            val people = if (members == 1) "1 member" else "$members members"
+            val people = if (members == 1) tr("1 member") else tr("{0} members", members)
             val pick = c["runningPick"] as? Map<*, *>
             val game = pick?.get("game") as? Map<*, *>
             val title = (game?.get("name") as? String)?.ifBlank { null }
@@ -170,13 +171,13 @@ object Clubs {
                 ends = (pick?.get("endOn") as? String)
                     ?.let { runCatching { LocalDate.parse(it.take(10)).plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() }.getOrNull() } ?: 0,
                 detail = listOfNotNull(
-                    if (title == null) null else (pick?.get("playingCount") as? Double)?.toInt()?.let { "$it playing" },
-                    (pick?.get("finishedCount") as? Double)?.toInt()?.takeIf { it > 0 }?.let { "$it finished" },
+                    if (title == null) null else (pick?.get("playingCount") as? Double)?.toInt()?.let { tr("{0} playing", it) },
+                    (pick?.get("finishedCount") as? Double)?.toInt()?.takeIf { it > 0 }?.let { tr("{0} finished", it) },
                     people,
                 ).joinToString(" · "),
                 more = if (title == null) (c["about"] as? String)?.replace(Regex("\\s+"), " ")?.trim()?.ifEmpty { null }
                 else (pick?.get("alsoCounts") as? List<*>).orEmpty().mapNotNull { (it as? Map<*, *>)?.get("name") as? String }
-                    .takeIf { it.isNotEmpty() }?.let { "Also counts: " + it.joinToString(", ") },
+                    .takeIf { it.isNotEmpty() }?.let { tr("Also counts: ") + it.joinToString(", ") },
                 page = "$SHELF/clubs/" + slug.filter { it.isLetterOrDigit() || it == '-' || it == '_' },
             )
         }.sortedBy { it.title == null }

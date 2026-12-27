@@ -61,6 +61,7 @@ import androidx.core.view.WindowInsetsCompat
 import app.deckard.data.DsScreens
 import app.deckard.player.BuiltInCores
 import app.deckard.player.DsLayoutEditor
+import app.deckard.tr
 import kotlinx.coroutines.delay
 
 /**
@@ -92,10 +93,10 @@ fun CoreOptionsScreen(vm: AppViewModel, s: Screen.CoreOptions) {
     var confirmReset by remember { mutableStateOf(false) }
     LaunchedEffect(confirmReset) { if (confirmReset) { delay(4_000); confirmReset = false } }
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
-        Text(name + if (s.advanced) " · Advanced" else "", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
+        Text(name + if (s.advanced) tr(" · Advanced") else "", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
         Text(
-            if (s.advanced) "$name's other options, for every game on it."
-            else "Everything about ${core?.plays ?: "its"} games, also while playing: a game's menu, Emulator settings.",
+            if (s.advanced) tr("{0}'s other options, for every game on it.", name)
+            else tr("Everything about {0} games, also while playing: a game's menu, Emulator settings.", core?.plays ?: tr("its")),
             style = Type.body, color = Palette.Dim, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
         )
         Column(
@@ -106,25 +107,25 @@ fun CoreOptionsScreen(vm: AppViewModel, s: Screen.CoreOptions) {
                 if (!s.advanced) {
                     CoreScreenRows(vm, s.core, res, if (returning == null) first else null, ::focusOn, ::go)
                     CoreSpeedRows(vm, s.core)
-                    Section("Controls")
+                    Section(tr("Controls"))
                     OptionCard(
-                        title = "Controls and shortcuts",
-                        subtitle = "Which button does what in $name's games",
+                        title = tr("Controls and shortcuts"),
+                        subtitle = tr("Which button does what in {0}'s games", name),
                         icon = Icons.Rounded.Gamepad, showCheck = false, requester = focusOn("controls"),
                         onClick = { go("controls", Screen.CoreControls(s.core)) },
                     )
                     val own = vm.player.hasCoreProfile(s.core)
                     OptionCard(
-                        title = "Own settings",
-                        subtitle = if (own) "$name's games keep their own speed, controls and screen, apart from every emulator's"
-                        else "Off: speed and controls are every emulator's · changing one here turns this on",
+                        title = tr("Own settings"),
+                        subtitle = if (own) tr("{0}'s games keep their own speed, controls and screen, apart from every emulator's", name)
+                        else tr("Off: speed and controls are every emulator's · changing one here turns this on"),
                         icon = Icons.Rounded.Person, showCheck = false,
                         onClick = { vm.toggleCoreProfile(s.core) },
-                        trailing = { if (own) Tag("On") else Tag("Off", Palette.Dim, default = true) },
+                        trailing = { if (own) Tag(tr("On")) else Tag(tr("Off"), Palette.Dim, default = true) },
                     )
-                    Section("$name's options")
+                    Section(tr("{0}'s options", name))
                     if (list == null) Text(
-                        "Start a game on $name once: its own options show here from then on.",
+                        tr("Start a game on {0} once: its own options show here from then on.", name),
                         style = Type.body, color = Palette.Dim, modifier = Modifier.padding(start = 6.dp),
                     )
                     if (s.core == "ppsspp") PlayerNameCard(vm)
@@ -135,17 +136,17 @@ fun CoreOptionsScreen(vm: AppViewModel, s: Screen.CoreOptions) {
                     opts.forEach { o -> CoreOptionCard(vm, s.core, o, if (!firstDone) first.also { firstDone = true } else null) }
                 }
                 if (split && !s.advanced) OptionCard(
-                    title = "Advanced settings",
-                    subtitle = "${list?.grouped(s.core, advanced = true)?.sumOf { it.second.size } ?: 0} more: accuracy, timing, textures, controllers",
+                    title = tr("Advanced settings"),
+                    subtitle = tr("{0} more: accuracy, timing, textures, controllers", list?.grouped(s.core, advanced = true)?.sumOf { it.second.size } ?: 0),
                     icon = Icons.Rounded.Tune, showCheck = false, requester = focusOn("advanced"),
                     onClick = { go("advanced", Screen.CoreOptions(s.core, advanced = true)) },
                 )
                 if (groups.isNotEmpty() || !s.advanced) OptionCard(
-                    title = "Back to the defaults",
+                    title = tr("Back to the defaults"),
                     subtitle = when {
-                        confirmReset -> "Press A again: they all go back"
-                        s.advanced -> "All of $name's own options"
-                        else -> "Everything about $name: screen, speed, controls and its own options"
+                        confirmReset -> tr("Press A again: they all go back")
+                        s.advanced -> tr("All of {0}'s own options", name)
+                        else -> tr("Everything about {0}: screen, speed, controls and its own options", name)
                     },
                     icon = Icons.Rounded.RestartAlt, showCheck = false,
                     onClick = {
@@ -156,7 +157,7 @@ fun CoreOptionsScreen(vm: AppViewModel, s: Screen.CoreOptions) {
                 Spacer(Modifier.height(12.dp))
             }
         }
-        HintBar("A" to "Change", "←→" to "Change", "X" to "Default", "B" to "Back")
+        HintBar("A" to tr("Change"), "←→" to tr("Change"), "X" to tr("Default"), "B" to tr("Back"))
     }
 }
 
@@ -186,7 +187,7 @@ private fun StepCard(
 private fun CoreOptionCard(vm: AppViewModel, core: String, o: CoreOption, requester: FocusRequester?) = StepCard(
     title = o.label,
     subtitle = o.info.lineSequence().firstOrNull()?.takeIf { it.isNotBlank() }
-        ?: if (o.value == o.def) "The default" else "Default: ${o.labelOf(o.def)}",
+        ?: if (o.value == o.def) tr("The default") else tr("Default: {0}", o.labelOf(o.def)),
     icon = Icons.Rounded.Tune, value = o.valueLabel, isDefault = o.value == o.def, dim = o.value == o.def, requester = requester,
     onDefault = { vm.setCoreOption(core, o, o.def) },
 ) { vm.setCoreOption(core, o, o.next(it)) }
@@ -205,44 +206,44 @@ private fun CoreScreenRows(
         val o = remember(id, vm.emulatorTick, vm.resumeTick) { vm.launchOption(id) }
         val usual = remember(id, vm.emulatorTick, vm.resumeTick) { vm.defaultLaunchOption(id)?.id }
         OptionCard(
-            title = "Emulator",
+            title = tr("Emulator"),
             subtitle = when {
-                o == null -> "None installed: A to see the choices"
-                o.builtIn == core -> "What runs ${sys.name} games: built in, RetroArch's cores or another app"
-                else -> "${sys.name} games run on this now, so the settings here aren't used for them"
+                o == null -> tr("None installed: A to see the choices")
+                o.builtIn == core -> tr("What runs {0} games: built in, RetroArch's cores or another app", sys.name)
+                else -> tr("{0} games run on this now, so the settings here aren't used for them", sys.name)
             },
             icon = Icons.Rounded.Memory, showCheck = false,
             requester = if (i == 0 && first != null) first else focusOn("emu-$id"),
             onClick = { go("emu-$id", Screen.Emulator(id)) },
             onDefault = { vm.resetEmulator(id) },
-            trailing = { if (o == null) Tag("Missing", Palette.Error) else Tag(o.label, if (o.builtIn == core) Palette.Accent else Palette.Dim, default = o.id == usual) },
+            trailing = { if (o == null) Tag(tr("Missing"), Palette.Error) else Tag(o.label, if (o.builtIn == core) Palette.Accent else Palette.Dim, default = o.id == usual) },
         )
         val f = p.filter(id)
         StepCard(
-            "Shader", f.about, Icons.Rounded.Tv, f.label, f == ScreenFilter.Sharp,
+            tr("Shader"), f.about, Icons.Rounded.Tv, f.label, f == ScreenFilter.Sharp,
             onDefault = { vm.editSystem(id) { it.copy(filters = it.filters + (id to ScreenFilter.Sharp)) } },
         ) { by -> vm.editSystem(id) { it.copy(filters = it.filters + (id to ScreenFilter.entries.step(it.filter(id), by))) } }
         val sc = p.scaling(id)
         StepCard(
-            "Scaling", sc.about, Icons.Rounded.AspectRatio, sc.label, sc == Scaling.Fit,
+            tr("Scaling"), sc.about, Icons.Rounded.AspectRatio, sc.label, sc == Scaling.Fit,
             onDefault = { vm.editSystem(id) { it.copy(scalings = it.scalings + (id to Scaling.Fit)) } },
         ) { by -> vm.editSystem(id) { it.copy(scalings = it.scalings + (id to Scaling.entries.step(it.scaling(id), by))) } }
         val b = p.bezel(id)
         StepCard(
-            "Bezel", b.about, Icons.Rounded.Wallpaper, b.label, b == Bezel.Off, dim = b == Bezel.Off,
+            tr("Bezel"), b.about, Icons.Rounded.Wallpaper, b.label, b == Bezel.Off, dim = b == Bezel.Off,
             onDefault = { vm.editSystem(id) { it.copy(bezels = it.bezels + (id to app.deckard.data.Bezel.Off)) } },
         ) { by -> vm.editSystem(id) { it.copy(bezels = it.bezels + (id to Bezel.entries.step(it.bezel(id), by))) } }
     }
     if (core == "mgba" && systems.any { it.id == "gb" || it.id == "gbc" }) OptionCard(
-        title = "Super Game Boy borders",
-        subtitle = if (p.sgbBorders) "The frame some Game Boy games draw around the picture" else "Off: no frame around Game Boy games",
+        title = tr("Super Game Boy borders"),
+        subtitle = if (p.sgbBorders) tr("The frame some Game Boy games draw around the picture") else tr("Off: no frame around Game Boy games"),
         icon = Icons.Rounded.SportsEsports, showCheck = false,
         onClick = { vm.toggleSgbBorders() },
         onDefault = { vm.playerDefault { it.copy(sgbBorders = false) } },
-        trailing = { if (p.sgbBorders) Tag("On") else Tag("Off", Palette.Dim, default = true) },
+        trailing = { if (p.sgbBorders) Tag(tr("On")) else Tag(tr("Off"), Palette.Dim, default = true) },
     )
     if (res != null) StepCard(
-        "Resolution", "How big the picture is drawn", Icons.Rounded.HighQuality,
+        tr("Resolution"), tr("How big the picture is drawn"), Icons.Rounded.HighQuality,
         app.deckard.data.CoreOptions.resolutionLabel(res), res.value == res.def,
         onDefault = { vm.setCoreOption(core, res, res.def) },
     ) { vm.setCoreOption(core, res, res.next(it)) }
@@ -250,31 +251,31 @@ private fun CoreScreenRows(
         val on = vm.player.resolutionToScreen
         val screen = app.deckard.data.CoreOptions.screenSize(LocalContext.current)
         OptionCard(
-            title = "Resolution up to the screen",
-            subtitle = if (on) "For every emulator: choices stop at the first that fills the screen" + (screen?.let { " (${it.first}×${it.second})" } ?: "")
-            else "Every resolution the emulator has, even past the screen's",
+            title = tr("Resolution up to the screen"),
+            subtitle = if (on) tr("For every emulator: choices stop at the first that fills the screen") + (screen?.let { " (${it.first}×${it.second})" } ?: "")
+            else tr("Every resolution the emulator has, even past the screen's"),
             icon = Icons.Rounded.AspectRatio, showCheck = false,
             onClick = { vm.toggleResolutionToScreen() },
             onDefault = { vm.playerDefault { it.copy(resolutionToScreen = true) } },
-            trailing = { Tag(if (on) "On" else "Off", if (on) Palette.Accent else Palette.Dim, default = on) },
+            trailing = { Tag(if (on) tr("On") else tr("Off"), if (on) Palette.Accent else Palette.Dim, default = on) },
         )
     }
     if (core == "melondsds") {
-        Section("The DS's two screens")
+        Section(tr("The DS's two screens"))
         StepCard(
-            "Screen layout", p.dsLayout.about, Icons.Rounded.ViewAgenda, p.dsLayout.label, p.dsLayout == DsLayout.Stacked,
+            tr("Screen layout"), p.dsLayout.about, Icons.Rounded.ViewAgenda, p.dsLayout.label, p.dsLayout == DsLayout.Stacked,
             onDefault = { vm.editSystem("nds") { it.copy(dsLayout = DsLayout.Stacked) } },
         ) { by -> vm.editSystem("nds") { it.copy(dsLayout = DsLayout.entries.step(it.dsLayout, by)) } }
         for (slot in 1..3) {
             val layout = DsLayout.custom(slot)
             val placed = p.customScreens(slot, false) != null || p.customScreens(slot, true) != null
             OptionCard(
-                title = "${layout.label}: move and resize screens",
-                subtitle = (if (placed) "Your placement" else "Not placed yet") +
-                    if (p.dsLayout == layout) " · in use" else " · A edits it and puts it in use",
+                title = tr("{0}: move and resize screens", layout.label),
+                subtitle = (if (placed) tr("Your placement") else tr("Not placed yet")) +
+                    if (p.dsLayout == layout) tr(" · in use") else tr(" · A edits it and puts it in use"),
                 icon = Icons.Rounded.OpenWith, showCheck = false, requester = focusOn("ds$slot"),
                 onClick = { go("ds$slot", Screen.DsLayoutEdit(slot)) },
-                trailing = if (p.dsLayout == layout) { { Tag("In use") } } else null,
+                trailing = if (p.dsLayout == layout) { { Tag(tr("In use")) } } else null,
             )
         }
     }
@@ -286,32 +287,32 @@ private fun CoreSpeedRows(vm: AppViewModel, core: String) {
     val p = vm.player.forCore(core)
     val ff = p.keysFor(PlayerAction.FastForward)
     val rw = p.keysFor(PlayerAction.Rewind)
-    Section("Speed")
+    Section(tr("Speed"))
     StepCard(
-        "Fast-forward",
+        tr("Fast-forward"),
         when {
-            !p.fastForward -> "Off: its button and shortcut do nothing"
-            ff.isEmpty() -> "No button set · choose one in Controls and shortcuts"
-            p.fastForwardToggle -> "${keyNames(ff)} switches it on and off"
-            else -> "Hold ${keyNames(ff)}"
+            !p.fastForward -> tr("Off: its button and shortcut do nothing")
+            ff.isEmpty() -> tr("No button set · choose one in Controls and shortcuts")
+            p.fastForwardToggle -> tr("{0} switches it on and off", keyNames(ff))
+            else -> tr("Hold {0}", keyNames(ff))
         },
-        Icons.Rounded.FastForward, if (p.fastForward) "${p.fastForwardSpeed}×" else "Off",
+        Icons.Rounded.FastForward, if (p.fastForward) "${p.fastForwardSpeed}×" else tr("Off"),
         p.fastForward && p.fastForwardSpeed == 3, dim = !p.fastForward,
         onDefault = { vm.editCore(core) { it.copy(fastForward = true, fastForwardSpeed = 3) } },
     ) { by -> vm.editCore(core) { it.stepFastForward(by) } }
     StepCard(
-        "Fast-forward button", if (p.fastForwardToggle) "Press once to start, again to stop" else "Fast only while it's held",
-        Icons.Rounded.TouchApp, if (p.fastForwardToggle) "Toggle" else "Hold", !p.fastForwardToggle,
+        tr("Fast-forward button"), if (p.fastForwardToggle) tr("Press once to start, again to stop") else tr("Fast only while it's held"),
+        Icons.Rounded.TouchApp, if (p.fastForwardToggle) tr("Toggle") else tr("Hold"), !p.fastForwardToggle,
         onDefault = { vm.editCore(core) { it.copy(fastForwardToggle = false) } },
     ) { vm.editCore(core) { it.copy(fastForwardToggle = !it.fastForwardToggle) } }
     StepCard(
-        "Rewind",
+        tr("Rewind"),
         when {
-            !p.rewind -> "Off: no memory set aside for it"
-            rw.isEmpty() -> "No button set · choose one in Controls and shortcuts"
-            else -> "Hold ${keyNames(rw)} to go back up to 20 seconds · not in hardcore"
+            !p.rewind -> tr("Off: no memory set aside for it")
+            rw.isEmpty() -> tr("No button set · choose one in Controls and shortcuts")
+            else -> tr("Hold {0} to go back up to 20 seconds · not in hardcore", keyNames(rw))
         },
-        Icons.Rounded.FastRewind, if (p.rewind) "On" else "Off", p.rewind, dim = !p.rewind,
+        Icons.Rounded.FastRewind, if (p.rewind) tr("On") else tr("Off"), p.rewind, dim = !p.rewind,
         onDefault = { vm.editCore(core) { it.copy(rewind = true) } },
     ) { vm.editCore(core) { it.copy(rewind = !it.rewind) } }
 }
@@ -356,8 +357,8 @@ private fun PlayerNameCard(vm: AppViewModel) {
     var text by remember(vm.player.playerName) { mutableStateOf(vm.player.playerName) }
     val name = vm.player.playerName
     OptionCard(
-        title = "Player name",
-        subtitle = if (editing) "Type it, then Done · empty: this device's name" else "The nickname PSP games show you as, and other players see",
+        title = tr("Player name"),
+        subtitle = if (editing) tr("Type it, then Done · empty: this device's name") else tr("The nickname PSP games show you as, and other players see"),
         icon = Icons.Rounded.Person, showCheck = false,
         onClick = { if (editing) { vm.setPlayerName(text); editing = false } else editing = true },
         trailing = { Tag(name.ifBlank { device }, if (name.isBlank()) Palette.Dim else Palette.Accent, default = name.isBlank()) },
@@ -365,6 +366,6 @@ private fun PlayerNameCard(vm: AppViewModel) {
     if (editing) {
         val rq = remember { FocusRequester() }
         LaunchedEffect(Unit) { runCatching { rq.requestFocus() } }
-        NameField(text, { text = it.take(32) }, { vm.setPlayerName(text); editing = false }, rq, label = "Player name")
+        NameField(text, { text = it.take(32) }, { vm.setPlayerName(text); editing = false }, rq, label = tr("Player name"))
     }
 }

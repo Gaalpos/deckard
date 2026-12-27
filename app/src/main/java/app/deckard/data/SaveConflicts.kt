@@ -1,5 +1,6 @@
 package app.deckard.data
 
+import app.deckard.tr
 import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -21,7 +22,7 @@ data class SaveVersion(
 data class SaveConflict(val current: File, val others: List<SaveVersion>) {
     /** "Save" for cartridge saves, "Save state" for states. */
     val kind: String
-        get() = current.extension.lowercase().let { if (it.startsWith("state") || it == "ach") "Save state" else "Save" }
+        get() = current.extension.lowercase().let { if (it.startsWith("state") || it == "ach") tr("Save state") else tr("Save") }
 
     val versions: List<SaveVersion>
         get() = listOf(SaveVersion(current, current.lastModified(), current.length(), null)).filter { current.isFile } + others

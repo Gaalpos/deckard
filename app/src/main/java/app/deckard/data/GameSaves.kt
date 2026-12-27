@@ -4,12 +4,13 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import app.deckard.player.BuiltInCores
+import app.deckard.Lang
+import app.deckard.tr
 import java.io.File
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /** One save a game can go back to: a save state, or the game's own (in-game) save. */
 data class GameSave(val file: File, val state: Boolean, val label: String, val from: String, val inUse: Boolean = false) {
@@ -27,8 +28,8 @@ object GameSaves {
     private val storage = File("/storage/emulated/0")
     private val backups = File(storage, "Deckard/backups")
     private val stamp = DateTimeFormatter.ofPattern("yyyyMMddHHmmss")
-    private val shown = DateTimeFormatter.ofPattern("MMM d, h:mm a", Locale.US)
-    private val shownYear = DateTimeFormatter.ofPattern("MMM d yyyy, h:mm a", Locale.US)
+    private val shown = DateTimeFormatter.ofPattern(tr("MMM d, h:mm a"), Lang.locale)
+    private val shownYear = DateTimeFormatter.ofPattern(tr("MMM d yyyy, h:mm a"), Lang.locale)
     private const val MAX_IMPORT = 256L * 1024 * 1024
 
     fun sram(system: String, base: String) = File(BuiltInCores.saveDir(system), "$base.srm")
@@ -48,20 +49,20 @@ object GameSaves {
         fun add(f: File, state: Boolean, label: String, from: String, inUse: Boolean = false) {
             if (f.isFile && f.length() > 0 && out.none { it.file == f }) out += GameSave(f, state, label, from, inUse)
         }
-        add(state(system, base), true, "Save state", "Deckard")
-        add(resumeState(system, base), true, "Where you left off", "Deckard")
-        add(inUse, false, "In-game save", "in use", inUse = true)
+        add(state(system, base), true, tr("Save state"), "Deckard")
+        add(resumeState(system, base), true, tr("Where you left off"), "Deckard")
+        add(inUse, false, tr("In-game save"), tr("in use"), inUse = true)
         backups.listFiles()?.filter { it.isDirectory }?.forEach { d ->
             // Folders made here say the system; the ones from a sync conflict don't.
             val of = File(d, ".system").takeIf { it.isFile }?.readText()?.trim()
             if (of != null && of != system) return@forEach
-            add(File(d, "$base.state"), true, "Save state", "backup")
-            add(File(d, "$base.resume.state"), true, "Where you left off", "backup")
-            add(File(d, "$base.srm"), false, "In-game save", "backup")
+            add(File(d, "$base.state"), true, tr("Save state"), "backup")
+            add(File(d, "$base.resume.state"), true, tr("Where you left off"), "backup")
+            add(File(d, "$base.srm"), false, tr("In-game save"), "backup")
         }
         for (ext in listOf("srm", "sav")) {
-            add(File(rom.parentFile, "$base.$ext"), false, "In-game save", "next to the game")
-            retroArch(File(storage, "RetroArch/saves"), "$base.$ext", 3).forEach { add(it, false, "In-game save", "RetroArch") }
+            add(File(rom.parentFile, "$base.$ext"), false, tr("In-game save"), tr("next to the game"))
+            retroArch(File(storage, "RetroArch/saves"), "$base.$ext", 3).forEach { add(it, false, tr("In-game save"), "RetroArch") }
         }
         return out.sortedWith(compareBy<GameSave> { !it.state }.thenByDescending { it.inUse }.thenByDescending { it.file.lastModified() })
     }
@@ -100,6 +101,7 @@ object GameSaves {
             }
             resume.delete()
             File(resume.path + ".ach").delete()
+            File(resume.path + ".disc").delete()
         }.isSuccess
     }
 
@@ -116,6 +118,6 @@ object GameSaves {
         val f = File(dir, name)
         c.contentResolver.openInputStream(uri)!!.use { i -> f.outputStream().use { i.copyTo(it) } }
         if (f.length() == 0L) return null
-        GameSave(f, state = f.extension.lowercase().startsWith("state"), label = name, from = "picked by you")
+        GameSave(f, state = f.extension.lowercase().startsWith("state"), label = name, from = tr("picked by you"))
     }.getOrNull()
 }

@@ -11,6 +11,7 @@ import android.os.Looper
 import android.view.PixelCopy
 import android.view.SurfaceView
 import androidx.core.content.FileProvider
+import app.deckard.tr
 import java.io.File
 import java.text.DateFormat
 import java.text.SimpleDateFormat
@@ -76,7 +77,7 @@ object Screenshots {
     private fun save(c: Context, shot: Bitmap, title: String) {
         // The game's picture can leave see-through pixels behind: what's on the screen has none.
         shot.setHasAlpha(false)
-        val name = title.replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), " ").trim().take(100).ifEmpty { "Game" }
+        val name = title.replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), " ").trim().take(100).ifEmpty { tr("Game") }
         val time = SimpleDateFormat("yyyy-MM-dd HH-mm-ss-SSS", Locale.US).format(Date())
         val dir = folder.apply { mkdirs() }
         val file = File(dir, "$name $time.png")

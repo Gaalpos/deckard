@@ -1,5 +1,6 @@
 package app.deckard.data
 
+import app.deckard.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -78,9 +79,9 @@ data class RaGame(
     /** (url, label) for the title screen, in-game shot and box art RA has. */
     val images: List<Pair<String, String>>
         get() = listOfNotNull(
-            titleImageUrl?.let { it to "Title screen" },
-            ingameImageUrl?.let { it to "In game" },
-            boxArtUrl?.let { it to "Box art" },
+            titleImageUrl?.let { it to tr("Title screen") },
+            ingameImageUrl?.let { it to tr("In game") },
+            boxArtUrl?.let { it to tr("Box art") },
         )
 }
 
@@ -327,10 +328,10 @@ class RaApi(val user: String, private val key: String, private val cacheDir: Fil
                     runCatching { cacheFile.parentFile?.mkdirs(); cacheFile.writeText(body) }
                     body
                 }
-                401, 403 -> throw RaException("Your RetroAchievements username or Web API key wasn't accepted.")
-                404 -> throw RaException("Not found on RetroAchievements.")
-                429 -> throw RaException("Too many requests. Wait a moment and try again.")
-                else -> throw RaException("RetroAchievements returned an error ($code).")
+                401, 403 -> throw RaException(tr("Your RetroAchievements username or Web API key wasn't accepted."))
+                404 -> throw RaException(tr("Not found on RetroAchievements."))
+                429 -> throw RaException(tr("Too many requests. Wait a moment and try again."))
+                else -> throw RaException(tr("RetroAchievements returned an error ({0}).", code))
             }
         } catch (e: IOException) {
             cacheFile.takeIf { it.isFile }?.readText() ?: throw e
@@ -353,12 +354,12 @@ class RaApi(val user: String, private val key: String, private val cacheDir: Fil
         }
 
         fun friendly(e: Throwable): String = when (e) {
-            is RaException -> e.message ?: "Something went wrong."
-            is UnknownHostException -> "No connection. Check the Wi-Fi."
-            is SocketTimeoutException -> "RetroAchievements took too long. Try again."
-            is IOException -> "Network error: ${e.message ?: "unknown"}"
-            is JSONException -> "Unexpected answer from RetroAchievements."
-            else -> e.message ?: "Something went wrong."
+            is RaException -> e.message ?: tr("Something went wrong.")
+            is UnknownHostException -> tr("No connection. Check the Wi-Fi.")
+            is SocketTimeoutException -> tr("RetroAchievements took too long. Try again.")
+            is IOException -> tr("Network error: {0}", e.message ?: tr("unknown"))
+            is JSONException -> tr("Unexpected answer from RetroAchievements.")
+            else -> e.message ?: tr("Something went wrong.")
         }
 
         /** Parses what [RaWeb.gamePageScript] reports. */

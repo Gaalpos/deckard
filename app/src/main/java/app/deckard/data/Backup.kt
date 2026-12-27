@@ -2,6 +2,7 @@ package app.deckard.data
 
 import android.content.Context
 import android.os.Build
+import app.deckard.tr
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -102,7 +103,7 @@ object Backup {
         // The header is all that's needed, but the files are small: read it whole.
         val j = JSONObject(f.readText())
         if (j.optInt("deckardBackup") < 1) return null
-        Info(f, j.getString("deviceId"), j.optString("device", "Another device"), j.optLong("made", f.lastModified()), j.optJSONObject("played")?.length() ?: 0)
+        Info(f, j.getString("deviceId"), j.optString("device", tr("Another device")), j.optLong("made", f.lastModified()), j.optJSONObject("played")?.length() ?: 0)
     }.getOrNull()
 
     /**
@@ -138,7 +139,7 @@ object Backup {
      */
     fun restore(context: Context, file: File) {
         val j = JSONObject(file.readText())
-        require(j.optInt("deckardBackup") >= 1) { "Not a Deckard backup." }
+        require(j.optInt("deckardBackup") >= 1) { tr("Not a Deckard backup.") }
         val sp = context.getSharedPreferences("deckard", Context.MODE_PRIVATE)
         val e = sp.edit()
         // Sign-ins and the backup settings themselves belong to this device.
@@ -173,7 +174,7 @@ object Backup {
         }
     }
 
-    fun deviceName(): String = Build.MODEL.ifBlank { Build.MANUFACTURER }.ifBlank { "Android device" }
+    fun deviceName(): String = Build.MODEL.ifBlank { Build.MANUFACTURER }.ifBlank { tr("Android device") }
 
     private fun safe(s: String) = s.replace(Regex("[^A-Za-z0-9]+"), "-").trim('-').lowercase().ifEmpty { "device" }
 }

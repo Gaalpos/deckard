@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.LocalContext
+import app.deckard.tr
 import coil3.request.ImageRequest
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.focus.FocusDirection
@@ -192,7 +193,7 @@ fun ShelfHome(vm: AppViewModel) {
                 val pinnedRow = @Composable {
                     if (pins.isNotEmpty()) {
                         Text(
-                            "PINNED", style = Type.label, color = Palette.Accent,
+                            tr("PINNED"), style = Type.label, color = Palette.Accent,
                             modifier = Modifier.height(RowLabel).padding(start = 28.dp, top = 8.dp),
                         )
                         LazyRow(
@@ -217,7 +218,7 @@ fun ShelfHome(vm: AppViewModel) {
                     if (pinsAt == PinnedPlace.Top) pinnedRow()
                     if (mainGames.isEmpty()) {
                         Text(
-                            if (main.key == RECENT) "Games you play show up here." else "Nothing in ${main.title} yet.",
+                            if (main.key == RECENT) tr("Games you play show up here.") else tr("Nothing in {0} yet.", main.title),
                             style = Type.body, color = Palette.Dim, modifier = Modifier.padding(start = 28.dp, bottom = 8.dp),
                         )
                     }
@@ -385,11 +386,11 @@ private fun GameInfo(vm: AppViewModel, rowTitle: String) {
             StatusCluster(vm)
         }
         Text(
-            game?.title ?: "Library",
+            game?.title ?: tr("Library"),
             style = Type.display, color = Palette.Text, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(end = 12.dp),
         )
-        val detail = if (game == null) "Every collection and system · ${gameCount(vm.totalGames)}"
+        val detail = if (game == null) tr("Every collection and system · {0}", gameCount(vm.totalGames))
         else listOfNotNull(
             vm.systemOf(game)?.name,
             vm.played[game.path]?.let { playedLine(it) },
@@ -488,7 +489,7 @@ private fun GameCard(
         }
         if (vm.collections.favorites.contains(game.path)) {
             Icon(
-                Icons.Rounded.Star, contentDescription = "Favorite", tint = FavoriteColor,
+                Icons.Rounded.Star, contentDescription = tr("Favorite"), tint = FavoriteColor,
                 modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp)
                     .clip(Shape.chip).background(Color.Black.copy(alpha = 0.45f)).padding(3.dp),
             )
@@ -507,7 +508,7 @@ private fun LibraryCard(vm: AppViewModel, width: Dp, height: Dp, size: () -> Flo
         ) {
             Icon(Icons.Rounded.Apps, contentDescription = null, tint = Palette.Accent, modifier = Modifier.size(40.dp))
             Spacer(Modifier.height(10.dp))
-            Text("Library", style = Type.title, color = Palette.Text)
+            Text(tr("Library"), style = Type.title, color = Palette.Text)
             Text(gameCount(vm.totalGames), style = Type.label, color = Palette.Dim)
         }
     }
@@ -553,9 +554,9 @@ fun ShelfMenu(vm: AppViewModel) {
         val tiles = vm.player.menuTiles
         val power = rememberHoldPress(2) { app.deckard.data.RetroidService.turnOff() }
         val powerNote = when {
-            power.done -> "Turning off…"
-            power.progress > 0f -> "Hold · ${power.left}"
-            else -> "Hold A"
+            power.done -> tr("Turning off…")
+            power.progress > 0f -> tr("Hold · {0}", power.left)
+            else -> tr("Hold A")
         }
         Column(
             Modifier.fillMaxHeight().width(300.dp).background(Palette.Bg).padding(start = 12.dp, end = 12.dp, top = 12.dp),
@@ -600,7 +601,7 @@ fun ShelfMenu(vm: AppViewModel) {
                     }
                 }
                 if (tiles) TileMenu(
-                    head = running?.let { MenuTile(it.title.ifBlank { "Current game" }, Icons.Rounded.PlayArrow, { vm.toRunningGame() }, "Playing now") },
+                    head = running?.let { MenuTile(it.title.ifBlank { tr("Current game") }, Icons.Rounded.PlayArrow, { vm.toRunningGame() }, tr("Playing now")) },
                     tiles = items.map { item ->
                         MenuTile(
                             item.label, menuIcon(item), { pick(item) },
@@ -608,7 +609,7 @@ fun ShelfMenu(vm: AppViewModel) {
                                 MenuItem.Library -> gameCount(vm.totalGames)
                                 MenuItem.Achievements -> vm.raUser
                                 MenuItem.PlayTime -> if (vm.totalPlaySeconds > 0) playtime(vm.totalPlaySeconds) else null
-                                MenuItem.Settings -> vm.newRelease?.let { "${it.version} is out" }
+                                MenuItem.Settings -> vm.newRelease?.let { tr("{0} is out", it.version) }
                                 MenuItem.Power -> powerNote
                                 else -> null
                             },
@@ -620,21 +621,21 @@ fun ShelfMenu(vm: AppViewModel) {
                     onRight = if (vm.homePanel) { { vm.panelFirst?.let { runCatching { it.requestFocus() } }; Unit } } else null,
                 ) else {
                     if (running != null) OptionCard(
-                        running.title.ifBlank { "Current game" }, { vm.toRunningGame() },
+                        running.title.ifBlank { tr("Current game") }, { vm.toRunningGame() },
                         stay.then(if (items.isEmpty()) Modifier else Modifier.wrapFocus(up = last)),
-                        subtitle = "Playing now · back to the game", icon = Icons.Rounded.PlayArrow, showCheck = false, compact = true,
+                        subtitle = tr("Playing now · back to the game"), icon = Icons.Rounded.PlayArrow, showCheck = false, compact = true,
                         requester = first,
                     )
                     items.forEachIndexed { i, item ->
                         val subtitle = when (item) {
                             MenuItem.Library -> gameCount(vm.totalGames)
-                            MenuItem.Achievements -> vm.raUser ?: "Sign in to RetroAchievements"
-                            MenuItem.Together -> "Join a game hosted on this Wi-Fi"
-                            MenuItem.Screenshots -> "The ones you took in games"
-                            MenuItem.Clubs -> "Games played together now"
-                            MenuItem.PlayTime -> if (vm.totalPlaySeconds > 0) playtime(vm.totalPlaySeconds) + " in all" else null
-                            MenuItem.Settings -> vm.newRelease?.let { "Deckard ${it.version} is out" }
-                            MenuItem.Power -> if (power.done || power.progress > 0f) powerNote else "Hold A for 2 seconds"
+                            MenuItem.Achievements -> vm.raUser ?: tr("Sign in to RetroAchievements")
+                            MenuItem.Together -> tr("Join a game hosted on this Wi-Fi")
+                            MenuItem.Screenshots -> tr("The ones you took in games")
+                            MenuItem.Clubs -> tr("Games played together now")
+                            MenuItem.PlayTime -> if (vm.totalPlaySeconds > 0) playtime(vm.totalPlaySeconds) + tr(" in all") else null
+                            MenuItem.Settings -> vm.newRelease?.let { tr("Deckard {0} is out", it.version) }
+                            MenuItem.Power -> if (power.done || power.progress > 0f) powerNote else tr("Hold A for 2 seconds")
                             else -> null
                         }
                         OptionCard(
@@ -657,8 +658,8 @@ fun ShelfMenu(vm: AppViewModel) {
                     }
                 }
             }
-            if (vm.homePanel) HintBar("A" to "Open", "R1" to "Quick settings", "B" to "Close")
-            else HintBar("A" to "Open", "B" to "Close")
+            if (vm.homePanel) HintBar("A" to tr("Open"), "R1" to tr("Quick settings"), "B" to tr("Close"))
+            else HintBar("A" to tr("Open"), "B" to tr("Close"))
         }
     }
 }

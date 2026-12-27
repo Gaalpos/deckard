@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.deckard.data.Artwork
 import app.deckard.data.CoverCandidate
+import app.deckard.tr
 import coil3.compose.AsyncImage
 import coil3.network.NetworkHeaders
 import coil3.network.httpHeaders
@@ -71,7 +72,7 @@ fun CoverSearchScreen(vm: AppViewModel, s: Screen.CoverSearch) {
 
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
         Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 8.dp)) {
-            Text("Find a cover", style = Type.headline, color = Palette.Text)
+            Text(tr("Find a cover"), style = Type.headline, color = Palette.Text)
             Text(
                 listOfNotNull(game.title, system?.name).joinToString(" · "),
                 style = Type.body, color = Palette.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -88,7 +89,7 @@ fun CoverSearchScreen(vm: AppViewModel, s: Screen.CoverSearch) {
                 if (editing) {
                     OutlinedTextField(
                         value = text, onValueChange = { text = it.take(80) },
-                        label = { Text("Search for") }, singleLine = true,
+                        label = { Text(tr("Search for")) }, singleLine = true,
                         shape = RoundedCornerShape(18.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = Palette.Accent, unfocusedBorderColor = Palette.Faint,
@@ -101,8 +102,8 @@ fun CoverSearchScreen(vm: AppViewModel, s: Screen.CoverSearch) {
                     )
                 } else {
                     OptionCard(
-                        title = "Search for “${st.query}”",
-                        subtitle = "A to look for other words (another title, or its name in another region)",
+                        title = tr("Search for “{0}”", st.query),
+                        subtitle = tr("A to look for other words (another title, or its name in another region)"),
                         icon = Icons.Rounded.Search, showCheck = false,
                         requester = first,
                         onClick = { text = st.query; editing = true },
@@ -111,8 +112,8 @@ fun CoverSearchScreen(vm: AppViewModel, s: Screen.CoverSearch) {
             }
             if (picked) item(span = { GridItemSpan(maxLineSpan) }) {
                 OptionCard(
-                    title = "Automatic cover",
-                    subtitle = "Stop using the one you picked: back to ES-DE's or the downloaded one",
+                    title = tr("Automatic cover"),
+                    subtitle = tr("Stop using the one you picked: back to ES-DE's or the downloaded one"),
                     icon = Icons.Rounded.AutoAwesome, showCheck = false,
                     onClick = { vm.unpickCover(game) },
                 )
@@ -120,12 +121,12 @@ fun CoverSearchScreen(vm: AppViewModel, s: Screen.CoverSearch) {
             st.error?.let { e ->
                 item(span = { GridItemSpan(maxLineSpan) }) { Text(e, style = Type.body, color = Palette.Accent, modifier = Modifier.padding(start = 6.dp)) }
             }
-            section("libretro-thumbnails", st.libretro, "No close names in the collection", vm, st.saving)
-            section("RetroAchievements", st.ra, if (vm.raUser == null) "Sign in to RetroAchievements to see its pictures" else "Not found on RetroAchievements", vm, st.saving)
-            section("Wikipedia", st.wikipedia, "No article with a picture", vm, st.saving)
+            section("libretro-thumbnails", st.libretro, tr("No close names in the collection"), vm, st.saving)
+            section("RetroAchievements", st.ra, if (vm.raUser == null) tr("Sign in to RetroAchievements to see its pictures") else tr("Not found on RetroAchievements"), vm, st.saving)
+            section("Wikipedia", st.wikipedia, tr("No article with a picture"), vm, st.saving)
             item(span = { GridItemSpan(maxLineSpan) }) { Spacer(Modifier.height(12.dp)) }
         }
-        HintBar("DPad" to "Move", "A" to "Use as cover", "B" to "Back")
+        HintBar("DPad" to tr("Move"), "A" to tr("Use as cover"), "B" to tr("Back"))
     }
 }
 
@@ -140,7 +141,7 @@ private fun androidx.compose.foundation.lazy.grid.LazyGridScope.section(
         Column(Modifier.padding(start = 6.dp, top = 10.dp)) {
             Text(title.uppercase(), style = Type.label, color = Palette.Accent)
             when {
-                list == null -> Text("Looking…", style = Type.body, color = Palette.Dim)
+                list == null -> Text(tr("Looking…"), style = Type.body, color = Palette.Dim)
                 list.isEmpty() -> Text(none, style = Type.body, color = Palette.Dim)
             }
         }
@@ -163,7 +164,7 @@ private fun CandidateCard(c: CoverCandidate, saving: Boolean, onClick: () -> Uni
                 contentAlignment = Alignment.Center,
             ) {
                 AsyncImage(model = request, contentDescription = c.label, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-                if (saving) Text("Saving…", style = Type.label, color = Palette.Text, modifier = Modifier.background(Palette.Bg.copy(alpha = 0.8f)).padding(6.dp))
+                if (saving) Text(tr("Saving…"), style = Type.label, color = Palette.Text, modifier = Modifier.background(Palette.Bg.copy(alpha = 0.8f)).padding(6.dp))
             }
             Text(c.label, style = Type.label, color = Palette.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }

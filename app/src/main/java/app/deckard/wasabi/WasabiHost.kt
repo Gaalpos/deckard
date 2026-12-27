@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.deckard.tr
 import app.deckard.wasabi.ui.AchievementScreen
 import app.deckard.wasabi.ui.AppViewModel
 import app.deckard.wasabi.ui.AwardsScreen
@@ -128,9 +129,9 @@ private fun SignInFirst() {
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Sign in to RetroAchievements", color = Palette.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        Text(tr("Sign in to RetroAchievements"), color = Palette.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         Text(
-            "Settings → RetroAchievements, with your username and Web API key. Then your games, unlocks, friends and awards show here.",
+            tr("Settings → RetroAchievements, with your username and Web API key. Then your games, unlocks, friends and awards show here."),
             color = Palette.Dim, fontSize = 14.sp, textAlign = TextAlign.Center,
         )
     }

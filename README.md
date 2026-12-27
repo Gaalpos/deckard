@@ -51,6 +51,7 @@ quick settings, quit.
 - **Screenshots:** take them while you play and look through them in Deckard.
 - **Achievements:** earn RetroAchievements in the built-in emulators, offline too.
 - **Covers and play time** for every game.
+- **In English and Spanish:** choose on the first page of setup or in Settings.
 - **Saves on all your devices** with [Syncthing-Fork](docs/GUIDE.md#sync-syncthing-fork).
 - **Play together (beta):** N64 and PSP games over the same Wi-Fi.
 

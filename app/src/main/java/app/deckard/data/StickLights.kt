@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import app.deckard.tr
 import kotlinx.coroutines.delay
 
 /**
@@ -29,22 +30,22 @@ object StickLights {
 
     /** A few colors one press away; any other is picked with the sliders. */
     val presets = listOf(
-        "White" to 0xFFFFFF, "Red" to 0xFF0000, "Orange" to 0xFF6A00, "Yellow" to 0xFFD000,
-        "Green" to 0x00FF00, "Cyan" to 0x00FFFF, "Blue" to 0x0000FF, "Purple" to 0x8A00FF, "Pink" to 0xFF2D9B,
+        tr("White") to 0xFFFFFF, tr("Red") to 0xFF0000, tr("Orange") to 0xFF6A00, tr("Yellow") to 0xFFD000,
+        tr("Green") to 0x00FF00, tr("Cyan") to 0x00FFFF, tr("Blue") to 0x0000FF, tr("Purple") to 0x8A00FF, tr("Pink") to 0xFF2D9B,
     )
 
     enum class Effect(val label: String, val about: String) {
-        Steady("Steady", "The colors stay as they are"),
-        Rainbow("Rainbow", "Every color, one after another"),
-        Pulse("Pulse", "The colors fade out and in"),
+        Steady(tr("Steady"), tr("The colors stay as they are")),
+        Rainbow(tr("Rainbow"), tr("Every color, one after another")),
+        Pulse(tr("Pulse"), tr("The colors fade out and in")),
     }
 
-    enum class Side(val label: String) { Both("Both joysticks"), Left("Left joystick"), Right("Right joystick") }
+    enum class Side(val label: String) { Both(tr("Both joysticks")), Left(tr("Left joystick")), Right(tr("Right joystick")) }
 
     /** [left] and [right] are 0xRRGGBB. */
     data class State(val on: Boolean = false, val left: Int = 0xFFFFFF, val right: Int = 0xFFFFFF, val level: Float = 1f) {
         val colorName: String
-            get() = if (left != right) "Two colors" else presets.firstOrNull { it.second == left }?.first ?: "Custom"
+            get() = if (left != right) tr("Two colors") else presets.firstOrNull { it.second == left }?.first ?: tr("Custom")
 
         fun color(side: Side) = if (side == Side.Right) right else left
     }

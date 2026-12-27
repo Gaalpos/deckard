@@ -6,6 +6,7 @@ import android.net.wifi.WifiManager
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
+import app.deckard.tr
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
@@ -47,7 +48,7 @@ object Together {
     /** This device in a lobby: its name in Android's settings, else its model. */
     fun deviceName(context: Context): String =
         Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)?.takeIf { it.isNotBlank() }
-            ?: Build.MODEL.ifBlank { "Android device" }
+            ?: Build.MODEL.ifBlank { tr("Android device") }
 
     /** This device's own IPv4 address on the Wi-Fi (or any network), for the host's lobby. */
     fun ownAddress(): String? = runCatching {
@@ -109,7 +110,7 @@ object Together {
             try {
                 server = ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(LOBBY_PORT)) }
             } catch (e: Exception) {
-                error = "Couldn't open the room: ${e.message}"
+                error = tr("Couldn't open the room: {0}", e.message)
                 onChange()
                 return
             }
@@ -150,7 +151,7 @@ object Together {
                 val seat = synchronized(this) {
                     if (started || seats.size >= max) null
                     else ((2..max).first { n -> seats.none { it.seat == n } }).also { n ->
-                        seats = (seats + Seat(n, hello.optString("name", "Player $n"))).sortedBy { it.seat }
+                        seats = (seats + Seat(n, hello.optString("name", tr("Player {0}", n)))).sortedBy { it.seat }
                     }
                 }
                 if (seat == null) {
@@ -298,7 +299,7 @@ object Together {
                     while (true) {
                         val j = JSONObject(reader.readLine() ?: break)
                         when {
-                            j.optBoolean("full") -> { onGone("The room is full, or its game has started."); return@Thread }
+                            j.optBoolean("full") -> { onGone(tr("The room is full, or its game has started.")); return@Thread }
                             j.has("seat") -> seat = j.getInt("seat")
                             j.has("seats") -> {
                                 val a = j.getJSONArray("seats")
@@ -307,9 +308,9 @@ object Together {
                             j.optBoolean("start") -> { onStart(j.put("yourSeat", seat)); return@Thread }
                         }
                     }
-                    if (!leaving) onGone("The host closed the room.")
+                    if (!leaving) onGone(tr("The host closed the room."))
                 } catch (e: Exception) {
-                    if (!leaving) onGone("Couldn't reach the host: ${e.message ?: "no answer"}")
+                    if (!leaving) onGone(tr("Couldn't reach the host: {0}", e.message ?: tr("no answer")))
                 } finally {
                     runCatching { socket?.close() }
                 }

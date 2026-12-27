@@ -60,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.deckard.tr
 
 /** The keyboard's letters and digits, six to a row; then Space, Delete, Clear and the system keyboard. */
 private val keyRows = listOf("ABCDEF", "GHIJKL", "MNOPQR", "STUVWX", "YZ0123", "456789")
@@ -117,7 +118,7 @@ fun SearchScreen(vm: AppViewModel) {
         ) {
             Icon(Icons.Rounded.Search, contentDescription = null, tint = Palette.Accent, modifier = Modifier.size(22.dp))
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                if (query.isEmpty()) Text("Search games", color = Palette.Faint, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                if (query.isEmpty()) Text(tr("Search games"), color = Palette.Faint, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 BasicTextField(
                     value = TextFieldValue(query, TextRange(query.length)),
                     onValueChange = { vm.searchSet(it.text) },
@@ -159,9 +160,9 @@ fun SearchScreen(vm: AppViewModel) {
         Column(modifier) {
             Text(
                 when {
-                    query.isBlank() -> "Type a name: any part of it works, and a system too (\"gba advance\")."
-                    results.isEmpty() -> "No games match \"${query.trim()}\"."
-                    results.size >= SEARCH_LIMIT -> "The first $SEARCH_LIMIT games · keep typing to narrow it down"
+                    query.isBlank() -> tr("Type a name: any part of it works, and a system too (\"gba advance\").")
+                    results.isEmpty() -> tr("No games match \"{0}\".", query.trim())
+                    results.size >= SEARCH_LIMIT -> tr("The first {0} games · keep typing to narrow it down", SEARCH_LIMIT)
                     else -> gameCount(results.size)
                 },
                 style = Type.label, color = Palette.Dim,
@@ -192,8 +193,8 @@ fun SearchScreen(vm: AppViewModel) {
                                 val sub = listOfNotNull(system?.name, g.tags.ifEmpty { null }).joinToString(" · ")
                                 Text(sub, style = Type.label, color = Palette.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                            if (vm.isFavorite(g.path)) Icon(Icons.Rounded.Star, contentDescription = "Favorite", tint = FavoriteColor, modifier = Modifier.size(18.dp))
-                            if (focused) Icon(Icons.Rounded.PlayArrow, contentDescription = "Play", tint = Palette.Accent, modifier = Modifier.size(22.dp))
+                            if (vm.isFavorite(g.path)) Icon(Icons.Rounded.Star, contentDescription = tr("Favorite"), tint = FavoriteColor, modifier = Modifier.size(18.dp))
+                            if (focused) Icon(Icons.Rounded.PlayArrow, contentDescription = tr("Play"), tint = Palette.Accent, modifier = Modifier.size(22.dp))
                         }
                     }
                 }
@@ -219,16 +220,16 @@ fun SearchScreen(vm: AppViewModel) {
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         KeyButton(vm, KEY_SPACE, keys[KEY_SPACE], Modifier.weight(1f), onClick = { vm.searchType(" ") }) {
-                            Icon(Icons.Rounded.SpaceBar, contentDescription = "Space", tint = Palette.Text, modifier = Modifier.size(22.dp))
+                            Icon(Icons.Rounded.SpaceBar, contentDescription = tr("Space"), tint = Palette.Text, modifier = Modifier.size(22.dp))
                         }
                         KeyButton(vm, KEY_DELETE, keys[KEY_DELETE], Modifier.weight(1f), onClick = { vm.searchDelete() }) {
-                            Icon(Icons.AutoMirrored.Rounded.Backspace, contentDescription = "Delete", tint = Palette.Text, modifier = Modifier.size(20.dp))
+                            Icon(Icons.AutoMirrored.Rounded.Backspace, contentDescription = tr("Delete"), tint = Palette.Text, modifier = Modifier.size(20.dp))
                         }
                         KeyButton(vm, KEY_CLEAR, keys[KEY_CLEAR], Modifier.weight(1f), onClick = { vm.searchClear() }) {
-                            Text("Clear", color = Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text(tr("Clear"), color = Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                         }
                         KeyButton(vm, KEY_SYSTEM, keys[KEY_SYSTEM], Modifier.weight(1f), onClick = { typing = true }) {
-                            Icon(Icons.Rounded.Keyboard, contentDescription = "System keyboard", tint = Palette.Text, modifier = Modifier.size(22.dp))
+                            Icon(Icons.Rounded.Keyboard, contentDescription = tr("System keyboard"), tint = Palette.Text, modifier = Modifier.size(22.dp))
                         }
                     }
                 }
@@ -245,9 +246,9 @@ fun SearchScreen(vm: AppViewModel) {
             }
         }
         when {
-            fieldFocused -> HintBar("A" to "Keyboard", "DPad" to "Down: games", "B" to "Close the keyboard")
-            vm.searchOnKeys && showKeys -> HintBar("A" to "Type", "Y" to "Space", "X" to "Delete", "B" to "Back")
-            else -> HintBar("A" to "Play", "Y" to "Details", "X" to "Favorite", "Start" to "Options", "B" to "Back")
+            fieldFocused -> HintBar("A" to tr("Keyboard"), "DPad" to tr("Down: games"), "B" to tr("Close the keyboard"))
+            vm.searchOnKeys && showKeys -> HintBar("A" to tr("Type"), "Y" to tr("Space"), "X" to tr("Delete"), "B" to tr("Back"))
+            else -> HintBar("A" to tr("Play"), "Y" to tr("Details"), "X" to tr("Favorite"), "Start" to tr("Options"), "B" to tr("Back"))
         }
     }
 }

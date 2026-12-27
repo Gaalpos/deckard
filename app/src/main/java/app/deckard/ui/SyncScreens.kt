@@ -41,11 +41,12 @@ import app.deckard.data.SaveConflict
 import app.deckard.data.SaveVersion
 import app.deckard.data.SyncFolder
 import app.deckard.data.SyncStatus
+import app.deckard.Lang
+import app.deckard.tr
 import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /** Settings → Sync: Syncthing-Fork, Sync around play, folder status, save conflicts. */
 @Composable
@@ -53,9 +54,9 @@ fun SyncSection(vm: AppViewModel, firstRequester: androidx.compose.ui.focus.Focu
     LaunchedEffect(Unit) { vm.refreshSync() }
     val version = vm.syncInstalled
     OptionCard(
-        title = if (version != null) "Syncthing-Fork" else "Get Syncthing-Fork",
-        subtitle = if (version != null) "Version $version · press A to open it"
-        else "Syncs your saves between devices. Opens its F-Droid page",
+        title = if (version != null) "Syncthing-Fork" else tr("Get Syncthing-Fork"),
+        subtitle = if (version != null) tr("Version {0} · press A to open it", version)
+        else tr("Syncs your saves between devices. Opens its F-Droid page"),
         icon = Icons.Rounded.Sync, showCheck = false,
         onClick = { vm.openSyncthing() },
         requester = firstRequester,
@@ -63,23 +64,23 @@ fun SyncSection(vm: AppViewModel, firstRequester: androidx.compose.ui.focus.Focu
     if (version == null) return
 
     OptionCard(
-        title = "Sync around play",
+        title = tr("Sync around play"),
         subtitle = if (vm.syncAroundPlay)
-            "Runs Syncthing while you play, then hands it back. In Syncthing-Fork: Settings → Behaviour → Service Control by Broadcast"
-        else "Off: Syncthing follows its own settings",
+            tr("Runs Syncthing while you play, then hands it back. In Syncthing-Fork: Settings → Behaviour → Service Control by Broadcast")
+        else tr("Off: Syncthing follows its own settings"),
         icon = Icons.Rounded.PlayArrow, showCheck = false,
         onClick = { vm.toggleSyncAroundPlay() },
         onDefault = { if (!vm.syncAroundPlay) vm.toggleSyncAroundPlay() },
-        trailing = { Tag(if (vm.syncAroundPlay) "On" else "Off", default = vm.syncAroundPlay) },
+        trailing = { Tag(if (vm.syncAroundPlay) tr("On") else tr("Off"), default = vm.syncAroundPlay) },
     )
 
     if (vm.conflictCount > 0) {
         OptionCard(
-            title = if (vm.conflictCount == 1) "1 save conflict" else "${vm.conflictCount} save conflicts",
-            subtitle = "Two devices changed the same save · press A to choose",
+            title = if (vm.conflictCount == 1) tr("1 save conflict") else tr("{0} save conflicts", vm.conflictCount),
+            subtitle = tr("Two devices changed the same save · press A to choose"),
             icon = Icons.Rounded.SyncProblem, showCheck = false,
             onClick = { vm.openConflicts() },
-            trailing = { Tag("Choose", Palette.Error) },
+            trailing = { Tag(tr("Choose"), Palette.Error) },
         )
     }
 
@@ -87,8 +88,8 @@ fun SyncSection(vm: AppViewModel, firstRequester: androidx.compose.ui.focus.Focu
     LaunchedEffect(confirmForget) { if (confirmForget) { delay(4_000); confirmForget = false } }
     if (!vm.syncHasKey) {
         OptionCard(
-            title = "Show sync status",
-            subtitle = "Needs Syncthing's API key, copied once from its web GUI",
+            title = tr("Show sync status"),
+            subtitle = tr("Needs Syncthing's API key, copied once from its web GUI"),
             icon = Icons.Rounded.Key, showCheck = false,
             onClick = { vm.open(Screen.SyncKey) },
         )
@@ -97,12 +98,12 @@ fun SyncSection(vm: AppViewModel, firstRequester: androidx.compose.ui.focus.Focu
     val folders = vm.syncFolders
     OptionCard(
         title = when {
-            folders == null -> "Syncthing isn't running"
-            folders.isEmpty() -> "No folders shared yet"
-            folders.all { it.second?.upToDate == true || it.first.paused } -> "Everything is up to date"
-            else -> "${folders.count { it.second?.upToDate != true && !it.first.paused }} of ${folders.size} folders syncing"
+            folders == null -> tr("Syncthing isn't running")
+            folders.isEmpty() -> tr("No folders shared yet")
+            folders.all { it.second?.upToDate == true || it.first.paused } -> tr("Everything is up to date")
+            else -> tr("{0} of {1} folders syncing", folders.count { it.second?.upToDate != true && !it.first.paused }, folders.size)
         },
-        subtitle = if (folders == null) "Open Syncthing-Fork, then press A to check again" else "Press A to refresh",
+        subtitle = if (folders == null) tr("Open Syncthing-Fork, then press A to check again") else tr("Press A to refresh"),
         icon = if (folders != null && folders.all { it.second?.upToDate == true || it.first.paused }) Icons.Rounded.CheckCircle else Icons.Rounded.Sync,
         showCheck = false,
         onClick = { vm.refreshSync() },
@@ -118,29 +119,29 @@ fun SyncSection(vm: AppViewModel, firstRequester: androidx.compose.ui.focus.Focu
     if (folders != null) {
         vm.suggestedSyncFolders().filter { !it.third }.forEach { (label, path, _) ->
             OptionCard(
-                title = "Not shared yet: $label",
-                subtitle = path.replace("/storage/emulated/0/", "") + " · add it as a folder in Syncthing-Fork",
+                title = tr("Not shared yet: {0}", label),
+                subtitle = path.replace("/storage/emulated/0/", "") + tr(" · add it as a folder in Syncthing-Fork"),
                 icon = Icons.Rounded.FolderOff, showCheck = false,
                 onClick = { vm.openSyncthing() },
             )
         }
     }
     OptionCard(
-        title = "Syncthing API key",
-        subtitle = if (confirmForget) "Press A again to forget it" else "Saved · press A to forget it",
+        title = tr("Syncthing API key"),
+        subtitle = if (confirmForget) tr("Press A again to forget it") else tr("Saved · press A to forget it"),
         icon = Icons.Rounded.Key, showCheck = false,
         onClick = { if (confirmForget) { confirmForget = false; vm.forgetSyncKey() } else confirmForget = true },
     )
 }
 
 private fun statusText(f: SyncFolder, st: SyncStatus?): String = when {
-    f.paused -> "Paused"
-    st == null -> "Status unknown"
+    f.paused -> tr("Paused")
+    st == null -> tr("Status unknown")
     st.error != null -> "Error: ${st.error}"
-    st.state == "scanning" -> "Scanning"
-    st.state.startsWith("sync") -> "Syncing ${st.percent}%"
-    st.upToDate -> "Up to date"
-    st.needBytes > 0 -> "${st.percent}% · waiting for other devices"
+    st.state == "scanning" -> tr("Scanning")
+    st.state.startsWith("sync") -> tr("Syncing {0}%", st.percent)
+    st.upToDate -> tr("Up to date")
+    st.needBytes > 0 -> tr("{0}% · waiting for other devices", st.percent)
     else -> st.state.replaceFirstChar { it.uppercase() }
 }
 
@@ -164,11 +165,9 @@ fun SyncKeyScreen(vm: AppViewModel) {
                 Modifier.widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("Sync status", style = Type.headline, color = Palette.Text)
+                Text(tr("Sync status"), style = Type.headline, color = Palette.Text)
                 Text(
-                    "Deckard reads the status from Syncthing on this device. In Syncthing-Fork, open the web GUI, " +
-                        "then Actions → Settings → General, copy the API key and paste it here. " +
-                        "It stays on this device.",
+                    tr("Deckard reads the status from Syncthing on this device. In Syncthing-Fork, open the web GUI, then Actions → Settings → General, copy the API key and paste it here. It stays on this device."),
                     style = Type.body, color = Palette.Dim,
                 )
                 OutlinedTextField(
@@ -181,17 +180,17 @@ fun SyncKeyScreen(vm: AppViewModel) {
                 vm.syncError?.let { Text(it, style = Type.body, color = Palette.Error) }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     PillButton(
-                        if (vm.syncBusy) "Checking…" else "Connect",
+                        if (vm.syncBusy) tr("Checking…") else tr("Connect"),
                         { vm.saveSyncKey(key) { vm.back() } },
                         icon = Icons.Rounded.Key, primary = true,
                         enabled = !vm.syncBusy && key.isNotBlank(),
                     )
-                    PillButton("Open Syncthing-Fork", { vm.openSyncthing() })
+                    PillButton(tr("Open Syncthing-Fork"), { vm.openSyncthing() })
                     if (vm.syncBusy) ExpressiveLoading(32.dp)
                 }
             }
         }
-        HintBar("DPad" to "Move", "A" to "Select", "B" to "Back")
+        HintBar("DPad" to tr("Move"), "A" to tr("Select"), "B" to tr("Back"))
     }
 }
 
@@ -206,20 +205,19 @@ fun ConflictsScreen(vm: AppViewModel, screen: Screen.Conflicts) {
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(if (beforePlay) "Which save should this game use?" else "Save conflicts", style = Type.headline, color = Palette.Text)
+            Text(if (beforePlay) tr("Which save should this game use?") else tr("Save conflicts"), style = Type.headline, color = Palette.Text)
             Text(
-                "Two devices changed the same save before they synced, so Syncthing kept both. " +
-                    "Pick the one to keep; the other goes to Deckard/backups, not the trash.",
+                tr("Two devices changed the same save before they synced, so Syncthing kept both. Pick the one to keep; the other goes to Deckard/backups, not the trash."),
                 style = Type.body, color = Palette.Dim,
             )
             vm.syncError?.let { Text(it, style = Type.body, color = Palette.Error) }
             vm.conflicts.forEachIndexed { ci, c ->
                 ConflictGroup(c, vm.syncDevices, if (ci == 0) first else null) { vm.resolveConflict(c, it) }
             }
-            if (vm.conflicts.isEmpty()) Text("No conflicts left.", style = Type.body, color = Palette.Dim)
-            PillButton(if (beforePlay) "Play without choosing" else "Done", { vm.finishConflicts(play = beforePlay) })
+            if (vm.conflicts.isEmpty()) Text(tr("No conflicts left."), style = Type.body, color = Palette.Dim)
+            PillButton(if (beforePlay) tr("Play without choosing") else tr("Done"), { vm.finishConflicts(play = beforePlay) })
         }
-        HintBar("A" to "Keep this one", "B" to "Back")
+        HintBar("A" to tr("Keep this one"), "B" to tr("Back"))
     }
 }
 
@@ -232,8 +230,8 @@ private fun ConflictGroup(c: SaveConflict, devices: Map<String, String>, request
     val newest = c.versions.maxOfOrNull { it.modified }
     c.versions.forEachIndexed { i, v ->
         OptionCard(
-            title = if (v.device == null) "In use on this device" else "From ${devices[v.device] ?: "device ${v.device}"}",
-            subtitle = "Saved ${when_(v)} · ${size(v.size)}" + if (v.modified == newest) " · newest" else "",
+            title = if (v.device == null) tr("In use on this device") else tr("From {0}", devices[v.device] ?: tr("device {0}", v.device)),
+            subtitle = tr("Saved {0} · {1}", when_(v), size(v.size)) + if (v.modified == newest) tr(" · newest") else "",
             icon = if (v.device == null) Icons.Rounded.PhoneAndroid else Icons.Rounded.Devices,
             showCheck = false,
             requester = if (i == 0) requester else null,
@@ -242,10 +240,10 @@ private fun ConflictGroup(c: SaveConflict, devices: Map<String, String>, request
     }
 }
 
-private val dateFormat = DateTimeFormatter.ofPattern("MMM d, h:mm a", Locale.US)
+private val dateFormat = DateTimeFormatter.ofPattern(tr("MMM d, h:mm a"), Lang.locale)
 private fun when_(v: SaveVersion) = Instant.ofEpochMilli(v.modified).atZone(ZoneId.systemDefault()).format(dateFormat)
 private fun size(b: Long) = when {
-    b >= 1_048_576 -> "%.1f MB".format(Locale.US, b / 1_048_576.0)
+    b >= 1_048_576 -> "%.1f MB".format(Lang.locale, b / 1_048_576.0)
     b >= 1024 -> "${b / 1024} KB"
     else -> "$b bytes"
 }

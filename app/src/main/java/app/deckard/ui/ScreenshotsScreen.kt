@@ -41,6 +41,7 @@ import app.deckard.data.BackTarget
 import app.deckard.data.PlayerSettings
 import app.deckard.data.Shortcut
 import app.deckard.data.keyName
+import app.deckard.tr
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
 
@@ -56,7 +57,7 @@ fun ScreenshotsScreen(vm: AppViewModel) {
             verticalAlignment = Alignment.Bottom,
         ) {
             Column(Modifier.weight(1f)) {
-                Text("Screenshots", style = Type.headline, color = Palette.Text)
+                Text(tr("Screenshots"), style = Type.headline, color = Palette.Text)
                 Text(screenshotHow(vm.player), style = Type.body, color = Palette.Dim)
             }
             if (!shots.isNullOrEmpty()) Text("${shots.size}", color = Palette.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -67,7 +68,7 @@ fun ScreenshotsScreen(vm: AppViewModel) {
                 val here = remember { FocusRequester() }
                 LaunchedEffect(Unit) { requestFocusWhenReady(here) }
                 Text(
-                    "None yet. The ones you take show up here.", style = Type.body, color = Palette.Dim,
+                    tr("None yet. The ones you take show up here."), style = Type.body, color = Palette.Dim,
                     modifier = Modifier.padding(24.dp).focusRequester(here).focusable(),
                 )
                 return@Box
@@ -106,14 +107,14 @@ fun ScreenshotsScreen(vm: AppViewModel) {
                         // In from the card's round corners.
                         val inset = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 4.dp)
                         if (vm.screenshotArmed == shot.file.path) {
-                            Text("X again deletes it", modifier = inset, color = Palette.Error, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(tr("X again deletes it"), modifier = inset, color = Palette.Error, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                         } else Text(shot.taken, modifier = inset, style = Type.label, color = Palette.Dim, maxLines = 1)
                     }
                 }
             }
         }
-        if (shots.isNullOrEmpty()) HintBar("B" to "Back")
-        else HintBar("A" to "Open", "Y" to "Share", "X" to "Delete", "B" to "Back")
+        if (shots.isNullOrEmpty()) HintBar("B" to tr("Back"))
+        else HintBar("A" to tr("Open"), "Y" to tr("Share"), "X" to tr("Delete"), "B" to tr("Back"))
     }
 }
 
@@ -141,10 +142,10 @@ fun ScreenshotViewScreen(vm: AppViewModel) {
         )
         Row(Modifier.fillMaxWidth().background(Palette.Bg).padding(horizontal = 24.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(shot.title, color = Palette.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            if (vm.screenshotArmed == shot.file.path) Text("X again deletes it", color = Palette.Error, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            else Text("${shot.taken} · ${vm.screenshotIndex + 1} of ${shots.size}", style = Type.label, color = Palette.Dim)
+            if (vm.screenshotArmed == shot.file.path) Text(tr("X again deletes it"), color = Palette.Error, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            else Text(tr("{0} · {1} of {2}", shot.taken, vm.screenshotIndex + 1, shots.size), style = Type.label, color = Palette.Dim)
         }
-        HintBar("DPad" to "Next", "Y" to "Share", "X" to "Delete", "B" to "Back")
+        HintBar("DPad" to tr("Next"), "Y" to tr("Share"), "X" to tr("Delete"), "B" to tr("Back"))
     }
 }
 
@@ -160,8 +161,8 @@ private fun screenshotHow(p: PlayerSettings): String {
     val direct = p.backButtons.values.firstOrNull { (it as? BackTarget.Direct)?.shortcut == Shortcut.Screenshot }
     val key = p.shortcutKey(Shortcut.Screenshot)
     return when {
-        direct != null -> "Your extra button takes one in a game. They're also in Pictures/Deckard."
-        key != null -> "In a game, hold the menu button and press ${keyName(key)}. They're also in Pictures/Deckard."
-        else -> "Give Screenshot a button in Settings → Emulation → Controls and shortcuts."
+        direct != null -> tr("Your extra button takes one in a game. They're also in Pictures/Deckard.")
+        key != null -> tr("In a game, hold the menu button and press {0}. They're also in Pictures/Deckard.", keyName(key))
+        else -> tr("Give Screenshot a button in Settings → Emulation → Controls and shortcuts.")
     }
 }

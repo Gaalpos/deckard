@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.deckard.data.DsScreens
 import app.deckard.data.ScreenRect
+import app.deckard.tr
 import app.deckard.ui.HintBar
 import app.deckard.ui.Palette
 import app.deckard.ui.Type
@@ -219,7 +220,7 @@ fun DsLayoutEditor(vw: Float, vh: Float, screens: DsScreens, onChange: (DsScreen
             val on = i == selected
             val w = if (r.w > 0f) r.w * vw else vw * 0.3f
             val h = w * 0.75f
-            val name = if (i == 0) "Top screen" else "Touch screen"
+            val name = if (i == 0) tr("Top screen") else tr("Touch screen")
             Box(
                 Modifier.offset { IntOffset((r.x * vw).roundToInt(), (r.y * vh).roundToInt()) }
                     .size(with(density) { w.toDp() }, with(density) { h.toDp() })
@@ -235,7 +236,7 @@ fun DsLayoutEditor(vw: Float, vh: Float, screens: DsScreens, onChange: (DsScreen
                 val px = "${Math.round(r.w * vw)}×${Math.round(r.w * vw * 0.75f)}"
                 val times = if (kotlin.math.abs(m - Math.round(m)) < 0.01f) "${Math.round(m)}×" else String.format(java.util.Locale.US, "%.2f×", m)
                 Text(
-                    if (r.w > 0f) "$name · $px · $times" else "$name · hidden",
+                    if (r.w > 0f) "$name · $px · $times" else tr("{0} · hidden", name),
                     style = Type.label, color = if (on) Palette.OnAccent else Palette.Text,
                     modifier = Modifier.padding(start = 20.dp, top = 6.dp, end = 6.dp).clip(RoundedCornerShape(8.dp))
                         .background(if (on) Palette.Accent else Palette.Surface.copy(alpha = 0.85f))
@@ -245,8 +246,8 @@ fun DsLayoutEditor(vw: Float, vh: Float, screens: DsScreens, onChange: (DsScreen
         }
         // Y has its own way to hide this one, so the Button guide setting leaves it alone.
         if (guide) Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black.copy(alpha = 0.6f))) {
-            HintBar("A" to "Other screen", "✥" to "Move", "L1 R1" to "Whole size", "L2 R2" to "Size", "B" to "Done", always = true)
-            HintBar("Select" to "Center across", "Start" to "Center up and down", "X" to "Hide", "Y" to "Guide · hold: reset", always = true)
+            HintBar("A" to tr("Other screen"), "✥" to tr("Move"), "L1 R1" to tr("Whole size"), "L2 R2" to tr("Size"), "B" to tr("Done"), always = true)
+            HintBar("Select" to tr("Center across"), "Start" to tr("Center up and down"), "X" to tr("Hide"), "Y" to tr("Guide · hold: reset"), always = true)
         }
     }
 }

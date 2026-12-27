@@ -16,6 +16,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.deckard.tr
 import app.deckard.wasabi.data.MEDIA
 
 /** One achievement: its details, who unlocked it recently, and comments. */
@@ -33,14 +34,14 @@ fun AchievementScreen(vm: AppViewModel, screen: Screen.AchievementDetail) {
                 Text(a.title, color = Palette.Text, fontSize = Type.title(16), fontWeight = Type.titleWeight, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(a.description, color = Palette.Dim, fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 Text(
-                    "${a.points} pts" + (if (a.trueRatio > 0) " · ${num(a.trueRatio)} RetroPoints" else "") + " · ${screen.gameTitle}",
+                    tr("{0} pts", a.points) + (if (a.trueRatio > 0) " · ${num(a.trueRatio)} RetroPoints" else "") + " · ${screen.gameTitle}",
                     color = Palette.Faint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 if (a.unlocked) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (a.hardcore) HardcoreBadge()
                         Text(
-                            "You unlocked it ${ago(a.unlockedAt)}" + if (a.hardcore) "" else " (softcore)",
+                            tr("You unlocked it {0}", ago(a.unlockedAt)) + if (a.hardcore) "" else " (softcore)",
                             color = if (a.hardcore) Palette.Accent else Palette.Soft, fontSize = 11.sp,
                         )
                     }
@@ -57,14 +58,14 @@ fun AchievementScreen(vm: AppViewModel, screen: Screen.AchievementDetail) {
                         fullWidthItem("rate") {
                             Text(
                                 if (info.players > 0) {
-                                    "Unlocked by ${num(info.unlocks)} of ${num(info.players)} players · ${num(info.unlocksHardcore)} in hardcore"
-                                } else "Unlocked ${num(info.unlocks)} times",
+                                    tr("Unlocked by {0} of {1} players · {2} in hardcore", num(info.unlocks), num(info.players), num(info.unlocksHardcore))
+                                } else tr("Unlocked {0} times", num(info.unlocks)),
                                 color = Palette.Dim, fontSize = 12.sp,
                                 modifier = Modifier.padding(start = 2.dp, top = 2.dp),
                             )
                         }
-                        fullWidthItem("h:recent") { Heading2("Recent unlocks") }
-                        if (info.recent.isEmpty()) fullWidthItem("none:recent") { Text("Nobody yet.", color = Palette.Faint, fontSize = 12.sp) }
+                        fullWidthItem("h:recent") { Heading2(tr("Recent unlocks")) }
+                        if (info.recent.isEmpty()) fullWidthItem("none:recent") { Text(tr("Nobody yet."), color = Palette.Faint, fontSize = 12.sp) }
                         items(info.recent.size, key = { "u$it" }) { i ->
                             val u = info.recent[i]
                             FocusRow("au:$i", vm, onClick = { vm.openUser(u.user) }) {
@@ -74,8 +75,8 @@ fun AchievementScreen(vm: AppViewModel, screen: Screen.AchievementDetail) {
                                 Text(ago(u.date) + if (u.hardcore) "" else " · softcore", color = if (u.hardcore) Palette.Accent else Palette.Dim, fontSize = 11.sp)
                             }
                         }
-                        fullWidthItem("h:comments") { Heading2("Comments") }
-                        if (info.comments.isEmpty()) fullWidthItem("none:comments") { Text("No comments yet.", color = Palette.Faint, fontSize = 12.sp) }
+                        fullWidthItem("h:comments") { Heading2(tr("Comments")) }
+                        if (info.comments.isEmpty()) fullWidthItem("none:comments") { Text(tr("No comments yet."), color = Palette.Faint, fontSize = 12.sp) }
                         items(info.comments.size, key = { "c$it" }) { i ->
                             val c = info.comments[i]
                             FocusRow("cm:$i", vm) {
@@ -92,7 +93,7 @@ fun AchievementScreen(vm: AppViewModel, screen: Screen.AchievementDetail) {
                 }
             }
         }
-        HintBar("A" to "Profile", "B" to "Back", REFRESH to "Refresh")
+        HintBar("A" to tr("Profile"), "B" to tr("Back"), REFRESH to tr("Refresh"))
     }
 }
 

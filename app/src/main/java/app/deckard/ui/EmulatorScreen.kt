@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import app.deckard.data.Emulators
 import app.deckard.data.Storage
 import app.deckard.data.Systems
+import app.deckard.tr
 
 /** Pick how a system's games run: a RetroArch core or a standalone emulator. */
 @Composable
@@ -43,7 +44,7 @@ fun EmulatorScreen(vm: AppViewModel, s: Screen.Emulator) {
     LaunchedEffect(s.systemId) { requestFocusWhenReady(first) }
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
         Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 8.dp)) {
-            Text("Emulator", style = Type.headline, color = Palette.Text)
+            Text(tr("Emulator"), style = Type.headline, color = Palette.Text)
             Text(system?.name ?: s.systemId, style = Type.body, color = Palette.Dim)
         }
         Column(
@@ -53,7 +54,7 @@ fun EmulatorScreen(vm: AppViewModel, s: Screen.Emulator) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 vm.launchError?.let { Text(it, style = Type.body, color = Palette.Error, modifier = Modifier.padding(horizontal = 6.dp)) }
                 if (options.isEmpty()) {
-                    Text("Deckard doesn't know an emulator for this system yet.", style = Type.body, color = Palette.Dim)
+                    Text(tr("Deckard doesn't know an emulator for this system yet."), style = Type.body, color = Palette.Dim)
                 }
                 val defaultId = remember(s.systemId) { vm.defaultLaunchOption(s.systemId)?.id }
                 sorted.forEachIndexed { i, o ->
@@ -61,12 +62,11 @@ fun EmulatorScreen(vm: AppViewModel, s: Screen.Emulator) {
                     OptionCard(
                         title = if (o.id == defaultId) withDefault(o.label) else o.label,
                         subtitle = when {
-                            !ok -> "Not installed"
-                            o.builtIn != null -> "Runs inside Deckard: no other app needed, earns achievements here"
-                            o.isRetroArch -> "Core: ${o.core}. RetroArch must have this core downloaded."
-                            o.needsFolderAccess -> "Standalone app. Once, in ${o.app.name}'s settings, add this system's folder " +
-                                "(${vm.systems.firstOrNull { it.system.id == s.systemId }?.folder?.let { Storage.pretty(it) } ?: "ROMs"}) to its game folders."
-                            else -> "Standalone app"
+                            !ok -> tr("Not installed")
+                            o.builtIn != null -> tr("Runs inside Deckard: no other app needed, earns achievements here")
+                            o.isRetroArch -> tr("Core: {0}. RetroArch must have this core downloaded.", o.core)
+                            o.needsFolderAccess -> tr("Standalone app. Once, in {0}'s settings, add this system's folder ({1}) to its game folders.", o.app.name, vm.systems.firstOrNull { it.system.id == s.systemId }?.folder?.let { Storage.pretty(it) } ?: "ROMs")
+                            else -> tr("Standalone app")
                         },
                         icon = when {
                             o.builtIn != null -> Icons.Rounded.SportsEsports
@@ -86,6 +86,6 @@ fun EmulatorScreen(vm: AppViewModel, s: Screen.Emulator) {
                 Spacer(Modifier.height(12.dp))
             }
         }
-        HintBar("DPad" to "Move", "A" to "Use", "B" to "Back")
+        HintBar("DPad" to tr("Move"), "A" to tr("Use"), "B" to tr("Back"))
     }
 }

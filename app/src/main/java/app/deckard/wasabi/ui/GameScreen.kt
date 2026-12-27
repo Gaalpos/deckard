@@ -8,6 +8,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
+import app.deckard.Lang
+import app.deckard.tr
 import coil3.compose.AsyncImage
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -63,7 +65,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.deckard.wasabi.data.Achievement
 import app.deckard.wasabi.data.GameDetail
-import java.util.Locale
 
 @Composable
 fun GameScreen(vm: AppViewModel, screen: Screen.Game) {
@@ -78,7 +79,7 @@ fun GameScreen(vm: AppViewModel, screen: Screen.Game) {
                 AnimatedContent(
                     targetState = st.tab,
                     transitionSpec = { tabTransition(vm.tabDirection) },
-                    label = "game tabs",
+                    label = tr("game tabs"),
                     modifier = Modifier.weight(1f).padding(top = 2.dp).swipeToSwitchTabs { vm.cycleTab(it) },
                 ) { t ->
                     when (t) {
@@ -93,11 +94,11 @@ fun GameScreen(vm: AppViewModel, screen: Screen.Game) {
             }
         }
         when (st.tab) {
-            GameTab.Achievements -> HintBar("X" to "Want to Play", "Y" to "Filter", "L1/R1" to "Tabs", "B" to "Back", REFRESH to "Refresh")
-            GameTab.Info -> HintBar("A" to "View image", "X" to "Want to Play", "L1/R1" to "Tabs", "B" to "Back")
-            GameTab.Leaderboards -> HintBar("X" to "Want to Play", "L1/R1" to "Tabs", "B" to "Back", REFRESH to "Refresh")
-            GameTab.Compare -> HintBar("A" to "Profile", "X" to "Want to Play", "L1/R1" to "Tabs", "B" to "Back", REFRESH to "Refresh")
-            else -> HintBar("A" to "Open", "X" to "Want to Play", "L1/R1" to "Tabs", "B" to "Back", REFRESH to "Refresh")
+            GameTab.Achievements -> HintBar("X" to tr("Want to Play"), "Y" to tr("Filter"), "L1/R1" to tr("Tabs"), "B" to tr("Back"), REFRESH to tr("Refresh"))
+            GameTab.Info -> HintBar("A" to tr("View image"), "X" to tr("Want to Play"), "L1/R1" to tr("Tabs"), "B" to tr("Back"))
+            GameTab.Leaderboards -> HintBar("X" to tr("Want to Play"), "L1/R1" to tr("Tabs"), "B" to tr("Back"), REFRESH to tr("Refresh"))
+            GameTab.Compare -> HintBar("A" to tr("Profile"), "X" to tr("Want to Play"), "L1/R1" to tr("Tabs"), "B" to tr("Back"), REFRESH to tr("Refresh"))
+            else -> HintBar("A" to tr("Open"), "X" to tr("Want to Play"), "L1/R1" to tr("Tabs"), "B" to tr("Back"), REFRESH to tr("Refresh"))
         }
     }
 }
@@ -116,7 +117,7 @@ private fun GameHeader(vm: AppViewModel, screen: Screen.Game, g: GameDetail) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(g.console, color = Palette.Dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     AwardTag(g.award)
-                    screen.user?.let { Tag("$it's progress", Palette.Soft) }
+                    screen.user?.let { Tag(tr("{0}'s progress", it), Palette.Soft) }
                 }
                 beatLabel(vm, g.id)?.let { Text(it, color = Palette.Accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
             }
@@ -134,16 +135,16 @@ private fun GameHeader(vm: AppViewModel, screen: Screen.Game, g: GameDetail) {
             val local = remember(g.id, g.consoleId) { app.deckard.wasabi.WasabiHost.findLocal?.invoke(g.id, g.title, g.consoleId) }
             if (local != null) {
                 Pill(
-                    "Play", icon = Icons.Rounded.PlayArrow, selected = true,
+                    tr("Play"), icon = Icons.Rounded.PlayArrow, selected = true,
                     onClick = { app.deckard.wasabi.WasabiHost.play?.invoke(local) },
                     focusKey = "play", vm = vm,
                 )
             }
             Pill(
                 when {
-                    busy -> if (wanted == true) "Removing…" else "Adding…"
-                    wanted == true -> "On Want to Play"
-                    else -> "Want to Play"
+                    busy -> if (wanted == true) tr("Removing…") else tr("Adding…")
+                    wanted == true -> tr("On Want to Play")
+                    else -> tr("Want to Play")
                 },
                 icon = when {
                     busy -> Icons.Rounded.Refresh
@@ -219,28 +220,28 @@ private fun AchievementsTab(vm: AppViewModel, st: GameState, g: GameDetail) {
     val list = vm.filteredAchievements(st)
     CardGrid(st.listStates.getValue(GameTab.Achievements)) {
         if (g.achievements.isEmpty()) {
-            fullWidthItem("none") { EmptyView("This game has no achievements yet.") }
+            fullWidthItem("none") { EmptyView(tr("This game has no achievements yet.")) }
             return@CardGrid
         }
         fullWidthItem("filter") {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Pill("Show: ${st.filter.label}", onClick = { vm.option() }, compact = true, icon = Icons.AutoMirrored.Rounded.List, focusKey = "filter", vm = vm)
+                Pill(tr("Show: {0}", st.filter.label), onClick = { vm.option() }, compact = true, icon = Icons.AutoMirrored.Rounded.List, focusKey = "filter", vm = vm)
                 Spacer(Modifier.width(6.dp))
                 Pill(
-                    "Sort: ${vm.achSort.label}", onClick = { vm.toggleAchSort() }, compact = true,
+                    tr("Sort: {0}", vm.achSort.label), onClick = { vm.toggleAchSort() }, compact = true,
                     selected = vm.achSort == AchSort.Unlocked, focusKey = "achsort", vm = vm,
                 )
                 Spacer(Modifier.weight(1f))
-                Text("${num(list.size)} shown", color = Palette.Dim, fontSize = 12.sp)
+                Text(tr("{0} shown", num(list.size)), color = Palette.Dim, fontSize = 12.sp)
             }
         }
         if (list.isEmpty()) {
             fullWidthItem("empty") {
                 EmptyView(
                     when (st.filter) {
-                        AchFilter.Locked -> "All unlocked. Nice!"
-                        AchFilter.Missable -> "No missable achievements in this game."
-                        else -> "Nothing unlocked yet."
+                        AchFilter.Locked -> tr("All unlocked. Nice!")
+                        AchFilter.Missable -> tr("No missable achievements in this game.")
+                        else -> tr("Nothing unlocked yet.")
                     }
                 )
             }
@@ -264,7 +265,7 @@ private fun InfoTab(vm: AppViewModel, st: GameState, g: GameDetail) {
                 }
             }
         }
-        if (facts.isEmpty() && g.images.isEmpty()) fullWidthItem("none") { EmptyView("No extra details for this game.") }
+        if (facts.isEmpty() && g.images.isEmpty()) fullWidthItem("none") { EmptyView(tr("No extra details for this game.")) }
     }
 }
 
@@ -277,11 +278,11 @@ private fun SeriesTab(vm: AppViewModel, st: GameState, screen: Screen.Game) {
         is Load.Ok -> CardGrid(st.listStates.getValue(GameTab.Series)) {
             val series = e.data.series
             if (series == null) {
-                fullWidthItem("noseries") { SectionHeading("Not part of a series", "RetroAchievements doesn't list a series for this game.") }
+                fullWidthItem("noseries") { SectionHeading(tr("Not part of a series"), tr("RetroAchievements doesn't list a series for this game.")) }
             } else {
-                fullWidthItem("h:series") { SectionHeading(hubName(series.title), "${num(series.games)} games in the series") }
+                fullWidthItem("h:series") { SectionHeading(hubName(series.title), tr("{0} games in the series", num(series.games))) }
                 when (val list = st.series) {
-                    null, Load.Loading -> fullWidthItem("loading") { Text("Loading the series…", color = Palette.Dim, fontSize = 12.sp) }
+                    null, Load.Loading -> fullWidthItem("loading") { Text(tr("Loading the series…"), color = Palette.Dim, fontSize = 12.sp) }
                     is Load.Err -> fullWidthItem("err") { Text(list.message, color = Palette.Error, fontSize = 12.sp) }
                     is Load.Ok -> items(list.data, key = { "s${it.id}" }) { r ->
                         RelatedGameRow(vm, "ser:${r.id}", r, current = r.id == screen.id)
@@ -290,12 +291,12 @@ private fun SeriesTab(vm: AppViewModel, st: GameState, screen: Screen.Game) {
             }
             val hubs = e.data.hubs.filter { it.id != series?.id }
             if (hubs.isNotEmpty()) {
-                fullWidthItem("h:hubs") { SectionHeading("Also in", "Other RetroAchievements hubs with this game") }
+                fullWidthItem("h:hubs") { SectionHeading(tr("Also in"), tr("Other RetroAchievements hubs with this game")) }
                 items(hubs, key = { "h${it.id}" }) { h ->
                     FocusRow("hub:${h.id}", vm) {
                         Text(hubName(h.title), color = Palette.Text, fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
                         hubKind(h.title)?.let { Tag(it, Palette.Soft) }
-                        if (h.games > 0) Text("${num(h.games)} games", color = Palette.Dim, fontSize = 11.sp)
+                        if (h.games > 0) Text(tr("{0} games", num(h.games)), color = Palette.Dim, fontSize = 11.sp)
                     }
                 }
             }
@@ -309,7 +310,7 @@ private fun SimilarTab(vm: AppViewModel, st: GameState) {
         null, Load.Loading -> LoadingView()
         is Load.Err -> ErrorView(e.message, vm) { vm.refresh() }
         is Load.Ok -> if (e.data.similar.isEmpty()) {
-            EmptyView("RetroAchievements doesn't list similar games for this one yet.")
+            EmptyView(tr("RetroAchievements doesn't list similar games for this one yet."))
         } else CardGrid(st.listStates.getValue(GameTab.Similar)) {
             items(e.data.similar, key = { it.id }) { r -> RelatedGameRow(vm, "sim:${r.id}", r, current = false) }
         }
@@ -324,14 +325,14 @@ private fun CompareTab(vm: AppViewModel, st: GameState) {
         is Load.Err -> ErrorView(c.message, vm) { vm.refresh() }
         is Load.Ok -> CardGrid(st.listStates.getValue(GameTab.Compare)) {
             if (c.data.none { !it.isMe }) {
-                fullWidthItem("nobody") { SectionHeading("Nobody you follow has played this yet", "Only you so far.") }
+                fullWidthItem("nobody") { SectionHeading(tr("Nobody you follow has played this yet"), tr("Only you so far.")) }
             }
             items(c.data, key = { it.user }) { p ->
                 FocusRow("cmp:${p.user}", vm, onClick = if (p.isMe) null else ({ vm.openUser(p.user) })) {
                     Thumb(p.avatarUrl, 36.dp, shape = CircleShape)
                     Column(Modifier.weight(1f)) {
                         Text(
-                            if (p.isMe) "${p.user} (you)" else p.user,
+                            if (p.isMe) tr("{0} (you)", p.user) else p.user,
                             color = if (p.isMe) Palette.Accent else Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
@@ -341,7 +342,7 @@ private fun CompareTab(vm: AppViewModel, st: GameState) {
                             if (p.earnedHc >= p.earned && p.earnedHc > 0) HardcoreBadge(Modifier.padding(start = 8.dp))
                             Text("${p.shown}/${p.total}", color = Palette.Dim, fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp))
                         }
-                        if (p.earnedHc > 0) Text("${p.earnedHc} in hardcore", color = Palette.Faint, fontSize = 11.sp)
+                        if (p.earnedHc > 0) Text(tr("{0} in hardcore", p.earnedHc), color = Palette.Faint, fontSize = 11.sp)
                     }
                 }
             }
@@ -376,13 +377,13 @@ fun RelatedGameRow(vm: AppViewModel, key: String, r: RelatedGame, current: Boole
                     r.title, color = Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                     maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
                 )
-                if (current) Tag("This game", Palette.Accent)
+                if (current) Tag(tr("This game"), Palette.Accent)
             }
             val sub = listOfNotNull(r.console, r.released?.take(4), beatLabel(vm, r.id)).joinToString(" · ")
             if (sub.isNotEmpty()) Text(sub, color = Palette.Dim, fontSize = 11.sp)
             Text(
-                (if (r.achievements > 0) "${num(r.achievements)} achievements · ${num(r.points)} pts" else "No achievements yet") +
-                    if (r.players > 0) " · ${num(r.players)} players" else "",
+                (if (r.achievements > 0) tr("{0} achievements · {1} pts", num(r.achievements), num(r.points)) else tr("No achievements yet")) +
+                    if (r.players > 0) tr(" · {0} players", num(r.players)) else "",
                 color = Palette.Faint, fontSize = 11.sp,
             )
         }
@@ -422,18 +423,18 @@ private fun AchievementRow(vm: AppViewModel, a: Achievement, players: Int, gameT
                 Spacer(Modifier.height(4.dp))
                 UnlockRateBar(a.numAwarded.toFloat() / players, a.numAwardedHc.toFloat() / players)
                 Text(
-                    pct(a.numAwarded, players) + " unlocked · " + pct(a.numAwardedHc, players) + " hardcore",
+                    pct(a.numAwarded, players) + tr(" unlocked · ") + pct(a.numAwardedHc, players) + tr(" hardcore"),
                     color = Palette.Faint, fontSize = 10.sp,
                 )
             }
             val details = buildList {
-                if (a.unlocked) add("Unlocked ${ago(a.unlockedAt)}" + if (a.hardcore) "" else " (softcore)")
+                if (a.unlocked) add(tr("Unlocked {0}", ago(a.unlockedAt)) + if (a.hardcore) "" else " (softcore)")
                 when (a.type) {
-                    "missable" -> add("Missable")
-                    "progression" -> add("Progression")
-                    "win_condition" -> add("Win condition")
+                    "missable" -> add(tr("Missable"))
+                    "progression" -> add(tr("Progression"))
+                    "win_condition" -> add(tr("Win condition"))
                 }
-                a.author?.let { add("by $it") }
+                a.author?.let { add(tr("by {0}", it)) }
             }
             if (details.isNotEmpty()) {
                 Text(
@@ -447,7 +448,7 @@ private fun AchievementRow(vm: AppViewModel, a: Achievement, players: Int, gameT
 }
 
 private fun pct(part: Int, whole: Int) =
-    if (whole <= 0) "0%" else String.format(Locale.getDefault(), "%.1f%%", 100f * part / whole)
+    if (whole <= 0) "0%" else String.format(Lang.locale, "%.1f%%", 100f * part / whole)
 
 /** All unlocks (silver) with the hardcore share on top (accent), like the website's bar. */
 @Composable
@@ -473,7 +474,7 @@ private fun GameMedia(vm: AppViewModel, g: GameDetail) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         images.forEachIndexed { i, (url, label) ->
-            MediaImage(vm, "img:$i", url, label, width = if (label == "Box art") 84.dp else 112.dp) {
+            MediaImage(vm, "img:$i", url, label, width = if (label == tr("Box art")) 84.dp else 112.dp) {
                 vm.openImages(images, i)
             }
         }
@@ -518,35 +519,35 @@ private fun StatChips(g: GameDetail) {
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Tag("${num(g.total)} achievements", Palette.Text)
-        Tag("${num(g.points)} pts", Palette.Accent)
+        Tag(tr("{0} achievements", num(g.total)), Palette.Text)
+        Tag(tr("{0} pts", num(g.points)), Palette.Accent)
         if (g.retroPoints > 0) Tag("${num(g.retroPoints)} RetroPoints", Palette.Soft)
-        if (g.missableCount > 0) Tag("${g.missableCount} missable", Palette.Error)
+        if (g.missableCount > 0) Tag(tr("{0} missable", g.missableCount), Palette.Error)
     }
 }
 
 /** Developer, publisher, genre, release, players, your playtime and authors, as (label, value). */
 fun gameFacts(g: GameDetail, extras: GameExtras? = null): List<Pair<String, String>> = buildList {
-    g.developer?.let { add("Developer" to it) }
-    g.publisher?.let { add("Publisher" to it) }
-    g.genre?.let { add("Genre" to it) }
-    releaseText(g.released, g.releasedPrecision)?.let { add("Released" to it) }
+    g.developer?.let { add(tr("Developer") to it) }
+    g.publisher?.let { add(tr("Publisher") to it) }
+    g.genre?.let { add(tr("Genre") to it) }
+    releaseText(g.released, g.releasedPrecision)?.let { add(tr("Released") to it) }
     if (g.players > 0) {
-        add("Players" to "${num(g.players)}" + if (g.playersHardcore > 0) " · ${num(g.playersHardcore)} hardcore" else "")
+        add(tr("Players") to "${num(g.players)}" + if (g.playersHardcore > 0) " · ${num(g.playersHardcore)} hardcore" else "")
     }
-    if (g.playtimeSeconds > 0) add("Playtime" to playtime(g.playtimeSeconds))
+    if (g.playtimeSeconds > 0) add(tr("Playtime") to playtime(g.playtimeSeconds))
     // Median time to beat, from the website's game page (loaded with the Info tab).
     if (extras != null && (extras.timeToBeat != null || extras.timeToBeatHardcore != null)) {
         add(
-            "Time to beat" to listOfNotNull(
+            tr("Time to beat") to listOfNotNull(
                 extras.timeToBeat?.let { playtime(it.toLong()) },
-                extras.timeToBeatHardcore?.let { playtime(it.toLong()) + " hardcore" },
+                extras.timeToBeatHardcore?.let { playtime(it.toLong()) + tr(" hardcore") },
             ).joinToString(" · ")
         )
     }
     if (g.authors.isNotEmpty()) {
         val a = g.authors
-        add("Made by" to if (a.size <= 3) a.joinToString(", ") else "${a.take(2).joinToString(", ")} and ${a.size - 2} others")
+        add(tr("Made by") to if (a.size <= 3) a.joinToString(", ") else tr("{0} and {1} others", a.take(2).joinToString(", "), a.size - 2))
     }
 }
 
@@ -554,8 +555,8 @@ private fun releaseText(date: String?, precision: String?): String? {
     val d = runCatching { LocalDate.parse(date?.take(10)) }.getOrNull() ?: return null
     return when (precision) {
         "year" -> "${d.year}"
-        "month" -> d.format(DateTimeFormatter.ofPattern("MMM yyyy", Locale.getDefault()))
-        else -> d.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+        "month" -> d.format(DateTimeFormatter.ofPattern("MMM yyyy", Lang.locale))
+        else -> d.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Lang.locale))
     }
 }
 
@@ -565,7 +566,7 @@ private fun playtime(seconds: Long): String {
     return when {
         h > 0 -> "${h}h ${m}m"
         m > 0 -> "${m}m"
-        else -> "under a minute"
+        else -> tr("under a minute")
     }
 }
 
@@ -576,14 +577,14 @@ private fun LeaderboardsTab(vm: AppViewModel, st: GameState) {
         null, Load.Loading -> LoadingView()
         is Load.Err -> ErrorView(l.message, vm) { vm.refresh() }
         is Load.Ok -> if (l.data.isEmpty()) {
-            EmptyView("This game has no leaderboards.")
+            EmptyView(tr("This game has no leaderboards."))
         } else CardGrid(st.listStates.getValue(GameTab.Leaderboards)) {
             items(l.data, key = { it.id }) { b ->
                 FocusRow("lb:${b.id}", vm) {
                     Column(Modifier.weight(1f)) {
                         Text(b.title, color = Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         if (b.description.isNotEmpty()) Text(b.description, color = Palette.Dim, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        b.leader?.let { Text("1st: $it · ${b.leaderScore.orEmpty()}", color = Palette.Faint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        b.leader?.let { Text(tr("1st: {0} · {1}", it, b.leaderScore.orEmpty()), color = Palette.Faint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     }
                     if (b.myRank != null) {
                         Column(horizontalAlignment = Alignment.End) {

@@ -106,6 +106,7 @@ app/src/main/java/app/deckard/
   player/DsScreenEditor.kt moving and resizing the DS's screens (Custom layout)
   player/Bezels.kt       bezels: your own or The Bezel Project's, matched and downloaded
   player/Native.kt       bridge to the native player
+  player/Rumble.kt       the game's rumble, on the controller's motors or the device's
   player/BuiltInCores.kt bundled cores and where saves, states and BIOS live
   player/RaBridge.kt     native ↔ Kotlin for achievements: server requests, events
   player/AchievementOverlay.kt popups and indicators over the game
@@ -118,3 +119,7 @@ app/src/main/cpp/
   rcheevos/              rcheevos v12.5.0 (MIT), unmodified
 native/build-cores.sh    builds the bundled cores from source
 ```
+
+## Texts and languages
+
+Every text people read is written in English inside `tr("…")`, with the parts that change as `{0}`, `{1}`…: `tr("{0} games", n)`. `app/src/main/assets/lang/es.tsv` has the Spanish, one text a line: the English, a tab, the Spanish (`\n` for a line break). A text missing there shows in English. Another language is a new `.tsv` and a line in `Lang.Language` (`Lang.kt`). Don't put `tr` around keys, file names, or a button's name in a `HintBar`.

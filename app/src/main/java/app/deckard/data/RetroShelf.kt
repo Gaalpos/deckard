@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Build
 import android.provider.Settings
+import app.deckard.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -54,7 +55,7 @@ object RetroShelf {
     class Refused(message: String) : Exception(message)
 
     /** 401: the player revoked the link (or Deckard's access was suspended), so it's forgotten. */
-    class Unlinked : Exception("The link was removed on retroshelf")
+    class Unlinked : Exception(tr("The link was removed on retroshelf"))
 
     // ---- stored state ----
 
@@ -150,7 +151,7 @@ object RetroShelf {
     }
 
     private fun Reply.error(): String =
-        body.optString("error_description").ifBlank { body.optString("message").ifBlank { body.optString("error").ifBlank { "retroshelf answered $code" } } }
+        body.optString("error_description").ifBlank { body.optString("message").ifBlank { body.optString("error").ifBlank { tr("retroshelf answered {0}", code) } } }
 
     /** Step 1: a code for the player to approve. */
     suspend fun requestCode(): Result<DeviceCode> = withContext(Dispatchers.IO) {
@@ -200,7 +201,7 @@ object RetroShelf {
             val link = Link(token, l.body.getString("syncClientId"), device)
             saveLink(c, link)
             Poll.Linked(link)
-        }.getOrElse { Poll.Failed(it.message ?: "No connection") }
+        }.getOrElse { Poll.Failed(it.message ?: tr("No connection")) }
     }
 
     /**

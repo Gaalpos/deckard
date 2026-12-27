@@ -71,6 +71,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.deckard.tr
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -360,19 +361,19 @@ fun CheckDot(on: Boolean) {
             .border(2.dp, if (on) Palette.Accent else Palette.Faint, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        if (on) Icon(Icons.Rounded.Check, contentDescription = "Selected", tint = Palette.OnAccent, modifier = Modifier.size(16.dp))
+        if (on) Icon(Icons.Rounded.Check, contentDescription = tr("Selected"), tint = Palette.OnAccent, modifier = Modifier.size(16.dp))
     }
 }
 
 /** "[label] (default)"; a label already ending in parentheses takes it inside them: "mGBA (Built-in, default)". */
 fun withDefault(label: String): String =
-    if (label.endsWith(")")) label.dropLast(1) + ", default)" else "$label (default)"
+    if (label.endsWith(")")) label.dropLast(1) + tr(", default)") else tr("{0} (default)", label)
 
 /** Small tinted label, e.g. "Found" or "ES-DE"; [default] adds "(default)". */
 @Composable
 fun Tag(label: String, color: Color = Palette.Accent, default: Boolean = false) {
     Text(
-        if (default) "$label (default)" else label,
+        if (default) tr("{0} (default)", label) else label,
         color = color,
         fontSize = 11.sp,
         fontWeight = FontWeight.Bold,

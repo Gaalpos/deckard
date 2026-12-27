@@ -1,5 +1,6 @@
 package app.deckard.wasabi.ui
 
+import app.deckard.tr
 import kotlinx.coroutines.sync.withPermit
 import android.app.Application
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -77,26 +78,26 @@ sealed interface Load<out T> {
 }
 
 enum class HomeTab(val label: String) {
-    Playing("Playing"),
-    ForYou("For You"),
-    WantToPlay("Want to Play"),
-    Library("Library"),
-    Unlocks("Unlocks"),
-    Following("Following"),
-    Browse("Browse"),
-    Profile("Profile"),
+    Playing(tr("Playing")),
+    ForYou(tr("For You")),
+    WantToPlay(tr("Want to Play")),
+    Library(tr("Library")),
+    Unlocks(tr("Unlocks")),
+    Following(tr("Following")),
+    Browse(tr("Browse")),
+    Profile(tr("Profile")),
     /** Always shown, last in the strip; Menu (Start) jumps here. */
-    Settings("Settings"),
+    Settings(tr("Settings")),
 }
-enum class LibrarySort(val label: String) { Recent("Recent"), Progress("Progress"), Name("A–Z") }
+enum class LibrarySort(val label: String) { Recent(tr("Recent")), Progress(tr("Progress")), Name("A–Z") }
 /** Tabs on a game's screen. */
 enum class GameTab(val label: String) {
-    Achievements("Achievements"),
-    Info("Info"),
-    Series("Series"),
-    Similar("Similar"),
-    Compare("Compare"),
-    Leaderboards("Leaderboards"),
+    Achievements(tr("Achievements")),
+    Info(tr("Info")),
+    Series(tr("Series")),
+    Similar(tr("Similar")),
+    Compare(tr("Compare")),
+    Leaderboards(tr("Leaderboards")),
 }
 
 /** Everything one game screen shows; each open game screen has its own. */
@@ -117,52 +118,52 @@ data class PageJob(val url: String, val nonce: String, val script: String)
 /** Website game lists reachable from Browse. */
 enum class GameListKind(val title: String, val subtitle: String, val query: String, val pages: Int) {
     MostPlayed(
-        "Most played games", "The 200 games with the most players",
+        tr("Most played games"), tr("The 200 games with the most players"),
         "sort=-playersTotal&page%5Bsize%5D=100", 2,
     ),
     Hacks(
-        "Hacks", "ROM hacks with achievements, most played first",
+        "Hacks", tr("ROM hacks with achievements, most played first"),
         "sort=-playersTotal&page%5Bsize%5D=100&filter%5Bgame-type%5D=hack", 5,
     ),
 }
 
 /** Community lists reachable from Browse. */
 enum class CommunityKind(val title: String, val subtitle: String) {
-    ComingSoon("Coming soon", "New achievement sets being made right now"),
-    RecentMasteries("Recent masteries", "Who just mastered or beat what, across RetroAchievements"),
+    ComingSoon(tr("Coming soon"), tr("New achievement sets being made right now")),
+    RecentMasteries(tr("Recent masteries"), tr("Who just mastered or beat what, across RetroAchievements")),
 }
 
 /** Following tab: who you follow, or who follows you. */
-enum class FollowMode(val label: String) { Following("Following"), Followers("Followers") }
+enum class FollowMode(val label: String) { Following(tr("Following")), Followers(tr("Followers")) }
 
 /** Awards wall filter. */
-enum class AwardFilter(val label: String) { All("All"), Mastered("Mastered"), Beaten("Beaten"), Events("Events & site") }
+enum class AwardFilter(val label: String) { All(tr("All")), Mastered(tr("Mastered")), Beaten(tr("Beaten")), Events(tr("Events & site")) }
 
 /** Sort orders for a system's game list. */
 enum class ConsoleSort(val label: String) {
     Name("A–Z"),
-    Players("Most players"),
-    Achievements("Most achievements"),
-    Points("Most points"),
-    Updated("Recently updated"),
+    Players(tr("Most players")),
+    Achievements(tr("Most achievements")),
+    Points(tr("Most points")),
+    Updated(tr("Recently updated")),
 }
 
 /** Sort orders for the Most played / Hacks lists. */
 enum class ListSort(val label: String) {
-    Players("Most players"),
+    Players(tr("Most players")),
     Name("A–Z"),
-    Achievements("Most achievements"),
-    Points("Most points"),
-    System("System"),
+    Achievements(tr("Most achievements")),
+    Points(tr("Most points")),
+    System(tr("System")),
 }
 
 /** Which sign-out is waiting for confirmation. */
 enum class SignOutKind { App, Website }
 
-enum class AchFilter(val label: String) { All("All"), Locked("Locked"), Unlocked("Unlocked"), Missable("Missable") }
+enum class AchFilter(val label: String) { All(tr("All")), Locked(tr("Locked")), Unlocked(tr("Unlocked")), Missable(tr("Missable")) }
 
 /** Achievement order on a game: the set's own order, or newest unlock first. */
-enum class AchSort(val label: String) { Default("Default"), Unlocked("Date unlocked") }
+enum class AchSort(val label: String) { Default(tr("Default")), Unlocked(tr("Date unlocked")) }
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = Prefs(app)
@@ -435,13 +436,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val job = PageJob("${RaWeb.ORIGIN}/game/${s.id}", nonce, RaWeb.gamePageScript(nonce))
         pageCallbacks[job.nonce] = { json ->
             st.extras = runCatching { Load.Ok(RaApi.parseExtras(json!!)) }
-                .getOrElse { Load.Err("Couldn't read this game's page on retroachievements.org.") }
+                .getOrElse { Load.Err(tr("Couldn't read this game's page on retroachievements.org.")) }
             (st.extras as? Load.Ok)?.data?.seriesGames?.let { rememberBeatTimes(it) }
             when (val e = st.extras) {
                 is Load.Ok -> st.series = when {
                     e.data.series == null -> Load.Ok(emptyList())
                     e.data.seriesGames != null -> Load.Ok(e.data.seriesGames)
-                    else -> Load.Err("Couldn't load the series' games (error ${e.data.seriesStatus ?: "unknown"}). Press ${Controls.refresh.label} to retry.")
+                    else -> Load.Err(tr("Couldn't load the series' games (error {0}). Press {1} to retry.", e.data.seriesStatus ?: tr("unknown"), Controls.refresh.label))
                 }
                 is Load.Err -> st.series = Load.Err(e.message)
                 else -> Unit
@@ -601,7 +602,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         when {
             status in 200..299 -> {
                 applyWantChange(job)
-                if (screen !is Screen.Game) toast(if (job.add) "Added to Want to Play" else "Removed from Want to Play")
+                if (screen !is Screen.Game) toast(if (job.add) tr("Added to Want to Play") else tr("Removed from Want to Play"))
             }
             status == 401 || status == 419 -> {
                 // The website session ended: sign in again, then retry.
@@ -609,9 +610,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 afterSignIn = job.copy(nonce = System.nanoTime().toString())
                 if (screen != Screen.WebSignIn) stack.add(Screen.WebSignIn)
             }
-            status == -2 -> wantError = "retroachievements.org took too long. Try again."
-            status < 0 -> wantError = "Couldn't reach retroachievements.org."
-            else -> wantError = "Couldn't update Want to Play (error $status)."
+            status == -2 -> wantError = tr("retroachievements.org took too long. Try again.")
+            status < 0 -> wantError = tr("Couldn't reach retroachievements.org.")
+            else -> wantError = tr("Couldn't update Want to Play (error {0}).", status)
         }
         // Off the game screen the error has nowhere to show, so say it briefly.
         if (screen !is Screen.Game) wantError?.let { toast(it); wantError = null }
@@ -671,7 +672,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         (user as? Load.Ok)?.data?.recentGames?.firstOrNull { it.id == id }
             ?.let { return WantGame(it.id, it.title, it.console, it.iconUrl, it.total, 0) }
-        return WantGame(id, "Game $id", "", null, 0, 0)
+        return WantGame(id, tr("Game {0}", id), "", null, 0, 0)
     }
 
     /** The sign-in page reached a signed-in page. */
@@ -787,9 +788,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val parsed = json?.let { runCatching { RaApi.parseGameList(it) }.getOrNull() }
             parsed?.first?.let { rememberBeatTimes(it) }
             gameList = when {
-                parsed == null -> Load.Err("Couldn't read the list from retroachievements.org. Press ${Controls.refresh.label} to retry.")
+                parsed == null -> Load.Err(tr("Couldn't read the list from retroachievements.org. Press {0} to retry.", Controls.refresh.label))
                 parsed.first != null -> Load.Ok(parsed.first!!)
-                else -> Load.Err("retroachievements.org returned an error (${parsed.second}). Press ${Controls.refresh.label} to retry.")
+                else -> Load.Err(tr("retroachievements.org returned an error ({0}). Press {1} to retry.", parsed.second, Controls.refresh.label))
             }
             if (screen == Screen.GameList(kind)) restoreFocusHere()
         }
@@ -920,8 +921,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             if (consolePlayersFor == s.id) {
                 consolePlayers = when {
                     parsed?.first != null -> Load.Ok(parsed.first!!.associate { it.id to it.players })
-                    parsed != null -> Load.Err("Couldn't load player counts (error ${parsed.second}).")
-                    else -> Load.Err("Couldn't load player counts from retroachievements.org.")
+                    parsed != null -> Load.Err(tr("Couldn't load player counts (error {0}).", parsed.second))
+                    else -> Load.Err(tr("Couldn't load player counts from retroachievements.org."))
                 }
                 if (screen == s && consoleSort == ConsoleSort.Players) {
                     viewModelScope.launch { consoleListState.scrollToItem(0) }

@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.dp
+import app.deckard.tr
 
 /**
  * Settings → Artwork → Scrape covers: the systems to fetch covers for (each, or all),
@@ -47,9 +48,9 @@ fun ScrapeCoversScreen(vm: AppViewModel) {
     }
 
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
-        Text("Scrape covers", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
+        Text(tr("Scrape covers"), style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
         Text(
-            "Box art from the libretro thumbnails collection, for the systems you pick.",
+            tr("Box art from the libretro thumbnails collection, for the systems you pick."),
             style = Type.body, color = Palette.Dim, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
         )
         Column(
@@ -59,16 +60,16 @@ fun ScrapeCoversScreen(vm: AppViewModel) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OptionCard(
                     title = when {
-                        downloading -> "Scraping… A to stop"
-                        count == 0 -> "Nothing to scrape"
-                        else -> "Scrape $count ${if (count == 1) "game" else "games"}"
+                        downloading -> tr("Scraping… A to stop")
+                        count == 0 -> tr("Nothing to scrape")
+                        else -> tr("Scrape {0} {1}", count, if (count == 1) tr("game") else tr("games"))
                     },
                     subtitle = when {
-                        downloading && ap != null -> "${ap.system} · ${ap.done} of ${ap.total} · ${ap.found} found"
-                        downloading -> "Starting"
+                        downloading && ap != null -> tr("{0} · {1} of {2} · {3} found", ap.system, ap.done, ap.total, ap.found)
+                        downloading -> tr("Starting")
                         vm.artResult != null -> vm.artResult!!
-                        picked.isEmpty() -> "Pick a system below"
-                        else -> "${picked.size} of ${systems.size} systems · " + if (everyGame) "every game" else "only games without a cover"
+                        picked.isEmpty() -> tr("Pick a system below")
+                        else -> tr("{0} of {1} systems · ", picked.size, systems.size) + if (everyGame) tr("every game") else tr("only games without a cover")
                     },
                     icon = Icons.Rounded.CloudDownload, showCheck = false, requester = first,
                     onClick = {
@@ -81,21 +82,21 @@ fun ScrapeCoversScreen(vm: AppViewModel) {
                 )
                 if (downloading && ap != null && ap.total > 0) WavyProgress(ap.done / ap.total.toFloat())
                 OptionCard(
-                    title = "Games",
-                    subtitle = if (everyGame) "Every game, again: replaces the covers Deckard fetched before"
-                    else "Only the ones without a cover",
+                    title = tr("Games"),
+                    subtitle = if (everyGame) tr("Every game, again: replaces the covers Deckard fetched before")
+                    else tr("Only the ones without a cover"),
                     icon = Icons.Rounded.Image, showCheck = false,
                     onClick = { if (!downloading) vm.scrapeEveryGame = !everyGame },
-                    trailing = { Tag(if (everyGame) "All games" else "Without a cover", default = !everyGame) },
+                    trailing = { Tag(if (everyGame) tr("All games") else tr("Without a cover"), default = !everyGame) },
                 )
-                Section("Systems")
+                Section(tr("Systems"))
                 val all = picked.size == systems.size
                 OptionCard(
-                    title = "All systems",
-                    subtitle = if (all) "A: pick none, then the ones you want" else "A: pick every system",
+                    title = tr("All systems"),
+                    subtitle = if (all) tr("A: pick none, then the ones you want") else tr("A: pick every system"),
                     icon = Icons.Rounded.DoneAll, showCheck = false,
                     onClick = { if (!downloading) vm.scrapeSystems = if (all) emptySet() else null },
-                    trailing = { Tag(if (all) "All" else "${picked.size} picked", if (all) Palette.Accent else Palette.Dim) },
+                    trailing = { Tag(if (all) tr("All") else tr("{0} picked", picked.size), if (all) Palette.Accent else Palette.Dim) },
                 )
                 systems.forEach { sg ->
                     val id = sg.system.id
@@ -103,15 +104,15 @@ fun ScrapeCoversScreen(vm: AppViewModel) {
                     val m = missing[id] ?: 0
                     OptionCard(
                         title = sg.system.name,
-                        subtitle = "${sg.games.size} games · " + if (m == 0) "every one has a cover" else "$m without a cover",
+                        subtitle = tr("{0} games · ", sg.games.size) + if (m == 0) tr("every one has a cover") else tr("{0} without a cover", m),
                         icon = Icons.Rounded.SportsEsports, showCheck = false,
                         onClick = { if (!downloading) toggle(id) },
-                        trailing = { Tag(if (on) "Picked" else "Skipped", if (on) Palette.Accent else Palette.Dim) },
+                        trailing = { Tag(if (on) tr("Picked") else tr("Skipped"), if (on) Palette.Accent else Palette.Dim) },
                     )
                 }
                 Spacer(Modifier.height(12.dp))
             }
         }
-        HintBar("A" to "Pick / Start", "B" to "Back")
+        HintBar("A" to tr("Pick / Start"), "B" to tr("Back"))
     }
 }

@@ -10,6 +10,7 @@ import app.deckard.data.GameExtras
 import app.deckard.data.LeaderboardRow
 import app.deckard.data.RaGame
 import app.deckard.data.RaMatch
+import app.deckard.tr
 
 sealed interface Load<out T> {
     data object Loading : Load<Nothing>
@@ -31,15 +32,15 @@ sealed interface RaStatus {
 }
 
 enum class DetailTab(val label: String) {
-    Achievements("Achievements"),
-    Info("Info"),
-    Series("Series"),
-    Similar("Similar"),
-    Compare("Compare"),
-    Leaderboards("Leaderboards"),
+    Achievements(tr("Achievements")),
+    Info(tr("Info")),
+    Series(tr("Series")),
+    Similar(tr("Similar")),
+    Compare(tr("Compare")),
+    Leaderboards(tr("Leaderboards")),
 }
 
-enum class AchFilter(val label: String) { All("All"), Locked("Locked"), Unlocked("Unlocked"), Missable("Missable") }
+enum class AchFilter(val label: String) { All(tr("All")), Locked(tr("Locked")), Unlocked(tr("Unlocked")), Missable(tr("Missable")) }
 
 /** One game's details page, kept while the app runs so coming back is instant. */
 class DetailsState(val path: String) {

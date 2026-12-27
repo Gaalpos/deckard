@@ -30,6 +30,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.deckard.Lang
+import app.deckard.tr
 import app.deckard.wasabi.data.AwardItem
 import app.deckard.wasabi.data.Unlock
 import java.time.Instant
@@ -37,7 +39,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 
 // ---------------------------------------------------------------- Awards
 
@@ -45,7 +46,7 @@ import java.util.Locale
 @Composable
 fun AwardsScreen(vm: AppViewModel) {
     Column(Modifier.fillMaxSize()) {
-        ScreenTitle("Awards", "Mastered, completed and beaten games, events and site awards")
+        ScreenTitle(tr("Awards"), tr("Mastered, completed and beaten games, events and site awards"))
         Box(Modifier.weight(1f)) {
             when (val s = vm.awards) {
                 null, Load.Loading -> LoadingView()
@@ -56,26 +57,26 @@ fun AwardsScreen(vm: AppViewModel) {
                     CardGrid(vm.awardsListState) {
                         fullWidthItem("counts") {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                CountTile("Mastered", a.mastered, Palette.Accent, Modifier.weight(1f))
-                                CountTile("Completed", a.completed, Palette.Soft, Modifier.weight(1f))
-                                CountTile("Beaten", a.beatenHardcore + a.beatenSoftcore, Palette.Text, Modifier.weight(1f))
-                                CountTile("Events", a.events + a.site, Palette.Dim, Modifier.weight(1f))
+                                CountTile(tr("Mastered"), a.mastered, Palette.Accent, Modifier.weight(1f))
+                                CountTile(tr("Completed"), a.completed, Palette.Soft, Modifier.weight(1f))
+                                CountTile(tr("Beaten"), a.beatenHardcore + a.beatenSoftcore, Palette.Text, Modifier.weight(1f))
+                                CountTile(tr("Events"), a.events + a.site, Palette.Dim, Modifier.weight(1f))
                             }
                         }
                         fullWidthItem("afilter") {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Pill("Show: ${vm.awardFilter.label}", onClick = { vm.option() }, compact = true, icon = Icons.AutoMirrored.Rounded.List, focusKey = "afilter", vm = vm)
+                                Pill(tr("Show: {0}", vm.awardFilter.label), onClick = { vm.option() }, compact = true, icon = Icons.AutoMirrored.Rounded.List, focusKey = "afilter", vm = vm)
                                 Spacer(Modifier.weight(1f))
-                                Text("${num(shown.size)} awards", color = Palette.Dim, fontSize = 12.sp)
+                                Text(tr("{0} awards", num(shown.size)), color = Palette.Dim, fontSize = 12.sp)
                             }
                         }
-                        if (shown.isEmpty()) fullWidthItem("none") { EmptyView("No awards here yet.") }
+                        if (shown.isEmpty()) fullWidthItem("none") { EmptyView(tr("No awards here yet.")) }
                         items(shown.size, key = { "aw:$it:${shown[it].title}" }) { i -> AwardRow(vm, "aw:$i", shown[i]) }
                     }
                 }
             }
         }
-        HintBar("A" to "Open game", "Y" to "Filter", "B" to "Back", REFRESH to "Refresh")
+        HintBar("A" to tr("Open game"), "Y" to tr("Filter"), "B" to tr("Back"), REFRESH to tr("Refresh"))
     }
 }
 
@@ -93,12 +94,12 @@ private fun CountTile(label: String, value: Int, color: Color, modifier: Modifie
 @Composable
 private fun AwardRow(vm: AppViewModel, key: String, a: AwardItem) {
     val (label, color) = when (a.kind) {
-        "mastered" -> "Mastered" to Palette.Accent
-        "completed" -> "Completed" to Palette.Soft
-        "beaten-hardcore" -> "Beaten" to Palette.Accent
-        "beaten-softcore" -> "Beaten (softcore)" to Palette.Soft
+        "mastered" -> tr("Mastered") to Palette.Accent
+        "completed" -> tr("Completed") to Palette.Soft
+        "beaten-hardcore" -> tr("Beaten") to Palette.Accent
+        "beaten-softcore" -> tr("Beaten (softcore)") to Palette.Soft
         "event" -> "Event" to Palette.Dim
-        else -> "Site award" to Palette.Dim
+        else -> tr("Site award") to Palette.Dim
     }
     FocusRow(key, vm, onClick = a.gameId?.let { id -> { vm.openGame(id, a.title) } }) {
         Thumb(a.iconUrl, 44.dp)
@@ -120,7 +121,7 @@ private fun AwardRow(vm: AppViewModel, key: String, a: AwardItem) {
 @Composable
 fun StatsScreen(vm: AppViewModel) {
     Column(Modifier.fillMaxSize()) {
-        ScreenTitle("Stats", "Your last 90 days")
+        ScreenTitle(tr("Stats"), tr("Your last 90 days"))
         Box(Modifier.weight(1f)) {
             when (val s = vm.stats) {
                 null, Load.Loading -> LoadingView()
@@ -128,7 +129,7 @@ fun StatsScreen(vm: AppViewModel) {
                 is Load.Ok -> StatsContent(vm, s.data)
             }
         }
-        HintBar("B" to "Back", REFRESH to "Refresh")
+        HintBar("B" to tr("Back"), REFRESH to tr("Refresh"))
     }
 }
 
@@ -163,18 +164,18 @@ private fun StatsContent(vm: AppViewModel, unlocks: List<Unlock>) {
             FocusRow("st:0", vm) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        StatTile("7 days", "${num(pointsSince(7))} pts", Modifier.weight(1f))
-                        StatTile("30 days", "${num(pointsSince(30))} pts", Modifier.weight(1f))
-                        StatTile("90 days", "${num(pointsSince(91))} pts", Modifier.weight(1f))
+                        StatTile(tr("7 days"), tr("{0} pts", num(pointsSince(7))), Modifier.weight(1f))
+                        StatTile(tr("30 days"), tr("{0} pts", num(pointsSince(30))), Modifier.weight(1f))
+                        StatTile(tr("90 days"), tr("{0} pts", num(pointsSince(91))), Modifier.weight(1f))
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        StatTile("Unlocks", num(unlocks.size), Modifier.weight(1f))
-                        StatTile("Streak", "$current days", Modifier.weight(1f))
-                        StatTile("Best streak", "$best days", Modifier.weight(1f))
+                        StatTile(tr("Unlocks"), num(unlocks.size), Modifier.weight(1f))
+                        StatTile(tr("Streak"), tr("{0} days", current), Modifier.weight(1f))
+                        StatTile(tr("Best streak"), tr("{0} days", best), Modifier.weight(1f))
                     }
                     if (unlocks.isNotEmpty()) {
                         Text(
-                            "${(100 * hardcore / unlocks.size)}% of these unlocks were in hardcore",
+                            tr("{0}% of these unlocks were in hardcore", (100 * hardcore / unlocks.size)),
                             color = Palette.Dim, fontSize = 12.sp,
                         )
                     }
@@ -183,15 +184,15 @@ private fun StatsContent(vm: AppViewModel, unlocks: List<Unlock>) {
         }
         fullWidthItem("weeks") {
             Column(Modifier.fillMaxWidth().clip(Design.cardShape).background(Palette.Surface).padding(10.dp)) {
-                Text("Points per week", color = Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(tr("Points per week"), color = Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(6.dp))
                 WeeklyBars(days, today)
             }
         }
         fullWidthItem("calendar") {
             Column(Modifier.fillMaxWidth().clip(Design.cardShape).background(Palette.Surface).padding(10.dp)) {
-                Text("Unlock calendar", color = Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text("Each square is a day; brighter means more unlocks", color = Palette.Dim, fontSize = 11.sp)
+                Text(tr("Unlock calendar"), color = Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(tr("Each square is a day; brighter means more unlocks"), color = Palette.Dim, fontSize = 11.sp)
                 Spacer(Modifier.height(6.dp))
                 Calendar(days, today)
             }
@@ -232,8 +233,8 @@ private fun WeeklyBars(days: Map<LocalDate, List<Unlock>>, today: LocalDate) {
         }
     }
     Row(Modifier.fillMaxWidth()) {
-        Text("12 weeks ago", color = Palette.Faint, fontSize = 10.sp, modifier = Modifier.weight(1f))
-        Text("This week · best ${num(weeks.maxOrNull() ?: 0)} pts", color = Palette.Faint, fontSize = 10.sp)
+        Text(tr("12 weeks ago"), color = Palette.Faint, fontSize = 10.sp, modifier = Modifier.weight(1f))
+        Text(tr("This week · best {0} pts", num(weeks.maxOrNull() ?: 0)), color = Palette.Faint, fontSize = 10.sp)
     }
 }
 
@@ -258,10 +259,10 @@ private fun Calendar(days: Map<LocalDate, List<Unlock>>, today: LocalDate) {
             drawRoundRect(color, Offset(col * (cell + gap), row * (cell + gap)), Size(cell, cell), CornerRadius(2.dp.toPx()))
         }
     }
-    val month = { d: LocalDate -> d.month.getDisplayName(TextStyle.SHORT, Locale.getDefault()) }
+    val month = { d: LocalDate -> d.month.getDisplayName(TextStyle.SHORT, Lang.locale) }
     Row(Modifier.fillMaxWidth()) {
         Text(month(start), color = Palette.Faint, fontSize = 10.sp, modifier = Modifier.weight(1f))
-        Text("Today", color = Palette.Faint, fontSize = 10.sp)
+        Text(tr("Today"), color = Palette.Faint, fontSize = 10.sp)
     }
 }
 

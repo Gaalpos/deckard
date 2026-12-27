@@ -31,12 +31,14 @@
 #include <condition_variable>
 #include <functional>
 #include <thread>
+#include <zlib.h>
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -72,6 +74,9 @@ static void defineOption(const char *key, const char *label, const char *info, c
     optionDefs.push_back(d);
 }
 
+/** The language emulators and games are told the device is in (a RETRO_LANGUAGE_ value). */
+static unsigned language = RETRO_LANGUAGE_ENGLISH;
+
 static void defineOptionsV1(const retro_core_option_definition *defs) {
     optionDefs.clear();
     for (; defs && defs->key; defs++) defineOption(defs->key, defs->desc, defs->info, nullptr, defs->values, defs->default_value);
@@ -85,6 +90,28 @@ static void defineOptionsV2(const retro_core_options_v2 *o) {
     for (auto *d = o->definitions; d && d->key; d++)
         defineOption(d->key, d->desc_categorized ? d->desc_categorized : d->desc, d->info_categorized ? d->info_categorized : d->info,
                      d->category_key, d->values, d->default_value);
+}
+
+/** The core's own translation of its options, where it has one: just the words, over the English ones. */
+static void translateOption(const char *key, const char *label, const char *info, const retro_core_option_value *values) {
+    for (auto &o : optionDefs) {
+        if (o.key != key) continue;
+        if (label && *label) o.label = label;
+        if (info && *info) o.info = info;
+        for (auto *v = values; v && v->value; v++)
+            if (v->label) for (auto &mine : o.values) if (mine.first == v->value) mine.second = v->label;
+    }
+}
+
+static void translateOptions(const retro_core_option_definition *local) {
+    for (; local && local->key; local++) translateOption(local->key, local->desc, local->info, local->values);
+}
+
+static void translateOptions(const retro_core_options_v2 *local) {
+    if (!local) return;
+    for (auto *c = local->categories; c && c->key; c++) if (c->desc && *c->desc) optionCategories[c->key] = c->desc;
+    for (auto *d = local->definitions; d && d->key; d++)
+        translateOption(d->key, d->desc_categorized ? d->desc_categorized : d->desc, d->info_categorized ? d->info_categorized : d->info, d->values);
 }
 
 /** The oldest way: "Label; first|second|third", the first being the default. */
@@ -210,16 +237,18 @@ struct RewindRing {
     std::vector<uint8_t> buf;
     size_t slot = 0;
     int capacity = 0, head = 0, count = 0, interval = 1, counter = 0, hold = 0;
+    bool tooBig = false;   // this game's states don't fit: not measured again (Dolphin stops the console to measure one)
 
-    void clear() { buf.clear(); buf.shrink_to_fit(); slot = 0; capacity = head = count = counter = hold = 0; interval = 1; }
+    void clear() { buf.clear(); buf.shrink_to_fit(); slot = 0; capacity = head = count = counter = hold = 0; interval = 1; tooBig = false; }
     void forget() { head = count = counter = hold = 0; }
 
     bool ready(double fps) {
         if (slot) return true;
+        if (tooBig) return false;
         size_t n = core.serialize_size();
         if (n == 0) return false;
         int fit = int(BUDGET / n);
-        if (fit < 8) return false;
+        if (fit < 8) { tooBig = true; return false; }
         interval = std::max(1, int(std::ceil(SECONDS * fps / fit)));
         capacity = std::min(fit, int(std::ceil(SECONDS * fps / interval)) + 1);
         slot = n;
@@ -264,9 +293,86 @@ bool hwReady = false;       // our framebuffer exists and the core has had conte
 bool hwStarted = false;     // ...and it has run a frame since (melonDS starts the console only then)
 bool hwFrame = false;       // the last frame is in hwFbo, not in [frame]
 bool hwFrameNew = false;    // ...and not yet copied to the texture
-GLuint hwFbo = 0, hwColor = 0, hwDepth = 0, copyFbo = 0;
+GLuint hwFbo = 0, hwColor = 0, hwDepth = 0;
+GLuint copyFbo = 0, readFbo = 0;   // ours
 unsigned hwFboW = 0, hwFboH = 0;
 std::thread::id glThread;
+
+// A core that asked for a GL context of its own (Dolphin): it remembers what it
+// left bound and doesn't bind it again, so our drawing can't share its context.
+// It shares our objects, which is how its picture gets here.
+bool hwShared = false;
+EGLDisplay coreDisplay = EGL_NO_DISPLAY;
+EGLContext coreContext = EGL_NO_CONTEXT;
+EGLSurface coreSurface = EGL_NO_SURFACE;
+
+/** While it exists, the core's own context is the current one (GL thread; nothing for a core that shares ours). */
+struct CoreGl {
+    EGLContext ours = EGL_NO_CONTEXT;
+    EGLSurface draw = EGL_NO_SURFACE, read = EGL_NO_SURFACE;
+    CoreGl() {
+        if (coreContext == EGL_NO_CONTEXT || std::this_thread::get_id() != glThread) return;
+        EGLContext now = eglGetCurrentContext();
+        if (now == EGL_NO_CONTEXT || now == coreContext) return;   // inside another one of these
+        draw = eglGetCurrentSurface(EGL_DRAW);
+        read = eglGetCurrentSurface(EGL_READ);
+        if (eglMakeCurrent(coreDisplay, coreSurface, coreSurface, coreContext)) ours = now;
+        else LOGE("couldn't switch to the core's GL context: 0x%x", eglGetError());
+    }
+    ~CoreGl() {
+        if (ours == EGL_NO_CONTEXT) return;
+        GLsync drawn = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+        glFlush();
+        if (!eglMakeCurrent(coreDisplay, draw, read, ours)) LOGE("couldn't switch back to our GL context: 0x%x", eglGetError());
+        if (drawn) {   // what we draw next waits for its picture
+            glWaitSync(drawn, 0, GL_TIMEOUT_IGNORED);
+            glDeleteSync(drawn);
+        }
+    }
+    CoreGl(const CoreGl &) = delete;
+    CoreGl &operator=(const CoreGl &) = delete;
+};
+
+/** The core's own context, made from the current one (GL thread). */
+void makeCoreContext() {
+    coreDisplay = eglGetCurrentDisplay();
+    EGLContext ours = eglGetCurrentContext();
+    EGLint id = 0, n = 0;
+    EGLConfig config = nullptr;
+    eglQueryContext(coreDisplay, ours, EGL_CONFIG_ID, &id);
+    const EGLint byId[] = {EGL_CONFIG_ID, id, EGL_NONE};
+    if (!eglChooseConfig(coreDisplay, byId, &config, 1, &n) || n < 1) { LOGE("no EGL config for the core's context"); return; }
+    const EGLint version[] = {EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE};
+    coreContext = eglCreateContext(coreDisplay, config, ours, version);
+    if (coreContext == EGL_NO_CONTEXT) { LOGE("couldn't make the core's GL context: 0x%x", eglGetError()); return; }
+    // It draws into our framebuffer, never on a surface: none, or a tiny one where EGL insists.
+    const char *ext = eglQueryString(coreDisplay, EGL_EXTENSIONS);
+    if (!ext || !strstr(ext, "EGL_KHR_surfaceless_context")) {
+        const EGLint tiny[] = {EGL_WIDTH, 1, EGL_HEIGHT, 1, EGL_NONE};
+        coreSurface = eglCreatePbufferSurface(coreDisplay, config, tiny);
+    }
+    LOGI("the core has a GL context of its own");
+}
+
+void dropCoreContext() {
+    if (coreContext != EGL_NO_CONTEXT) eglDestroyContext(coreDisplay, coreContext);
+    if (coreSurface != EGL_NO_SURFACE) eglDestroySurface(coreDisplay, coreSurface);
+    coreContext = EGL_NO_CONTEXT;
+    coreSurface = EGL_NO_SURFACE;
+}
+
+// ---- discs and rumble ----
+retro_disk_control_ext_callback diskControl{};
+/** What the core wants the motors to do, 0..65535 (strong << 16 | weak). */
+std::atomic<uint32_t> rumble{0};
+bool setRumble(unsigned port, enum retro_rumble_effect effect, uint16_t strength) {
+    if (port != 0) return false;
+    uint32_t now = rumble.load();
+    uint32_t next;
+    do next = effect == RETRO_RUMBLE_STRONG ? (uint32_t(strength) << 16 | (now & 0xFFFF)) : ((now & 0xFFFF0000u) | strength);
+    while (!rumble.compare_exchange_weak(now, next));
+    return true;
+}
 
 /** Work for the GL thread (with a core that draws with OpenGL ES), run at its next frame. */
 std::mutex glTaskLock;
@@ -452,12 +558,14 @@ bool environment(unsigned cmd, void *data) {
             return true;
         case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_INTL:
             defineOptionsV1(static_cast<const retro_core_options_intl *>(data)->us);
+            translateOptions(static_cast<const retro_core_options_intl *>(data)->local);
             return true;
         case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2:
             defineOptionsV2(static_cast<const retro_core_options_v2 *>(data));
             return true;
         case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2_INTL:
             defineOptionsV2(static_cast<const retro_core_options_v2_intl *>(data)->us);
+            translateOptions(static_cast<const retro_core_options_v2_intl *>(data)->local);
             return true;
         case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY: {
             auto *d = static_cast<const retro_core_option_display *>(data);
@@ -499,7 +607,7 @@ bool environment(unsigned cmd, void *data) {
         case RETRO_ENVIRONMENT_GET_INPUT_BITMASKS & 0xFFFF:
             return true;
         case RETRO_ENVIRONMENT_GET_LANGUAGE:
-            *static_cast<unsigned *>(data) = RETRO_LANGUAGE_ENGLISH;
+            *static_cast<unsigned *>(data) = language;
             return true;
         case RETRO_ENVIRONMENT_GET_INPUT_MAX_USERS:
             *static_cast<unsigned *>(data) = 1;
@@ -525,7 +633,21 @@ bool environment(unsigned cmd, void *data) {
             *static_cast<unsigned *>(data) = RETRO_HW_CONTEXT_OPENGLES3;
             return true;
         case RETRO_ENVIRONMENT_SET_HW_SHARED_CONTEXT & 0xFFFF:
-            return true;   // it shares ours anyway: one context, the GL thread's
+            hwShared = true;   // made with its framebuffer (hwPrepare)
+            return true;
+        case RETRO_ENVIRONMENT_GET_RUMBLE_INTERFACE:
+            static_cast<retro_rumble_interface *>(data)->set_rumble_state = setRumble;
+            return true;
+        case RETRO_ENVIRONMENT_GET_DISK_CONTROL_INTERFACE_VERSION:
+            *static_cast<unsigned *>(data) = 1;
+            return true;
+        case RETRO_ENVIRONMENT_SET_DISK_CONTROL_INTERFACE:
+            diskControl = {};
+            if (data) memcpy(&diskControl, data, sizeof(retro_disk_control_callback));   // the longer one starts the same
+            return true;
+        case RETRO_ENVIRONMENT_SET_DISK_CONTROL_EXT_INTERFACE:
+            diskControl = data ? *static_cast<const retro_disk_control_ext_callback *>(data) : retro_disk_control_ext_callback{};
+            return true;
         case RETRO_ENVIRONMENT_SET_HW_RENDER: {
             auto *cb = static_cast<retro_hw_render_callback *>(data);
             switch (cb->context_type) {
@@ -751,6 +873,8 @@ bool saveSram() {
 void unload() {
     ach::stop();
     if (!core.handle) return;
+    std::optional<CoreGl> gl;
+    gl.emplace();
     if (loaded) {
         saveSram();
         core.unload_game();
@@ -760,7 +884,9 @@ void unload() {
     // On the GL thread the core can let go of its GL objects; elsewhere
     // there's no context, and they go with the GL view.
     if (hwReady && std::this_thread::get_id() == glThread && hw.context_destroy) hw.context_destroy();
-    hwRequested = hwReady = hwStarted = hwFrame = hwFrameNew = false;
+    hwRequested = hwReady = hwStarted = hwFrame = hwFrameNew = hwShared = false;
+    diskControl = {};
+    rumble = 0;
     {   // anything still queued was for this game
         std::lock_guard<std::mutex> lock(glTaskLock);
         glTasks.clear();
@@ -769,6 +895,8 @@ void unload() {
     glTaskDone.notify_all();
     hw = retro_hw_render_callback{};
     core.deinit();
+    gl.reset();
+    dropCoreContext();
     pictureTrim = nullptr;
     dlclose(core.handle);
     core = Core();
@@ -999,6 +1127,12 @@ GLuint compile(GLenum type, const char *src) {
 /** Our framebuffer for a core that draws with OpenGL ES, as big as its largest frame. */
 void hwMakeFbo() {
     unsigned w = std::max(av.geometry.max_width, 1u), h = std::max(av.geometry.max_height, 1u);
+    GLint wasTexture = 0, wasDraw = 0, wasRead = 0;   // a core with its own context counts on finding them again
+    if (hwShared) {
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &wasTexture);
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &wasDraw);
+        glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &wasRead);
+    }
     if (!hwFbo) glGenFramebuffers(1, &hwFbo);
     if (!hwColor) glGenTextures(1, &hwColor);
     glBindTexture(GL_TEXTURE_2D, hwColor);
@@ -1016,8 +1150,14 @@ void hwMakeFbo() {
     }
     GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
     if (status != GL_FRAMEBUFFER_COMPLETE) LOGE("hw framebuffer %ux%u incomplete: 0x%x", w, h, status);
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    glBindTexture(GL_TEXTURE_2D, texture);
+    if (hwShared) {
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, GLuint(wasDraw));
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, GLuint(wasRead));
+        glBindTexture(GL_TEXTURE_2D, GLuint(wasTexture));
+    } else {
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glBindTexture(GL_TEXTURE_2D, texture);
+    }
     hwFboW = w;
     hwFboH = h;
 }
@@ -1025,6 +1165,8 @@ void hwMakeFbo() {
 /** Before a frame of the core's (GL thread, coreLock held): its framebuffer ready, and the core told. */
 void hwPrepare() {
     if (!hwRequested) return;
+    if (hwShared && !hwReady && coreContext == EGL_NO_CONTEXT) makeCoreContext();
+    CoreGl gl;
     if (!hwReady) {
         hwMakeFbo();
         if (hw.context_reset) hw.context_reset();
@@ -1077,7 +1219,11 @@ void hwCopyFrame() {
         texW = frameW;
         texH = frameH;
     }
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, hwFbo);
+    if (coreContext != EGL_NO_CONTEXT) {   // framebuffers aren't shared between contexts; the texture in it is
+        if (!readFbo) glGenFramebuffers(1, &readFbo);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, readFbo);
+        glFramebufferTexture2D(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, hwColor, 0);
+    } else glBindFramebuffer(GL_READ_FRAMEBUFFER, hwFbo);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, copyFbo);
     glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
     GLint w = GLint(frameW), h = GLint(frameH), x = GLint(left);
@@ -1093,9 +1239,10 @@ void glSetup() {
     // them now, before anything of ours is made, so no name of theirs can be ours.
     {
         std::lock_guard<std::recursive_mutex> lock(coreLock);
-        if (hwReady && hw.context_destroy) hw.context_destroy();
+        if (hwReady && hw.context_destroy) { CoreGl gl; hw.context_destroy(); }
+        dropCoreContext();
         hwReady = false;
-        hwFbo = hwColor = hwDepth = copyFbo = 0;
+        hwFbo = hwColor = hwDepth = copyFbo = readFbo = 0;
         hwFboW = hwFboH = 0;
         hwFrameNew = hwFrame;   // copy it again once there's a frame
     }
@@ -1390,6 +1537,7 @@ void step(int64_t now, float refresh) {
 void onGlThread(const std::function<void()> &f) {
     if (!hwRequested || std::this_thread::get_id() == glThread) {
         std::lock_guard<std::recursive_mutex> lock(coreLock);
+        CoreGl gl;
         f();
         return;
     }
@@ -1557,6 +1705,7 @@ Java_app_deckard_player_Native_drawFrame(JNIEnv *, jclass, jlong nowNanos, jfloa
     {
         std::lock_guard<std::recursive_mutex> lock(coreLock);
         if (loaded) hwPrepare();
+        CoreGl gl;
         if (!hwRequested || hwStarted) runGlTasks();
         ach::pump();
         blackNow = false;
@@ -1626,43 +1775,151 @@ JNIEXPORT jboolean JNICALL Java_app_deckard_player_Native_loadSram(JNIEnv *env, 
     return ok;
 }
 
-JNIEXPORT jboolean JNICALL Java_app_deckard_player_Native_saveState(JNIEnv *env, jclass, jstring path) {
-    std::lock_guard<std::recursive_mutex> lock(coreLock);
+// Dolphin's states are over 200 MB, most of it empty: kept packed, after these eight letters and the size.
+const char kPacked[] = "DECKARDZ";
+
+bool writePacked(const std::string &path, const std::vector<uint8_t> &state) {
+    uint64_t size = state.size();
+    std::vector<uint8_t> out(16 + compressBound(uLong(size)));
+    memcpy(out.data(), kPacked, 8);
+    memcpy(out.data() + 8, &size, 8);
+    uLongf n = uLongf(out.size() - 16);
+    if (compress2(out.data() + 16, &n, state.data(), uLong(size), 1) != Z_OK) return false;
+    return writeFile(path, out.data(), 16 + size_t(n));
+}
+
+/** A state's bytes, unpacked if they were packed. */
+bool readState(const std::string &path, std::vector<uint8_t> &out) {
+    if (!readFile(path, out)) return false;
+    if (out.size() < 16 || memcmp(out.data(), kPacked, 8) != 0) return true;
+    uint64_t size = 0;
+    memcpy(&size, out.data() + 8, 8);
+    if (size == 0 || size > (1u << 30)) return false;
+    std::vector<uint8_t> state(size);
+    uLongf n = uLongf(size);
+    if (uncompress(state.data(), &n, out.data() + 16, uLong(out.size() - 16)) != Z_OK || n != size) return false;
+    out.swap(state);
+    return true;
+}
+
+/** How many discs the game has (an .m3u's), and which one is in. */
+int discCount() { return loaded && diskControl.get_num_images ? int(diskControl.get_num_images()) : 0; }
+int discNow() { return diskControl.get_image_index ? int(diskControl.get_image_index()) : 0; }
+
+bool putDisc(int i) {
+    if (i < 0 || i >= discCount() || !diskControl.set_eject_state || !diskControl.set_image_index) return false;
+    if (!diskControl.set_eject_state(true)) return false;
+    bool ok = diskControl.set_image_index(unsigned(i));
+    return diskControl.set_eject_state(false) && ok;
+}
+
+/** A state kept in memory until it's written: taken while the GL thread still runs (see captureState). */
+std::vector<uint8_t> heldState;
+int heldDisc = -1;
+
+/** The game's state into [out] (GL thread for a core that has its own context, which reads its textures back). */
+bool takeState(std::vector<uint8_t> &out, int &disc) {
     if (!loaded) return false;
     size_t n = core.serialize_size();
     if (n == 0) return false;
-    std::vector<uint8_t> buf(n);
+    out.resize(n);
+    disc = discCount() > 1 ? discNow() : -1;
+    return core.serialize(out.data(), n);
+}
+
+/** Loads [state], made with [disc] in: that disc first, given the time the console takes to see it. */
+bool putState(const std::string &path, const std::vector<uint8_t> &state) {
+    std::vector<uint8_t> d;
+    if (discCount() > 1 && readFile(path + ".disc", d) && !d.empty()) {
+        int disc = atoi(std::string(d.begin(), d.end()).c_str());
+        if (disc != discNow() && putDisc(disc)) {
+            muted = true;
+            for (int i = 0; i < 90; i++) core.run();
+            muted = false;
+        }
+    }
+    if (!core.unserialize(state.data(), state.size())) return false;
+    ach::loadProgress(path + ".ach");
+    rewindRing.forget();
+    return true;
+}
+
+/** For a core with its own GL context, before the GL thread stops: the state saveState writes next. Nothing for the others. */
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_captureState(JNIEnv *, jclass) {
+    if (!hwShared || !hwStarted) return;
+    onGlThread([] { if (!takeState(heldState, heldDisc)) heldState.clear(); });
+}
+
+JNIEXPORT jboolean JNICALL Java_app_deckard_player_Native_saveState(JNIEnv *env, jclass, jstring path) {
     std::string p = str(env, path);
-    if (!core.serialize(buf.data(), n) || !writeFile(p, buf.data(), n)) return false;
-    if (!ach::saveProgress(p + ".ach")) remove((p + ".ach").c_str());
+    std::vector<uint8_t> state;
+    int disc = -1;
+    bool ok = false;
+    auto take = [&] {
+        if (!heldState.empty()) {
+            state.swap(heldState);
+            heldState.clear();
+            disc = heldDisc;
+            ok = true;
+        } else ok = takeState(state, disc);
+        if (ok && !ach::saveProgress(p + ".ach")) remove((p + ".ach").c_str());
+    };
+    if (hwShared) {
+        if (!hwStarted) return false;   // nothing to keep yet
+        bool held;
+        { std::lock_guard<std::recursive_mutex> lock(coreLock); held = !heldState.empty(); if (held) take(); }
+        if (!held) onGlThread(take);
+        if (!ok || !writePacked(p, state)) return false;
+    } else {
+        std::lock_guard<std::recursive_mutex> lock(coreLock);
+        take();
+        if (!ok || !writeFile(p, state.data(), state.size())) return false;
+    }
+    std::string d = std::to_string(disc);
+    if (disc >= 0) writeFile(p + ".disc", d.data(), d.size());
+    else remove((p + ".disc").c_str());
     return true;
 }
 
 JNIEXPORT jboolean JNICALL Java_app_deckard_player_Native_loadState(JNIEnv *env, jclass, jstring path) {
     std::string p = str(env, path);
     std::vector<uint8_t> buf;
-    if (!readFile(p, buf)) return false;
+    if (!readState(p, buf)) return false;
     if (hwRequested && !hwStarted) {
         // Loaded just after the first frame (see onGlThread): taken as done.
         if (!loaded || ach::hardcore()) return false;
         onGlThread([p, buf] {
             if (!loaded || ach::hardcore()) return;
-            if (!core.unserialize(buf.data(), buf.size())) { LOGE("couldn't load %s", p.c_str()); return; }
-            ach::loadProgress(p + ".ach");
-            rewindRing.forget();
+            if (!putState(p, buf)) LOGE("couldn't load %s", p.c_str());
         });
         return true;
     }
     bool ok = false;
     onGlThread([&] {
         if (!loaded || ach::hardcore()) return;   // hardcore: no going back
-        if (!core.unserialize(buf.data(), buf.size())) return;
-        ach::loadProgress(p + ".ach");
-        rewindRing.forget();
-        ok = true;
+        ok = putState(p, buf);
     });
     return ok;
 }
+
+/** The discs of this game: how many, and which is in (from 0). */
+JNIEXPORT jintArray JNICALL Java_app_deckard_player_Native_discs(JNIEnv *env, jclass) {
+    jint v[2];
+    { std::lock_guard<std::recursive_mutex> lock(coreLock); v[0] = discCount(); v[1] = discNow(); }
+    jintArray a = env->NewIntArray(2);
+    if (a) env->SetIntArrayRegion(a, 0, 2, v);
+    return a;
+}
+
+/** Opens the lid, changes the disc and closes it. */
+JNIEXPORT jboolean JNICALL Java_app_deckard_player_Native_setDisc(JNIEnv *, jclass, jint i) {
+    bool ok = false;
+    onGlThread([&] { ok = putDisc(i); });
+    return ok;
+}
+
+/** How strongly the game wants the controller to shake: the strong motor << 16 | the weak one, each 0..65535. */
+JNIEXPORT jint JNICALL Java_app_deckard_player_Native_rumble(JNIEnv *, jclass) { return jint(rumble.load()); }
 
 JNIEXPORT void JNICALL Java_app_deckard_player_Native_reset(JNIEnv *, jclass) {
     onGlThread([] {
@@ -1719,6 +1976,8 @@ JNIEXPORT void JNICALL Java_app_deckard_player_Native_setRewindEnabled(JNIEnv *,
 
 /** A core option: read when the core loads, or (set while it runs) on its next check for changes. */
 JNIEXPORT void JNICALL Java_app_deckard_player_Native_setPortDevice(JNIEnv *, jclass, jint device) { portDevice = unsigned(device); }
+
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_setLanguage(JNIEnv *, jclass, jint retro) { language = unsigned(retro); }
 
 JNIEXPORT void JNICALL Java_app_deckard_player_Native_setUsername(JNIEnv *env, jclass, jstring name) {
     const char *n = env->GetStringUTFChars(name, nullptr);

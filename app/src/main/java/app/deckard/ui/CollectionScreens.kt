@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.deckard.data.MediaSource
+import app.deckard.tr
 
 /**
  * Select on a game: favorite it, put it in collections, or change its
@@ -74,7 +75,7 @@ fun GameMenuScreen(vm: AppViewModel, s: Screen.GameMenu) {
     val option = remember(game.systemId, vm.emulatorTick, vm.resumeTick) { vm.launchOption(game.systemId) }
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
         Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 8.dp)) {
-            Text("Options", style = Type.headline, color = Palette.Text)
+            Text(tr("Options"), style = Type.headline, color = Palette.Text)
             Text(
                 listOfNotNull(game.title, system?.name).joinToString(" · "),
                 style = Type.body, color = Palette.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -100,8 +101,8 @@ fun GameMenuScreen(vm: AppViewModel, s: Screen.GameMenu) {
                 ) {
                     val favorite = vm.isFavorite(game.path)
                     OptionCard(
-                        title = if (favorite) "In Favorites" else "Add to Favorites",
-                        subtitle = "X does this from the game list too",
+                        title = if (favorite) tr("In Favorites") else tr("Add to Favorites"),
+                        subtitle = tr("X does this from the game list too"),
                         icon = Icons.Rounded.Star,
                         selected = favorite,
                         onClick = { vm.toggleFavorite(game.path) },
@@ -109,43 +110,43 @@ fun GameMenuScreen(vm: AppViewModel, s: Screen.GameMenu) {
                         modifier = Modifier.wrapFocus(up = last),
                     )
                     if (option?.builtIn != null) OptionCard(
-                        title = "Load a save",
-                        subtitle = "Start from a save state, an in-game save, a backup or a file",
+                        title = tr("Load a save"),
+                        subtitle = tr("Start from a save state, an in-game save, a backup or a file"),
                         icon = Icons.Rounded.Save, showCheck = false,
                         onClick = { vm.openSaves(game) },
                     )
-                    MenuSection("Collections")
+                    MenuSection(tr("Collections"))
                     vm.collections.custom.forEach { c ->
                         val inIt = c.games.contains(game.path)
                         OptionCard(
                             title = c.name,
-                            subtitle = if (inIt) "In this collection · A to remove" else gameCount(c.games.size),
+                            subtitle = if (inIt) tr("In this collection · A to remove") else gameCount(c.games.size),
                             icon = Icons.Rounded.CollectionsBookmark,
                             selected = inIt,
                             onClick = { vm.toggleInCollection(c.id, game.path) },
                         )
                     }
                     OptionCard(
-                        title = "New collection…",
-                        subtitle = "With this game in it",
+                        title = tr("New collection…"),
+                        subtitle = tr("With this game in it"),
                         icon = Icons.Rounded.Add, showCheck = false,
                         onClick = { vm.open(Screen.NewCollection(game.path)) },
                     )
                     if (vm.mediaSource != MediaSource.None) {
-                        MenuSection("Cover")
+                        MenuSection(tr("Cover"))
                         OptionCard(
-                            title = "Find a cover",
-                            subtitle = if (vm.hasPickedCover(game)) "Picked by you · look for another"
-                            else "Box art, title screens and more from libretro, RetroAchievements and Wikipedia",
+                            title = tr("Find a cover"),
+                            subtitle = if (vm.hasPickedCover(game)) tr("Picked by you · look for another")
+                            else tr("Box art, title screens and more from libretro, RetroAchievements and Wikipedia"),
                             icon = Icons.Rounded.ImageSearch, showCheck = false,
                             onClick = { vm.openCoverSearch(game) },
                         )
                     }
                     if (vm.inRecent(game.path)) {
-                        MenuSection("Recently played")
+                        MenuSection(tr("Recently played"))
                         OptionCard(
-                            title = "Remove from Recently played",
-                            subtitle = "Until you play it again" + (vm.played[game.path]?.takeIf { it.seconds > 0 }?.let { " · play time is kept" } ?: ""),
+                            title = tr("Remove from Recently played"),
+                            subtitle = tr("Until you play it again") + (vm.played[game.path]?.takeIf { it.seconds > 0 }?.let { tr(" · play time is kept") } ?: ""),
                             icon = Icons.Rounded.HistoryToggleOff, showCheck = false,
                             onClick = { vm.hideFromRecent(game.path); vm.back() },
                         )
@@ -160,14 +161,14 @@ fun GameMenuScreen(vm: AppViewModel, s: Screen.GameMenu) {
                             MenuSection("RetroAchievements")
                             val wanted = id != null && vm.isWanted(id)
                             OptionCard(
-                                title = if (wanted) "On Want to Play" else "Add to Want to Play",
+                                title = if (wanted) tr("On Want to Play") else tr("Add to Want to Play"),
                                 subtitle = when {
-                                    id == null -> "Looking the game up on RetroAchievements…"
-                                    vm.wantBusy == id -> "Saving on retroachievements.org…"
+                                    id == null -> tr("Looking the game up on RetroAchievements…")
+                                    vm.wantBusy == id -> tr("Saving on retroachievements.org…")
                                     vm.wantError != null -> vm.wantError!!
-                                    wanted -> "On retroachievements.org · A takes it off"
-                                    !vm.webSignedIn -> "On retroachievements.org · signs you in there once"
-                                    else -> "Your list on retroachievements.org"
+                                    wanted -> tr("On retroachievements.org · A takes it off")
+                                    !vm.webSignedIn -> tr("On retroachievements.org · signs you in there once")
+                                    else -> tr("Your list on retroachievements.org")
                                 },
                                 icon = if (wanted) Icons.Rounded.BookmarkAdded else Icons.Rounded.BookmarkAdd,
                                 selected = wanted,
@@ -176,18 +177,18 @@ fun GameMenuScreen(vm: AppViewModel, s: Screen.GameMenu) {
                         }
                     }
                     if (app.deckard.data.Together.supports(game.systemId)) {
-                        MenuSection("Play together")
+                        MenuSection(tr("Play together"))
                         OptionCard(
-                            title = "Host this game",
-                            subtitle = "Others on the same Wi-Fi join from Play together in the left panel",
+                            title = tr("Host this game"),
+                            subtitle = tr("Others on the same Wi-Fi join from Play together in the left panel"),
                             icon = Icons.Rounded.Groups, showCheck = false,
                             onClick = { vm.open(Screen.Together(game.path)) },
                         )
                     }
-                    MenuSection("Emulator")
+                    MenuSection(tr("Emulator"))
                     OptionCard(
-                        title = system?.name ?: "Emulator",
-                        subtitle = option?.label ?: "No emulator installed",
+                        title = system?.name ?: tr("Emulator"),
+                        subtitle = option?.label ?: tr("No emulator installed"),
                         icon = Icons.Rounded.Memory, showCheck = false,
                         onClick = { vm.open(Screen.Emulator(game.systemId)) },
                         requester = last,
@@ -197,7 +198,7 @@ fun GameMenuScreen(vm: AppViewModel, s: Screen.GameMenu) {
                 }
             }
         }
-        HintBar("DPad" to "Move", "A" to "Select", "B" to "Back")
+        HintBar("DPad" to tr("Move"), "A" to tr("Select"), "B" to tr("Back"))
     }
 }
 
@@ -211,7 +212,7 @@ private fun MenuSection(title: String) {
 
 /** A name field in Deckard's colors. */
 @Composable
-internal fun NameField(value: String, onValueChange: (String) -> Unit, onDone: () -> Unit, requester: FocusRequester, label: String = "Name") {
+internal fun NameField(value: String, onValueChange: (String) -> Unit, onDone: () -> Unit, requester: FocusRequester, label: String = tr("Name")) {
     val colors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = Palette.Accent,
         unfocusedBorderColor = Palette.Faint,
@@ -245,13 +246,13 @@ fun NewCollectionScreen(vm: AppViewModel, s: Screen.NewCollection) {
         }
     }
     FormFrame(
-        title = "New collection",
-        body = if (s.addPath != null) "Name it; the game goes in right away." else "Name it, then press Start on games to add them.",
+        title = tr("New collection"),
+        body = if (s.addPath != null) tr("Name it; the game goes in right away.") else tr("Name it, then press Start on games to add them."),
     ) {
         NameField(name, { name = it }, create, field)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PillButton("Create", create, icon = Icons.Rounded.Check, primary = true, enabled = ok)
-            PillButton("Cancel", { vm.back() })
+            PillButton(tr("Create"), create, icon = Icons.Rounded.Check, primary = true, enabled = ok)
+            PillButton(tr("Cancel"), { vm.back() })
         }
     }
 }
@@ -280,9 +281,9 @@ fun EditCollectionScreen(vm: AppViewModel, s: Screen.EditCollection) {
     FormFrame(title = c.name, body = gameCount(c.games.size)) {
         NameField(name, { name = it }, rename, field)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PillButton("Save", rename, icon = Icons.Rounded.Check, primary = true, enabled = ok, requester = save)
+            PillButton(tr("Save"), rename, icon = Icons.Rounded.Check, primary = true, enabled = ok, requester = save)
             PillButton(
-                if (confirmDelete) "Press again to delete" else "Delete",
+                if (confirmDelete) tr("Press again to delete") else tr("Delete"),
                 {
                     if (confirmDelete) {
                         vm.deleteCollection(c.id)
@@ -292,7 +293,7 @@ fun EditCollectionScreen(vm: AppViewModel, s: Screen.EditCollection) {
                 icon = Icons.Rounded.Delete,
             )
         }
-        if (confirmDelete) Text("The games stay; only the collection goes.", style = Type.label, color = Palette.Dim)
+        if (confirmDelete) Text(tr("The games stay; only the collection goes."), style = Type.label, color = Palette.Dim)
     }
 }
 
@@ -309,6 +310,6 @@ private fun FormFrame(title: String, body: String, content: @Composable () -> Un
                 content()
             }
         }
-        HintBar("DPad" to "Move", "A" to "Select", "B" to "Back")
+        HintBar("DPad" to tr("Move"), "A" to tr("Select"), "B" to tr("Back"))
     }
 }

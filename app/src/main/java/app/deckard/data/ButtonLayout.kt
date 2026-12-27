@@ -1,6 +1,7 @@
 package app.deckard.data
 
 import android.view.KeyEvent
+import app.deckard.tr
 
 /**
  * The face buttons' layout in Deckard (menus and the built-in player):
@@ -58,7 +59,7 @@ class ButtonSwap {
             else -> code
         }
 
-        const val ABOUT_XBOX = "A and B, X and Y swapped, in Deckard and its games"
-        const val ABOUT_RETRO = "As the device sends them"
+        val ABOUT_XBOX = tr("A and B, X and Y swapped, in Deckard and its games")
+        val ABOUT_RETRO = tr("As the device sends them")
     }
 }

@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import app.deckard.data.PanelRow
 import app.deckard.data.isHidden
 import app.deckard.data.panelOrder
+import app.deckard.tr
 
 /** A quick settings row's icon, the same here and in the panels. */
 fun panelIcon(row: PanelRow): ImageVector = when (row) {
@@ -78,9 +79,9 @@ fun PanelOptionsScreen(vm: AppViewModel) {
     val p = vm.player
     app.deckard.data.rememberStickLights()
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
-        Text("Right panel", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
+        Text(tr("Right panel"), style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
         Text(
-            "The quick settings, on Deckard's screens and in games. Below, A shows or hides a row; Y picks it up to move it with up and down, or hold it and drag it.",
+            tr("The quick settings, on Deckard's screens and in games. Below, A shows or hides a row; Y picks it up to move it with up and down, or hold it and drag it."),
             style = Type.body, color = Palette.Dim,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
         )
@@ -93,7 +94,7 @@ fun PanelOptionsScreen(vm: AppViewModel) {
                     Modifier.onFocusChanged { onCards = it.hasFocus; if (it.hasFocus) vm.panelFocus = null },
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) { RightPanelCards(vm, first, Modifier.wrapFocus(up = last)) }
-                Section("What it shows")
+                Section(tr("What it shows"))
                 p.panelOrder.forEach { row ->
                     // Keyed, so the row keeps its focus while it moves.
                     key(row) {
@@ -102,8 +103,8 @@ fun PanelOptionsScreen(vm: AppViewModel) {
                         OptionCard(
                             title = row.label,
                             subtitle = when {
-                                drag.dragging == row -> "Drag it up or down, then let go"
-                                isMoving -> "Up and down to move · A to put it down"
+                                drag.dragging == row -> tr("Drag it up or down, then let go")
+                                isMoving -> tr("Up and down to move · A to put it down")
                                 else -> row.about
                             },
                             icon = panelIcon(row), showCheck = false,
@@ -123,16 +124,16 @@ fun PanelOptionsScreen(vm: AppViewModel) {
                             onClick = { if (isMoving) vm.panelMoving = null else vm.togglePanelRow(row) },
                             trailing = {
                                 when {
-                                    isMoving -> Tag("Moving")
-                                    hidden -> Tag("Hidden", Palette.Dim)
-                                    else -> Tag("Shown")
+                                    isMoving -> Tag(tr("Moving"))
+                                    hidden -> Tag(tr("Hidden"), Palette.Dim)
+                                    else -> Tag(tr("Shown"))
                                 }
                             },
                         )
                     }
                 }
                 Text(
-                    "ONLY IN GAMES", style = Type.label, color = Palette.Accent,
+                    tr("ONLY IN GAMES"), style = Type.label, color = Palette.Accent,
                     modifier = Modifier.padding(start = 6.dp, top = 10.dp),
                 )
                 app.deckard.data.GameRow.entries.forEach { row ->
@@ -142,13 +143,13 @@ fun PanelOptionsScreen(vm: AppViewModel) {
                         icon = Icons.Rounded.SportsEsports, showCheck = false,
                         modifier = Modifier.onFocusChanged { if (it.isFocused) vm.panelFocus = null },
                         onClick = { vm.toggleGameRow(row) },
-                        trailing = { if (hidden) Tag("Hidden", Palette.Dim) else Tag("Shown") },
+                        trailing = { if (hidden) Tag(tr("Hidden"), Palette.Dim) else Tag(tr("Shown")) },
                     )
                 }
                 Spacer(Modifier.height(4.dp))
                 OptionCard(
-                    title = "Default rows",
-                    subtitle = "Every row, shown, in the original order",
+                    title = tr("Default rows"),
+                    subtitle = tr("Every row, shown, in the original order"),
                     icon = Icons.Rounded.RestartAlt, showCheck = false,
                     requester = last,
                     modifier = Modifier.onFocusChanged { if (it.isFocused) vm.panelFocus = null }.wrapFocus(down = first),
@@ -157,8 +158,8 @@ fun PanelOptionsScreen(vm: AppViewModel) {
                 Spacer(Modifier.height(12.dp))
             }
         }
-        if (moving != null) HintBar("DPad" to "Move it", "A" to "Put down")
-        else if (onCards) HintBar("DPad" to "Move", "A" to "Change", "X" to "Default", "B" to "Back")
-        else HintBar("DPad" to "Move", "A" to "Show/Hide", "Y" to "Pick up", "B" to "Back")
+        if (moving != null) HintBar("DPad" to tr("Move it"), "A" to tr("Put down"))
+        else if (onCards) HintBar("DPad" to tr("Move"), "A" to tr("Change"), "X" to tr("Default"), "B" to tr("Back"))
+        else HintBar("DPad" to tr("Move"), "A" to "Show/Hide", "Y" to tr("Pick up"), "B" to tr("Back"))
     }
 }

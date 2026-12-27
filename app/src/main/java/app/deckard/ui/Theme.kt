@@ -17,16 +17,17 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.deckard.tr
 
 /** Accent colors offered in Settings. */
 enum class AccentColor(val label: String, val color: Color) {
     Deckard("Deckard", Color(0xFFFFB454)),
     Wasabi("Wasabi", Color(0xFF9DC93B)),
-    Teal("Teal", Color(0xFF2EC4B6)),
-    Sky("Sky", Color(0xFF5AB0FF)),
-    Violet("Violet", Color(0xFFB48CFF)),
-    Pink("Pink", Color(0xFFFF6FB5)),
-    Coral("Coral", Color(0xFFFF7A5C)),
+    Teal(tr("Teal"), Color(0xFF2EC4B6)),
+    Sky(tr("Sky"), Color(0xFF5AB0FF)),
+    Violet(tr("Violet"), Color(0xFFB48CFF)),
+    Pink(tr("Pink"), Color(0xFFFF6FB5)),
+    Coral(tr("Coral"), Color(0xFFFF7A5C)),
 }
 
 /**

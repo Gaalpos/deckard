@@ -1,34 +1,36 @@
 package app.deckard.data
 
+import app.deckard.tr
+
 /**
  * The right panel's (quick settings') own rows, the same on home and in
  * games (a game's own come after them there). Settings → Look and feel →
  * Right panel orders and hides them. Settings is the left panel's.
  */
 enum class PanelRow(val label: String, val about: String) {
-    Wifi("Wi-Fi", "Opens Android's Wi-Fi"),
-    Bluetooth("Bluetooth", "Opens Android's Bluetooth"),
-    Rotation("Rotation", "Android's auto-rotate"),
-    Buttons("Button layout", "Which way A and B, X and Y are"),
-    Lights("Joystick lights", "On or off, effect, brightness and colors"),
-    Brightness("Brightness", "The screen's"),
-    Volume("Volume", "For every app"),
+    Wifi("Wi-Fi", tr("Opens Android's Wi-Fi")),
+    Bluetooth("Bluetooth", tr("Opens Android's Bluetooth")),
+    Rotation(tr("Rotation"), tr("Android's auto-rotate")),
+    Buttons(tr("Button layout"), tr("Which way A and B, X and Y are")),
+    Lights(tr("Joystick lights"), tr("On or off, effect, brightness and colors")),
+    Brightness(tr("Brightness"), tr("The screen's")),
+    Volume(tr("Volume"), tr("For every app")),
 }
 
 /** The rows only games have, after the right panel's own; each can be hidden too. */
 enum class GameRow(val label: String, val about: String) {
-    Resolution("Resolution", "How sharp 3D games are drawn, for every game on that emulator"),
-    Performance("Performance overlay", "Frames per second and more, in a corner"),
-    BlackFrames("Black frame insertion", "Sharper movement, on a 120 Hz screen"),
-    ThisGame("Game profile", "Gives a game its own settings, shown only while it's on"),
-    DsLayout("Screen layout (DS)", "How the DS's two screens sit"),
-    DsMove("Move and resize screens (DS)", "The custom layouts' editor"),
-    Shader("Shader", "The picture's filter"),
-    Scaling("Scaling", "Fit, fill or whole pixels"),
-    Bezel("Bezel", "A frame around the picture"),
-    Speed("Fast-forward", "Its speed, or off"),
-    Rewind("Rewind", "On or off"),
-    Controls("Controls and shortcuts", "Which button does what"),
+    Resolution(tr("Resolution"), tr("How sharp 3D games are drawn, for every game on that emulator")),
+    Performance(tr("Performance overlay"), tr("Frames per second and more, in a corner")),
+    BlackFrames(tr("Black frame insertion"), tr("Sharper movement, on a 120 Hz screen")),
+    ThisGame(tr("Game profile"), tr("Gives a game its own settings, shown only while it's on")),
+    DsLayout(tr("Screen layout (DS)"), tr("How the DS's two screens sit")),
+    DsMove(tr("Move and resize screens (DS)"), tr("The custom layouts' editor")),
+    Shader(tr("Shader"), tr("The picture's filter")),
+    Scaling(tr("Scaling"), tr("Fit, fill or whole pixels")),
+    Bezel(tr("Bezel"), tr("A frame around the picture")),
+    Speed(tr("Fast-forward"), tr("Its speed, or off")),
+    Rewind(tr("Rewind"), tr("On or off")),
+    Controls(tr("Controls and shortcuts"), tr("Which button does what")),
 }
 
 fun PlayerSettings.isHidden(row: GameRow) = row.name in gameRowsHidden

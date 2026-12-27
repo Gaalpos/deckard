@@ -59,6 +59,7 @@ import app.deckard.player.PanelItem
 import app.deckard.player.PanelLabel
 import app.deckard.player.SliderCard
 import app.deckard.player.TileRow
+import app.deckard.tr
 import kotlinx.coroutines.delay
 
 /**
@@ -84,9 +85,9 @@ private class DeviceControls(private val context: Context) {
         val wifiOn = runCatching { context.getSystemService(WifiManager::class.java).isWifiEnabled }.getOrDefault(false)
         val cm = context.getSystemService(ConnectivityManager::class.java)
         val onWifi = cm.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
-        wifi = when { onWifi -> "Connected"; wifiOn -> "On, not connected"; else -> "Off" }
+        wifi = when { onWifi -> tr("Connected"); wifiOn -> tr("On, not connected"); else -> tr("Off") }
         val bt = runCatching { context.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled }.getOrNull()
-        bluetooth = when (bt) { true -> "On"; false -> "Off"; null -> "Not available" }
+        bluetooth = when (bt) { true -> tr("On"); false -> tr("Off"); null -> tr("Not available") }
         rotation = SystemRotation.isOn(context)
     }
 
@@ -134,24 +135,24 @@ fun HomeQuickPanel(vm: AppViewModel) {
     }
     val tiles = vm.player.homeTiles
 
-    val wifi = PanelItem("Wi-Fi", "Wi-Fi", d.wifi, d.wifi, Icons.Rounded.Wifi, { d.openWifi() }, lit = d.wifi != "Off")
+    val wifi = PanelItem("Wi-Fi", "Wi-Fi", d.wifi, d.wifi, Icons.Rounded.Wifi, { d.openWifi() }, lit = d.wifi != tr("Off"))
     val bluetooth = PanelItem(
-        "Bluetooth", "Bluetooth", d.bluetooth, d.bluetooth + " · A opens its settings",
-        Icons.Rounded.Bluetooth, { d.openBluetooth() }, lit = d.bluetooth == "On",
+        "Bluetooth", "Bluetooth", d.bluetooth, d.bluetooth + tr(" · A opens its settings"),
+        Icons.Rounded.Bluetooth, { d.openBluetooth() }, lit = d.bluetooth == tr("On"),
     )
     val rotation = PanelItem(
-        "Rotation", "Rotation", if (d.rotation) "On" else "Off",
-        if (d.rotation) "Android's auto-rotate: the screen turns with the device" else "Android's auto-rotate is off",
+        tr("Rotation"), tr("Rotation"), if (d.rotation) tr("On") else tr("Off"),
+        if (d.rotation) tr("Android's auto-rotate: the screen turns with the device") else tr("Android's auto-rotate is off"),
         Icons.Rounded.ScreenRotation, { d.toggleRotation() }, lit = d.rotation, dim = !d.rotation,
     )
     val xbox = vm.player.xboxLayout
     val system = app.deckard.data.rememberControllerStyle()
     val buttons = if (system.available) PanelItem(
-        "Button layout", "Button layout", system.style.label, app.deckard.data.ControllerStyle.ABOUT,
+        tr("Button layout"), tr("Button layout"), system.style.label, app.deckard.data.ControllerStyle.ABOUT,
         Icons.Rounded.Gamepad, { system.toggle() }, lit = system.style == app.deckard.data.ControllerStyle.Style.Xbox,
         dim = system.style != app.deckard.data.ControllerStyle.Style.Xbox,
     ) else PanelItem(
-        "Button layout", "Button layout", if (xbox) "Xbox" else "Retro",
+        tr("Button layout"), tr("Button layout"), if (xbox) "Xbox" else "Retro",
         if (xbox) app.deckard.data.ButtonSwap.ABOUT_XBOX else app.deckard.data.ButtonSwap.ABOUT_RETRO,
         Icons.Rounded.Gamepad, { vm.toggleXboxLayout() }, lit = xbox, dim = !xbox,
         isDefault = !xbox, onDefault = { if (xbox) vm.toggleXboxLayout() },
@@ -159,9 +160,9 @@ fun HomeQuickPanel(vm: AppViewModel) {
 
     val sticks = app.deckard.data.rememberStickLights()
     val lights = PanelItem(
-        "Joystick lights", "Stick lights",
-        if (!sticks.state.on) "Off" else if (sticks.effect == app.deckard.data.StickLights.Effect.Steady) sticks.state.colorName else sticks.effect.label,
-        "On or off, effect, brightness and colors",
+        tr("Joystick lights"), tr("Stick lights"),
+        if (!sticks.state.on) tr("Off") else if (sticks.effect == app.deckard.data.StickLights.Effect.Steady) sticks.state.colorName else sticks.effect.label,
+        tr("On or off, effect, brightness and colors"),
         Icons.Rounded.Lightbulb, { lightsPage = true }, lit = sticks.state.on, dim = !sticks.state.on,
     )
 
@@ -185,7 +186,7 @@ fun HomeQuickPanel(vm: AppViewModel) {
                 app.deckard.player.LocalPanelLeft provides if (vm.homeMenu) { { vm.menuFirst?.let { runCatching { it.requestFocus() } }; Unit } } else null,
             ) {
             if (lightsPage) {
-                app.deckard.player.PanelHeader("Joystick lights", "The joysticks show each change as you make it")
+                app.deckard.player.PanelHeader(tr("Joystick lights"), tr("The joysticks show each change as you make it"))
                 Column(
                     Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -212,19 +213,19 @@ fun HomeQuickPanel(vm: AppViewModel) {
                     },
                 ) { row, rq ->
                     if (row == PanelRow.Brightness) SliderCard(
-                        "Brightness", Icons.Rounded.BrightnessMedium,
+                        tr("Brightness"), Icons.Rounded.BrightnessMedium,
                         value = d.brightness,
                         valueLabel = "${Math.round(d.brightness * 100)}%",
-                        subtitle = if (d.canWrite) "The screen's, everywhere" else "A lets Deckard change it",
+                        subtitle = if (d.canWrite) tr("The screen's, everywhere") else tr("A lets Deckard change it"),
                         onStep = { d.changeBrightness(d.brightness + it * 0.05f) },
                         onSet = { d.changeBrightness(it) },
                         onClick = { if (!d.canWrite) d.askToWrite() },
                         requester = rq,
                     ) else SliderCard(
-                        "Volume", Icons.AutoMirrored.Rounded.VolumeUp,
+                        tr("Volume"), Icons.AutoMirrored.Rounded.VolumeUp,
                         value = if (d.volumeMax > 0) d.volume.toFloat() / d.volumeMax else 0f,
                         valueLabel = if (d.volumeMax > 0) "${d.volume * 100 / d.volumeMax}%" else "",
-                        subtitle = "For every app",
+                        subtitle = tr("For every app"),
                         onStep = { d.changeVolume(d.volume + it) },
                         onSet = { d.changeVolume(Math.round(it * d.volumeMax)) },
                         requester = rq,
@@ -234,10 +235,10 @@ fun HomeQuickPanel(vm: AppViewModel) {
             }
             }
             // Narrow, the menu's own hints already say B closes.
-            if (lightsPage) HintBar("A" to "Choose", "←→" to "Adjust", "B" to "Back")
-            else if (vm.homeMenu && narrow) HintBar("A" to "Change", "L1" to "Menu")
-            else if (vm.homeMenu) HintBar("A" to "Change", "←→" to "Adjust", "L1" to "Menu", "B" to "Close")
-            else HintBar("A" to "Change", "←→" to "Adjust", "B" to "Close")
+            if (lightsPage) HintBar("A" to tr("Choose"), "←→" to tr("Adjust"), "B" to tr("Back"))
+            else if (vm.homeMenu && narrow) HintBar("A" to tr("Change"), "L1" to tr("Menu"))
+            else if (vm.homeMenu) HintBar("A" to tr("Change"), "←→" to tr("Adjust"), "L1" to tr("Menu"), "B" to tr("Close"))
+            else HintBar("A" to tr("Change"), "←→" to tr("Adjust"), "B" to tr("Close"))
         }
     }
 }

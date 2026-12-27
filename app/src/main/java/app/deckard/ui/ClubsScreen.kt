@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.deckard.data.Clubs
+import app.deckard.tr
 import coil3.compose.AsyncImage
 
 /**
@@ -58,9 +59,9 @@ fun ClubsScreen(vm: AppViewModel) {
     }
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
         Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 8.dp)) {
-            Text("Clubs", style = Type.headline, color = Palette.Text)
+            Text(tr("Clubs"), style = Type.headline, color = Palette.Text)
             Text(
-                vm.clubNote ?: if (vm.clubsLoading) "Loading…" else "What people are playing together now.",
+                vm.clubNote ?: if (vm.clubsLoading) tr("Loading…") else tr("What people are playing together now."),
                 style = Type.body, color = if (vm.clubNote != null) Palette.Error else Palette.Dim,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
@@ -74,8 +75,8 @@ fun ClubsScreen(vm: AppViewModel) {
             Column(Modifier.widthIn(max = 820.dp).fillMaxWidth().padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val following = vm.clubTab == ClubTab.Following
                 if (following && picks.isEmpty() && !vm.clubsLoading) Text(
-                    if (vm.clubsFollowed.isEmpty()) "You don't follow any clubs yet. On the other tabs, X on one follows it."
-                    else "The clubs you follow aren't on the lists right now.",
+                    if (vm.clubsFollowed.isEmpty()) tr("You don't follow any clubs yet. On the other tabs, X on one follows it.")
+                    else tr("The clubs you follow aren't on the lists right now."),
                     style = Type.body, color = Palette.Dim, modifier = Modifier.padding(horizontal = 6.dp, vertical = 12.dp),
                 )
                 Clubs.Source.entries.forEach { source ->
@@ -88,7 +89,7 @@ fun ClubsScreen(vm: AppViewModel) {
                     // On its own tab, the tab already names it.
                     if (following) Section(source.label)
                     if (answer.error != null || answer.picks.isEmpty()) Text(
-                        (answer.error ?: "Nothing running right now") + if (answer.picks.isNotEmpty()) " · this is the last list" else "",
+                        (answer.error ?: tr("Nothing running right now")) + if (answer.picks.isNotEmpty()) tr(" · this is the last list") else "",
                         style = Type.body, color = Palette.Dim, modifier = Modifier.padding(horizontal = 6.dp),
                     )
                     shown.forEach { p ->
@@ -106,10 +107,10 @@ fun ClubsScreen(vm: AppViewModel) {
                 }
             }
         }
-        if (picks.isEmpty()) HintBar("L1/R1" to "Tabs", "Start" to "Reload", "B" to "Back")
+        if (picks.isEmpty()) HintBar("L1/R1" to tr("Tabs"), "Start" to tr("Reload"), "B" to tr("Back"))
         else HintBar(
-            "A" to "Open", "X" to if (vm.clubTab == ClubTab.Following) "Unfollow" else "Follow", "Y" to "Web page",
-            "L1/R1" to "Tabs", "Start" to "Reload", "B" to "Back",
+            "A" to tr("Open"), "X" to if (vm.clubTab == ClubTab.Following) tr("Unfollow") else tr("Follow"), "Y" to tr("Web page"),
+            "L1/R1" to tr("Tabs"), "Start" to tr("Reload"), "B" to tr("Back"),
         )
     }
 }
@@ -144,11 +145,11 @@ private fun ClubRow(vm: AppViewModel, p: Clubs.Pick, requester: FocusRequester?,
             }
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 // In Following, every one is.
-                if (vm.clubTab != ClubTab.Following && p.key in vm.clubsFollowed) Tag("Following")
-                if (p.title == null) Text("No game now", style = Type.label, color = Palette.Dim)
+                if (vm.clubTab != ClubTab.Following && p.key in vm.clubsFollowed) Tag(tr("Following"))
+                if (p.title == null) Text(tr("No game now"), style = Type.label, color = Palette.Dim)
                 else {
                     timeLeft(p.ends)?.let { Text(it, color = Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
-                    if (local != null) Tag("In your library") else Tag("Not in your library", Palette.Dim)
+                    if (local != null) Tag(tr("In your library")) else Tag(tr("Not in your library"), Palette.Dim)
                 }
             }
         }
@@ -161,10 +162,10 @@ private fun timeLeft(ends: Long): String? {
     val ms = ends - System.currentTimeMillis()
     val hours = ms / 3_600_000
     return when {
-        ms <= 0 -> "Ended"
-        hours < 1 -> "Ends soon"
-        hours < 24 -> "$hours h left"
+        ms <= 0 -> tr("Ended")
+        hours < 1 -> tr("Ends soon")
+        hours < 24 -> tr("{0} h left", hours)
         // Today counts, as the clubs' own pages say it.
-        else -> "${(ms + 86_399_999) / 86_400_000} days left"
+        else -> tr("{0} days left", (ms + 86_399_999) / 86_400_000)
     }
 }

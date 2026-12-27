@@ -30,6 +30,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.deckard.tr
 import coil3.compose.AsyncImage
 
 /**
@@ -75,10 +76,10 @@ fun ImageViewer(vm: AppViewModel, screen: Screen.Images) {
             )
         }
         Text(
-            "${images[index].second} · ${index + 1} of ${images.size}",
+            tr("{0} · {1} of {2}", images[index].second, index + 1, images.size),
             color = Palette.Text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 2.dp),
         )
-        HintBar("DPadLR" to "Switch image", "B" to "Back")
+        HintBar("DPadLR" to tr("Switch image"), "B" to tr("Back"))
     }
 }

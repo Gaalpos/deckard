@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Environment
 import androidx.core.content.FileProvider
+import app.deckard.tr
 import java.io.File
 
 /**
@@ -103,7 +104,7 @@ object Emulators {
     private val deckard = EmulatorApp("deckard", "Deckard", listOf("app.deckard/app.deckard.player.PlayerActivity"))
 
     private fun builtIn(core: app.deckard.player.BuiltInCore) =
-        LaunchOption("builtin.${core.id}", "${core.name} (Built-in)", deckard, builtIn = core.id)
+        LaunchOption("builtin.${core.id}", tr("{0} (Built-in)", core.name), deckard, builtIn = core.id)
 
     private fun ra(label: String, core: String) =
         LaunchOption("ra.$core", "$label (RetroArch)", retroArch, core = core)
@@ -388,17 +389,17 @@ object Emulators {
     /** [state]: a save state to start at (the built-in player only). */
     fun launch(context: Context, option: LaunchOption, game: Game, systemFolder: File, state: String? = null): LaunchResult {
         val intent = intentFor(context, option, game, systemFolder)
-            ?: return LaunchResult.Failed("${option.app.name} isn't installed.")
+            ?: return LaunchResult.Failed(tr("{0} isn't installed.", option.app.name))
         if (state != null && option.builtIn != null) intent.putExtra(app.deckard.player.PlayerActivity.EXTRA_STATE, state)
         return try {
             context.startActivity(intent)
             LaunchResult.Started
         } catch (e: android.content.ActivityNotFoundException) {
-            LaunchResult.Failed("${option.app.name} couldn't be opened.")
+            LaunchResult.Failed(tr("{0} couldn't be opened.", option.app.name))
         } catch (e: SecurityException) {
-            LaunchResult.Failed("${option.app.name} didn't allow Deckard to start it.")
+            LaunchResult.Failed(tr("{0} didn't allow Deckard to start it.", option.app.name))
         } catch (e: RuntimeException) {
-            LaunchResult.Failed("${option.app.name} couldn't be started: ${e.message}")
+            LaunchResult.Failed(tr("{0} couldn't be started: {1}", option.app.name, e.message))
         }
     }
 }

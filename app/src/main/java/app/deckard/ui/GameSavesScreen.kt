@@ -30,6 +30,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.dp
 import app.deckard.data.GameSave
 import app.deckard.data.GameSaves
+import app.deckard.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -54,9 +55,9 @@ fun GameSavesScreen(vm: AppViewModel, s: Screen.GameSaves) {
         if (uri != null) vm.importSave(game, uri)
     }
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
-        Text("Load a save", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
+        Text(tr("Load a save"), style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
         Text(
-            vm.saveError ?: (game.title + " · starts with the save you pick. What it replaces is kept in Deckard/backups."),
+            vm.saveError ?: (game.title + tr(" · starts with the save you pick. What it replaces is kept in Deckard/backups.")),
             style = Type.body, color = if (vm.saveError != null) Palette.Text else Palette.Dim,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
         )
@@ -66,16 +67,16 @@ fun GameSavesScreen(vm: AppViewModel, s: Screen.GameSaves) {
         ) {
             val list = saves
             if (list != null) Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (list.isEmpty()) Text("No saves for this game yet.", style = Type.body, color = Palette.Dim, modifier = Modifier.padding(6.dp))
+                if (list.isEmpty()) Text(tr("No saves for this game yet."), style = Type.body, color = Palette.Dim, modifier = Modifier.padding(6.dp))
                 list.forEachIndexed { i, save ->
-                    if (i == 0 || list[i - 1].state != save.state) Section(if (save.state) "Save states" else "In-game saves")
+                    if (i == 0 || list[i - 1].state != save.state) Section(if (save.state) tr("Save states") else tr("In-game saves"))
                     // A save in place of the one in use asks first.
                     val asks = !save.state && !save.inUse
                     OptionCard(
                         title = save.label,
                         subtitle = when {
-                            confirm == save -> "Press A again: it replaces the in-game save in use"
-                            save.inUse -> save.about + " · starts from the title screen"
+                            confirm == save -> tr("Press A again: it replaces the in-game save in use")
+                            save.inUse -> save.about + tr(" · starts from the title screen")
                             else -> save.about
                         },
                         icon = if (save.state) Icons.Rounded.Save else Icons.Rounded.SportsEsports, showCheck = false,
@@ -83,19 +84,19 @@ fun GameSavesScreen(vm: AppViewModel, s: Screen.GameSaves) {
                         onClick = { if (asks && confirm != save) confirm = save else { confirm = null; vm.playWithSave(game, save) } },
                     )
                 }
-                Section("Another file")
+                Section(tr("Another file"))
                 OptionCard(
-                    title = "Choose a file…", subtitle = "A .srm or .sav from another emulator, or a .state of this one",
+                    title = tr("Choose a file…"), subtitle = tr("A .srm or .sav from another emulator, or a .state of this one"),
                     icon = Icons.Rounded.FolderOpen, showCheck = false, requester = if (list.isEmpty()) first else null,
                     onClick = { runCatching { picker.launch(arrayOf("*/*")) } },
                 )
                 if (game.systemId == "psp") Text(
-                    "A PSP game's own saves are folders in Deckard/saves/psp/SAVEDATA: put one there and load it from the game's menu.",
+                    tr("A PSP game's own saves are folders in Deckard/saves/psp/SAVEDATA: put one there and load it from the game's menu."),
                     style = Type.body, color = Palette.Dim, modifier = Modifier.padding(6.dp),
                 )
                 Spacer(Modifier.height(12.dp))
             }
         }
-        HintBar("A" to "Load", "B" to "Back")
+        HintBar("A" to tr("Load"), "B" to tr("Back"))
     }
 }

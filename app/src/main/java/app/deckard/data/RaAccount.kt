@@ -1,5 +1,6 @@
 package app.deckard.data
 
+import app.deckard.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -26,15 +27,15 @@ object RaAccount {
             conn.setRequestProperty("User-Agent", "Deckard/0.1")
             try {
                 when (conn.responseCode) {
-                    401, 403 -> throw IOException("That username and Web API key don't match.")
+                    401, 403 -> throw IOException(tr("That username and Web API key don't match."))
                     in 200..299 -> Unit
-                    else -> throw IOException("RetroAchievements answered ${conn.responseCode}. Try again in a moment.")
+                    else -> throw IOException(tr("RetroAchievements answered {0}. Try again in a moment.", conn.responseCode))
                 }
                 val body = conn.inputStream.bufferedReader().use { it.readText() }
                 val j = runCatching { JSONObject(body) }.getOrNull()
-                    ?: throw IOException("That username and Web API key don't match.")
+                    ?: throw IOException(tr("That username and Web API key don't match."))
                 val name = j.optString("User").takeIf { it.isNotBlank() }
-                    ?: throw IOException("No RetroAchievements user called \"$user\".")
+                    ?: throw IOException(tr("No RetroAchievements user called \"{0}\".", user))
                 RaProfile(
                     user = name,
                     points = j.optInt("TotalPoints"),
@@ -45,7 +46,7 @@ object RaAccount {
             }
         }.recoverCatching { e ->
             throw if (e is java.net.UnknownHostException || e is java.net.SocketTimeoutException)
-                IOException("Can't reach RetroAchievements. Check the Wi-Fi and try again.")
+                IOException(tr("Can't reach RetroAchievements. Check the Wi-Fi and try again."))
             else e
         }
     }

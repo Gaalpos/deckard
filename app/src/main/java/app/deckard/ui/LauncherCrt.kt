@@ -13,12 +13,13 @@ import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
+import app.deckard.tr
 
 /** The in-game CRT shaders, over Deckard's own screens (Settings → Look and feel → Screen effect). */
 enum class LauncherCrt(val label: String, val about: String) {
-    Off("Off", "Deckard's screens as they are"),
-    Crt("CRT", "The in-game CRT's lines and color mask over all of Deckard"),
-    Curved("Curved CRT", "The in-game Curved CRT: lines on a bulging tube, darker towards the corners");
+    Off(tr("Off"), tr("Deckard's screens as they are")),
+    Crt("CRT", tr("The in-game CRT's lines and color mask over all of Deckard")),
+    Curved(tr("Curved CRT"), tr("The in-game Curved CRT: lines on a bulging tube, darker towards the corners"));
 
     companion object {
         /** RuntimeShader needs Android 13. */

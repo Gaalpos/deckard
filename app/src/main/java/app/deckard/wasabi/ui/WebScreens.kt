@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import app.deckard.tr
 import app.deckard.wasabi.data.RaWeb
 import app.deckard.wasabi.data.WebBridge
 
@@ -43,9 +44,9 @@ fun WebSignInScreen(vm: AppViewModel) {
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Column(Modifier.weight(1f)) {
-                Text("Sign in to RetroAchievements", color = Palette.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text(tr("Sign in to RetroAchievements"), color = Palette.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 Text(
-                    "Once, so Deckard can add games to Want to Play. Your password goes to retroachievements.org, never to Deckard.",
+                    tr("Once, so Deckard can add games to Want to Play. Your password goes to retroachievements.org, never to Deckard."),
                     color = Palette.Dim, fontSize = 11.sp,
                 )
             }
@@ -81,7 +82,7 @@ fun WebSignInScreen(vm: AppViewModel) {
             },
             onRelease = { it.destroy() },
         )
-        HintBar("B" to "Back")
+        HintBar("B" to tr("Back"))
     }
 }
 

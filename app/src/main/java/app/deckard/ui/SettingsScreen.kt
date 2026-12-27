@@ -4,6 +4,7 @@ import app.deckard.data.panelOrder
 import app.deckard.data.isHidden
 
 import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.OpenWith
@@ -84,6 +85,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.deckard.data.HomeLayout
+import app.deckard.Lang
+import app.deckard.tr
 import kotlinx.coroutines.delay
 import app.deckard.data.MediaSource
 import app.deckard.data.PinnedPlace
@@ -92,17 +95,17 @@ import app.deckard.data.Storage
 
 /** Settings' sections: each has its own page, listed on the first one with what's in it. */
 private enum class SettingsPage(val title: String, val about: String) {
-    Library("Library", "ROM folder, rescan, new games on start, collections and the Search keyboard"),
-    Emulation("Emulation", "A page for each emulator, speed, controls, back buttons and the screen"),
-    Look("Look and feel", "Home screen, the shelf's rows, rotation, accent color, effects and sounds"),
-    LeftPanel("Left panel", "Home, Library, Settings…: look, how it opens, order and what shows"),
-    RightPanel("Right panel", "The quick settings: look, how they open, order and what shows"),
-    GameMenu("Game menu", "Resume, Save state…: look and how it opens"),
-    Artwork("Artwork", "Where covers come from, and downloading missing ones"),
-    Achievements("RetroAchievements", "Sign-in, Want to Play and achievements in the built-in player"),
-    Sync("Sync", "Syncthing-Fork around play, and how your folders are doing"),
-    Data("Your data", "Backups, play time and RetroShelf"),
-    Deckard("Deckard", "Updates, the home app, running setup again, and links"),
+    Library(tr("Library"), tr("ROM folder, rescan, new games on start, collections and the Search keyboard")),
+    Emulation(tr("Emulation"), tr("A page for each emulator, speed, controls, back buttons and the screen")),
+    Look(tr("Look and feel"), tr("Home screen, the shelf's rows, rotation, accent color, effects and sounds")),
+    LeftPanel(tr("Left panel"), tr("Home, Library, Settings…: look, how it opens, order and what shows")),
+    RightPanel(tr("Right panel"), tr("The quick settings: look, how they open, order and what shows")),
+    GameMenu(tr("Game menu"), tr("Resume, Save state…: look and how it opens")),
+    Artwork(tr("Artwork"), tr("Where covers come from, and downloading missing ones")),
+    Achievements("RetroAchievements", tr("Sign-in, Want to Play and achievements in the built-in player")),
+    Sync(tr("Sync"), tr("Syncthing-Fork around play, and how your folders are doing")),
+    Data(tr("Your data"), tr("Backups, play time and RetroShelf")),
+    Deckard("Deckard", tr("Updates, the home app, running setup again, and links")),
 }
 
 /** Settings: the list of sections ([section] null), or one section's page. */
@@ -132,7 +135,7 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?"
     }
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
-        if (page == null) Text("Settings", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp, bottom = 8.dp))
+        if (page == null) Text(tr("Settings"), style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp, bottom = 8.dp))
         else {
             Text(page.title, style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
             Text(page.about, style = Type.body, color = Palette.Dim, modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp))
@@ -145,8 +148,8 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                 if (page == null) SectionList(vm, first, last, returning, returnTo)
                 if (page == SettingsPage.Library) {
                 OptionCard(
-                    title = "ROM folder",
-                    subtitle = vm.romRoot?.let { Storage.pretty(it) } ?: "Not set",
+                    title = tr("ROM folder"),
+                    subtitle = vm.romRoot?.let { Storage.pretty(it) } ?: tr("Not set"),
                     icon = Icons.Rounded.Folder, showCheck = false,
                     onClick = { runCatching { picker.launch(null) } },
                     requester = first,
@@ -154,52 +157,52 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                 val p = vm.scan
                 val spinner: (@Composable () -> Unit)? = if (vm.scanning) { { ExpressiveLoading(30.dp) } } else null
                 OptionCard(
-                    title = if (vm.scanning) "Scanning…" else "Rescan library",
-                    subtitle = if (vm.scanning && p != null) "${p.current.ifEmpty { "Starting" }} · ${p.games} games so far"
-                    else "${gameCount(vm.totalGames)} on ${vm.systems.size} systems",
+                    title = if (vm.scanning) tr("Scanning…") else tr("Rescan library"),
+                    subtitle = if (vm.scanning && p != null) tr("{0} · {1} games so far", p.current.ifEmpty { tr("Starting") }, p.games)
+                    else tr("{0} on {1} systems", gameCount(vm.totalGames), vm.systems.size),
                     icon = Icons.Rounded.Refresh, showCheck = false,
                     onClick = { vm.rescan() },
                     trailing = spinner,
                 )
                 if (vm.scanning && p != null && p.total > 0) WavyProgress(p.done / p.total.toFloat())
                 OptionCard(
-                    title = "Look for new games on start",
-                    subtitle = if (vm.autoScan) "In the background, after the library you had shows"
-                    else "Off: only Rescan library finds new games",
+                    title = tr("Look for new games on start"),
+                    subtitle = if (vm.autoScan) tr("In the background, after the library you had shows")
+                    else tr("Off: only Rescan library finds new games"),
                     icon = Icons.Rounded.Refresh, showCheck = false,
                     onClick = { vm.toggleAutoScan() },
                     onDefault = { vm.chooseAutoScan(true) },
-                    trailing = { if (vm.autoScan) Tag("On", default = true) else Tag("Off", Palette.Dim) },
+                    trailing = { if (vm.autoScan) Tag(tr("On"), default = true) else Tag(tr("Off"), Palette.Dim) },
                 )
                 OptionCard(
-                    title = "D-pad keyboard on Search",
-                    subtitle = if (vm.searchKeys) "On-screen keys beside Android's keyboard" else "Off: Search types with Android's keyboard",
+                    title = tr("D-pad keyboard on Search"),
+                    subtitle = if (vm.searchKeys) tr("On-screen keys beside Android's keyboard") else tr("Off: Search types with Android's keyboard"),
                     icon = Icons.Rounded.Keyboard, showCheck = false,
                     onClick = { vm.toggleSearchKeys() },
                     onDefault = { vm.chooseSearchKeys(false) },
-                    trailing = { if (vm.searchKeys) Tag("On") else Tag("Off", Palette.Dim, default = true) },
+                    trailing = { if (vm.searchKeys) Tag(tr("On")) else Tag(tr("Off"), Palette.Dim, default = true) },
                 )
 
-                Section("Collections")
+                Section(tr("Collections"))
                 vm.collections.custom.forEach { c ->
                     OptionCard(
                         title = c.name,
-                        subtitle = "${gameCount(c.games.size)} · A to rename or delete",
+                        subtitle = tr("{0} · A to rename or delete", gameCount(c.games.size)),
                         icon = Icons.Rounded.CollectionsBookmark, showCheck = false,
                         onClick = { go(Screen.EditCollection(c.id)) },
                     requester = req(Screen.EditCollection(c.id)),
                     )
                 }
                 OptionCard(
-                    title = "New collection",
-                    subtitle = "Then press Start on games to add them",
+                    title = tr("New collection"),
+                    subtitle = tr("Then press Start on games to add them"),
                     icon = Icons.Rounded.Add, showCheck = false,
                     onClick = { go(Screen.NewCollection()) },
                     requester = req(Screen.NewCollection()),
                 )
                 OptionCard(
-                    title = "Import from ES-DE",
-                    subtitle = vm.importMessage ?: "ES-DE's favorites and custom collections",
+                    title = tr("Import from ES-DE"),
+                    subtitle = vm.importMessage ?: tr("ES-DE's favorites and custom collections"),
                     icon = Icons.Rounded.Download, showCheck = false,
                     onClick = { vm.importEsDeNow() },
                 )
@@ -223,12 +226,12 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
 
                 if (page == SettingsPage.Look) {
                 OptionCard(
-                    title = "Home screen",
+                    title = tr("Home screen"),
                     requester = first,
                     subtitle = when (vm.homeLayout) {
-                        HomeLayout.Carousel -> "Systems side by side, like ES-DE"
-                        HomeLayout.Grid -> "A grid of systems, like Onion OS"
-                        HomeLayout.Shelf -> "Like a game console: your games in a row, ready to play. The menu button opens the library"
+                        HomeLayout.Carousel -> tr("Systems side by side, like ES-DE")
+                        HomeLayout.Grid -> tr("A grid of systems, like Onion OS")
+                        HomeLayout.Shelf -> tr("Like a game console: your games in a row, ready to play. The menu button opens the library")
                     },
                     icon = when (vm.homeLayout) {
                         HomeLayout.Carousel -> Icons.Rounded.ViewCarousel
@@ -244,23 +247,23 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     trailing = { Tag(vm.homeLayout.label, default = vm.homeLayout == HomeLayout.Shelf) },
                 )
                 if (vm.homeLayout == HomeLayout.Shelf) OptionCard(
-                    title = if (vm.shelf.key == FAVORITES) "Recently played row" else "Favorites row",
-                    subtitle = if (vm.homeSecondRow) "The shelf's second row, when there's something in it" else "Hidden: the first row has its place",
+                    title = if (vm.shelf.key == FAVORITES) tr("Recently played row") else tr("Favorites row"),
+                    subtitle = if (vm.homeSecondRow) tr("The shelf's second row, when there's something in it") else tr("Hidden: the first row has its place"),
                     icon = Icons.Rounded.Star, showCheck = false,
                     onClick = { vm.showSecondRow(!vm.homeSecondRow) },
                     onDefault = { vm.showSecondRow(true) },
-                    trailing = { Tag(if (vm.homeSecondRow) "Shown" else "Hidden", default = vm.homeSecondRow) },
+                    trailing = { Tag(if (vm.homeSecondRow) tr("Shown") else tr("Hidden"), default = vm.homeSecondRow) },
                 )
                 OptionCard(
-                    title = "Pinned",
-                    subtitle = if (vm.pins.isEmpty()) "Nothing pinned: the shelf has no Pinned row"
-                    else "What it shows and in which order: " + vm.pins.joinToString(", ") { it.title },
+                    title = tr("Pinned"),
+                    subtitle = if (vm.pins.isEmpty()) tr("Nothing pinned: the shelf has no Pinned row")
+                    else tr("What it shows and in which order: ") + vm.pins.joinToString(", ") { it.title },
                     icon = Icons.Rounded.PushPin, showCheck = false,
                     onClick = { go(Screen.PinOptions) },
                     requester = req(Screen.PinOptions),
                 )
                 if (vm.homeLayout == HomeLayout.Shelf && vm.pins.isNotEmpty()) OptionCard(
-                    title = "Pinned row's place",
+                    title = tr("Pinned row's place"),
                     subtitle = vm.pinnedPlace.about,
                     icon = Icons.Rounded.SwapVert, showCheck = false,
                     onClick = { vm.choosePinnedPlace(PinnedPlace.entries.let { it[(vm.pinnedPlace.ordinal + 1) % it.size] }) },
@@ -268,8 +271,8 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     trailing = { Tag(vm.pinnedPlace.label, default = vm.pinnedPlace == PinnedPlace.Bottom) },
                 )
                 OptionCard(
-                    title = "Start on",
-                    subtitle = if (vm.homeLayout == HomeLayout.Shelf) "The games in the shelf's row" else "The tile home opens on",
+                    title = tr("Start on"),
+                    subtitle = if (vm.homeLayout == HomeLayout.Shelf) tr("The games in the shelf's row") else tr("The tile home opens on"),
                     icon = Icons.Rounded.Bookmark, showCheck = false,
                     onClick = { vm.cycleHomeCollection() },
                     onDefault = { vm.chooseHomeCollection(RECENT) },
@@ -278,48 +281,59 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                 val autoRotate = rememberAutoRotate()
                 val context = androidx.compose.ui.platform.LocalContext.current
                 OptionCard(
-                    title = "Rotation",
-                    subtitle = if (autoRotate.value) "Android's auto-rotate: the screen turns with the device" else "Android's auto-rotate is off",
+                    title = tr("Rotation"),
+                    subtitle = if (autoRotate.value) tr("Android's auto-rotate: the screen turns with the device") else tr("Android's auto-rotate is off"),
                     icon = Icons.Rounded.ScreenRotation, showCheck = false,
                     onClick = { autoRotate.value = app.deckard.data.SystemRotation.toggle(context) },
-                    trailing = { if (autoRotate.value) Tag("On") else Tag("Off", Palette.Dim) },
+                    trailing = { if (autoRotate.value) Tag(tr("On")) else Tag(tr("Off"), Palette.Dim) },
                 )
                 val sticks = app.deckard.data.rememberStickLights()
                 if (sticks.available) OptionCard(
-                    title = "Joystick lights",
-                    subtitle = "On or off, rainbow and pulse, brightness, and any color for each joystick",
+                    title = tr("Joystick lights"),
+                    subtitle = tr("On or off, rainbow and pulse, brightness, and any color for each joystick"),
                     icon = Icons.Rounded.Lightbulb, showCheck = false,
                     onClick = { go(Screen.StickLights) },
                     requester = req(Screen.StickLights),
                     trailing = {
                         when {
-                            !sticks.state.on -> Tag("Off", Palette.Dim)
+                            !sticks.state.on -> Tag(tr("Off"), Palette.Dim)
                             sticks.effect != app.deckard.data.StickLights.Effect.Steady -> Tag(sticks.effect.label)
                             else -> Tag(sticks.state.colorName)
                         }
                     },
                 )
                 OptionCard(
-                    title = "Full screen",
-                    subtitle = if (vm.fullscreen) "Android's status bar is hidden · a swipe from the top shows it"
-                    else "Android's status bar (time, battery) shows at the top",
+                    title = if (Lang.current == Lang.Language.English) "Language" else tr("Language") + " · Language",
+                    subtitle = tr("Deckard's, and the one games start in when they have it · A changes it, and Deckard starts over"),
+                    icon = Icons.Rounded.Language, showCheck = false,
+                    onClick = {
+                        val all = Lang.Language.entries
+                        Lang.choose(context, all[(Lang.current.ordinal + 1) % all.size])
+                    },
+                    onDefault = { Lang.choose(context, null) },
+                    trailing = { Tag(Lang.current.label, default = Lang.current == Lang.ofDevice()) },
+                )
+                OptionCard(
+                    title = tr("Full screen"),
+                    subtitle = if (vm.fullscreen) tr("Android's status bar is hidden · a swipe from the top shows it")
+                    else tr("Android's status bar (time, battery) shows at the top"),
                     icon = Icons.Rounded.Fullscreen, showCheck = false,
                     onClick = { vm.toggleFullscreen() },
                     onDefault = { if (!vm.fullscreen) vm.toggleFullscreen() },
-                    trailing = { if (vm.fullscreen) Tag("On", default = true) else Tag("Off", Palette.Dim) },
+                    trailing = { if (vm.fullscreen) Tag(tr("On"), default = true) else Tag(tr("Off"), Palette.Dim) },
                 )
                 OptionCard(
-                    title = "Button guide",
-                    subtitle = if (vm.player.buttonGuide) "What each button does, along the bottom · here and in the menus in games"
-                    else "Hidden · every button still does the same",
+                    title = tr("Button guide"),
+                    subtitle = if (vm.player.buttonGuide) tr("What each button does, along the bottom · here and in the menus in games")
+                    else tr("Hidden · every button still does the same"),
                     icon = Icons.Rounded.SportsEsports, showCheck = false,
                     onClick = { vm.toggleButtonGuide() },
                     onDefault = { vm.playerDefault { it.copy(buttonGuide = true) } },
-                    trailing = { if (vm.player.buttonGuide) Tag("On", default = true) else Tag("Off", Palette.Dim) },
+                    trailing = { if (vm.player.buttonGuide) Tag(tr("On"), default = true) else Tag(tr("Off"), Palette.Dim) },
                 )
                 OptionCard(
-                    title = "Accent color",
-                    subtitle = "Tints the whole app",
+                    title = tr("Accent color"),
+                    subtitle = tr("Tints the whole app"),
                     icon = Icons.Rounded.Palette, showCheck = false,
                     onClick = {
                         val all = AccentColor.entries
@@ -328,13 +342,13 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     onDefault = { vm.chooseAccent(AccentColor.Deckard) },
                     trailing = {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(Palette.accent.label + if (Palette.accent == AccentColor.Deckard) " (default)" else "", style = Type.label, color = Palette.Text)
+                            Text(Palette.accent.label + if (Palette.accent == AccentColor.Deckard) tr(" (default)") else "", style = Type.label, color = Palette.Text)
                             Box(Modifier.size(18.dp).clip(CircleShape).background(Palette.Accent))
                         }
                     },
                 )
                 if (LauncherCrt.supported) OptionCard(
-                    title = "Screen effect",
+                    title = tr("Screen effect"),
                     subtitle = vm.launcherCrt.about,
                     icon = Icons.Rounded.Tv, showCheck = false,
                     onClick = {
@@ -345,7 +359,7 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     trailing = { Tag(vm.launcherCrt.label, if (vm.launcherCrt == LauncherCrt.Off) Palette.Dim else Palette.Accent, default = vm.launcherCrt == LauncherCrt.Off) },
                 )
                 OptionCard(
-                    title = "Sounds",
+                    title = tr("Sounds"),
                     subtitle = vm.soundPack.about,
                     icon = Icons.Rounded.MusicNote, showCheck = false,
                     onClick = {
@@ -356,10 +370,10 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     trailing = { Tag(vm.soundPack.label, if (vm.soundPack == SoundPack.Off) Palette.Dim else Palette.Accent, default = vm.soundPack == SoundPack.Off) },
                 )
                 if (vm.soundPack != SoundPack.Off) app.deckard.player.SliderCard(
-                    "Sound volume", Icons.AutoMirrored.Rounded.VolumeUp,
+                    tr("Sound volume"), Icons.AutoMirrored.Rounded.VolumeUp,
                     value = vm.soundVolume / 100f,
-                    valueLabel = "${vm.soundVolume}%" + if (vm.soundVolume == 50) " (default)" else "",
-                    subtitle = "Of the media volume · left and right change it, A plays a sound",
+                    valueLabel = "${vm.soundVolume}%" + if (vm.soundVolume == 50) tr(" (default)") else "",
+                    subtitle = tr("Of the media volume · left and right change it, A plays a sound"),
                     onStep = { vm.chooseSoundVolume((vm.soundVolume / 5 + it) * 5) },
                     onSet = { vm.chooseSoundVolume(Math.round(it * 20) * 5) },
                     onClick = { vm.chooseSoundVolume(vm.soundVolume, sample = true) },
@@ -370,12 +384,12 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
 
                 if (page == SettingsPage.Artwork) {
                 OptionCard(
-                    title = "Artwork",
+                    title = tr("Artwork"),
                     requester = first,
                     subtitle = when (vm.mediaSource) {
-                        MediaSource.EsDe -> "ES-DE's artwork first, Deckard's downloads fill the gaps"
-                        MediaSource.Scrape -> "Deckard's downloads, missing covers fetched after each rescan"
-                        MediaSource.None -> "Off: just game names"
+                        MediaSource.EsDe -> tr("ES-DE's artwork first, Deckard's downloads fill the gaps")
+                        MediaSource.Scrape -> tr("Deckard's downloads, missing covers fetched after each rescan")
+                        MediaSource.None -> tr("Off: just game names")
                     },
                     icon = Icons.Rounded.Image, showCheck = false,
                     onClick = {
@@ -391,19 +405,19 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     val downloading = vm.downloadingArt
                     val artSpinner: (@Composable () -> Unit)? = if (downloading) { { ExpressiveLoading(30.dp) } } else null
                     OptionCard(
-                        title = "Scrape covers",
-                        subtitle = "Pick systems, then every game or only the ones without a cover",
+                        title = tr("Scrape covers"),
+                        subtitle = tr("Pick systems, then every game or only the ones without a cover"),
                         icon = Icons.Rounded.CloudDownload, showCheck = false,
                         onClick = { vm.open(Screen.ScrapeCovers) },
                     )
                     OptionCard(
-                        title = if (downloading) "Downloading covers… A to stop" else "Download missing covers",
+                        title = if (downloading) tr("Downloading covers… A to stop") else tr("Download missing covers"),
                         subtitle = when {
-                            downloading && ap != null -> "${ap.system} · ${ap.done} of ${ap.total} · ${ap.found} found"
-                            downloading -> "Starting"
-                            vm.artResult != null -> "${vm.artResult} $missing games still without one."
-                            missing == 0 -> "Every game has a cover"
-                            else -> "$missing games without a cover"
+                            downloading && ap != null -> tr("{0} · {1} of {2} · {3} found", ap.system, ap.done, ap.total, ap.found)
+                            downloading -> tr("Starting")
+                            vm.artResult != null -> tr("{0} {1} games still without one.", vm.artResult, missing)
+                            missing == 0 -> tr("Every game has a cover")
+                            else -> tr("{0} games without a cover", missing)
                         },
                         icon = Icons.Rounded.CloudDownload, showCheck = false,
                         onClick = { if (downloading) vm.stopArtwork() else vm.downloadArtwork() },
@@ -419,11 +433,11 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                 var confirmOut by remember { mutableStateOf<String?>(null) }
                 LaunchedEffect(confirmOut) { if (confirmOut != null) { delay(4_000); confirmOut = null } }
                 OptionCard(
-                    title = vm.raUser ?: "Sign in",
+                    title = vm.raUser ?: tr("Sign in"),
                     subtitle = when {
-                        vm.raUser == null -> "See achievements for your games"
-                        confirmOut == "web" -> "Press A again to sign out"
-                        else -> "Signed in · details pages and achievement lists"
+                        vm.raUser == null -> tr("See achievements for your games")
+                        confirmOut == "web" -> tr("Press A again to sign out")
+                        else -> tr("Signed in · details pages and achievement lists")
                     },
                     icon = Icons.Rounded.EmojiEvents, showCheck = false,
                     requester = first,
@@ -436,11 +450,11 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     },
                 )
                 if (vm.raUser != null) OptionCard(
-                    title = "Want to Play",
+                    title = tr("Want to Play"),
                     subtitle = when {
-                        confirmOut == "site" -> "Press A again to sign out of retroachievements.org"
-                        vm.webSignedIn -> "Signed in on retroachievements.org · games can be added from their options (Start)"
-                        else -> "To add games from their options, sign in on retroachievements.org once"
+                        confirmOut == "site" -> tr("Press A again to sign out of retroachievements.org")
+                        vm.webSignedIn -> tr("Signed in on retroachievements.org · games can be added from their options (Start)")
+                        else -> tr("To add games from their options, sign in on retroachievements.org once")
                     },
                     icon = Icons.Rounded.BookmarkAdded, showCheck = false,
                     onClick = {
@@ -450,15 +464,15 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                             else -> confirmOut = "site"
                         }
                     },
-                    trailing = { Tag(if (vm.webSignedIn) "Signed in" else "Sign in", if (vm.webSignedIn) Palette.Accent else Palette.Dim) },
+                    trailing = { Tag(if (vm.webSignedIn) tr("Signed in") else tr("Sign in"), if (vm.webSignedIn) Palette.Accent else Palette.Dim) },
                 )
                 LaunchedEffect(Unit) { vm.sendQueuedUnlocks(quiet = true) }
                 OptionCard(
-                    title = vm.raPlayUser?.let { "Earning as $it" } ?: "Earn achievements in Deckard",
+                    title = vm.raPlayUser?.let { tr("Earning as {0}", it) } ?: tr("Earn achievements in Deckard"),
                     subtitle = when {
-                        vm.raPlayUser == null -> "For games in the built-in player. Needs your password once"
-                        confirmOut == "play" -> "Press A again to sign out"
-                        else -> "Signed in · unlocks from the built-in player"
+                        vm.raPlayUser == null -> tr("For games in the built-in player. Needs your password once")
+                        confirmOut == "play" -> tr("Press A again to sign out")
+                        else -> tr("Signed in · unlocks from the built-in player")
                     },
                     icon = Icons.Rounded.SportsEsports, showCheck = false,
                     onClick = {
@@ -471,11 +485,11 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                 )
                 if (vm.raPlayUser != null) {
                     OptionCard(
-                        title = "Mode",
+                        title = tr("Mode"),
                         subtitle = when (vm.raMode) {
-                            RaMode.Off -> "No achievements in the built-in player"
-                            RaMode.Casual -> "Save states allowed; works offline, unlocks sent later"
-                            RaMode.Hardcore -> "No save states; needs a connection. Counts once RetroAchievements approves Deckard"
+                            RaMode.Off -> tr("No achievements in the built-in player")
+                            RaMode.Casual -> tr("Save states allowed; works offline, unlocks sent later")
+                            RaMode.Hardcore -> tr("No save states; needs a connection. Counts once RetroAchievements approves Deckard")
                         },
                         icon = Icons.Rounded.Tune, showCheck = false,
                         onClick = { vm.cycleRaMode() },
@@ -484,12 +498,12 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     )
                     if (vm.raWaiting > 0 || vm.raSendResult != null) {
                         OptionCard(
-                            title = if (vm.raSending) "Sending…" else when (vm.raWaiting) {
-                                0 -> "Unlocks sent"
-                                1 -> "1 unlock waiting to be sent"
-                                else -> "${vm.raWaiting} unlocks waiting to be sent"
+                            title = if (vm.raSending) tr("Sending…") else when (vm.raWaiting) {
+                                0 -> tr("Unlocks sent")
+                                1 -> tr("1 unlock waiting to be sent")
+                                else -> tr("{0} unlocks waiting to be sent", vm.raWaiting)
                             },
-                            subtitle = vm.raSendResult ?: "Earned offline · press A to send now",
+                            subtitle = vm.raSendResult ?: tr("Earned offline · press A to send now"),
                             icon = Icons.Rounded.CloudUpload, showCheck = false,
                             onClick = { vm.sendQueuedUnlocks() },
                         )
@@ -502,18 +516,18 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
 
                 if (page == SettingsPage.Data) {
                 OptionCard(
-                    title = "Backups",
+                    title = tr("Backups"),
                     subtitle = vm.backupDir?.let { d ->
-                        Storage.pretty(d) + if (vm.backupAuto) " · automatic" else " · by hand"
-                    } ?: "Settings, collections and play time to a folder",
+                        Storage.pretty(d) + if (vm.backupAuto) tr(" · automatic") else tr(" · by hand")
+                    } ?: tr("Settings, collections and play time to a folder"),
                     icon = Icons.Rounded.Backup, showCheck = false,
                     onClick = { go(Screen.Backups) },
                     requester = req(Screen.Backups) ?: first,
                 )
                 OptionCard(
-                    title = "Play time",
-                    subtitle = if (vm.totalPlaySeconds > 0) playtime(vm.totalPlaySeconds) + " in all" +
-                        (if (vm.otherDevices.isNotEmpty()) " · with your other devices" else "") else "Counted for every game started from Deckard",
+                    title = tr("Play time"),
+                    subtitle = if (vm.totalPlaySeconds > 0) playtime(vm.totalPlaySeconds) + tr(" in all") +
+                        (if (vm.otherDevices.isNotEmpty()) tr(" · with your other devices") else "") else tr("Counted for every game started from Deckard"),
                     icon = Icons.Rounded.Timer, showCheck = false,
                     onClick = { go(Screen.PlayTime) },
                     requester = req(Screen.PlayTime),
@@ -521,12 +535,12 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                 if (app.deckard.data.RetroShelf.available) OptionCard(
                     title = "RetroShelf",
                     subtitle = vm.rsLink?.let { l ->
-                        "Linked as " + (l.deviceName ?: "this handheld") + if (vm.rsQueued > 0) " · ${vm.rsQueued} waiting" else ""
-                    } ?: "Your play time on retroshelf.org · A to link",
+                        tr("Linked as ") + (l.deviceName ?: tr("this handheld")) + if (vm.rsQueued > 0) tr(" · {0} waiting", vm.rsQueued) else ""
+                    } ?: tr("Your play time on retroshelf.org · A to link"),
                     icon = Icons.Rounded.Public, showCheck = false,
                     onClick = { go(Screen.RetroShelfLink) },
                     requester = req(Screen.RetroShelfLink),
-                    trailing = if (vm.rsLink != null) { { Tag("Linked") } } else null,
+                    trailing = if (vm.rsLink != null) { { Tag(tr("Linked")) } } else null,
                 )
 
                 }
@@ -538,26 +552,26 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                 LaunchedEffect(vm.resumeTick) { isHome = isHomeApp(ctx) }
                 val askHome = rememberHomeAppRequest { isHome = isHomeApp(ctx) }
                 OptionCard(
-                    title = "Home app",
-                    subtitle = if (isHome) "Deckard: the Home button opens it · A to change" else "A makes Deckard the home app, so the Home button opens it",
+                    title = tr("Home app"),
+                    subtitle = if (isHome) tr("Deckard: the Home button opens it · A to change") else tr("A makes Deckard the home app, so the Home button opens it"),
                     icon = Icons.Rounded.Home, showCheck = false,
                     onClick = askHome,
-                    trailing = { if (isHome) Tag("Deckard") else Tag("Other", Palette.Dim) },
+                    trailing = { if (isHome) Tag("Deckard") else Tag(tr("Other"), Palette.Dim) },
                 )
                 OptionCard(
-                    title = "Run setup again",
-                    subtitle = "Storage, ROM folder, artwork, achievements and home screen",
+                    title = tr("Run setup again"),
+                    subtitle = tr("Storage, ROM folder, artwork, achievements and home screen"),
                     icon = Icons.Rounded.RestartAlt, showCheck = false,
                     onClick = { vm.restartSetup() },
                 )
-                Section("About")
+                Section(tr("About"))
                 AboutSection(last = last, first = first)
                 }
                 Spacer(Modifier.height(12.dp))
             }
         }
-        if (DefaultAction.action != null) HintBar("DPad" to "Move", "A" to if (page == null) "Open" else "Change", "X" to "Default", "B" to "Back")
-        else HintBar("DPad" to "Move", "A" to if (page == null) "Open" else "Change", "B" to "Back")
+        if (DefaultAction.action != null) HintBar("DPad" to tr("Move"), "A" to if (page == null) tr("Open") else tr("Change"), "X" to tr("Default"), "B" to tr("Back"))
+        else HintBar("DPad" to tr("Move"), "A" to if (page == null) tr("Open") else tr("Change"), "B" to tr("Back"))
     }
 }
 
@@ -568,8 +582,8 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
 @Composable
 private fun EmulationSystems(vm: AppViewModel, first: FocusRequester, req: (Screen) -> FocusRequester?, go: (Screen) -> Unit) {
     val systems = vm.systems
-    Section("Systems")
-    if (systems.isEmpty()) Text("No systems yet: pick a ROM folder in Library.", style = Type.body, color = Palette.Dim)
+    Section(tr("Systems"))
+    if (systems.isEmpty()) Text(tr("No systems yet: pick a ROM folder in Library."), style = Type.body, color = Palette.Dim)
     systems.forEachIndexed { i, sg ->
         val o = remember(sg.system.id, vm.emulatorTick, vm.resumeTick) { vm.launchOption(sg.system.id) }
         val isDefault = remember(sg.system.id, vm.emulatorTick, vm.resumeTick) { o != null && vm.defaultLaunchOption(sg.system.id)?.id == o.id }
@@ -577,15 +591,15 @@ private fun EmulationSystems(vm: AppViewModel, first: FocusRequester, req: (Scre
         OptionCard(
             title = sg.system.name,
             onDefault = { vm.resetEmulator(sg.system.id) },
-            subtitle = (o?.label?.let { if (isDefault) withDefault(it) else it } ?: "No emulator installed") +
+            subtitle = (o?.label?.let { if (isDefault) withDefault(it) else it } ?: tr("No emulator installed")) +
                 if (builtIn) " · " + vm.systemSettings(sg.system.id).let { s -> s.filter(sg.system.id).label + " · " + s.scaling(sg.system.id).label } else "",
             icon = Icons.Rounded.Memory, showCheck = false,
             requester = req(Screen.Emulator(sg.system.id)) ?: if (i == 0) first else null,
             onClick = { vm.emulatorFocus = sg.system.id; go(Screen.Emulator(sg.system.id)) },
-            trailing = if (o == null) { { Tag("Missing", Palette.Error) } } else null,
+            trailing = if (o == null) { { Tag(tr("Missing"), Palette.Error) } } else null,
         )
     }
-    Section("Emulator settings")
+    Section(tr("Emulator settings"))
     val used = remember(systems, vm.emulatorTick, vm.resumeTick) {
         // Every one that plays something here, in use or not: choosing another emulator on its page mustn't take the page away.
         val ids = systems.mapNotNull { app.deckard.data.Emulators.coreOf(it.system.id) }.toSet()
@@ -596,11 +610,11 @@ private fun EmulationSystems(vm: AppViewModel, first: FocusRequester, req: (Scre
         val known = remember(core.id, vm.player) { vm.coreOptionList(core.id) != null }
         OptionCard(
             title = core.name,
-            subtitle = core.plays + " · emulator, screen, speed, controls" + if (known) " and its own options" else "",
+            subtitle = core.plays + tr(" · emulator, screen, speed, controls") + if (known) tr(" and its own options") else "",
             icon = Icons.Rounded.Tune, showCheck = false,
             requester = req(Screen.CoreOptions(core.id)) ?: if (systems.isEmpty() && i == 0) first else null,
             onClick = { vm.corePageReturn = null; go(Screen.CoreOptions(core.id)) },
-            trailing = if (changed > 0) { { Tag("$changed changed") } } else if (vm.player.hasCoreProfile(core.id)) { { Tag("Its own") } } else null,
+            trailing = if (changed > 0) { { Tag(tr("{0} changed", changed)) } } else if (vm.player.hasCoreProfile(core.id)) { { Tag(tr("Its own")) } } else null,
         )
     }
 }
@@ -628,7 +642,7 @@ private fun SectionList(vm: AppViewModel, first: FocusRequester, last: FocusRequ
             onClick = { open(p) }, requester = req(p, requester), modifier = modifier, trailing = trailing,
         )
     card(SettingsPage.Library, Icons.Rounded.Folder, first, Modifier.wrapFocus(up = last))
-    card(SettingsPage.Emulation, Icons.Rounded.SportsEsports, trailing = if (missing > 0) { { Tag("$missing missing", Palette.Error) } } else null)
+    card(SettingsPage.Emulation, Icons.Rounded.SportsEsports, trailing = if (missing > 0) { { Tag(tr("{0} missing", missing), Palette.Error) } } else null)
     card(SettingsPage.Look, Icons.Rounded.Palette)
     card(SettingsPage.LeftPanel, Icons.Rounded.Menu)
     card(SettingsPage.RightPanel, Icons.Rounded.Tune)
@@ -639,7 +653,7 @@ private fun SectionList(vm: AppViewModel, first: FocusRequester, last: FocusRequ
     card(SettingsPage.Data, Icons.Rounded.Backup)
     card(
         SettingsPage.Deckard, Icons.Rounded.Info, last, Modifier.wrapFocus(down = first),
-        trailing = vm.newRelease?.let { r -> { Tag("${r.version} is out") } },
+        trailing = vm.newRelease?.let { r -> { Tag(tr("{0} is out", r.version)) } },
     )
 }
 
@@ -656,7 +670,7 @@ internal fun Section(title: String) {
 fun RaSignInScreen(vm: AppViewModel) {
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
         Box(Modifier.weight(1f)) { AchievementsStep(vm, onNext = { vm.back() }) }
-        HintBar("DPad" to "Move", "A" to "Select", "B" to "Back")
+        HintBar("DPad" to tr("Move"), "A" to tr("Select"), "B" to tr("Back"))
     }
 }
 
@@ -681,23 +695,21 @@ fun RaPlaySignInScreen(vm: AppViewModel) {
                 Modifier.widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("Earn achievements in Deckard", style = Type.headline, color = Palette.Text)
+                Text(tr("Earn achievements in Deckard"), style = Type.headline, color = Palette.Text)
                 Text(
-                    "Games in the built-in player unlock achievements on your RetroAchievements account. " +
-                        "Sign in with your password once: Deckard keeps only the sign-in token RetroAchievements " +
-                        "sends back, never the password.",
+                    tr("Games in the built-in player unlock achievements on your RetroAchievements account. Sign in with your password once: Deckard keeps only the sign-in token RetroAchievements sends back, never the password."),
                     style = Type.body, color = Palette.Dim,
                 )
                 OutlinedTextField(
                     value = user, onValueChange = { user = it },
-                    label = { Text("Username") }, singleLine = true,
+                    label = { Text(tr("Username")) }, singleLine = true,
                     shape = RoundedCornerShape(18.dp), colors = fieldColors,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = password, onValueChange = { password = it },
-                    label = { Text("Password") }, singleLine = true,
+                    label = { Text(tr("Password")) }, singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     shape = RoundedCornerShape(18.dp), colors = fieldColors,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
@@ -706,7 +718,7 @@ fun RaPlaySignInScreen(vm: AppViewModel) {
                 vm.raError?.let { Text(it, style = Type.body, color = Palette.Error) }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     PillButton(
-                        if (vm.raBusy) "Signing in…" else "Sign in",
+                        if (vm.raBusy) tr("Signing in…") else tr("Sign in"),
                         { vm.signInPlay(user, password) { password = ""; vm.back() } },
                         icon = Icons.Rounded.EmojiEvents,
                         primary = true,
@@ -716,6 +728,6 @@ fun RaPlaySignInScreen(vm: AppViewModel) {
                 }
             }
         }
-        HintBar("DPad" to "Move", "A" to "Select", "B" to "Back")
+        HintBar("DPad" to tr("Move"), "A" to tr("Select"), "B" to tr("Back"))
     }
 }

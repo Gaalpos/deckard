@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import app.deckard.tr
 import kotlinx.coroutines.delay
 
 /**
@@ -23,7 +24,7 @@ object ControllerStyle {
     internal const val FLIP = "flip_button_layout"                  // 1 for Xbox
     internal const val NO_PAD = "no_create_gamepad_button_layout"   // 1 for none
 
-    enum class Style(val label: String) { Xbox("Xbox"), Standard("Standard"), None("None") }
+    enum class Style(val label: String) { Xbox("Xbox"), Standard(tr("Standard")), None(tr("None")) }
 
     /** The device has it, and the service that changes it. */
     var available by mutableStateOf(false)
@@ -54,7 +55,7 @@ object ControllerStyle {
         RetroidService.put(NO_PAD, "0")
     }
 
-    const val ABOUT = "The Retroid's own controller style, for every app"
+    val ABOUT = tr("The Retroid's own controller style, for every app")
 }
 
 /** The controller style, read now and every second while shown (Android's quick settings change it too). */

@@ -5,19 +5,20 @@ import android.media.AudioAttributes
 import android.media.SoundPool
 import android.os.SystemClock
 import app.deckard.R
+import app.deckard.tr
 
 /** Deckard's interface sounds (made by tools/make_sounds.py). */
 enum class SoundPack(val label: String, val about: String) {
-    Off("Off", "No sounds"),
-    Classic("Classic", "Soft, clean ticks and chimes"),
-    Futuristic("Futuristic", "Glassy sci-fi blips and sweeps"),
-    Robotic("Robotic", "Bit-crushed beeps and servo whirs"),
-    Arcade("Arcade", "8-bit chiptune blips and a power-up"),
-    Noir("Neon Noir", "Blade Runner-inspired: warm synth brass, long echoes, rain"),
-    Fairy("Fairy", "Tiny bells, sparkle dust and glittering runs"),
-    Princess("Princess", "A music box, harp plucks and a gentle royal fanfare"),
-    Flowers("Flowers", "A soft kalimba, a breathy flute and a breeze that blooms"),
-    Frog("Frog", "A pond at dusk: ribbits, tiny peepers, water drops and a splash");
+    Off(tr("Off"), tr("No sounds")),
+    Classic(tr("Classic"), tr("Soft, clean ticks and chimes")),
+    Futuristic(tr("Futuristic"), tr("Glassy sci-fi blips and sweeps")),
+    Robotic(tr("Robotic"), tr("Bit-crushed beeps and servo whirs")),
+    Arcade(tr("Arcade"), tr("8-bit chiptune blips and a power-up")),
+    Noir("Neon Noir", tr("Blade Runner-inspired: warm synth brass, long echoes, rain")),
+    Fairy(tr("Fairy"), tr("Tiny bells, sparkle dust and glittering runs")),
+    Princess(tr("Princess"), tr("A music box, harp plucks and a gentle royal fanfare")),
+    Flowers(tr("Flowers"), tr("A soft kalimba, a breathy flute and a breeze that blooms")),
+    Frog(tr("Frog"), tr("A pond at dusk: ribbits, tiny peepers, water drops and a splash"));
 }
 
 /** What a sound is for; the order matches each pack's list. */

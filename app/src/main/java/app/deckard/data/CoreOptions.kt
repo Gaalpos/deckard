@@ -1,6 +1,7 @@
 package app.deckard.data
 
 import android.content.Context
+import app.deckard.Lang
 import org.json.JSONObject
 import java.io.File
 import kotlin.math.abs
@@ -178,6 +179,19 @@ object CoreOptions {
     )
 
     /**
+     * The DS's clock follows the device's all along. The core's own default sets it only when the
+     * game starts, and picking up where you left off then brings back the time it was left at.
+     */
+    private val clock: Map<String, Map<String, String>> = mapOf("melondsds" to mapOf("melonds_start_time_mode" to "sync"))
+
+    /**
+     * The GameCube's own language is Deckard's: its games in several languages start in it. The DS and
+     * the PSP follow it by themselves (see Native.setLanguage); the other consoles have no language.
+     */
+    private fun language(core: String): Map<String, String> =
+        if (core == "dolphin" && Lang.current == Lang.Language.Spanish) mapOf("dolphin_language" to "4") else emptyMap()
+
+    /**
      * Deckard's defaults in place of [core]'s own: each resolution the first
      * that fills this device's screen (the next one up when none matches it,
      * the biggest when none reaches it).
@@ -188,7 +202,7 @@ object CoreOptions {
     }
 
     internal fun defaults(core: String, screen: Pair<Int, Int>): Map<String, String> =
-        sharper[core].orEmpty() + resolutions[core].orEmpty().mapValues { (key, values) ->
+        sharper[core].orEmpty() + clock[core].orEmpty() + language(core) + resolutions[core].orEmpty().mapValues { (key, values) ->
             values.firstOrNull { fills(key, it, screen) } ?: values.last()
         }
 

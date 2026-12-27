@@ -22,6 +22,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.material.icons.rounded.Tune
+import app.deckard.tr
 import kotlinx.coroutines.delay
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.OpenWith
@@ -63,6 +64,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -193,7 +195,7 @@ class PlayerActivity : ComponentActivity() {
     /** The core's options, read from it when that page opens and after each change. */
     internal var coreOptions by mutableStateOf(app.deckard.data.CoreOptionList(emptyList(), emptyMap()))
     internal val coreId: String get() = intent.getStringExtra(EXTRA_CORE).orEmpty()
-    internal val coreName: String get() = BuiltInCores.byId(coreId)?.name ?: "Emulator"
+    internal val coreName: String get() = BuiltInCores.byId(coreId)?.name ?: tr("Emulator")
     /** Moving and resizing the DS's screens (the Custom layout). */
     internal var editingScreens by mutableStateOf(false)
     /** The game waits while any of these is open. */
@@ -213,6 +215,9 @@ class PlayerActivity : ComponentActivity() {
     /** Read by the GL thread: run the core or hold the picture. */
     @Volatile private var running = false
     private var glView: GLSurfaceView? = null
+    private val rumble by lazy { Rumble(this) }
+    /** How many discs the game has, and which is in (from 0): read when the menu opens. */
+    private var discs by mutableStateOf(0 to 0)
     private var keyMask = 0
     /** The buttons held now: two can be on the same action, which lasts until both are let go. */
     private val keysHeld = mutableSetOf<Int>()
@@ -321,6 +326,7 @@ class PlayerActivity : ComponentActivity() {
         windowManager.currentWindowMetrics.bounds.let { viewW = it.width().toFloat(); viewH = it.height().toFloat() }
         raw = PlayerSettings.load(this)
         raPins = raw.raPins[gameKey].orEmpty()
+        Native.setLanguage(app.deckard.Lang.current.retro)
         // Deckard's defaults (the resolution that fills the screen), the core's options as chosen in Deckard, then the ones Deckard sets itself.
         app.deckard.data.CoreOptions.defaults(this, coreId).forEach { (k, v) -> Native.setOption(k, v) }
         raw.coreOptions[coreId]?.forEach { (k, v) -> if (!app.deckard.data.CoreOptions.managed(k)) Native.setOption(k, v) }
@@ -448,10 +454,10 @@ class PlayerActivity : ComponentActivity() {
         val request = ++bezelRequest
         if (bezel == Bezel.Off || !fits) {
             Native.setBezel(null, 0, 0, 0, 0, 0, 0)
-            bezelNote = if (bezel != Bezel.Off) "Only with the Stacked layout" else ""
+            bezelNote = if (bezel != Bezel.Off) tr("Only with the Stacked layout") else ""
             return
         }
-        bezelNote = "Getting the artwork…"
+        bezelNote = tr("Getting the artwork…")
         val kind = bezel
         val rom = intent.getStringExtra(EXTRA_ROM).orEmpty()
         thread(name = "bezel") {
@@ -461,8 +467,8 @@ class PlayerActivity : ComponentActivity() {
                 if (art == null) Native.setBezel(null, 0, 0, 0, 0, 0, 0)
                 else Native.setBezel(art.pixels, art.w, art.h, art.holeX, art.holeY, art.holeW, art.holeH)
                 bezelNote = when {
-                    art == null -> "None found for this game"
-                    kind == Bezel.Game && !art.game -> "No art for this game: the console's instead"
+                    art == null -> tr("None found for this game")
+                    kind == Bezel.Game && !art.game -> tr("No art for this game: the console's instead")
                     else -> ""
                 }
             }
@@ -525,14 +531,14 @@ class PlayerActivity : ComponentActivity() {
     internal fun swapScreens() {
         if (!isDs) return
         if (dsLayout == DsLayout.Hybrid) {
-            show(Popup(null, "Swap screens", "Not for the Hybrid layout", null, short = true))
+            show(Popup(null, tr("Swap screens"), tr("Not for the Hybrid layout"), null, short = true))
             return
         }
         dsSwapped = !dsSwapped
         val was = dsLayout
         applyDsLayout()
         if (paused || was == dsLayout) nudge()
-        show(Popup(null, "Swap screens", if (dsSwapped) "Swapped" else "Back as they were", null, short = true))
+        show(Popup(null, tr("Swap screens"), if (dsSwapped) tr("Swapped") else tr("Back as they were"), null, short = true))
     }
 
     /** The Next layout shortcut: Custom 1, 2 and 3 in turn (from any other layout, Custom 1). */
@@ -542,7 +548,7 @@ class PlayerActivity : ComponentActivity() {
         change { it.copy(dsLayout = next) }
         nudge()
         val set = settings.customScreens(next.slot, tallView) != null
-        show(Popup(null, "Screen layout", next.label, if (set) null else "Not placed yet: as Stacked until it is", short = true))
+        show(Popup(null, tr("Screen layout"), next.label, if (set) null else tr("Not placed yet: as Stacked until it is"), short = true))
     }
 
     /** Runs the game for a moment, so a paused picture shows a change only the core can draw. */
@@ -662,7 +668,7 @@ class PlayerActivity : ComponentActivity() {
     /** The saves page (the game menu's Load a save), where the quick settings are. */
     internal fun openSaves() {
         val rom = File(intent.getStringExtra(EXTRA_ROM).orEmpty())
-        savesNote = if (raHardcore) "Hardcore: save states are off, in-game saves aren't." else null
+        savesNote = if (raHardcore) tr("Hardcore: save states are off, in-game saves aren't.") else null
         val sys = system
         io.execute {
             Native.saveSram()
@@ -680,7 +686,7 @@ class PlayerActivity : ComponentActivity() {
     /** Loads [save] into the running game: a state at once; an in-game save after a reset, keeping the one it replaces. */
     internal fun loadSave(save: app.deckard.data.GameSave) {
         if (playingTogether) return
-        if (save.state && raHardcore) { savesNote = "No save states in hardcore."; return }
+        if (save.state && raHardcore) { savesNote = tr("No save states in hardcore."); return }
         val sys = system
         val base = File(intent.getStringExtra(EXTRA_ROM).orEmpty()).nameWithoutExtension
         io.execute {
@@ -691,8 +697,8 @@ class PlayerActivity : ComponentActivity() {
             runOnUiThread {
                 if (ok) {
                     closePanel()
-                    show(Popup(null, "Loaded", save.label, save.about, short = true))
-                } else savesNote = if (save.state) "That state doesn't fit this game or emulator." else "$coreName can't take that save while it runs."
+                    show(Popup(null, tr("Loaded"), save.label, save.about, short = true))
+                } else savesNote = if (save.state) tr("That state doesn't fit this game or emulator.") else tr("{0} can't take that save while it runs.", coreName)
             }
         }
     }
@@ -700,7 +706,7 @@ class PlayerActivity : ComponentActivity() {
     internal fun importSave(uri: android.net.Uri) {
         io.execute {
             val save = app.deckard.data.GameSaves.import(this, uri)
-            runOnUiThread { if (save == null) savesNote = "That file couldn't be read as a save." else loadSave(save) }
+            runOnUiThread { if (save == null) savesNote = tr("That file couldn't be read as a save.") else loadSave(save) }
         }
     }
 
@@ -817,9 +823,9 @@ class PlayerActivity : ComponentActivity() {
         val wifiOn = runCatching { getSystemService(WifiManager::class.java).isWifiEnabled }.getOrDefault(false)
         val cm = getSystemService(ConnectivityManager::class.java)
         val onWifi = cm.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
-        wifiState = when { onWifi -> "Connected"; wifiOn -> "On, not connected"; else -> "Off" }
+        wifiState = when { onWifi -> tr("Connected"); wifiOn -> tr("On, not connected"); else -> tr("Off") }
         val bt = runCatching { getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled }.getOrNull()
-        bluetoothState = when (bt) { true -> "On"; false -> "Off"; null -> "Not available" }
+        bluetoothState = when (bt) { true -> tr("On"); false -> tr("Off"); null -> tr("Not available") }
         autoRotate = app.deckard.data.SystemRotation.isOn(this)
     }
 
@@ -831,11 +837,11 @@ class PlayerActivity : ComponentActivity() {
 
     /** Loads the core and the game; returns what went wrong, or null. */
     private fun start(): String? {
-        val core = BuiltInCores.byId(intent.getStringExtra(EXTRA_CORE)) ?: return "Unknown built-in core."
-        val rom = intent.getStringExtra(EXTRA_ROM)?.let(::File) ?: return "No game was given."
-        if (!rom.isFile) return "The game file isn't there anymore:\n${rom.path}"
-        val content = runCatching { unpack(rom) }.getOrElse { return "Couldn't open the .zip: ${it.message}" }
-            ?: return "There's no game inside this .zip."
+        val core = BuiltInCores.byId(intent.getStringExtra(EXTRA_CORE)) ?: return tr("Unknown built-in core.")
+        val rom = intent.getStringExtra(EXTRA_ROM)?.let(::File) ?: return tr("No game was given.")
+        if (!rom.isFile) return tr("The game file isn't there anymore:\n{0}", rom.path)
+        val content = runCatching { unpack(rom) }.getOrElse { return tr("Couldn't open the .zip: {0}", it.message) }
+            ?: return tr("There's no game inside this .zip.")
         val saves = BuiltInCores.saveDir(system).apply { mkdirs() }
         val states = BuiltInCores.stateDir(system).apply { mkdirs() }
         val base = rom.nameWithoutExtension
@@ -874,14 +880,14 @@ class PlayerActivity : ComponentActivity() {
         val prefs = Prefs(this)
         val hardcore = prefs.raMode == RaMode.Hardcore && prefs.raPlayUser != null && prefs.raToken != null && consoleId != 0
         if (hardcore) {
-            if (picked != null) show(Popup(null, "No save states in hardcore", "RetroAchievements' rules", null, short = true))
+            if (picked != null) show(Popup(null, tr("No save states in hardcore"), tr("RetroAchievements' rules"), null, short = true))
             return
         }
         if (picked != null) {
             val ok = Native.loadState(picked)
-            show(Popup(null, "Save state", if (ok) "Loaded" else "It doesn't fit this game or emulator", null, short = true))
+            show(Popup(null, tr("Save state"), if (ok) tr("Loaded") else tr("It doesn't fit this game or emulator"), null, short = true))
         } else if (Native.loadState(resumePath)) {
-            show(Popup(null, "Picked up where you left off", title, "Reset in the menu starts over", short = true))
+            show(Popup(null, tr("Picked up where you left off"), title, tr("Reset in the menu starts over"), short = true))
         }
     }
 
@@ -909,7 +915,7 @@ class PlayerActivity : ComponentActivity() {
             runOnUiThread {
                 raHardcore = hardcore
                 if (raMode == RaMode.Hardcore && !online) {
-                    show(Popup(null, "Offline", "Playing in casual this time", "Hardcore needs a connection"))
+                    show(Popup(null, tr("Offline"), tr("Playing in casual this time"), tr("Hardcore needs a connection")))
                 }
             }
             Native.raStart(user, token, hardcore, consoleId, gamePath)
@@ -926,14 +932,14 @@ class PlayerActivity : ComponentActivity() {
                 show(Popup(
                     e.badge, if (raHardcore) "Hardcore" else "Casual", e.title ?: title,
                     when {
-                        of == 0 -> "No achievements for this game yet"
-                        got == of -> "Every achievement earned"
-                        else -> "$got of $of achievements earned"
+                        of == 0 -> tr("No achievements for this game yet")
+                        got == of -> tr("Every achievement earned")
+                        else -> tr("{0} of {1} achievements earned", got, of)
                     },
                 ))
             }
             RaEvent.LOAD_FAILED -> show(Popup(null, "RetroAchievements", loadFailure(e.description), null))
-            RaEvent.LOGIN_FAILED -> show(Popup(null, "RetroAchievements", "Couldn't sign in", e.description))
+            RaEvent.LOGIN_FAILED -> show(Popup(null, "RetroAchievements", tr("Couldn't sign in"), e.description))
             RaEvent.UNLOCKED -> {
                 // The server's notices come as made-up achievements worth 0 points (e.g. "Warning: Unknown Emulator").
                 if (e.extra == "0" && e.title.orEmpty().startsWith("Warning", ignoreCase = true)) {
@@ -941,8 +947,8 @@ class PlayerActivity : ComponentActivity() {
                         // RetroAchievements hasn't approved Deckard for hardcore yet: keep playing, as casual.
                         Native.raLeaveHardcore()
                         raHardcore = false
-                        show(Popup(null, "Hardcore isn't available yet", "Playing in casual",
-                            "RetroAchievements hasn't approved Deckard for hardcore"))
+                        show(Popup(null, tr("Hardcore isn't available yet"), tr("Playing in casual"),
+                            tr("RetroAchievements hasn't approved Deckard for hardcore")))
                     } else {
                         show(Popup(null, "RetroAchievements", e.title.orEmpty().removePrefix("Warning: "), e.description))
                     }
@@ -953,27 +959,27 @@ class PlayerActivity : ComponentActivity() {
                 if (e.id in raPins) setPins(raPins - e.id)
                 if (raList.isNotEmpty()) readAchievements()
                 val pts = e.extra?.toIntOrNull()
-                show(Popup(e.badge, "Achievement unlocked", e.title.orEmpty(),
-                    listOfNotNull(pts?.let { if (it == 1) "1 point" else "$it points" }, e.description).joinToString(" · ")))
+                show(Popup(e.badge, tr("Achievement unlocked"), e.title.orEmpty(),
+                    listOfNotNull(pts?.let { if (it == 1) tr("1 point") else tr("{0} points", it) }, e.description).joinToString(" · ")))
             }
             RaEvent.GAME_COMPLETED -> show(Popup(
-                e.badge, if (e.extra == "hardcore") "Mastered" else "Completed", e.title ?: title, "Every achievement earned",
+                e.badge, if (e.extra == "hardcore") tr("Mastered") else tr("Completed"), e.title ?: title, tr("Every achievement earned"),
             ))
             RaEvent.TRACKER_SHOW, RaEvent.TRACKER_UPDATE -> trackers[e.id] = e.extra.orEmpty()
             RaEvent.TRACKER_HIDE -> trackers.remove(e.id)
-            RaEvent.LEADERBOARD_STARTED -> show(Popup(null, "Leaderboard attempt", e.title.orEmpty(), e.description, short = true))
-            RaEvent.LEADERBOARD_FAILED -> show(Popup(null, "Leaderboard attempt failed", e.title.orEmpty(), null, short = true))
-            RaEvent.LEADERBOARD_SUBMITTED -> show(Popup(null, "Leaderboard score sent", e.title.orEmpty(), e.extra, short = true))
-            RaEvent.SERVER_ERROR -> show(Popup(null, "RetroAchievements", e.description ?: "The server refused a request", null))
-            RaEvent.DISCONNECTED -> show(Popup(null, "Connection lost", "Unlocks are kept", "They're sent when the connection is back", short = true))
-            RaEvent.RECONNECTED -> show(Popup(null, "Back online", "Unlocks sent", null, short = true))
+            RaEvent.LEADERBOARD_STARTED -> show(Popup(null, tr("Leaderboard attempt"), e.title.orEmpty(), e.description, short = true))
+            RaEvent.LEADERBOARD_FAILED -> show(Popup(null, tr("Leaderboard attempt failed"), e.title.orEmpty(), null, short = true))
+            RaEvent.LEADERBOARD_SUBMITTED -> show(Popup(null, tr("Leaderboard score sent"), e.title.orEmpty(), e.extra, short = true))
+            RaEvent.SERVER_ERROR -> show(Popup(null, "RetroAchievements", e.description ?: tr("The server refused a request"), null))
+            RaEvent.DISCONNECTED -> show(Popup(null, tr("Connection lost"), tr("Unlocks are kept"), tr("They're sent when the connection is back"), short = true))
+            RaEvent.RECONNECTED -> show(Popup(null, tr("Back online"), tr("Unlocks sent"), null, short = true))
         }
     }
 
     private fun loadFailure(why: String?): String = when {
-        why == null -> "Couldn't load the achievements"
+        why == null -> tr("Couldn't load the achievements")
         why.contains("unknown game", ignoreCase = true) || why.contains("not recognized", ignoreCase = true) ->
-            "This version of the game has no achievements"
+            tr("This version of the game has no achievements")
         else -> why
     }
 
@@ -1017,10 +1023,10 @@ class PlayerActivity : ComponentActivity() {
     /** The room's news while playing together: a player gone, the games apart, or the core giving up. */
     private val watchRoom = object : Runnable {
         override fun run() {
-            Native.netplayNote()?.let { show(Popup(null, "Playing together", roomNote(it), null, short = true)) }
+            Native.netplayNote()?.let { show(Popup(null, tr("Playing together"), roomNote(it), null, short = true)) }
             if (Native.shutdownAsked()) {
                 running = false
-                loadError = "Couldn't play together.\n" + (lastRoomNote ?: "The room closed.")
+                loadError = tr("Couldn't play together.\n") + (lastRoomNote ?: tr("The room closed."))
                 return
             }
             handler.postDelayed(this, 500)
@@ -1031,14 +1037,14 @@ class PlayerActivity : ComponentActivity() {
     /** The core's netplay line, in Deckard's words. */
     private fun roomNote(line: String): String {
         val text = when {
-            line.startsWith("can't join (4)") -> "The host's game can't be reached. Is it still open, on the same Wi-Fi?"
-            line.startsWith("can't join (5)") -> "That player is taken, or the room is full."
-            line.startsWith("can't join (6)") -> "Your copy of the game isn't the same as the host's."
-            line.contains("de-synced") -> "The games went out of step. Start again from Play together."
-            line.contains("has disconnected") -> "Player " + line.substringAfter("player ").substringBefore(' ') + " left"
-            line.contains("lost connection") || line.contains("connection lost") -> "Lost the connection to the host"
-            line.contains("waiting for player") -> "Waiting for player " + line.substringAfter("player ").trim()
-            line.contains("is back") -> "Player " + line.substringAfter("player ").substringBefore(' ') + " is back"
+            line.startsWith("can't join (4)") -> tr("The host's game can't be reached. Is it still open, on the same Wi-Fi?")
+            line.startsWith("can't join (5)") -> tr("That player is taken, or the room is full.")
+            line.startsWith("can't join (6)") -> tr("Your copy of the game isn't the same as the host's.")
+            line.contains("de-synced") -> tr("The games went out of step. Start again from Play together.")
+            line.contains("has disconnected") -> tr("Player ") + line.substringAfter("player ").substringBefore(' ') + tr(" left")
+            line.contains("lost connection") || line.contains("connection lost") -> tr("Lost the connection to the host")
+            line.contains("waiting for player") -> tr("Waiting for player ") + line.substringAfter("player ").trim()
+            line.contains("is back") -> tr("Player ") + line.substringAfter("player ").substringBefore(' ') + tr(" is back")
             else -> line
         }
         lastRoomNote = text
@@ -1046,7 +1052,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun notTogether(what: String) =
-        show(Popup(null, "$what is off", "Not while playing together", null, short = true))
+        show(Popup(null, tr("{0} is off", what), tr("Not while playing together"), null, short = true))
 
     /** A .zip's game, unpacked to the cache (the largest file that isn't a text or image). */
     private fun unpack(rom: File): File? {
@@ -1099,6 +1105,8 @@ class PlayerActivity : ComponentActivity() {
         if (loadError != null) return
         running = false
         Native.audioStop()
+        rumble.want(0)
+        if (settings.resume && !playingTogether && !raHardcore) Native.captureState()
         glView?.onPause()
         io.execute { Native.saveSram() }
         keepResumePoint()
@@ -1106,6 +1114,7 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        rumble.end()
         RaBridge.listener = null
         handler.removeCallbacks(watchRoom)
         getSystemService(android.hardware.display.DisplayManager::class.java).unregisterDisplayListener(watchDisplay)
@@ -1251,6 +1260,7 @@ class PlayerActivity : ComponentActivity() {
         }
         menuOpen = true
         pauseGame()
+        discs = Native.discs().let { it[0] to it[1] }
     }
 
     private fun closeMenu() {
@@ -1330,6 +1340,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun handleKey(event: KeyEvent): Boolean {
+        rumble.controller = event.deviceId
         if (isMenuButton(event)) {
             menuButton(event)
             return true
@@ -1464,7 +1475,7 @@ class PlayerActivity : ComponentActivity() {
             Shortcut.FastForward -> if (!playingTogether && settings.fastForward) {
                 fastForwardOn = !fastForwardOn
                 Native.setFastForward(if (fastForwardOn) settings.fastForwardSpeed else 1)
-                speedNote = if (fastForwardOn) "Fast-forward ${settings.fastForwardSpeed}×" else null
+                speedNote = if (fastForwardOn) tr("Fast-forward {0}×", settings.fastForwardSpeed) else null
             }
             Shortcut.Rewind -> {
                 hotkey(BIT_REWIND, true)
@@ -1472,14 +1483,14 @@ class PlayerActivity : ComponentActivity() {
             }
             Shortcut.ScreenFilter -> {
                 cycleFilter()
-                show(Popup(null, "Shader", filter.label, filter.about, short = true))
+                show(Popup(null, tr("Shader"), filter.label, filter.about, short = true))
             }
             Shortcut.QuickSettings -> openPanel()
             Shortcut.SwapScreens -> swapScreens()
             Shortcut.NextLayout -> nextCustomLayout()
-            Shortcut.Reset -> if (playingTogether) notTogether("Reset") else {
+            Shortcut.Reset -> if (playingTogether) notTogether(tr("Reset")) else {
                 Native.reset()
-                show(Popup(null, "Reset", title, null, short = true))
+                show(Popup(null, tr("Reset"), title, null, short = true))
             }
             Shortcut.Quit -> quit()
             Shortcut.Screenshot -> screenshot()
@@ -1491,36 +1502,36 @@ class PlayerActivity : ComponentActivity() {
         val view = glView ?: return
         val take = Runnable {
             app.deckard.data.Screenshots.take(this, view, title, io) { ok ->
-                show(Popup(null, "Screenshot", if (ok) "Saved" else "Couldn't save it", if (ok) "See it in Deckard's Screenshots" else null, short = true))
+                show(Popup(null, tr("Screenshot"), if (ok) tr("Saved") else tr("Couldn't save it"), if (ok) tr("See it in Deckard's Screenshots") else null, short = true))
             }
         }
         if (Native.steady()) handler.postDelayed(take, 40) else take.run()   // not one of the black frames
     }
 
     private fun saveState(fromMenu: Boolean) {
-        if (playingTogether) { if (fromMenu) note = "No save states while playing together." else notTogether("Save state"); return }
+        if (playingTogether) { if (fromMenu) note = tr("No save states while playing together.") else notTogether(tr("Save state")); return }
         if (raHardcore) {
-            if (!fromMenu) show(Popup(null, "No save states in hardcore", "RetroAchievements' rules", null, short = true))
+            if (!fromMenu) show(Popup(null, tr("No save states in hardcore"), tr("RetroAchievements' rules"), null, short = true))
             return
         }
         io.execute {
             val ok = Native.saveState(statePath)
             runOnUiThread {
                 if (ok) stateSavedAt = System.currentTimeMillis()
-                if (fromMenu) note = if (ok) "State saved." else "Couldn't save the state."
-                else show(Popup(null, "Save state", if (ok) "Saved" else "Couldn't save it", null, short = true))
+                if (fromMenu) note = if (ok) tr("State saved.") else tr("Couldn't save the state.")
+                else show(Popup(null, tr("Save state"), if (ok) tr("Saved") else tr("Couldn't save it"), null, short = true))
             }
         }
     }
 
     private fun loadState(fromMenu: Boolean) {
-        if (playingTogether) { if (fromMenu) note = "No save states while playing together." else notTogether("Load state"); return }
+        if (playingTogether) { if (fromMenu) note = tr("No save states while playing together.") else notTogether(tr("Load state")); return }
         if (raHardcore) {
-            if (!fromMenu) show(Popup(null, "No save states in hardcore", "RetroAchievements' rules", null, short = true))
+            if (!fromMenu) show(Popup(null, tr("No save states in hardcore"), tr("RetroAchievements' rules"), null, short = true))
             return
         }
         if (stateSavedAt == null) {
-            if (!fromMenu) show(Popup(null, "Load state", "No saved state yet", settings.shortcutKey(Shortcut.SaveState)?.let { "Menu button + ${keyName(it)} saves one" } ?: "Save state is in the game's menu", short = true))
+            if (!fromMenu) show(Popup(null, tr("Load state"), tr("No saved state yet"), settings.shortcutKey(Shortcut.SaveState)?.let { tr("Menu button + {0} saves one", keyName(it)) } ?: tr("Save state is in the game's menu"), short = true))
             return
         }
         io.execute {
@@ -1528,11 +1539,21 @@ class PlayerActivity : ComponentActivity() {
             runOnUiThread {
                 when {
                     ok && fromMenu -> closeMenu()
-                    ok -> show(Popup(null, "Load state", "Loaded", null, short = true))
-                    fromMenu -> note = "Couldn't load the state."
-                    else -> show(Popup(null, "Load state", "Couldn't load it", null, short = true))
+                    ok -> show(Popup(null, tr("Load state"), tr("Loaded"), null, short = true))
+                    fromMenu -> note = tr("Couldn't load the state.")
+                    else -> show(Popup(null, tr("Load state"), tr("Couldn't load it"), null, short = true))
                 }
             }
+        }
+    }
+
+    /** The next disc goes in, after the last one the first (a game that comes on several, as an .m3u). */
+    private fun nextDisc() {
+        val next = (discs.second + 1) % discs.first
+        closeMenu()
+        io.execute {
+            val ok = Native.setDisc(next)
+            runOnUiThread { show(Popup(null, tr("Change disc"), if (ok) tr("Disc {0} of {1} is in", next + 1, discs.first) else tr("Couldn't change it"), null, short = true)) }
         }
     }
 
@@ -1544,18 +1565,18 @@ class PlayerActivity : ComponentActivity() {
                 if (on == fastForwardOn) return
                 fastForwardOn = on
                 Native.setFastForward(if (on) settings.fastForwardSpeed else 1)
-                speedNote = if (on) "Fast-forward ${settings.fastForwardSpeed}×" else null
+                speedNote = if (on) tr("Fast-forward {0}×", settings.fastForwardSpeed) else null
             }
             BIT_REWIND -> when {
                 playingTogether -> {}
                 !down -> {
                     Native.setRewinding(false)
-                    if (speedNote == "Rewind") speedNote = if (fastForwardOn) "Fast-forward ${settings.fastForwardSpeed}×" else null
+                    if (speedNote == tr("Rewind")) speedNote = if (fastForwardOn) tr("Fast-forward {0}×", settings.fastForwardSpeed) else null
                 }
                 !settings.rewind || raHardcore -> {}
                 else -> {
                     Native.setRewinding(true)
-                    speedNote = "Rewind"
+                    speedNote = tr("Rewind")
                 }
             }
         }
@@ -1652,7 +1673,11 @@ class PlayerActivity : ComponentActivity() {
                             setRenderer(object : GLSurfaceView.Renderer {
                                 override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) = Native.surfaceCreated()
                                 override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) = Native.surfaceChanged(width, height)
-                                override fun onDrawFrame(gl: GL10?) = Native.drawFrame(System.nanoTime(), refresh, !running)
+                                override fun onDrawFrame(gl: GL10?) {
+                                    Native.drawFrame(System.nanoTime(), refresh, !running)
+                                    rumble.on = settings.rumble
+                                    rumble.want(if (running) Native.rumble() else 0)
+                                }
                             })
                             renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
                             isFocusable = false
@@ -1729,9 +1754,9 @@ class PlayerActivity : ComponentActivity() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         ) {
-            Text("Couldn't start the game", style = Type.headline, color = Palette.Text)
+            Text(tr("Couldn't start the game"), style = Type.headline, color = Palette.Text)
             Text(message, style = Type.body, color = Palette.Dim, textAlign = TextAlign.Center)
-            PillButton("Back to Deckard", { quit() }, requester = back)
+            PillButton(tr("Back to Deckard"), { quit() }, requester = back)
         }
     }
 
@@ -1767,89 +1792,95 @@ class PlayerActivity : ComponentActivity() {
                     raGame?.let {
                         Text(
                             (if (raHardcore) "Hardcore" else "Casual") +
-                                (if (raTotal > 0) " · $raUnlocked of $raTotal achievements" else " · no achievements yet"),
+                                (if (raTotal > 0) tr(" · {0} of {1} achievements", raUnlocked, raTotal) else tr(" · no achievements yet")),
                             style = Type.body, color = Palette.Dim,
                         )
                     }
                     // Always takes its line, so the cards don't move when a note shows.
                     Text(note ?: "", style = Type.label, color = Palette.Accent, maxLines = 1)
                     if (settings.gameMenuTiles) TileMenu(
-                        head = MenuTile("Resume", Icons.Rounded.PlayArrow, { closeMenu() }),
+                        head = MenuTile(tr("Resume"), Icons.Rounded.PlayArrow, { closeMenu() }),
                         tiles = listOfNotNull(
                             MenuTile(
-                                "Save state", Icons.Rounded.Save, { saveState(fromMenu = true) },
-                                note = if (raHardcore) "Off in hardcore" else null, enabled = !raHardcore,
+                                tr("Save state"), Icons.Rounded.Save, { saveState(fromMenu = true) },
+                                note = if (raHardcore) tr("Off in hardcore") else null, enabled = !raHardcore,
                             ),
                             MenuTile(
-                                "Load state", Icons.Rounded.Download, { loadState(fromMenu = true) },
-                                note = if (raHardcore) "Off in hardcore" else stateSavedAt?.let { ago(it) } ?: "None yet",
+                                tr("Load state"), Icons.Rounded.Download, { loadState(fromMenu = true) },
+                                note = if (raHardcore) tr("Off in hardcore") else stateSavedAt?.let { ago(it) } ?: tr("None yet"),
                                 enabled = stateSavedAt != null && !raHardcore,
                             ),
-                            if (canLoadSaves) MenuTile("Load a save", Icons.Rounded.FolderOpen, { openSaves() }) else null,
+                            if (canLoadSaves) MenuTile(tr("Load a save"), Icons.Rounded.FolderOpen, { openSaves() }) else null,
                             if (raGame != null) MenuTile(
-                                "Achievements", Icons.Rounded.EmojiEvents, { openAchievements() },
-                                note = if (raTotal > 0) "$raUnlocked of $raTotal" else "None yet",
+                                tr("Achievements"), Icons.Rounded.EmojiEvents, { openAchievements() },
+                                note = if (raTotal > 0) tr("{0} of {1}", raUnlocked, raTotal) else tr("None yet"),
                             ) else null,
-                            if (isDs) MenuTile("Move screens", Icons.Rounded.OpenWith, { menuOpen = false; editScreens() }) else null,
-                            MenuTile("Emulator", Icons.Rounded.Tune, { openCoreOptions() }, note = coreName),
-                            MenuTile("Reset", Icons.Rounded.RestartAlt, { if (playingTogether) notTogether("Reset") else { Native.reset(); closeMenu() } }),
-                            MenuTile("Quit", Icons.AutoMirrored.Rounded.ExitToApp, { quit() }),
+                            if (discs.first > 1) MenuTile(tr("Change disc"), Icons.Rounded.Album, { nextDisc() }, note = tr("Disc {0} of {1}", discs.second + 1, discs.first)) else null,
+                            if (isDs) MenuTile(tr("Move screens"), Icons.Rounded.OpenWith, { menuOpen = false; editScreens() }) else null,
+                            MenuTile(tr("Emulator"), Icons.Rounded.Tune, { openCoreOptions() }, note = coreName),
+                            MenuTile(tr("Reset"), Icons.Rounded.RestartAlt, { if (playingTogether) notTogether(tr("Reset")) else { Native.reset(); closeMenu() } }),
+                            MenuTile(tr("Quit"), Icons.AutoMirrored.Rounded.ExitToApp, { quit() }),
                         ),
                         columns = if (menuW < 330.dp) 2 else 3, first = first,
                         onRight = if (beside) { { panelFirst?.let { runCatching { it.requestFocus() } }; Unit } } else null,
                     ) else {
                         OptionCard(
-                            "Resume", { closeMenu() }, icon = Icons.Rounded.PlayArrow, showCheck = false, requester = first,
+                            tr("Resume"), { closeMenu() }, icon = Icons.Rounded.PlayArrow, showCheck = false, requester = first,
                             modifier = Modifier.wrapFocus(up = last),
                         )
                         OptionCard(
-                            "Save state", { saveState(fromMenu = true) },
+                            tr("Save state"), { saveState(fromMenu = true) },
                             subtitle = when {
-                                raHardcore -> "Off in hardcore"
-                                else -> stateSavedAt?.let { "Replaces the one from ${ago(it)}" } ?: "Saves exactly where you are"
+                                raHardcore -> tr("Off in hardcore")
+                                else -> stateSavedAt?.let { tr("Replaces the one from {0}", ago(it)) } ?: tr("Saves exactly where you are")
                             },
                             icon = Icons.Rounded.Save, showCheck = false, enabled = !raHardcore,
                         )
                         OptionCard(
-                            "Load state", { loadState(fromMenu = true) },
+                            tr("Load state"), { loadState(fromMenu = true) },
                             subtitle = when {
-                                raHardcore -> "Off in hardcore"
-                                else -> stateSavedAt?.let { "From ${ago(it)}" } ?: "No saved state yet"
+                                raHardcore -> tr("Off in hardcore")
+                                else -> stateSavedAt?.let { tr("From {0}", ago(it)) } ?: tr("No saved state yet")
                             },
                             icon = Icons.Rounded.Download, showCheck = false, enabled = stateSavedAt != null && !raHardcore,
                         )
                         if (canLoadSaves) OptionCard(
-                            "Load a save", { openSaves() }, subtitle = "Save states, in-game saves, backups or a file",
+                            tr("Load a save"), { openSaves() }, subtitle = tr("Save states, in-game saves, backups or a file"),
                             icon = Icons.Rounded.FolderOpen, showCheck = false,
+                        )
+                        if (discs.first > 1) OptionCard(
+                            tr("Change disc"), { nextDisc() },
+                            subtitle = tr("Disc {0} of {1} is in · A puts in disc {2}", discs.second + 1, discs.first, (discs.second + 1) % discs.first + 1),
+                            icon = Icons.Rounded.Album, showCheck = false,
                         )
                         // No Quick settings card: Y (or R1 beside it) opens the right side menu, as the hints say.
                         if (isDs) OptionCard(
-                            "Move and resize screens", { menuOpen = false; editScreens() },
-                            subtitle = if (dsLayout.isCustom) "Where ${dsLayout.label} puts the DS's screens" else "Switches to Custom 1",
+                            tr("Move and resize screens"), { menuOpen = false; editScreens() },
+                            subtitle = if (dsLayout.isCustom) tr("Where {0} puts the DS's screens", dsLayout.label) else tr("Switches to Custom 1"),
                             icon = Icons.Rounded.OpenWith, showCheck = false,
                         )
                         if (raGame != null) OptionCard(
-                            "Achievements", { openAchievements() },
-                            subtitle = (if (raTotal > 0) "$raUnlocked of $raTotal" else "None yet") +
-                                if (raPins.isNotEmpty()) " · ${raPins.size} pinned over the game" else " · pin one to see it while playing",
+                            tr("Achievements"), { openAchievements() },
+                            subtitle = (if (raTotal > 0) tr("{0} of {1}", raUnlocked, raTotal) else tr("None yet")) +
+                                if (raPins.isNotEmpty()) tr(" · {0} pinned over the game", raPins.size) else tr(" · pin one to see it while playing"),
                             icon = Icons.Rounded.EmojiEvents, showCheck = false,
                         )
                         OptionCard(
-                            "Emulator settings", { openCoreOptions() },
-                            subtitle = "Screen, speed, controls and $coreName's options",
+                            tr("Emulator settings"), { openCoreOptions() },
+                            subtitle = tr("Screen, speed, controls and {0}'s options", coreName),
                             icon = Icons.Rounded.Tune, showCheck = false,
                         )
-                        OptionCard("Reset", { if (playingTogether) notTogether("Reset") else { Native.reset(); closeMenu() } }, subtitle = "Restarts the game", icon = Icons.Rounded.RestartAlt, showCheck = false)
+                        OptionCard(tr("Reset"), { if (playingTogether) notTogether(tr("Reset")) else { Native.reset(); closeMenu() } }, subtitle = tr("Restarts the game"), icon = Icons.Rounded.RestartAlt, showCheck = false)
                         OptionCard(
-                            "Quit", { quit() }, subtitle = "The game's own save is kept",
+                            tr("Quit"), { quit() }, subtitle = tr("The game's own save is kept"),
                             icon = Icons.AutoMirrored.Rounded.ExitToApp, showCheck = false,
                             requester = last, modifier = Modifier.wrapFocus(down = first),
                         )
                     }
                 }
             }
-            if (beside) HintBar("A" to "Select", "R1" to "Quick settings", "B" to "Resume")
-            else HintBar("A" to "Select", "Y" to "Quick settings", "B" to "Resume")
+            if (beside) HintBar("A" to tr("Select"), "R1" to tr("Quick settings"), "B" to tr("Resume"))
+            else HintBar("A" to tr("Select"), "Y" to tr("Quick settings"), "B" to tr("Resume"))
         }
         }
     }
@@ -1857,10 +1888,10 @@ class PlayerActivity : ComponentActivity() {
     private fun ago(millis: Long): String {
         val d = Duration.between(Instant.ofEpochMilli(millis), Instant.now())
         return when {
-            d.toMinutes() < 1 -> "just now"
-            d.toHours() < 1 -> "${d.toMinutes()}m ago"
-            d.toDays() < 1 -> "${d.toHours()}h ago"
-            else -> "${d.toDays()}d ago"
+            d.toMinutes() < 1 -> tr("just now")
+            d.toHours() < 1 -> tr("{0}m ago", d.toMinutes())
+            d.toDays() < 1 -> tr("{0}h ago", d.toHours())
+            else -> tr("{0}d ago", d.toDays())
         }
     }
 }

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import app.deckard.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -87,14 +88,14 @@ class SyncthingApi(private val apiKey: String) {
                     val (code, _) = call("GET", "$b/rest/system/ping")
                     when (code) {
                         200 -> { base = b; return@runCatching }
-                        401, 403 -> throw IOException("Syncthing doesn't accept that API key.")
+                        401, 403 -> throw IOException(tr("Syncthing doesn't accept that API key."))
                     }
                 } catch (e: IOException) {
                     if (e.message?.contains("API key") == true) throw e
                     lastError = e
                 }
             }
-            throw IOException("Syncthing isn't running. Open Syncthing-Fork and try again.", lastError)
+            throw IOException(tr("Syncthing isn't running. Open Syncthing-Fork and try again."), lastError)
         }
     }
 
@@ -130,11 +131,11 @@ class SyncthingApi(private val apiKey: String) {
 
     private suspend fun <T> get(path: String, parse: (String) -> T): T = withContext(Dispatchers.IO) {
         val (code, body) = call("GET", ensureBase() + path)
-        if (code !in 200..299 || body == null) throw IOException("Syncthing answered $code.")
+        if (code !in 200..299 || body == null) throw IOException(tr("Syncthing answered {0}.", code))
         parse(body)
     }
 
-    private fun ensureBase(): String = base ?: throw IOException("Not connected to Syncthing.")
+    private fun ensureBase(): String = base ?: throw IOException(tr("Not connected to Syncthing."))
 
     private fun call(method: String, url: String): Pair<Int, String?> {
         val conn = URL(url).openConnection() as HttpURLConnection

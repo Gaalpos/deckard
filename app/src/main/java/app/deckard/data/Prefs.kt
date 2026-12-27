@@ -1,32 +1,33 @@
 package app.deckard.data
 
 import android.content.Context
+import app.deckard.tr
 
 /** Where game artwork comes from. Set in setup, changeable per system later. */
 enum class MediaSource(val label: String) {
     EsDe("ES-DE media"),
-    Scrape("Download artwork"),
-    None("No artwork"),
+    Scrape(tr("Download artwork")),
+    None(tr("No artwork")),
 }
 
 /** The home screen's look. */
 enum class HomeLayout(val label: String) {
-    Carousel("Carousel"),
-    Grid("Grid"),
+    Carousel(tr("Carousel")),
+    Grid(tr("Grid")),
     /** One collection's games in a row (Recently played unless chosen), the library a menu away. */
-    Shelf("Shelf"),
+    Shelf(tr("Shelf")),
 }
 
 /** Where the shelf shows its Pinned row. */
 enum class PinnedPlace(val label: String, val about: String) {
-    Top("Top", "Above your games"),
-    Middle("Middle", "Between your games and the second row"),
-    Bottom("Bottom", "Under your games"),
+    Top(tr("Top"), tr("Above your games")),
+    Middle(tr("Middle"), tr("Between your games and the second row")),
+    Bottom(tr("Bottom"), tr("Under your games")),
 }
 
 /** RetroAchievements in the built-in player. */
 enum class RaMode(val label: String) {
-    Off("Off"),
+    Off(tr("Off")),
     Casual("Casual"),
     Hardcore("Hardcore"),
 }

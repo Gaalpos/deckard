@@ -351,6 +351,26 @@ DualShock (digital-only games still play on the D-pad) and need no BIOS: the
 core's own HLE BIOS runs them, and a real one in the BIOS folder
 (`scph5501.bin`, `scph1001.bin`, …) is used when it's there.
 
+**Rumble** (on by default, in each emulator's Controls): GameCube and PS1 games
+shake the controller, or the handheld itself when the controller has no motor;
+so do N64 games with a Rumble Pak chosen in the emulator's settings, and Game Boy cartridges
+that had a motor.
+
+**Games on several discs** (PS1, GameCube): put them in one `.m3u`, a text file
+with one disc's file name per line. The game's menu then has **Change disc**,
+which puts in the next one. A save state remembers which disc was in.
+
+**The DS's clock** follows the handheld's, also after picking up where you left
+off, so games like Animal Crossing notice the days that went by. If you once
+set the time inside the game to correct it, set it again. Time Mode in
+melonDS DS's settings has the other ways.
+
+**Language**: Deckard is in English and Spanish. It starts in the device's
+language when it has it; choose the other on the first page of setup, or in
+Settings → Look and feel → Language (Deckard starts over). GameCube, DS and PSP
+games that come in several languages start in it too. Emulators' own advanced
+options stay in English where the emulator has no translation.
+
 In a game, the menu button (the round button under a Retroid Pocket
 Classic's screen, or a pad's Home button) or Select + Start opens the menu: Resume, Save
 state, Load state, Quick settings, Reset and Quit. The game's own saves go to

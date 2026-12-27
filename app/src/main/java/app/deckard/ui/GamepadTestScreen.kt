@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.deckard.tr
 import kotlinx.coroutines.delay
 
 /**
@@ -89,7 +90,7 @@ object GamepadTest {
     /** The system's Home button (Retroid Pocket 6), which reaches Deckard only as the home intent. */
     fun home() {
         seen[KeyEvent.KEYCODE_HOME] = true
-        last = "HOME · from the system's Home button"
+        last = tr("HOME · from the system's Home button")
     }
 
     fun motion(e: MotionEvent): Boolean {
@@ -157,9 +158,9 @@ fun GamepadTestScreen(vm: AppViewModel) {
     fun tested(vararg codes: Int) = codes.any { t.seen[it] == true }
 
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
-        Text("Gamepad test", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
+        Text(tr("Gamepad test"), style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
         Text(
-            "Each button lights up while it's held and stays tinted once it has worked · what Android sends, before Deckard's Xbox swap",
+            tr("Each button lights up while it's held and stays tinted once it has worked · what Android sends, before Deckard's Xbox swap"),
             style = Type.body, color = Palette.Dim,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
         )
@@ -195,13 +196,13 @@ fun GamepadTestScreen(vm: AppViewModel) {
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Key("Select", pressed(KeyEvent.KEYCODE_BUTTON_SELECT), tested(KeyEvent.KEYCODE_BUTTON_SELECT), Modifier.width(84.dp).height(36.dp))
+                            Key(tr("Select"), pressed(KeyEvent.KEYCODE_BUTTON_SELECT), tested(KeyEvent.KEYCODE_BUTTON_SELECT), Modifier.width(84.dp).height(36.dp))
                             Key("Start", pressed(KeyEvent.KEYCODE_BUTTON_START), tested(KeyEvent.KEYCODE_BUTTON_START), Modifier.width(84.dp).height(36.dp))
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Key("Home", pressed(KeyEvent.KEYCODE_HOME, KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.KEYCODE_BUTTON_MODE),
+                            Key(tr("Home"), pressed(KeyEvent.KEYCODE_HOME, KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.KEYCODE_BUTTON_MODE),
                                 tested(KeyEvent.KEYCODE_HOME, KeyEvent.KEYCODE_MOVE_HOME, KeyEvent.KEYCODE_BUTTON_MODE), Modifier.width(84.dp).height(36.dp))
-                            Key("Back", pressed(KeyEvent.KEYCODE_BACK), tested(KeyEvent.KEYCODE_BACK), Modifier.width(84.dp).height(36.dp))
+                            Key(tr("Back"), pressed(KeyEvent.KEYCODE_BACK), tested(KeyEvent.KEYCODE_BACK), Modifier.width(84.dp).height(36.dp))
                         }
                     }
                     // Face buttons where the Retroid has them: X on top, A right, B below, Y left.
@@ -225,11 +226,11 @@ fun GamepadTestScreen(vm: AppViewModel) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text(t.device ?: "Press a button", style = Type.title, color = Palette.Text)
-                Text(t.last ?: "The last button's Android name and codes show here", style = Type.body, color = Palette.Dim)
+                Text(t.device ?: tr("Press a button"), style = Type.title, color = Palette.Text)
+                Text(t.last ?: tr("The last button's Android name and codes show here"), style = Type.body, color = Palette.Dim)
             }
             Column(Modifier.clip(RoundedCornerShape(12.dp)).clickable { GamepadTest.reset(); vm.back() }.padding(8.dp), horizontalAlignment = Alignment.End) {
-                Text("Hold B to leave", style = Type.label, color = if (t.leaveProgress > 0f) Palette.Text else Palette.Dim)
+                Text(tr("Hold B to leave"), style = Type.label, color = if (t.leaveProgress > 0f) Palette.Text else Palette.Dim)
                 Spacer(Modifier.height(6.dp))
                 Box(Modifier.width(120.dp).height(6.dp).clip(CircleShape).background(Palette.Track)) {
                     Box(Modifier.fillMaxHeight().fillMaxWidth(t.leaveProgress).background(Palette.Accent))

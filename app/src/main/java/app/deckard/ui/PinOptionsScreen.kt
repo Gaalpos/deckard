@@ -33,6 +33,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
+import app.deckard.tr
 
 /**
  * Settings → Look → Pinned (or Start on the shelf's Pinned row): what's
@@ -62,10 +63,9 @@ fun PinOptionsScreen(vm: AppViewModel) {
         refocus = null
     }
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
-        Text("Pinned", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
+        Text(tr("Pinned"), style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
         Text(
-            "The shelf's Pinned row: collections, systems and parts of Deckard you want a press away. " +
-                "A pins or unpins; Y picks a pin up to move it with up and down.",
+            tr("The shelf's Pinned row: collections, systems and parts of Deckard you want a press away. A pins or unpins; Y picks a pin up to move it with up and down."),
             style = Type.body, color = Palette.Dim,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
         )
@@ -76,14 +76,14 @@ fun PinOptionsScreen(vm: AppViewModel) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val rows = pinned + rest
                 rows.forEachIndexed { i, pin ->
-                    if (i == 0 && pinned.isNotEmpty()) PinSection("On the shelf")
-                    if (i == pinned.size) PinSection(if (pinned.isEmpty()) "Nothing pinned yet: pick from these" else "Add")
+                    if (i == 0 && pinned.isNotEmpty()) PinSection(tr("On the shelf"))
+                    if (i == pinned.size) PinSection(if (pinned.isEmpty()) tr("Nothing pinned yet: pick from these") else tr("Add"))
                     run {
                         val isPinned = i < pinned.size
                         val isMoving = moving == pin.key
                         OptionCard(
                             title = pin.title,
-                            subtitle = if (isMoving) "Up and down to move · A to put it down" else pin.detail,
+                            subtitle = if (isMoving) tr("Up and down to move · A to put it down") else pin.detail,
                             icon = pinIcon(pin), showCheck = false,
                             selected = isMoving,
                             requester = rowReq[i],
@@ -107,9 +107,9 @@ fun PinOptionsScreen(vm: AppViewModel) {
                             },
                             trailing = {
                                 when {
-                                    isMoving -> Tag("Moving")
-                                    isPinned -> Tag("Pinned")
-                                    else -> Tag("Pin", Palette.Dim)
+                                    isMoving -> Tag(tr("Moving"))
+                                    isPinned -> Tag(tr("Pinned"))
+                                    else -> Tag(tr("Pin"), Palette.Dim)
                                 }
                             },
                         )
@@ -117,8 +117,8 @@ fun PinOptionsScreen(vm: AppViewModel) {
                 }
                 Spacer(Modifier.height(4.dp))
                 OptionCard(
-                    title = "Default pins",
-                    subtitle = "Achievements, Play time and All games",
+                    title = tr("Default pins"),
+                    subtitle = tr("Achievements, Play time and All games"),
                     icon = Icons.Rounded.RestartAlt, showCheck = false,
                     requester = last,
                     modifier = Modifier.onFocusChanged { if (it.isFocused) vm.pinFocus = null }.wrapFocus(down = first),
@@ -127,9 +127,9 @@ fun PinOptionsScreen(vm: AppViewModel) {
                 Spacer(Modifier.height(12.dp))
             }
         }
-        if (moving != null) HintBar("DPad" to "Move it", "A" to "Put down")
-        else if (pinned.isNotEmpty()) HintBar("DPad" to "Move", "A" to "Pin/Unpin", "Y" to "Pick up", "B" to "Back")
-        else HintBar("DPad" to "Move", "A" to "Pin", "B" to "Back")
+        if (moving != null) HintBar("DPad" to tr("Move it"), "A" to tr("Put down"))
+        else if (pinned.isNotEmpty()) HintBar("DPad" to tr("Move"), "A" to "Pin/Unpin", "Y" to tr("Pick up"), "B" to tr("Back"))
+        else HintBar("DPad" to tr("Move"), "A" to tr("Pin"), "B" to tr("Back"))
     }
 }
 

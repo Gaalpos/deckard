@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableIntStateOf
+import app.deckard.tr
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,26 +73,26 @@ fun PlayTimeScreen(vm: AppViewModel) {
             verticalAlignment = Alignment.Bottom,
         ) {
             Column(Modifier.weight(1f)) {
-                Text("Play time", style = Type.headline, color = Palette.Text)
+                Text(tr("Play time"), style = Type.headline, color = Palette.Text)
                 Text(
-                    "Counted from when a game starts until Deckard is back on screen.",
+                    tr("Counted from when a game starts until Deckard is back on screen."),
                     style = Type.body, color = Palette.Dim,
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
                 if (allArmed) {
-                    Text("Start again", color = Palette.Error, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    Text("removes all play time", style = Type.label, color = Palette.Error)
+                    Text(tr("Start again"), color = Palette.Error, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("removes all play time"), style = Type.label, color = Palette.Error)
                 } else {
-                    Text(if (vm.totalPlaySeconds > 0) playtime(vm.totalPlaySeconds) else "None yet", color = Palette.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                    Text("in ${gameCount(rows.size)}", style = Type.label, color = Palette.Dim)
+                    Text(if (vm.totalPlaySeconds > 0) playtime(vm.totalPlaySeconds) else tr("None yet"), color = Palette.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text(tr("in {0}", gameCount(rows.size)), style = Type.label, color = Palette.Dim)
                 }
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             if (rows.isEmpty()) {
                 Text(
-                    "Play something and its time shows up here.", style = Type.body, color = Palette.Dim,
+                    tr("Play something and its time shows up here."), style = Type.body, color = Palette.Dim,
                     modifier = Modifier.padding(24.dp).focusRequester(first),
                 )
             } else if (vm.playTimeGrid) {
@@ -123,7 +124,7 @@ fun PlayTimeScreen(vm: AppViewModel) {
                                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp),
                             )
                             if (vm.playTimeArmed == game.path) {
-                                Text("X again removes it", color = Palette.Error, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Text(tr("X again removes it"), color = Palette.Error, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                             } else Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(if (r.seconds < 60) "< 1m" else playtime(r.seconds), color = Palette.Accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                 Text(" · ${r.count}×", style = Type.label, color = Palette.Dim, maxLines = 1)
@@ -156,7 +157,7 @@ fun PlayTimeScreen(vm: AppViewModel) {
                                         style = Type.label, color = Palette.Dim, maxLines = 1,
                                     )
                                 }
-                                if (vm.playTimeArmed == game.path) Text("X again removes its time", color = Palette.Error, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                if (vm.playTimeArmed == game.path) Text(tr("X again removes its time"), color = Palette.Error, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                                 else Text(playtime(r.seconds), color = Palette.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                             }
                         }
@@ -164,7 +165,7 @@ fun PlayTimeScreen(vm: AppViewModel) {
                 }
             }
         }
-        if (rows.isEmpty()) HintBar("Y" to if (vm.playTimeGrid) "List" else "Grid", "B" to "Back")
-        else HintBar("A" to "Details", "Y" to if (vm.playTimeGrid) "List" else "Grid", "X" to "Remove", "Start" to "Remove all", "B" to "Back")
+        if (rows.isEmpty()) HintBar("Y" to if (vm.playTimeGrid) tr("List") else tr("Grid"), "B" to tr("Back"))
+        else HintBar("A" to tr("Details"), "Y" to if (vm.playTimeGrid) tr("List") else tr("Grid"), "X" to tr("Remove"), "Start" to tr("Remove all"), "B" to tr("Back"))
     }
 }

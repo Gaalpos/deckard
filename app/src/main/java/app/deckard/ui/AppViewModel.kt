@@ -34,6 +34,7 @@ import app.deckard.data.esDeEmulatorChoices
 import app.deckard.data.Game
 import app.deckard.data.HomeLayout
 import app.deckard.data.LaunchOption
+import app.deckard.tr
 import java.io.File
 import app.deckard.data.Library
 import app.deckard.data.MediaSource
@@ -191,24 +192,24 @@ private val collectionColors = listOf(0xFF8E5BD6, 0xFF2BA59A, 0xFFD2563E, 0xFF4E
 enum class ClubTab(val source: app.deckard.data.Clubs.Source?) {
     Following(null), Prgc(app.deckard.data.Clubs.Source.Prgc), Shelf(app.deckard.data.Clubs.Source.Shelf);
 
-    val label: String get() = source?.label ?: "Following"
+    val label: String get() = source?.label ?: tr("Following")
 }
 
 /** The shelf's side menu items, in their default order. */
 enum class MenuItem(val label: String) {
-    Home("Home"),
-    Search("Search"),
-    Library("Library"),
-    Favorites("Favorites"),
-    Recent("Recently played"),
-    Achievements("Achievements"),
-    PlayTime("Play time"),
-    Screenshots("Screenshots"),
-    Together("Play together"),
-    Clubs("Clubs"),
-    Apps("Apps"),
-    Settings("Settings"),
-    Power("Turn off"),
+    Home(tr("Home")),
+    Search(tr("Search")),
+    Library(tr("Library")),
+    Favorites(tr("Favorites")),
+    Recent(tr("Recently played")),
+    Achievements(tr("Achievements")),
+    PlayTime(tr("Play time")),
+    Screenshots(tr("Screenshots")),
+    Together(tr("Play together")),
+    Clubs(tr("Clubs")),
+    Apps(tr("Apps")),
+    Settings(tr("Settings")),
+    Power(tr("Turn off")),
 }
 
 /** Pins that open a part of Deckard rather than a list of games. */
@@ -563,7 +564,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         rsCode = null
         rsPolling = viewModelScope.launch {
             val code = RetroShelf.requestCode().getOrElse {
-                rsMessage = if (it is RetroShelf.Refused) "retroshelf said no: ${it.message}" else "Couldn't reach retroshelf · check the Wi-Fi and press A again"
+                rsMessage = if (it is RetroShelf.Refused) tr("retroshelf said no: {0}", it.message) else tr("Couldn't reach retroshelf · check the Wi-Fi and press A again")
                 return@launch
             }
             rsCode = code
@@ -573,14 +574,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 when (val p = RetroShelf.poll(getApplication(), code)) {
                     RetroShelf.Poll.Pending -> Unit
                     RetroShelf.Poll.SlowDown -> interval += 5_000
-                    RetroShelf.Poll.Denied -> { rsCode = null; rsMessage = "The link was declined on retroshelf"; return@launch }
-                    RetroShelf.Poll.Expired -> { rsCode = null; rsMessage = "The code expired · A for a new one"; return@launch }
+                    RetroShelf.Poll.Denied -> { rsCode = null; rsMessage = tr("The link was declined on retroshelf"); return@launch }
+                    RetroShelf.Poll.Expired -> { rsCode = null; rsMessage = tr("The code expired · A for a new one"); return@launch }
                     is RetroShelf.Poll.Failed -> { rsMessage = p.message; interval = maxOf(interval, 15_000) }
                     is RetroShelf.Poll.Linked -> { rsCode = null; rsMessage = null; refreshRetroShelf(); return@launch }
                 }
             }
             rsCode = null
-            rsMessage = "The code expired · A for a new one"
+            rsMessage = tr("The code expired · A for a new one")
         }
     }
 
@@ -663,9 +664,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 if (file != null) {
                     backupLast = System.currentTimeMillis()
                     prefs.backupLast = backupLast
-                    if (!quiet) backupMessage = "Saved ${file.name}"
+                    if (!quiet) backupMessage = tr("Saved {0}", file.name)
                 }
-            }.onFailure { if (!quiet) backupMessage = "Couldn't write there: ${it.message ?: "unknown error"}" }
+            }.onFailure { if (!quiet) backupMessage = tr("Couldn't write there: {0}", it.message ?: tr("unknown error")) }
             backupBusy = false
             listBackups()
         }
@@ -701,7 +702,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val r = withContext(Dispatchers.IO) { runCatching { Backup.restore(getApplication(), info.file) } }
             r.onSuccess { restartRequested = true }
-                .onFailure { backupMessage = "Couldn't restore: ${it.message ?: "unknown error"}" }
+                .onFailure { backupMessage = tr("Couldn't restore: {0}", it.message ?: tr("unknown error")) }
         }
     }
 
@@ -755,7 +756,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val sg = systems.firstOrNull { it.system.id == game.systemId } ?: return
         val option = launchOption(game.systemId)
         if (option == null) {
-            launchError = "No emulator for ${sg.system.name} is installed. Install RetroArch or a standalone emulator."
+            launchError = tr("No emulator for {0} is installed. Install RetroArch or a standalone emulator.", sg.system.name)
             open(Screen.Emulator(game.systemId))
             return
         }
@@ -800,14 +801,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 app.deckard.data.GameSaves.use(save.file, game.systemId, game.baseName)
             }
             startingGame = false
-            if (ok) startGame(game, fresh = true) else saveError = "Couldn't put that save in place. The one in use is unchanged."
+            if (ok) startGame(game, fresh = true) else saveError = tr("Couldn't put that save in place. The one in use is unchanged.")
         }
     }
 
     fun importSave(game: Game, uri: android.net.Uri) {
         viewModelScope.launch {
             val save = withContext(Dispatchers.IO) { app.deckard.data.GameSaves.import(getApplication(), uri) }
-            if (save == null) saveError = "That file couldn't be read as a save." else playWithSave(game, save)
+            if (save == null) saveError = tr("That file couldn't be read as a save.") else playWithSave(game, save)
         }
     }
 
@@ -998,7 +999,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Adds ES-DE's favorites and custom collections; returns a short summary. */
     suspend fun importEsDe(): String {
-        val esde = withContext(Dispatchers.IO) { Storage.findEsDe() } ?: return "ES-DE wasn't found on this device."
+        val esde = withContext(Dispatchers.IO) { Storage.findEsDe() } ?: return tr("ES-DE wasn't found on this device.")
         val favs = withContext(Dispatchers.IO) { Collections.esDeFavorites(esde.gamelistsDir, systems) }.filter { gameAt(it) != null }
         val custom = withContext(Dispatchers.IO) { Collections.esDeCustom(esde.collectionsDir, esde.romDir ?: romRoot) }
         val names = collections.custom.map { it.name.lowercase() }.toSet()
@@ -1009,7 +1010,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             custom = collections.custom + newCustom,
             esDeImported = true,
         ))
-        return "Added ${addedFavs.size} favorites and ${newCustom.size} collections from ES-DE."
+        return tr("Added {0} favorites and {1} collections from ES-DE.", addedFavs.size, newCustom.size)
     }
 
     var importMessage by mutableStateOf<String?>(null)
@@ -1033,13 +1034,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     )
 
     fun listFor(key: String): GameList? = when {
-        key == FAVORITES -> GameList(key, "Favorites", collections.favorites.mapNotNull(::gameAt).sortedBy { it.title.lowercase() }, null)
+        key == FAVORITES -> GameList(key, tr("Favorites"), collections.favorites.mapNotNull(::gameAt).sortedBy { it.title.lowercase() }, null)
         key == RECENT -> GameList(
-            key, "Recently played",
+            key, tr("Recently played"),
             played.entries.filter { !it.value.hidden }.sortedByDescending { it.value.last }.mapNotNull { gameAt(it.key) }.take(50), null,
         )
-        key == ALL -> GameList(key, "All games", allGames(), null)
-        key == WANT -> raWant?.let { GameList(key, "Want to Play", wantGames, null) }
+        key == ALL -> GameList(key, tr("All games"), allGames(), null)
+        key == WANT -> raWant?.let { GameList(key, tr("Want to Play"), wantGames, null) }
         key.startsWith("c:") -> collections.custom.firstOrNull { it.id == key.removePrefix("c:") }?.let { c ->
             GameList(key, c.name, c.games.mapNotNull(::gameAt).sortedBy { it.title.lowercase() }, null, c.id)
         }
@@ -1068,18 +1069,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         run {
             val out = mutableListOf<HomeItem>()
             listFor(FAVORITES)?.takeIf { it.games.isNotEmpty() }?.let {
-                out += HomeItem(it.key, "Collection", "Favorites", "Favorites", gameCount(it.games.size), 0xFFD9A21B, it.games, null)
+                out += HomeItem(it.key, tr("Collection"), tr("Favorites"), tr("Favorites"), gameCount(it.games.size), 0xFFD9A21B, it.games, null)
             }
             listFor(RECENT)?.takeIf { it.games.isNotEmpty() }?.let {
-                out += HomeItem(it.key, "Collection", "Recent", "Recently played", gameCount(it.games.size), 0xFF2F7FD0, it.games, null)
+                out += HomeItem(it.key, tr("Collection"), tr("Recent"), tr("Recently played"), gameCount(it.games.size), 0xFF2F7FD0, it.games, null)
             }
             raWant?.takeIf { raUser != null && it.isNotEmpty() }?.let { list ->
-                out += HomeItem(WANT, "Collection", "Want to Play", "Want to Play",
-                    if (wantMatched) "${wantGames.size} of ${list.size} in your library" else gameCount(list.size), 0xFF3F9E6B, wantGames, null)
+                out += HomeItem(WANT, tr("Collection"), tr("Want to Play"), tr("Want to Play"),
+                    if (wantMatched) tr("{0} of {1} in your library", wantGames.size, list.size) else gameCount(list.size), 0xFF3F9E6B, wantGames, null)
             }
             collections.custom.forEachIndexed { i, c ->
                 val games = c.games.mapNotNull(::gameAt)
-                out += HomeItem("c:${c.id}", "Collection", c.name, c.name, gameCount(games.size), collectionColors[i % collectionColors.size], games, null)
+                out += HomeItem("c:${c.id}", tr("Collection"), c.name, c.name, gameCount(games.size), collectionColors[i % collectionColors.size], games, null)
             }
             systems.forEach { sg ->
                 out += HomeItem(sg.system.id, sg.system.maker, sg.system.short, sg.system.name,
@@ -1102,7 +1103,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** The Library screen: All games, then everything home shows. */
     val libraryItems: List<HomeItem> get() = libraryItemsState.value
     private val libraryItemsState = derivedStateOf {
-        listOf(HomeItem(ALL, "Library", "All games", "All games", gameCount(totalGames), 0xFF5B6B7F, allGames(), null)) + homeItems
+        listOf(HomeItem(ALL, tr("Library"), tr("All games"), tr("All games"), gameCount(totalGames), 0xFF5B6B7F, allGames(), null)) + homeItems
     }
 
     // ---- the shelf home and the collection the app starts on ----
@@ -1112,10 +1113,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** What the app can start on: Recently played, Favorites, each custom collection, All games. */
     val startChoices: List<Pair<String, String>>
-        get() = listOf(RECENT to "Recently played", FAVORITES to "Favorites") +
-            collections.custom.map { "c:${it.id}" to it.name } + (ALL to "All games")
+        get() = listOf(RECENT to tr("Recently played"), FAVORITES to tr("Favorites")) +
+            collections.custom.map { "c:${it.id}" to it.name } + (ALL to tr("All games"))
 
-    fun startChoiceName(key: String) = startChoices.firstOrNull { it.first == key }?.second ?: "Recently played"
+    fun startChoiceName(key: String) = startChoices.firstOrNull { it.first == key }?.second ?: tr("Recently played")
 
     fun cycleHomeCollection() {
         val keys = startChoices.map { it.first }
@@ -1260,9 +1261,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     reindexArt()
                 }
                 artResult = when {
-                    tried == 0 -> "Every game already has a cover."
-                    everyGame -> "Found $found of $tried covers."
-                    else -> "Found $found of $tried missing covers."
+                    tried == 0 -> tr("Every game already has a cover.")
+                    everyGame -> tr("Found {0} of {1} covers.", found, tried)
+                    else -> tr("Found {0} of {1} missing covers.", found, tried)
                 }
             } finally {
                 artProgress = null
@@ -1274,7 +1275,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun stopArtwork() {
         artJob?.cancel()
-        artResult = "Download stopped."
+        artResult = tr("Download stopped.")
     }
 
     // ---- finding a cover by hand ----
@@ -1322,9 +1323,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     val id = raIdFor(game) ?: return@runCatching emptyList()
                     val g = a.game(id)
                     listOfNotNull(
-                        g.boxArtUrl?.let { CoverCandidate(it, "RetroAchievements", "Box art · ${g.title}") },
-                        g.titleImageUrl?.let { CoverCandidate(it, "RetroAchievements", "Title screen · ${g.title}") },
-                        g.ingameImageUrl?.let { CoverCandidate(it, "RetroAchievements", "In game · ${g.title}") },
+                        g.boxArtUrl?.let { CoverCandidate(it, "RetroAchievements", tr("Box art · {0}", g.title)) },
+                        g.titleImageUrl?.let { CoverCandidate(it, "RetroAchievements", tr("Title screen · {0}", g.title)) },
+                        g.ingameImageUrl?.let { CoverCandidate(it, "RetroAchievements", tr("In game · {0}", g.title)) },
                     )
                 }.getOrDefault(emptyList())
             }
@@ -1349,7 +1350,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val old = artwork.picked(sg, game)
             val ok = artwork.pick(sg, game, c.url)
             st.saving = null
-            if (!ok) { st.error = "That picture couldn't be downloaded. Try another one."; return@launch }
+            if (!ok) { st.error = tr("That picture couldn't be downloaded. Try another one."); return@launch }
             // The same file name may now hold another picture.
             old?.let { CoverTrim.forget(it) }
             artwork.picked(sg, game)?.let { CoverTrim.forget(it) }
@@ -1392,7 +1393,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     details.values.filter { d -> d.ra is RaStatus.SignedOut }.forEach { d -> d.ra = RaStatus.Loading; loadRa(d) }
                     onDone()
                 }
-                .onFailure { raError = it.message ?: "Couldn't sign in." }
+                .onFailure { raError = it.message ?: tr("Couldn't sign in.") }
             raBusy = false
         }
     }
@@ -1511,7 +1512,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(p.page)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
             )
         }.isSuccess
-        clubNote = if (ok) null else "No browser to open it: ${p.page}"
+        clubNote = if (ok) null else tr("No browser to open it: {0}", p.page)
     }
 
     // ---- Want to Play ----
@@ -1642,9 +1643,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     afterSignIn = job
                     if (screen != Screen.RaWebSignIn) open(Screen.RaWebSignIn)
                 }
-                status == -2 -> wantError = "retroachievements.org didn't answer. Try again."
-                status < 0 -> wantError = "Couldn't reach retroachievements.org."
-                else -> wantError = "Couldn't change Want to Play (error $status)."
+                status == -2 -> wantError = tr("retroachievements.org didn't answer. Try again.")
+                status < 0 -> wantError = tr("Couldn't reach retroachievements.org.")
+                else -> wantError = tr("Couldn't change Want to Play (error {0}).", status)
             }
         }
         // A tiny page on the site, so the script's requests carry its cookies.
@@ -1661,7 +1662,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val known = job.game?.let { g ->
             val sys = systemOf(g)
             RaWant(job.id, g.title, sys?.name.orEmpty(), sys?.raConsole ?: 0, null, 0, 0)
-        } ?: RaWant(job.id, "Game ${job.id}", "", 0, null, 0, 0)
+        } ?: RaWant(job.id, tr("Game {0}", job.id), "", 0, null, 0, 0)
         val changed = if (job.add) (if (list.any { it.id == job.id }) list else listOf(known) + list) else list.filterNot { it.id == job.id }
         raWant = changed
         val a = api ?: return
@@ -1759,7 +1760,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     refreshSync(rescanSaves = false)
                     onDone()
                 }
-                .onFailure { syncError = it.message ?: "Couldn't reach Syncthing." }
+                .onFailure { syncError = it.message ?: tr("Couldn't reach Syncthing.") }
             syncBusy = false
         }
     }
@@ -1798,9 +1799,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun suggestedSyncFolders(): List<Triple<String, String, Boolean>> {
         val shared = syncFolders?.map { norm(it.first.path) }
         return listOfNotNull(
-            "Deckard saves and states" to "/storage/emulated/0/Deckard",
-            "RetroArch saves" to "/storage/emulated/0/RetroArch/saves",
-            "RetroArch states" to "/storage/emulated/0/RetroArch/states",
+            tr("Deckard saves and states") to "/storage/emulated/0/Deckard",
+            tr("RetroArch saves") to "/storage/emulated/0/RetroArch/saves",
+            tr("RetroArch states") to "/storage/emulated/0/RetroArch/states",
             romRoot?.let { "ROMs" to it },
         ).filter { File(it.second).isDirectory }.map { (label, path) ->
             Triple(label, path, shared?.any { norm(path).startsWith(it) } ?: false)
@@ -1831,7 +1832,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun resolveConflict(conflict: SaveConflict, keep: File) {
         viewModelScope.launch {
             val r = withContext(Dispatchers.IO) { SaveConflicts.resolve(conflict, keep) }
-            r.onFailure { syncError = "Couldn't keep that save: ${it.message}" }
+            r.onFailure { syncError = tr("Couldn't keep that save: {0}", it.message) }
             conflicts = conflicts.filter { it.current != conflict.current }
             conflictCount = withContext(Dispatchers.IO) { SaveConflicts.all().size }
             if (conflicts.isEmpty()) finishConflicts(play = true)
@@ -1961,6 +1962,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (core == null) playerDefault { it.copy(leftStickDpad = on) } else editCore(core) { it.copy(leftStickDpad = on) }
     }
 
+    /** Rumble: every game's, or [core]'s. */
+    fun setRumble(core: String?, on: Boolean) {
+        if (core == null) playerDefault { it.copy(rumble = on) } else editCore(core) { it.copy(rumble = on) }
+    }
+
     /** PSP games' right stick as the D-pad: on PPSSPP's own settings when they're on. */
     fun setPspRightStick(on: Boolean) = updatePlayer { it.setRightStickDpad("ppsspp", on) }
     fun toggleButtonGuide() = updatePlayer { it.copy(buttonGuide = !it.buttonGuide) }
@@ -2085,7 +2091,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         captureTimeout?.cancel()
         captureTimeout = viewModelScope.launch {
             delay(8_000)
-            if (capturingBack) { capturingBack = false; backNote = if (capturingAny) "Nothing was pressed" else "Nothing came through: Android doesn't pass that button on, or it needs turning on in the device's settings" }
+            if (capturingBack) { capturingBack = false; backNote = if (capturingAny) tr("Nothing was pressed") else tr("Nothing came through: Android doesn't pass that button on, or it needs turning on in the device's settings") }
         }
     }
 
@@ -2097,7 +2103,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         captureTimeout?.cancel()
         capturingBack = false
         if (code == null) {
-            backNote = "That came through as ${app.deckard.data.keyName(e.keyCode)}, an ordinary button. If it's on the back, the device's own settings decide what it does. Combination on an ordinary button, below, changes it anyway"
+            backNote = tr("That came through as {0}, an ordinary button. If it's on the back, the device's own settings decide what it does. Combination on an ordinary button, below, changes it anyway", app.deckard.data.keyName(e.keyCode))
             return true
         }
         // An ordinary one starts as what it does now, so nothing changes until something is picked.
@@ -2141,7 +2147,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     sendQueuedUnlocks(quiet = true)
                     onDone()
                 }
-                .onFailure { raError = it.message ?: "Couldn't sign in." }
+                .onFailure { raError = it.message ?: tr("Couldn't sign in.") }
             raBusy = false
         }
     }
@@ -2168,10 +2174,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             raWaiting = left
             if (!quiet) raSendResult = when {
-                before == 0 -> "Nothing waiting."
-                left == 0 -> if (before == 1) "1 unlock sent." else "$before unlocks sent."
-                left == before -> "No connection. They'll be sent later."
-                else -> "${before - left} sent, $left still waiting."
+                before == 0 -> tr("Nothing waiting.")
+                left == 0 -> if (before == 1) tr("1 unlock sent.") else tr("{0} unlocks sent.", before)
+                left == before -> tr("No connection. They'll be sent later.")
+                else -> tr("{0} sent, {1} still waiting.", before - left, left)
             }
             raSending = false
         }
@@ -2385,7 +2391,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         pageCallbacks[nonce] = { json ->
             st.needsCheck = json == null && pageChecked.remove(nonce)
             st.extras = runCatching { Load.Ok(RaApi.parseExtras(json!!)) }
-                .getOrElse { Load.Err("Couldn't read this game's page on retroachievements.org.") }
+                .getOrElse { Load.Err(tr("Couldn't read this game's page on retroachievements.org.")) }
         }
         pageJob = PageJob("${RaWeb.ORIGIN}/game/$id", nonce, RaWeb.gamePageScript(nonce))
         viewModelScope.launch {
@@ -2506,7 +2512,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     withContext(Dispatchers.IO) { Updates.clean(app) }
                 }
             }.onFailure { e ->
-                if (!quiet) update = UpdateState.Failed(e.message ?: "Couldn't reach GitHub")
+                if (!quiet) update = UpdateState.Failed(e.message ?: tr("Couldn't reach GitHub"))
             }
         }
     }
@@ -2524,7 +2530,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             runCatching { Updates.download(app, rel) { f -> viewModelScope.launch { if (update is UpdateState.Downloading) update = UpdateState.Downloading(f) } } }
                 // Only while the update page is showing: never over a game or another screen.
                 .onSuccess { if (screen == Screen.Update) openInstaller(it) else update = UpdateState.Ready(it) }
-                .onFailure { update = UpdateState.Failed(it.message ?: "The download failed") }
+                .onFailure { update = UpdateState.Failed(it.message ?: tr("The download failed")) }
         }
     }
 
@@ -2543,7 +2549,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         runCatching { app.startActivity(Updates.installIntent(app, apk)) }
-            .onFailure { update = UpdateState.Failed("Android's installer didn't open: ${it.message}") }
+            .onFailure { update = UpdateState.Failed(tr("Android's installer didn't open: {0}", it.message)) }
     }
 
     /** Opens Android's "Install unknown apps" page for Deckard. */
@@ -2603,14 +2609,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         run {
             val shortcuts = shortcutPins.map { key ->
                 when (key) {
-                    PIN_ACHIEVEMENTS -> Pin(key, "Achievements", raUser ?: "Sign in to RetroAchievements", null, null)
-                    PIN_PLAYTIME -> Pin(key, "Play time", if (totalPlaySeconds > 0) playtime(totalPlaySeconds) + " in all" else "Time per game", null, null)
-                    PIN_SCREENSHOTS -> Pin(key, "Screenshots", "The ones you took in games", null, null)
-                    PIN_CLUBS -> Pin(key, "Clubs", "Games played together now", null, null)
-                    PIN_SEARCH -> Pin(key, "Search", "Every game, every system", null, null)
-                    PIN_LIBRARY -> Pin(key, "Library", "Collections and systems", null, null)
-                    PIN_APPS -> Pin(key, "Apps", "Every app on the device", null, null)
-                    else -> Pin(key, "Settings", newRelease?.let { "Deckard ${it.version} is out" } ?: "Deckard's options", null, null)
+                    PIN_ACHIEVEMENTS -> Pin(key, tr("Achievements"), raUser ?: tr("Sign in to RetroAchievements"), null, null)
+                    PIN_PLAYTIME -> Pin(key, tr("Play time"), if (totalPlaySeconds > 0) playtime(totalPlaySeconds) + tr(" in all") else tr("Time per game"), null, null)
+                    PIN_SCREENSHOTS -> Pin(key, tr("Screenshots"), tr("The ones you took in games"), null, null)
+                    PIN_CLUBS -> Pin(key, tr("Clubs"), tr("Games played together now"), null, null)
+                    PIN_SEARCH -> Pin(key, tr("Search"), tr("Every game, every system"), null, null)
+                    PIN_LIBRARY -> Pin(key, tr("Library"), tr("Collections and systems"), null, null)
+                    PIN_APPS -> Pin(key, tr("Apps"), tr("Every app on the device"), null, null)
+                    else -> Pin(key, tr("Settings"), newRelease?.let { tr("Deckard {0} is out", it.version) } ?: tr("Deckard's options"), null, null)
                 }
             }
             shortcuts + libraryItems.map { Pin(it.key, it.name, it.detail.substringAfterLast(" · "), it.color, it) }

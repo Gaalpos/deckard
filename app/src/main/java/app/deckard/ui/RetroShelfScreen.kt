@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.deckard.data.RetroShelf
+import app.deckard.tr
 import kotlinx.coroutines.delay
 
 /**
@@ -56,7 +57,7 @@ fun RetroShelfScreen(vm: AppViewModel) {
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
         Text("RetroShelf", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
         Text(
-            "Your play time on retroshelf.org: each game you start from Deckard shows on your profile, with how long you played.",
+            tr("Your play time on retroshelf.org: each game you start from Deckard shows on your profile, with how long you played."),
             style = Type.body, color = Palette.Dim,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
         )
@@ -70,22 +71,22 @@ fun RetroShelfScreen(vm: AppViewModel) {
                 when {
                     link != null -> {
                         OptionCard(
-                            title = "Linked as " + (link.deviceName ?: "this handheld"),
+                            title = tr("Linked as ") + (link.deviceName ?: tr("this handheld")),
                             subtitle = when {
-                                vm.rsSyncing -> "Sending…"
-                                vm.rsLastSync.second != null -> "Couldn't send: ${vm.rsLastSync.second} · A to try again"
-                                vm.rsQueued > 0 -> "${vm.rsQueued} waiting to be sent · A sends them now"
-                                vm.rsLastSync.first > 0 -> "Everything sent · ${sentAgo(vm.rsLastSync.first)}"
-                                else -> "Games you play from now on are sent when you're back in Deckard"
+                                vm.rsSyncing -> tr("Sending…")
+                                vm.rsLastSync.second != null -> tr("Couldn't send: {0} · A to try again", vm.rsLastSync.second)
+                                vm.rsQueued > 0 -> tr("{0} waiting to be sent · A sends them now", vm.rsQueued)
+                                vm.rsLastSync.first > 0 -> tr("Everything sent · {0}", sentAgo(vm.rsLastSync.first))
+                                else -> tr("Games you play from now on are sent when you're back in Deckard")
                             },
                             icon = Icons.Rounded.Sync, showCheck = false, requester = first,
                             onClick = { vm.syncRetroShelf() },
-                            trailing = { if (vm.rsQueued > 0) Tag("${vm.rsQueued} waiting") else Tag("Linked") },
+                            trailing = { if (vm.rsQueued > 0) Tag(tr("{0} waiting", vm.rsQueued)) else Tag(tr("Linked")) },
                         )
                         OptionCard(
-                            title = if (confirmUnlink) "Press A again to unlink" else "Unlink",
-                            subtitle = if (confirmUnlink) "Deckard stops sending, and retroshelf shows this handheld as removed"
-                            else "Stop sending play time from this handheld",
+                            title = if (confirmUnlink) tr("Press A again to unlink") else tr("Unlink"),
+                            subtitle = if (confirmUnlink) tr("Deckard stops sending, and retroshelf shows this handheld as removed")
+                            else tr("Stop sending play time from this handheld"),
                             icon = Icons.Rounded.LinkOff, showCheck = false,
                             onClick = { if (confirmUnlink) { confirmUnlink = false; vm.unlinkRetroShelf() } else confirmUnlink = true },
                         )
@@ -93,22 +94,21 @@ fun RetroShelfScreen(vm: AppViewModel) {
                     code != null -> LinkCode(code, vm.rsMessage)
                     else -> {
                         OptionCard(
-                            title = "Link retroshelf",
-                            subtitle = vm.rsMessage ?: "A shows a code to approve on your phone or computer · no password on the handheld",
+                            title = tr("Link retroshelf"),
+                            subtitle = vm.rsMessage ?: tr("A shows a code to approve on your phone or computer · no password on the handheld"),
                             icon = Icons.Rounded.Link, showCheck = false, requester = first,
                             onClick = { vm.startRetroShelfLink() },
                         )
                     }
                 }
                 Text(
-                    "Sent for each play: the game's file name and path, its name, system and a fingerprint of the file " +
-                        "(files up to 256 MB), when you started and for how long. Time played before linking isn't sent.",
+                    tr("Sent for each play: the game's file name and path, its name, system and a fingerprint of the file (files up to 256 MB), when you started and for how long. Time played before linking isn't sent."),
                     style = Type.body, color = Palette.Faint, modifier = Modifier.padding(start = 6.dp, top = 6.dp),
                 )
             }
         }
-        if (vm.rsCode != null) HintBar("B" to "Back")
-        else HintBar("DPad" to "Move", "A" to "Choose", "B" to "Back")
+        if (vm.rsCode != null) HintBar("B" to tr("Back"))
+        else HintBar("DPad" to tr("Move"), "A" to tr("Choose"), "B" to tr("Back"))
     }
 }
 
@@ -121,9 +121,9 @@ private fun LinkCode(code: RetroShelf.DeviceCode, message: String?) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("On your phone or computer, go to", style = Type.body, color = Palette.Dim)
+            Text(tr("On your phone or computer, go to"), style = Type.body, color = Palette.Dim)
             Text(code.uri.removePrefix("https://").removePrefix("www."), style = Type.headline, color = Palette.Text)
-            Text("and enter", style = Type.body, color = Palette.Dim)
+            Text(tr("and enter"), style = Type.body, color = Palette.Dim)
             Text(
                 code.userCode.chunked(3).joinToString(" "),
                 style = Type.display.copy(fontSize = 52.sp, lineHeight = 58.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, letterSpacing = 4.sp),
@@ -131,7 +131,7 @@ private fun LinkCode(code: RetroShelf.DeviceCode, message: String?) {
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 ExpressiveLoading(22.dp)
-                Text(message ?: "Waiting for you to approve it… or scan the code", style = Type.body, color = if (message != null) Palette.Error else Palette.Dim)
+                Text(message ?: tr("Waiting for you to approve it… or scan the code"), style = Type.body, color = if (message != null) Palette.Error else Palette.Dim)
             }
         }
         QrCode(code.uriComplete, Modifier.size(180.dp))
@@ -161,10 +161,10 @@ private fun QrCode(text: String, modifier: Modifier) {
 
 private fun sentAgo(ms: Long): String {
     val min = (System.currentTimeMillis() - ms) / 60_000
-    return "sent " + when {
-        min < 1 -> "just now"
-        min < 60 -> "$min min ago"
-        min < 48 * 60 -> "${min / 60} h ago"
-        else -> "${min / (24 * 60)} days ago"
+    return tr("sent ") + when {
+        min < 1 -> tr("just now")
+        min < 60 -> tr("{0} min ago", min)
+        min < 48 * 60 -> tr("{0} h ago", min / 60)
+        else -> tr("{0} days ago", min / (24 * 60))
     }
 }

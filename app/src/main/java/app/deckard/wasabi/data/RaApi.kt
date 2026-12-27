@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.deckard.tr
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -42,7 +43,7 @@ class RaApi(val user: String, private val key: String) {
             // Site rank comes from the user summary.
             val summary = runCatching { obj("API_GetUserSummary.php", "u" to of, "g" to "0", "a" to "0") }.getOrNull()
             if (summary == null) p
-            else p.copy(rank = if (summary.isNull("Rank")) null else summary.optInt("Rank").takeIf { it > 0 }, totalRanked = summary.optInt("TotalRanked"))
+            else p.copy(rank = if (summary.isNull(tr("Rank"))) null else summary.optInt("Rank").takeIf { it > 0 }, totalRanked = summary.optInt("TotalRanked"))
         }
     }
 
@@ -387,7 +388,7 @@ class RaApi(val user: String, private val key: String) {
                     title = c.str("GameTitle").orEmpty(),
                     console = c.str("ConsoleName").orEmpty(),
                     iconUrl = media(c.str("GameIcon")),
-                    detail = if (inReview) "In review" else "In development",
+                    detail = if (inReview) tr("In review") else tr("In development"),
                     user = c.str("User"),
                     date = c.str("Created"),
                 )
@@ -405,10 +406,10 @@ class RaApi(val user: String, private val key: String) {
                 console = a.str("ConsoleName").orEmpty(),
                 iconUrl = null,
                 detail = when (kind) {
-                    "mastered" -> "Mastered"
-                    "completed" -> "Completed"
-                    "beaten-hardcore" -> "Beaten"
-                    else -> "Beaten (softcore)"
+                    "mastered" -> tr("Mastered")
+                    "completed" -> tr("Completed")
+                    "beaten-hardcore" -> tr("Beaten")
+                    else -> tr("Beaten (softcore)")
                 },
                 user = a.str("User"),
                 date = a.str("AwardDate"),
@@ -458,10 +459,10 @@ class RaApi(val user: String, private val key: String) {
                         cacheFile?.let { f -> runCatching { f.parentFile?.mkdirs(); f.writeText(body) } }
                         body
                     }
-                    401, 403 -> throw ApiException("Username or Web API key not accepted.")
-                    404 -> throw ApiException("Not found on RetroAchievements.")
-                    429 -> throw ApiException("Too many requests. Wait a moment and retry.")
-                    else -> throw ApiException("RetroAchievements returned an error ($code).")
+                    401, 403 -> throw ApiException(tr("Username or Web API key not accepted."))
+                    404 -> throw ApiException(tr("Not found on RetroAchievements."))
+                    429 -> throw ApiException(tr("Too many requests. Wait a moment and retry."))
+                    else -> throw ApiException(tr("RetroAchievements returned an error ({0}).", code))
                 }
             } catch (e: IOException) {
                 val saved = cacheFile?.takeIf { it.exists() }?.let { runCatching { it.readText() }.getOrNull() } ?: throw e
@@ -548,12 +549,12 @@ class RaApi(val user: String, private val key: String) {
         }
 
         fun friendly(e: Throwable): String = when (e) {
-            is ApiException -> e.message ?: "Something went wrong."
-            is UnknownHostException -> "No connection. Check Wi-Fi."
-            is SocketTimeoutException -> "The server took too long. Try again."
-            is IOException -> "Network error: ${e.message ?: "unknown"}"
-            is JSONException -> "Unexpected response from the server."
-            else -> e.message ?: "Something went wrong."
+            is ApiException -> e.message ?: tr("Something went wrong.")
+            is UnknownHostException -> tr("No connection. Check Wi-Fi.")
+            is SocketTimeoutException -> tr("The server took too long. Try again.")
+            is IOException -> tr("Network error: {0}", e.message ?: tr("unknown"))
+            is JSONException -> tr("Unexpected response from the server.")
+            else -> e.message ?: tr("Something went wrong.")
         }
     }
 }
@@ -598,7 +599,7 @@ class Prefs(context: Context) {
     /** Restores a backup from [exportBackup]; returns how many settings it set. */
     fun importBackup(text: String): Int {
         val root = org.json.JSONObject(text)
-        require(root.optString("app") == "wasabi") { "This isn't a Wasabi backup" }
+        require(root.optString("app") == "wasabi") { tr("This isn't a Wasabi backup") }
         val settings = root.getJSONObject("settings")
         val e = sp.edit()
         var n = 0

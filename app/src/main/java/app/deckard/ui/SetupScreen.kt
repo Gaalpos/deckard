@@ -31,6 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.EmojiEvents
@@ -70,22 +71,24 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.deckard.Lang
 import app.deckard.data.HomeLayout
 import app.deckard.data.MediaSource
 import app.deckard.data.Storage
+import app.deckard.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private enum class Step(val title: String) {
-    Welcome("Welcome"),
-    Access("Storage"),
-    Folder("ROM folder"),
-    Artwork("Artwork"),
-    Achievements("Achievements"),
-    Layout("Home screen"),
-    Shortcuts("Shortcuts"),
-    Scan("Library"),
+    Welcome(tr("Welcome")),
+    Access(tr("Storage")),
+    Folder(tr("ROM folder")),
+    Artwork(tr("Artwork")),
+    Achievements(tr("Achievements")),
+    Layout(tr("Home screen")),
+    Shortcuts(tr("Shortcuts")),
+    Scan(tr("Library")),
 }
 
 /**
@@ -113,7 +116,7 @@ fun SetupScreen(vm: AppViewModel) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Text("${step.ordinal} of ${Step.entries.size - 1}", style = Type.label, color = Palette.Dim)
+                Text(tr("{0} of {1}", step.ordinal, Step.entries.size - 1), style = Type.label, color = Palette.Dim)
                 WavyProgress(step.ordinal / (Step.entries.size - 1f), Modifier.weight(1f))
             }
         }
@@ -138,7 +141,7 @@ fun SetupScreen(vm: AppViewModel) {
                 Step.Scan -> ScanStep(vm)
             }
         }
-        HintBar("DPad" to "Move", "A" to "Select", "B" to "Back")
+        HintBar("DPad" to tr("Move"), "A" to tr("Select"), "B" to tr("Back"))
     }
 }
 
@@ -147,7 +150,7 @@ fun SetupScreen(vm: AppViewModel) {
 private fun StepFrame(
     title: String,
     body: String,
-    nextLabel: String = "Next",
+    nextLabel: String = tr("Next"),
     nextEnabled: Boolean = true,
     onNext: (() -> Unit)?,
     firstFocus: FocusRequester? = null,
@@ -204,11 +207,29 @@ private fun WelcomeStep(onNext: () -> Unit) {
             Spacer(Modifier.height(20.dp))
             Text("Deckard", style = Type.display.copy(fontSize = 44.sp), color = Palette.Text)
             Spacer(Modifier.height(6.dp))
-            Text("Your games, your systems, your achievements.", style = Type.body, color = Palette.Dim)
+            Text(tr("Your games, your systems, your achievements."), style = Type.body, color = Palette.Dim)
             Spacer(Modifier.height(28.dp))
-            PillButton("Get started", onNext, icon = Icons.AutoMirrored.Rounded.ArrowForward, primary = true, requester = focus)
+            PillButton(tr("Get started"), onNext, icon = Icons.AutoMirrored.Rounded.ArrowForward, primary = true, requester = focus)
             Spacer(Modifier.height(10.dp))
-            Text("Takes about a minute", style = Type.label, color = Palette.Faint)
+            Text(tr("Takes about a minute"), style = Type.label, color = Palette.Faint)
+            Spacer(Modifier.height(26.dp))
+            LanguageRow()
+        }
+    }
+}
+
+/** Deckard's language, each by its own name so anyone finds theirs: choosing one shows this page in it. */
+@Composable
+private fun LanguageRow() {
+    val context = LocalContext.current
+    Text(tr("Language · for Deckard and for games that have it"), style = Type.label, color = Palette.Dim)
+    Spacer(Modifier.height(10.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Lang.Language.entries.forEach { l ->
+            PillButton(
+                l.label, { if (l != Lang.current || Lang.chosen(context) == null) Lang.choose(context, l) },
+                icon = if (l == Lang.current) Icons.Rounded.Check else null,
+            )
         }
     }
 }
@@ -221,16 +242,15 @@ private fun AccessStep(vm: AppViewModel, onNext: () -> Unit) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(granted) { if (granted) onNext() }
     StepFrame(
-        title = "Storage access",
-        body = "Deckard and your emulators open games straight from your ROM folder, so Android needs to let Deckard " +
-            "read your files. On the next page, turn on \"Allow access to manage all files\", then press B to come back.",
+        title = tr("Storage access"),
+        body = tr("Deckard and your emulators open games straight from your ROM folder, so Android needs to let Deckard read your files. On the next page, turn on \"Allow access to manage all files\", then press B to come back."),
         nextEnabled = granted,
         onNext = onNext,
         firstFocus = focus,
     ) {
         OptionCard(
-            title = if (granted) "Access allowed" else "Allow access",
-            subtitle = if (granted) "Deckard can read your games." else "Opens Android's settings for Deckard.",
+            title = if (granted) tr("Access allowed") else tr("Allow access"),
+            subtitle = if (granted) tr("Deckard can read your games.") else tr("Opens Android's settings for Deckard."),
             icon = if (granted) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
             selected = granted,
             onClick = { Storage.requestAllFilesAccess(context) },
@@ -264,9 +284,8 @@ private fun FolderStep(vm: AppViewModel, esde: Storage.EsDe?, onNext: () -> Unit
     val current = vm.romRoot
     val currentCount = list.firstOrNull { it.first == current }?.second
     StepFrame(
-        title = "Where are your games?",
-        body = "Pick the folder that holds one folder per system, like ROMs/snes and ROMs/psx. " +
-            "ES-DE's folder names work as they are.",
+        title = tr("Where are your games?"),
+        body = tr("Pick the folder that holds one folder per system, like ROMs/snes and ROMs/psx. ES-DE's folder names work as they are."),
         nextEnabled = current != null && (currentCount ?: 1) > 0,
         onNext = onNext,
         firstFocus = first,
@@ -279,9 +298,9 @@ private fun FolderStep(vm: AppViewModel, esde: Storage.EsDe?, onNext: () -> Unit
                 OptionCard(
                     title = Storage.pretty(path),
                     subtitle = when {
-                        path == esde?.romDir -> "ES-DE's ROM folder · $count systems"
-                        count == 0 -> "No system folders found here"
-                        else -> "$count systems found"
+                        path == esde?.romDir -> tr("ES-DE's ROM folder · {0} systems", count)
+                        count == 0 -> tr("No system folders found here")
+                        else -> tr("{0} systems found", count)
                     },
                     icon = Icons.Rounded.Folder,
                     selected = path == current,
@@ -291,15 +310,15 @@ private fun FolderStep(vm: AppViewModel, esde: Storage.EsDe?, onNext: () -> Unit
                 )
             }
             OptionCard(
-                title = "Choose another folder",
-                subtitle = "Browse internal storage or an SD card",
+                title = tr("Choose another folder"),
+                subtitle = tr("Browse internal storage or an SD card"),
                 icon = Icons.Rounded.CreateNewFolder,
                 showCheck = false,
                 onClick = { runCatching { picker.launch(null) } },
                 requester = if (list.isEmpty() && suggestions != null) first else null,
             )
             if (current != null && list.none { it.first == current }) {
-                Text("Current: ${Storage.pretty(current)}", style = Type.label, color = Palette.Dim)
+                Text(tr("Current: {0}", Storage.pretty(current)), style = Type.label, color = Palette.Dim)
             }
         }
     }
@@ -314,16 +333,15 @@ private fun ArtworkStep(vm: AppViewModel, esde: Storage.EsDe?, onNext: () -> Uni
     }
     val first = remember { FocusRequester() }
     StepFrame(
-        title = "Box art",
-        body = "Use the artwork ES-DE has already downloaded, or let Deckard find covers online. " +
-            "You can change this in Settings later.",
+        title = tr("Box art"),
+        body = tr("Use the artwork ES-DE has already downloaded, or let Deckard find covers online. You can change this in Settings later."),
         onNext = onNext,
         firstFocus = first,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             OptionCard(
-                title = "Use ES-DE's artwork",
-                subtitle = if (hasEsDe) "Found at ${Storage.pretty(esde!!.mediaDir!!)}" else "No ES-DE media folder on this device",
+                title = tr("Use ES-DE's artwork"),
+                subtitle = if (hasEsDe) tr("Found at {0}", Storage.pretty(esde!!.mediaDir!!)) else tr("No ES-DE media folder on this device"),
                 icon = Icons.Rounded.Image,
                 enabled = hasEsDe,
                 selected = vm.mediaSource == MediaSource.EsDe,
@@ -331,16 +349,16 @@ private fun ArtworkStep(vm: AppViewModel, esde: Storage.EsDe?, onNext: () -> Uni
                 requester = if (hasEsDe) first else null,
             )
             OptionCard(
-                title = "Download artwork",
-                subtitle = "Covers from the free libretro-thumbnails collection, matched by file name; no account needed",
+                title = tr("Download artwork"),
+                subtitle = tr("Covers from the free libretro-thumbnails collection, matched by file name; no account needed"),
                 icon = Icons.Rounded.CloudDownload,
                 selected = vm.mediaSource == MediaSource.Scrape,
                 onClick = { vm.chooseMediaSource(MediaSource.Scrape) },
                 requester = if (!hasEsDe) first else null,
             )
             OptionCard(
-                title = "No artwork for now",
-                subtitle = "Just names; you can add artwork later",
+                title = tr("No artwork for now"),
+                subtitle = tr("Just names; you can add artwork later"),
                 icon = Icons.Rounded.HideImage,
                 selected = vm.mediaSource == MediaSource.None,
                 onClick = { vm.chooseMediaSource(MediaSource.None) },
@@ -357,23 +375,22 @@ fun AchievementsStep(vm: AppViewModel, onNext: () -> Unit) {
     LaunchedEffect(Unit) { vm.clearRaError() }
     StepFrame(
         title = "RetroAchievements",
-        body = if (signedIn) "Signed in. Press Y on any game to see its achievements."
-        else "Sign in to see achievements for your games. You need your username and your Web API key " +
-            "(retroachievements.org → Settings → Authentication), not your password. You can skip this.",
-        nextLabel = if (signedIn) "Next" else "Skip",
+        body = if (signedIn) tr("Signed in. Press Y on any game to see its achievements.")
+        else tr("Sign in to see achievements for your games. You need your username and your Web API key (retroachievements.org → Settings → Authentication), not your password. You can skip this."),
+        nextLabel = if (signedIn) tr("Next") else tr("Skip"),
         onNext = onNext,
         firstFocus = null,   // focus Skip/Next, so the keyboard doesn't pop up on its own
     ) {
         if (signedIn) {
             OptionCard(
                 title = vm.raUser.orEmpty(),
-                subtitle = vm.raProfile?.let { "${it.points} points" } ?: "Signed in",
+                subtitle = vm.raProfile?.let { tr("{0} points", it.points) } ?: tr("Signed in"),
                 icon = Icons.Rounded.EmojiEvents,
                 selected = true,
                 onClick = {},
             )
             Spacer(Modifier.height(10.dp))
-            PillButton("Sign out", { vm.signOutRa() })
+            PillButton(tr("Sign out"), { vm.signOutRa() })
             return@StepFrame
         }
         val fieldColors = OutlinedTextFieldDefaults.colors(
@@ -388,14 +405,14 @@ fun AchievementsStep(vm: AppViewModel, onNext: () -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(
                 value = user, onValueChange = { user = it },
-                label = { Text("Username") }, singleLine = true,
+                label = { Text(tr("Username")) }, singleLine = true,
                 shape = RoundedCornerShape(18.dp), colors = fieldColors,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
                 value = key, onValueChange = { key = it },
-                label = { Text("Web API key") }, singleLine = true,
+                label = { Text(tr("Web API key")) }, singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 shape = RoundedCornerShape(18.dp), colors = fieldColors,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -404,7 +421,7 @@ fun AchievementsStep(vm: AppViewModel, onNext: () -> Unit) {
             vm.raError?.let { Text(it, style = Type.body, color = Palette.Error) }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 PillButton(
-                    if (vm.raBusy) "Checking…" else "Sign in",
+                    if (vm.raBusy) tr("Checking…") else tr("Sign in"),
                     { vm.signInRa(user, key) },
                     icon = Icons.Rounded.EmojiEvents,
                     primary = true,
@@ -420,24 +437,24 @@ fun AchievementsStep(vm: AppViewModel, onNext: () -> Unit) {
 private fun LayoutStep(vm: AppViewModel, onNext: () -> Unit) {
     val first = remember { FocusRequester() }
     StepFrame(
-        title = "Pick your home screen",
-        body = "Switch any time in Settings.",
+        title = tr("Pick your home screen"),
+        body = tr("Switch any time in Settings."),
         onNext = onNext,
         firstFocus = first,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             LayoutChoice(
-                "Shelf", "Like a game console: your games in a row, ready to play",
+                tr("Shelf"), tr("Like a game console: your games in a row, ready to play"),
                 Icons.Rounded.ViewDay, vm.homeLayout == HomeLayout.Shelf,
                 { vm.chooseHomeLayout(HomeLayout.Shelf) }, Modifier.weight(1f), first,
             ) { ShelfPreview() }
             LayoutChoice(
-                "Carousel", "Systems side by side, like ES-DE",
+                tr("Carousel"), tr("Systems side by side, like ES-DE"),
                 Icons.Rounded.ViewCarousel, vm.homeLayout == HomeLayout.Carousel,
                 { vm.chooseHomeLayout(HomeLayout.Carousel) }, Modifier.weight(1f), null,
             ) { CarouselPreview() }
             LayoutChoice(
-                "Grid", "A grid of systems, like Onion OS",
+                tr("Grid"), tr("A grid of systems, like Onion OS"),
                 Icons.Rounded.GridView, vm.homeLayout == HomeLayout.Grid,
                 { vm.chooseHomeLayout(HomeLayout.Grid) }, Modifier.weight(1f), null,
             ) { GridPreview() }
@@ -451,25 +468,23 @@ private fun ShortcutsStep(vm: AppViewModel, onNext: () -> Unit) {
     val first = remember { FocusRequester() }
     val on = vm.player.shortcutsOn
     StepFrame(
-        title = "Shortcuts in games?",
-        body = "For the games Deckard runs itself. Everything they do is in the game's menu too, and you can change each one in " +
-            "Settings → Emulation → Controls.",
+        title = tr("Shortcuts in games?"),
+        body = tr("For the games Deckard runs itself. Everything they do is in the game's menu too, and you can change each one in Settings → Emulation → Controls."),
         onNext = onNext,
         firstFocus = first,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             OptionCard(
-                title = "No shortcuts",
-                subtitle = "Every button is the game's; the menu button opens the menus",
+                title = tr("No shortcuts"),
+                subtitle = tr("Every button is the game's; the menu button opens the menus"),
                 icon = Icons.Rounded.SportsEsports,
                 selected = !on,
                 onClick = { vm.setShortcuts(false) },
                 requester = if (!on) first else null,
             )
             OptionCard(
-                title = "Turn them on",
-                subtitle = "Hold R2 to fast-forward and L2 to rewind (games that use L2 and R2, like the PlayStation's, then need other buttons for them). Hold the menu button with another one to save or load a state, " +
-                    "change the shader, take a screenshot and more",
+                title = tr("Turn them on"),
+                subtitle = tr("Hold R2 to fast-forward and L2 to rewind (games that use L2 and R2, like the PlayStation's, then need other buttons for them). Hold the menu button with another one to save or load a state, change the shader, take a screenshot and more"),
                 icon = Icons.Rounded.FastForward,
                 selected = on,
                 onClick = { vm.setShortcuts(true) },
@@ -580,10 +595,10 @@ private fun ScanStep(vm: AppViewModel) {
             if (!done) {
                 ExpressiveLoading(64.dp)
                 Spacer(Modifier.height(20.dp))
-                Text("Finding your games…", style = Type.headline, color = Palette.Text)
+                Text(tr("Finding your games…"), style = Type.headline, color = Palette.Text)
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    if (p != null && p.current.isNotEmpty()) "${p.current} · ${p.games} games so far" else "Looking through your ROM folder",
+                    if (p != null && p.current.isNotEmpty()) tr("{0} · {1} games so far", p.current, p.games) else tr("Looking through your ROM folder"),
                     style = Type.body, color = Palette.Dim,
                 )
                 Spacer(Modifier.height(16.dp))
@@ -591,17 +606,17 @@ private fun ScanStep(vm: AppViewModel) {
             } else {
                 Text("${vm.totalGames}", style = Type.display.copy(fontSize = 56.sp, fontWeight = FontWeight.Black), color = Palette.Accent)
                 Text(
-                    "games on ${vm.systems.size} systems",
+                    tr("games on {0} systems", vm.systems.size),
                     style = Type.headline, color = Palette.Text,
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    if (vm.totalGames == 0) "Nothing found. Check the ROM folder in Settings, or add games and rescan."
+                    if (vm.totalGames == 0) tr("Nothing found. Check the ROM folder in Settings, or add games and rescan.")
                     else vm.systems.take(6).joinToString(" · ") { it.system.short } + if (vm.systems.size > 6) " …" else "",
                     style = Type.body, color = Palette.Dim,
                 )
                 Spacer(Modifier.height(24.dp))
-                PillButton("Start playing", { vm.finishSetup() }, icon = Icons.Rounded.SportsEsports, primary = true, requester = focus)
+                PillButton(tr("Start playing"), { vm.finishSetup() }, icon = Icons.Rounded.SportsEsports, primary = true, requester = focus)
             }
         }
     }

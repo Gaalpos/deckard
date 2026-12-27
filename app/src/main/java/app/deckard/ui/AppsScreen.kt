@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
+import app.deckard.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -134,9 +135,9 @@ fun AppsScreen(vm: AppViewModel) {
 
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
         Column(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 8.dp)) {
-            Text("Apps", style = Type.headline, color = Palette.Text)
+            Text(tr("Apps"), style = Type.headline, color = Palette.Text)
             Text(
-                apps?.let { "${it.size} apps on this device" } ?: "Looking at this device's apps…",
+                apps?.let { tr("{0} apps on this device", it.size) } ?: tr("Looking at this device's apps…"),
                 style = Type.body, color = Palette.Dim,
             )
         }
@@ -160,14 +161,14 @@ fun AppsScreen(vm: AppViewModel) {
                             contentAlignment = Alignment.Center,
                         ) { Icon(Icons.Rounded.Home, null, tint = Palette.Accent) }
                         Column(Modifier.weight(1f)) {
-                            Text("Home app", color = Palette.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                            Text(tr("Home app"), color = Palette.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                             Text(
-                                if (home) "Deckard is the home app: the Home button opens it · A to change"
-                                else "A makes Deckard the home app, so the Home button opens it",
+                                if (home) tr("Deckard is the home app: the Home button opens it · A to change")
+                                else tr("A makes Deckard the home app, so the Home button opens it"),
                                 style = Type.label, color = Palette.Dim,
                             )
                         }
-                        if (home) Tag("Deckard") else Tag("Other", Palette.Dim)
+                        if (home) Tag("Deckard") else Tag(tr("Other"), Palette.Dim)
                     }
                 }
             }
@@ -190,6 +191,6 @@ fun AppsScreen(vm: AppViewModel) {
                 }
             }
         }
-        HintBar("A" to "Open", "Y" to "App info", "B" to "Back")
+        HintBar("A" to tr("Open"), "Y" to tr("App info"), "B" to tr("Back"))
     }
 }

@@ -1,5 +1,6 @@
 package app.deckard.data
 
+import app.deckard.tr
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -62,9 +63,9 @@ object Updates {
         try {
             when (c.responseCode) {
                 200 -> Unit
-                404 -> error("No releases yet")
-                403, 429 -> error("GitHub is busy, try again later")
-                else -> error("GitHub answered ${c.responseCode}")
+                404 -> error(tr("No releases yet"))
+                403, 429 -> error(tr("GitHub is busy, try again later"))
+                else -> error(tr("GitHub answered {0}", c.responseCode))
             }
             val j = JSONObject(c.inputStream.bufferedReader().readText())
             val assets = j.optJSONArray("assets")
@@ -73,7 +74,7 @@ object Updates {
                 val a = assets!!.getJSONObject(i)
                 if (a.optString("name").endsWith(".apk")) { apk = a; break }
             }
-            apk ?: error("The newest release has no APK")
+            apk ?: error(tr("The newest release has no APK"))
             Release(
                 version = j.optString("tag_name").removePrefix("v"),
                 notes = j.optString("body"),
@@ -107,7 +108,7 @@ object Updates {
         c.readTimeout = 30_000
         c.setRequestProperty("User-Agent", "Deckard")
         try {
-            if (c.responseCode != 200) error("Download failed (${c.responseCode})")
+            if (c.responseCode != 200) error(tr("Download failed ({0})", c.responseCode))
             val total = c.contentLengthLong.takeIf { it > 0 } ?: r.size
             c.inputStream.use { input ->
                 part.outputStream().use { out ->
@@ -126,9 +127,9 @@ object Updates {
                     }
                 }
             }
-            if (r.size > 0 && part.length() != r.size) error("The download was cut short")
+            if (r.size > 0 && part.length() != r.size) error(tr("The download was cut short"))
             val apk = File(d, r.apkName)
-            if (!part.renameTo(apk)) error("Couldn't save the download")
+            if (!part.renameTo(apk)) error(tr("Couldn't save the download"))
             check(context, apk)
         } catch (e: Exception) {
             part.delete()
@@ -141,9 +142,9 @@ object Updates {
     /** The file must be Deckard and newer than what's installed. */
     private fun check(context: Context, apk: File): File {
         val info = context.packageManager.getPackageArchiveInfo(apk.path, 0)
-        if (info == null) { apk.delete(); error("The download isn't a valid APK") }
-        if (info.packageName != context.packageName) { apk.delete(); error("The download isn't Deckard") }
-        if (info.longVersionCode <= currentCode(context)) { apk.delete(); error("The download isn't newer than this version") }
+        if (info == null) { apk.delete(); error(tr("The download isn't a valid APK")) }
+        if (info.packageName != context.packageName) { apk.delete(); error(tr("The download isn't Deckard")) }
+        if (info.longVersionCode <= currentCode(context)) { apk.delete(); error(tr("The download isn't newer than this version")) }
         return apk
     }
 

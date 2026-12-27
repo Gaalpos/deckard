@@ -1,5 +1,7 @@
 package app.deckard.wasabi.data
 
+import app.deckard.tr
+
 const val MEDIA = "https://media.retroachievements.org"
 
 data class Profile(
@@ -126,9 +128,9 @@ data class GameDetail(
     /** Available images as (url, label), in display order. */
     val images: List<Pair<String, String>>
         get() = listOfNotNull(
-            titleImageUrl?.let { it to "Title screen" },
-            ingameImageUrl?.let { it to "In game" },
-            boxArtUrl?.let { it to "Box art" },
+            titleImageUrl?.let { it to tr("Title screen") },
+            ingameImageUrl?.let { it to tr("In game") },
+            boxArtUrl?.let { it to tr("Box art") },
         )
     override val total get() = achievements.size
     override val earned get() = achievements.count { it.unlocked }

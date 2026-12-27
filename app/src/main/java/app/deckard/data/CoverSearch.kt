@@ -1,5 +1,6 @@
 package app.deckard.data
 
+import app.deckard.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -25,12 +26,12 @@ class CoverSearch(private val artwork: Artwork) {
         val boxarts = names[Artwork.BOXARTS].orEmpty()
         val exact = Artwork.safeName(rawName)
         val ranked = rank(boxarts, query, exact).take(12)
-        val out = ranked.map { CoverCandidate(artwork.thumbUrl(repo, Artwork.BOXARTS, it), "libretro-thumbnails", "Box art · $it") }.toMutableList()
+        val out = ranked.map { CoverCandidate(artwork.thumbUrl(repo, Artwork.BOXARTS, it), "libretro-thumbnails", tr("Box art · {0}", it)) }.toMutableList()
         // The best name's other pictures, when the collection has them.
         val best = ranked.firstOrNull() ?: rank(names[Artwork.TITLES].orEmpty(), query, exact).firstOrNull()
         if (best != null) {
-            if (best in names[Artwork.TITLES].orEmpty()) out += CoverCandidate(artwork.thumbUrl(repo, Artwork.TITLES, best), "libretro-thumbnails", "Title screen · $best")
-            if (best in names[Artwork.SNAPS].orEmpty()) out += CoverCandidate(artwork.thumbUrl(repo, Artwork.SNAPS, best), "libretro-thumbnails", "In game · $best")
+            if (best in names[Artwork.TITLES].orEmpty()) out += CoverCandidate(artwork.thumbUrl(repo, Artwork.TITLES, best), "libretro-thumbnails", tr("Title screen · {0}", best))
+            if (best in names[Artwork.SNAPS].orEmpty()) out += CoverCandidate(artwork.thumbUrl(repo, Artwork.SNAPS, best), "libretro-thumbnails", tr("In game · {0}", best))
         }
         out
     }

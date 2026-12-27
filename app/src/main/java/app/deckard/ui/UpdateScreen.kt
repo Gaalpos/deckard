@@ -36,16 +36,17 @@ import androidx.compose.ui.unit.dp
 import android.content.Intent
 import android.net.Uri
 import app.deckard.data.Updates
+import app.deckard.Lang
+import app.deckard.tr
 import kotlinx.coroutines.launch
-import java.util.Locale
 
 /** Deckard's maker, for Settings → About: title, address shown, link. */
 private val aboutLinks = listOf(
-    Triple("Source code", "Deckard on GitHub · github.com/Gaalpos/deckard", "https://github.com/Gaalpos/deckard"),
-    Triple("Website", "gaalpos.dev", "https://gaalpos.dev"),
+    Triple(tr("Source code"), tr("Deckard on GitHub · github.com/Gaalpos/deckard"), "https://github.com/Gaalpos/deckard"),
+    Triple(tr("Website"), "gaalpos.dev", "https://gaalpos.dev"),
     Triple("Bluesky", "@gaalpos.com", "https://bsky.app/profile/gaalpos.com"),
     Triple("Codeberg", "codeberg.org/gaalpos", "https://codeberg.org/gaalpos"),
-    Triple("Ko-fi", "Support Deckard · ko-fi.com/gaalpos", "https://ko-fi.com/gaalpos"),
+    Triple("Ko-fi", tr("Support Deckard · ko-fi.com/gaalpos"), "https://ko-fi.com/gaalpos"),
 )
 
 /** Settings → About: where to follow Deckard's maker and support it. A opens the page. */
@@ -57,15 +58,15 @@ fun AboutSection(last: FocusRequester, first: FocusRequester) {
         val isLast = i == aboutLinks.lastIndex
         OptionCard(
             title = title,
-            subtitle = if (opened.value == url) "No browser to open it: $url" else shown,
+            subtitle = if (opened.value == url) tr("No browser to open it: {0}", url) else shown,
             icon = when (title) {
-                "Source code" -> BrandIcons.GitHub
+                tr("Source code") -> BrandIcons.GitHub
                 "Bluesky" -> BrandIcons.Bluesky
                 "Codeberg" -> BrandIcons.Codeberg
                 "Ko-fi" -> BrandIcons.KoFi
                 else -> Icons.Rounded.Language
             },
-            image = if (title == "Website") androidx.compose.ui.res.painterResource(app.deckard.R.drawable.about_website) else null,
+            image = if (title == tr("Website")) androidx.compose.ui.res.painterResource(app.deckard.R.drawable.about_website) else null,
             showCheck = false,
             onClick = {
                 val ok = runCatching {
@@ -80,27 +81,27 @@ fun AboutSection(last: FocusRequester, first: FocusRequester) {
 }
 
 /** "10.8 MB" */
-private fun megabytes(bytes: Long): String = String.format(Locale.US, "%.1f MB", bytes / 1_048_576.0)
+private fun megabytes(bytes: Long): String = String.format(Lang.locale, "%.1f MB", bytes / 1_048_576.0)
 
 /** "Checked 3 h ago", "Checked just now", or null when never. */
 private fun checkedAgo(ms: Long): String? {
     if (ms <= 0) return null
     val min = (System.currentTimeMillis() - ms) / 60_000
-    return "checked " + when {
-        min < 1 -> "just now"
-        min < 60 -> "$min min ago"
-        min < 48 * 60 -> "${min / 60} h ago"
-        else -> "${min / (24 * 60)} days ago"
+    return tr("checked ") + when {
+        min < 1 -> tr("just now")
+        min < 60 -> tr("{0} min ago", min)
+        min < 48 * 60 -> tr("{0} h ago", min / 60)
+        else -> tr("{0} days ago", min / (24 * 60))
     }
 }
 
 /** What the update card says about the new version, from its state. */
 private fun stateLine(s: UpdateState, version: String): String = when (s) {
-    UpdateState.Idle, UpdateState.Checking -> "Android asks before it installs"
-    is UpdateState.Downloading -> "Downloading… ${(s.fraction * 100).toInt()}%"
-    is UpdateState.Ready -> "Downloaded · A opens Android's installer"
-    is UpdateState.NeedsPermission -> "Allow Deckard to install apps: A opens the setting, then come back"
-    is UpdateState.Failed -> "${s.message} · A to try again"
+    UpdateState.Idle, UpdateState.Checking -> tr("Android asks before it installs")
+    is UpdateState.Downloading -> tr("Downloading… {0}%", (s.fraction * 100).toInt())
+    is UpdateState.Ready -> tr("Downloaded · A opens Android's installer")
+    is UpdateState.NeedsPermission -> tr("Allow Deckard to install apps: A opens the setting, then come back")
+    is UpdateState.Failed -> tr("{0} · A to try again", s.message)
 }
 
 /**
@@ -112,7 +113,7 @@ fun UpdateSection(vm: AppViewModel, version: String, open: () -> Unit, requester
     if (!app.deckard.BuildConfig.SELF_UPDATE) {
         // F-Droid build: updates come through F-Droid.
         OptionCard(
-            title = "Deckard $version", subtitle = "Installed from F-Droid, which keeps it up to date",
+            title = "Deckard $version", subtitle = tr("Installed from F-Droid, which keeps it up to date"),
             icon = Icons.Rounded.Info, showCheck = false, onClick = {}, requester = requester,
         )
         return
@@ -123,11 +124,11 @@ fun UpdateSection(vm: AppViewModel, version: String, open: () -> Unit, requester
     OptionCard(
         title = "Deckard $version",
         subtitle = when {
-            u is UpdateState.Checking -> "Checking for updates…"
-            rel != null && u is UpdateState.Idle -> "${rel.version} is out · A for what's new and install"
+            u is UpdateState.Checking -> tr("Checking for updates…")
+            rel != null && u is UpdateState.Idle -> tr("{0} is out · A for what's new and install", rel.version)
             rel != null -> stateLine(u, rel.version)
-            u is UpdateState.Failed -> "${u.message} · A to try again"
-            else -> listOfNotNull("Up to date", checkedAgo(vm.updateChecked)).joinToString(", ") + " · A checks now"
+            u is UpdateState.Failed -> tr("{0} · A to try again", u.message)
+            else -> listOfNotNull(tr("Up to date"), checkedAgo(vm.updateChecked)).joinToString(", ") + tr(" · A checks now")
         },
         icon = if (rel != null) Icons.Rounded.SystemUpdate else Icons.Rounded.Info, showCheck = false,
         onClick = { if (rel != null) open() else vm.checkUpdate() },
@@ -139,11 +140,11 @@ fun UpdateSection(vm: AppViewModel, version: String, open: () -> Unit, requester
         },
     )
     OptionCard(
-        title = "Check for updates automatically",
-        subtitle = "About once a day, from Deckard's releases on GitHub",
+        title = tr("Check for updates automatically"),
+        subtitle = tr("About once a day, from Deckard's releases on GitHub"),
         icon = Icons.Rounded.Autorenew, showCheck = false,
         onClick = { vm.toggleUpdateAuto() },
-        trailing = { Tag(if (vm.updateAuto) "On" else "Off", if (vm.updateAuto) Palette.Accent else Palette.Dim) },
+        trailing = { Tag(if (vm.updateAuto) tr("On") else tr("Off"), if (vm.updateAuto) Palette.Accent else Palette.Dim) },
     )
 }
 
@@ -158,8 +159,8 @@ fun UpdateScreen(vm: AppViewModel) {
     LaunchedEffect(Unit) { requestFocusWhenReady(action) }
     if (rel == null) {
         Column(Modifier.fillMaxSize().background(Palette.Bg)) {
-            EmptyView("Deckard is up to date.")
-            HintBar("B" to "Back")
+            EmptyView(tr("Deckard is up to date."))
+            HintBar("B" to tr("Back"))
         }
         return
     }
@@ -169,7 +170,7 @@ fun UpdateScreen(vm: AppViewModel) {
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
         Text("Deckard ${rel.version}", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
         Text(
-            "You have $current · ${megabytes(rel.size)} · from github.com/${Updates.REPO}",
+            tr("You have {0} · {1} · from github.com/{2}", current, megabytes(rel.size), Updates.REPO),
             style = Type.body, color = Palette.Dim,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),
         )
@@ -179,10 +180,10 @@ fun UpdateScreen(vm: AppViewModel) {
         ) {
             OptionCard(
                 title = when (s) {
-                    is UpdateState.Downloading -> "Downloading"
-                    is UpdateState.Ready -> "Install"
-                    is UpdateState.NeedsPermission -> "Allow installs"
-                    else -> "Download and install"
+                    is UpdateState.Downloading -> tr("Downloading")
+                    is UpdateState.Ready -> tr("Install")
+                    is UpdateState.NeedsPermission -> tr("Allow installs")
+                    else -> tr("Download and install")
                 },
                 subtitle = stateLine(s, rel.version),
                 icon = Icons.Rounded.InstallMobile, showCheck = false,
@@ -208,7 +209,7 @@ fun UpdateScreen(vm: AppViewModel) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (lines.isEmpty()) Text("No release notes.", style = Type.body, color = Palette.Dim)
+                if (lines.isEmpty()) Text(tr("No release notes."), style = Type.body, color = Palette.Dim)
                 lines.forEach { (text, heading) ->
                     if (heading) {
                         Spacer(Modifier.height(6.dp))
@@ -220,7 +221,7 @@ fun UpdateScreen(vm: AppViewModel) {
                 Spacer(Modifier.height(12.dp))
             }
         }
-        if (s is UpdateState.Downloading) HintBar("DPad" to "Scroll", "X" to "Stop", "B" to "Back")
-        else HintBar("DPad" to "Scroll", "A" to if (s is UpdateState.NeedsPermission) "Open setting" else "Install", "B" to "Back")
+        if (s is UpdateState.Downloading) HintBar("DPad" to tr("Scroll"), "X" to tr("Stop"), "B" to tr("Back"))
+        else HintBar("DPad" to tr("Scroll"), "A" to if (s is UpdateState.NeedsPermission) tr("Open setting") else tr("Install"), "B" to tr("Back"))
     }
 }

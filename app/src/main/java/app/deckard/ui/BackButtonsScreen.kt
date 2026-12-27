@@ -31,6 +31,7 @@ import app.deckard.data.BackButtons
 import app.deckard.data.BackTarget
 import app.deckard.data.PlayerAction
 import app.deckard.data.Shortcut
+import app.deckard.tr
 
 @Composable
 private fun ColumnScope.Page(title: String, about: String, content: @Composable ColumnScope.() -> Unit) {
@@ -54,21 +55,20 @@ fun BackButtonsScreen(vm: AppViewModel) {
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
         Column(Modifier.weight(1f).fillMaxWidth()) {
             Page(
-                "Back buttons and combinations",
-                "Add a button by pressing it, then choose what it does in every game in the built-in player: one game button, several at once " +
-                    "(L + R), or a shortcut without holding the menu button.",
+                tr("Back buttons and combinations"),
+                tr("Add a button by pressing it, then choose what it does in every game in the built-in player: one game button, several at once (L + R), or a shortcut without holding the menu button."),
             ) {
                 OptionCard(
-                    title = "Add a back button",
-                    subtitle = if (vm.capturingBack && !vm.capturingAny) "Press it now…" else vm.backNote?.takeIf { !vm.capturingAny } ?: "For handhelds and pads with extra buttons: A, then press the button",
+                    title = tr("Add a back button"),
+                    subtitle = if (vm.capturingBack && !vm.capturingAny) tr("Press it now…") else vm.backNote?.takeIf { !vm.capturingAny } ?: tr("For handhelds and pads with extra buttons: A, then press the button"),
                     icon = Icons.Rounded.Add, showCheck = false, requester = first,
                     onClick = { vm.startBackCapture() },
                     trailing = { if (vm.capturingBack && !vm.capturingAny) Tag("…") },
                 )
                 OptionCard(
-                    title = "Combination on an ordinary button",
-                    subtitle = if (vm.capturingBack && vm.capturingAny) "Press it now…" else vm.backNote?.takeIf { vm.capturingAny }
-                        ?: "R2 as L + R, say: in games it then does only that",
+                    title = tr("Combination on an ordinary button"),
+                    subtitle = if (vm.capturingBack && vm.capturingAny) tr("Press it now…") else vm.backNote?.takeIf { vm.capturingAny }
+                        ?: tr("R2 as L + R, say: in games it then does only that"),
                     icon = Icons.Rounded.SportsEsports, showCheck = false,
                     onClick = { vm.startBackCapture(any = true) },
                     trailing = { if (vm.capturingBack && vm.capturingAny) Tag("…") },
@@ -77,19 +77,19 @@ fun BackButtonsScreen(vm: AppViewModel) {
                     key(code) {
                         OptionCard(
                             title = BackButtons.name(code),
-                            subtitle = "A to change what it does · X to forget it",
+                            subtitle = tr("A to change what it does · X to forget it"),
                             icon = Icons.Rounded.Gamepad, showCheck = false,
                             onClick = { vm.open(Screen.BackButtonPick(code)) },
                             onDefault = { vm.forgetBackButton(code) },
-                            trailing = { if (target == null) Tag("Nothing", Palette.Dim) else Tag(target.label) },
+                            trailing = { if (target == null) Tag(tr("Nothing"), Palette.Dim) else Tag(target.label) },
                         )
                     }
                 }
                 Spacer(Modifier.height(12.dp))
             }
         }
-        if (buttons.isEmpty()) HintBar("A" to "Select", "B" to "Back")
-        else HintBar("A" to "Select", "X" to "Forget", "B" to "Back")
+        if (buttons.isEmpty()) HintBar("A" to tr("Select"), "B" to tr("Back"))
+        else HintBar("A" to tr("Select"), "X" to tr("Forget"), "B" to tr("Back"))
     }
 }
 
@@ -105,9 +105,9 @@ fun BackButtonPickScreen(vm: AppViewModel, code: Int) {
     fun pick(t: BackTarget?) { vm.setBackButton(code, t); vm.back() }
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
         Column(Modifier.weight(1f).fillMaxWidth()) {
-            Page(BackButtons.name(code), "In games it presses: ${now?.label ?: "nothing"}. A adds a game button or takes it off; all of them are pressed together.") {
-                OptionCard("Nothing", { pick(null) }, icon = Icons.Rounded.Block, selected = now == null, requester = if (opened == null) chosen else null)
-                Text("GAME BUTTONS", style = Type.label, color = Palette.Accent, modifier = Modifier.padding(start = 6.dp, top = 12.dp, bottom = 2.dp))
+            Page(BackButtons.name(code), tr("In games it presses: {0}. A adds a game button or takes it off; all of them are pressed together.", now?.label ?: tr("nothing"))) {
+                OptionCard(tr("Nothing"), { pick(null) }, icon = Icons.Rounded.Block, selected = now == null, requester = if (opened == null) chosen else null)
+                Text(tr("GAME BUTTONS"), style = Type.label, color = Palette.Accent, modifier = Modifier.padding(start = 6.dp, top = 12.dp, bottom = 2.dp))
                 PlayerAction.entries.filter { !it.hotkey }.forEach { a ->
                     val on = a in (now as? BackTarget.Buttons)?.actions.orEmpty()
                     OptionCard(
@@ -115,17 +115,17 @@ fun BackButtonPickScreen(vm: AppViewModel, code: Int) {
                         requester = if (a == start) chosen else null,
                     )
                 }
-                Text("SHORTCUTS", style = Type.label, color = Palette.Accent, modifier = Modifier.padding(start = 6.dp, top = 12.dp, bottom = 2.dp))
+                Text(tr("SHORTCUTS"), style = Type.label, color = Palette.Accent, modifier = Modifier.padding(start = 6.dp, top = 12.dp, bottom = 2.dp))
                 Shortcut.entries.forEach { s ->
                     val t = BackTarget.Direct(s)
                     OptionCard(
-                        s.label, { pick(t) }, subtitle = if (s == Shortcut.Rewind) "While it's held" else s.about,
+                        s.label, { pick(t) }, subtitle = if (s == Shortcut.Rewind) tr("While it's held") else s.about,
                         icon = Icons.Rounded.RadioButtonChecked, selected = now == t, requester = if (opened == t) chosen else null,
                     )
                 }
                 Spacer(Modifier.height(12.dp))
             }
         }
-        HintBar("A" to "Choose", "B" to "Done")
+        HintBar("A" to tr("Choose"), "B" to tr("Done"))
     }
 }

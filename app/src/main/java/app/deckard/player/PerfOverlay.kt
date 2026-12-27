@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.deckard.data.PerfLevel
+import app.deckard.tr
 import app.deckard.ui.Palette
 import app.deckard.ui.Type
 import kotlinx.coroutines.Dispatchers
@@ -128,18 +129,18 @@ internal object Perf {
         fun f(s: String, vararg a: Any) = String.format(Locale.US, s, *a)
         add("FPS" to (n?.fps?.toString() ?: "–"))
         if (n == null || level == PerfLevel.Fps) return@buildList
-        add("Speed" to "${n.speed}%")
-        add("Frame" to f("%.1f ms · max %.1f", n.frameMs, n.worstMs))
+        add(tr("Speed") to "${n.speed}%")
+        add(tr("Frame") to f(tr("%.1f ms · max %.1f"), n.frameMs, n.worstMs))
         if (level == PerfLevel.Basic) return@buildList
         n.cpu?.let { add("CPU" to "$it%") }
         n.gpu?.let { add("GPU" to "$it%") }
-        n.batteryPercent?.let { p -> add("Battery" to listOfNotNull("$p%", n.batteryTemp?.let { f("%.0f °C", it) }).joinToString(" · ")) }
+        n.batteryPercent?.let { p -> add(tr("Battery") to listOfNotNull("$p%", n.batteryTemp?.let { f("%.0f °C", it) }).joinToString(" · ")) }
         if (level == PerfLevel.Detailed) return@buildList
-        n.low?.let { add("1% low" to "$it FPS") }
-        n.watts?.let { add("Power" to f("%.1f W", it)) }
-        if (n.ramUsed != null && n.ramTotal != null) add("Memory" to f("%.1f of %.1f GB", n.ramUsed, n.ramTotal))
-        if (n.width > 0) add("Picture" to "${n.width}×${n.height}")
-        add("Emulator" to core)
+        n.low?.let { add(tr("1% low") to "$it FPS") }
+        n.watts?.let { add(tr("Power") to f("%.1f W", it)) }
+        if (n.ramUsed != null && n.ramTotal != null) add(tr("Memory") to f(tr("%.1f of %.1f GB"), n.ramUsed, n.ramTotal))
+        if (n.width > 0) add(tr("Picture") to "${n.width}×${n.height}")
+        add(tr("Emulator") to core)
     }
 }
 

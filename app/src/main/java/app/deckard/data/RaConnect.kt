@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
+import app.deckard.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -62,12 +63,12 @@ class RaConnect(context: Context) {
     suspend fun login(user: String, password: String): Result<Pair<String, String>> = withContext(Dispatchers.IO) {
         runCatching {
             val r = post(DOREQUEST, "r=login2&u=${enc(user)}&p=${enc(password)}")
-            if (r.status < 0) throw IOException("Can't reach RetroAchievements. Check the Wi-Fi and try again.")
+            if (r.status < 0) throw IOException(tr("Can't reach RetroAchievements. Check the Wi-Fi and try again."))
             val j = r.body?.let { runCatching { JSONObject(it) }.getOrNull() }
-                ?: throw IOException("RetroAchievements answered ${r.status}. Try again in a moment.")
-            if (!j.optBoolean("Success")) throw IOException(j.optString("Error").ifBlank { "Couldn't sign in." })
+                ?: throw IOException(tr("RetroAchievements answered {0}. Try again in a moment.", r.status))
+            if (!j.optBoolean("Success")) throw IOException(j.optString("Error").ifBlank { tr("Couldn't sign in.") })
             val name = j.optString("User").ifBlank { user }
-            val token = j.optString("Token").takeIf { it.isNotBlank() } ?: throw IOException("RetroAchievements sent no token.")
+            val token = j.optString("Token").takeIf { it.isNotBlank() } ?: throw IOException(tr("RetroAchievements sent no token."))
             cache("login_${name.lowercase()}", r.body)
             name to token
         }

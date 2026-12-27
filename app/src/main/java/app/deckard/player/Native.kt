@@ -28,9 +28,16 @@ object Native {
     @JvmStatic external fun saveSram(): Boolean
     /** Puts an in-game save into the running game and resets it; false when the core doesn't share its save. */
     @JvmStatic external fun loadSram(path: String): Boolean
+    /** Before the GL view pauses: Dolphin's state, which only its GL thread can take, for the next [saveState] to write. */
+    @JvmStatic external fun captureState()
     @JvmStatic external fun saveState(path: String): Boolean
     @JvmStatic external fun loadState(path: String): Boolean
     @JvmStatic external fun reset()
+    /** How many discs the game has (an .m3u's), and which is in, from 0. */
+    @JvmStatic external fun discs(): IntArray
+    @JvmStatic external fun setDisc(index: Int): Boolean
+    /** What the game wants from the motors: the strong one << 16 | the weak one, each 0..65535. */
+    @JvmStatic external fun rumble(): Int
 
     /** Core frames per normal frame: 1, or the fast-forward speed. */
     @JvmStatic external fun setFastForward(speed: Int)
@@ -42,6 +49,8 @@ object Native {
     @JvmStatic external fun setOption(key: String, value: String)
     /** The player's name, for the cores that ask (PPSSPP's nickname). Before the game loads. */
     @JvmStatic external fun setUsername(name: String)
+    /** The language emulators and games are told the device is in: libretro's number for it, before the game starts. */
+    @JvmStatic external fun setLanguage(retro: Int)
     /** Port 1's libretro device, before the game loads (RETRO_DEVICE_JOYPAD = 1). */
     @JvmStatic external fun setPortDevice(device: Int)
     /** The core's options as JSON (see player.cpp): what they are and what they're set to. */

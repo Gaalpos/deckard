@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.ViewAgenda
@@ -85,6 +86,7 @@ import app.deckard.data.keyNames
 import app.deckard.data.Shortcut
 import app.deckard.data.step
 import app.deckard.data.keyName
+import app.deckard.tr
 import app.deckard.ui.FocusCard
 import app.deckard.ui.HintBar
 import app.deckard.ui.OptionCard
@@ -182,41 +184,41 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
     // The panel is half the screen (see QuickPanel).
     val columns = tileColumns(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp / 2)
 
-    val wifi = PanelItem("Wi-Fi", "Wi-Fi", a.wifiState, a.wifiState, Icons.Rounded.Wifi, { a.openWifi() }, lit = a.wifiState != "Off")
+    val wifi = PanelItem("Wi-Fi", "Wi-Fi", a.wifiState, a.wifiState, Icons.Rounded.Wifi, { a.openWifi() }, lit = a.wifiState != tr("Off"))
     val bluetooth = PanelItem(
-        "Bluetooth", "Bluetooth", a.bluetoothState, a.bluetoothState + " · A opens its settings",
-        Icons.Rounded.Bluetooth, { a.openBluetooth() }, lit = a.bluetoothState == "On",
+        "Bluetooth", "Bluetooth", a.bluetoothState, a.bluetoothState + tr(" · A opens its settings"),
+        Icons.Rounded.Bluetooth, { a.openBluetooth() }, lit = a.bluetoothState == tr("On"),
     )
     val rotation = PanelItem(
-        "Rotation", "Rotation", if (a.autoRotate) "On" else "Off",
-        if (a.autoRotate) "Android's auto-rotate: the screen turns with the device" else "Android's auto-rotate is off",
+        tr("Rotation"), tr("Rotation"), if (a.autoRotate) tr("On") else tr("Off"),
+        if (a.autoRotate) tr("Android's auto-rotate: the screen turns with the device") else tr("Android's auto-rotate is off"),
         Icons.Rounded.ScreenRotation, { a.toggleRotation() }, lit = a.autoRotate, dim = !a.autoRotate,
     )
     val profile = PanelItem(
-        "Game profile", "Game profile", if (a.profileOn) "On" else "Off",
+        tr("Game profile"), tr("Game profile"), if (a.profileOn) tr("On") else tr("Off"),
         when {
-            a.profileOn -> "This game plays with its own settings"
-            a.coreProfileOn -> "Off: it plays like every ${a.coreName} game. A gives it its own settings"
-            else -> "Off: it plays like every game. A gives it its own settings"
+            a.profileOn -> tr("This game plays with its own settings")
+            a.coreProfileOn -> tr("Off: it plays like every {0} game. A gives it its own settings", a.coreName)
+            else -> tr("Off: it plays like every game. A gives it its own settings")
         },
         Icons.Rounded.Person, { a.toggleProfile() }, lit = a.profileOn, dim = !a.profileOn,
     )
     val system = app.deckard.data.rememberControllerStyle()
     val buttons = if (system.available) PanelItem(
-        "Button layout", "Button layout", system.style.label, app.deckard.data.ControllerStyle.ABOUT,
+        tr("Button layout"), tr("Button layout"), system.style.label, app.deckard.data.ControllerStyle.ABOUT,
         Icons.Rounded.Gamepad, { system.toggle() }, lit = system.style == app.deckard.data.ControllerStyle.Style.Xbox,
         dim = system.style != app.deckard.data.ControllerStyle.Style.Xbox,
     ) else PanelItem(
-        "Button layout", "Button layout", if (a.settings.xboxLayout) "Xbox" else "Retro",
+        tr("Button layout"), tr("Button layout"), if (a.settings.xboxLayout) "Xbox" else "Retro",
         if (a.settings.xboxLayout) app.deckard.data.ButtonSwap.ABOUT_XBOX else app.deckard.data.ButtonSwap.ABOUT_RETRO,
         Icons.Rounded.Gamepad, { a.toggleXboxLayout() }, lit = a.settings.xboxLayout, dim = !a.settings.xboxLayout,
         isDefault = !a.settings.xboxLayout, onDefault = { if (a.settings.xboxLayout) a.toggleXboxLayout() },
     )
     val sticks = app.deckard.data.rememberStickLights()
     val lights = PanelItem(
-        "Joystick lights", "Stick lights",
-        if (!sticks.state.on) "Off" else if (sticks.effect == app.deckard.data.StickLights.Effect.Steady) sticks.state.colorName else sticks.effect.label,
-        "On or off, effect, brightness and colors",
+        tr("Joystick lights"), tr("Stick lights"),
+        if (!sticks.state.on) tr("Off") else if (sticks.effect == app.deckard.data.StickLights.Effect.Steady) sticks.state.colorName else sticks.effect.label,
+        tr("On or off, effect, brightness and colors"),
         Icons.Rounded.Lightbulb, { a.panelLights = true }, lit = sticks.state.on, dim = !sticks.state.on,
     )
     // The emulator's own, so for every game on it: with or without a game profile.
@@ -224,8 +226,8 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
     val resolution = a.coreOptions.resolution?.takeIf { !s.isHidden(app.deckard.data.GameRow.Resolution) }?.let { o ->
         val console = app.deckard.player.BuiltInCores.byId(a.coreId)?.plays ?: a.coreName
         PanelItem(
-            "Resolution", "Resolution", app.deckard.data.CoreOptions.resolutionLabel(o),
-            "For every $console game" + if (o.key.startsWith("mupen64plus")) " · from the next start" else "",
+            tr("Resolution"), tr("Resolution"), app.deckard.data.CoreOptions.resolutionLabel(o),
+            tr("For every {0} game", console) + if (o.key.startsWith("mupen64plus")) tr(" · from the next start") else "",
             Icons.Rounded.HighQuality, { a.cycleCoreOption(o) }, tileValue = app.deckard.data.CoreOptions.resolutionLabel(o).substringAfter(" · "),
             isDefault = o.value == o.def, onDefault = { if (o.value != o.def) a.cycleCoreOptionTo(o, o.def) },
         )
@@ -233,20 +235,20 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
     // How the game is running: every game's too.
     val perf = if (s.isHidden(app.deckard.data.GameRow.Performance)) emptyList() else listOfNotNull(
         PanelItem(
-            "Performance overlay", "Performance overlay", if (s.perfOverlay) "Shown" else "Hidden",
-            if (s.perfOverlay) "Shown in a corner while you play" else "Frames per second and more while you play",
+            tr("Performance overlay"), tr("Performance overlay"), if (s.perfOverlay) tr("Shown") else tr("Hidden"),
+            if (s.perfOverlay) tr("Shown in a corner while you play") else tr("Frames per second and more while you play"),
             Icons.Rounded.Speed, { a.changePerf { it.copy(perfOverlay = !it.perfOverlay) } }, lit = s.perfOverlay, dim = !s.perfOverlay,
             step = { a.changePerf { it.copy(perfOverlay = !it.perfOverlay) } },
             isDefault = !s.perfOverlay, onDefault = { a.changePerf { it.copy(perfOverlay = false) } },
         ),
         if (!s.perfOverlay) null else PanelItem(
-            "Overlay detail", "Detail", s.perfLevel.label, s.perfLevel.about,
+            tr("Overlay detail"), tr("Detail"), s.perfLevel.label, s.perfLevel.about,
             Icons.Rounded.Tune, { a.changePerf { it.copy(perfLevel = app.deckard.data.PerfLevel.entries.step(it.perfLevel, 1)) } },
             step = { by -> a.changePerf { it.copy(perfLevel = app.deckard.data.PerfLevel.entries.step(it.perfLevel, by)) } },
             isDefault = s.perfLevel == app.deckard.data.PerfLevel.Fps, onDefault = { a.changePerf { it.copy(perfLevel = app.deckard.data.PerfLevel.Fps) } },
         ),
         if (!s.perfOverlay) null else PanelItem(
-            "Overlay position", "Position", if (s.perfRight) "Top right" else "Top left", "The corner it's in, for every game",
+            tr("Overlay position"), tr("Position"), if (s.perfRight) tr("Top right") else tr("Top left"), tr("The corner it's in, for every game"),
             Icons.Rounded.PictureInPictureAlt, { a.changePerf { it.copy(perfRight = !it.perfRight) } },
             step = { a.changePerf { it.copy(perfRight = !it.perfRight) } },
             isDefault = !s.perfRight, onDefault = { a.changePerf { it.copy(perfRight = false) } },
@@ -254,7 +256,7 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
     )
     val blackFit = remember { a.blackFramesFit }
     val black = if (s.isHidden(app.deckard.data.GameRow.BlackFrames) || a.blackFramesMode == null) null else PanelItem(
-        "Black frame insertion", "Black frames", if (!s.blackFrames) "Off" else if (blackFit) "On" else "Not at 50 Hz",
+        tr("Black frame insertion"), tr("Black frames"), if (!s.blackFrames) tr("Off") else if (blackFit) tr("On") else tr("Not at 50 Hz"),
         if (blackFit) app.deckard.data.BlackFrames.ABOUT else app.deckard.data.BlackFrames.NOT_AT_50,
         Icons.Rounded.Animation, { a.changePerf { it.copy(blackFrames = !it.blackFrames) } }, lit = s.blackFrames, dim = !s.blackFrames,
         step = { a.changePerf { it.copy(blackFrames = !it.blackFrames) } },
@@ -264,24 +266,24 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
     val game = buildList {
         screenItems(a).forEach { (row, item) -> if (!s.isHidden(row)) add(item) }
         if (!s.isHidden(app.deckard.data.GameRow.Speed)) add(PanelItem(
-            "Fast-forward", "Speed", if (s.fastForward) "${s.fastForwardSpeed}×" else "Off",
-            if (s.fastForward) "Speed while it's on" else "Off: its button and shortcut do nothing",
+            tr("Fast-forward"), tr("Speed"), if (s.fastForward) "${s.fastForwardSpeed}×" else tr("Off"),
+            if (s.fastForward) tr("Speed while it's on") else tr("Off: its button and shortcut do nothing"),
             Icons.Rounded.FastForward, { a.cycleFastForward() }, lit = s.fastForward, dim = !s.fastForward,
             isDefault = s.fastForward && s.fastForwardSpeed == 3,
             onDefault = { a.change { it.copy(fastForward = true, fastForwardSpeed = 3) } },
         ))
         if (!s.isHidden(app.deckard.data.GameRow.Rewind)) add(PanelItem(
-            "Rewind", "Rewind", if (s.rewind) "On" else "Off",
-            if (s.rewind) "Hold ${keyNames(s.keysFor(PlayerAction.Rewind))} to go back · not in hardcore" else "Off",
+            tr("Rewind"), tr("Rewind"), if (s.rewind) tr("On") else tr("Off"),
+            if (s.rewind) tr("Hold {0} to go back · not in hardcore", keyNames(s.keysFor(PlayerAction.Rewind))) else tr("Off"),
             Icons.Rounded.FastRewind, { a.toggleRewind() }, lit = s.rewind, dim = !s.rewind,
             isDefault = s.rewind, onDefault = { if (!s.rewind) a.toggleRewind() },
         ))
-        if (!s.isHidden(app.deckard.data.GameRow.Controls)) add(PanelItem("Controls and shortcuts", "Controls", "", "Which button does what in this game", Icons.Rounded.Gamepad, { a.panelControls = true }))
+        if (!s.isHidden(app.deckard.data.GameRow.Controls)) add(PanelItem(tr("Controls and shortcuts"), tr("Controls"), "", tr("Which button does what in this game"), Icons.Rounded.Gamepad, { a.panelControls = true }))
         // Start again: copied from the settings it would play with without a profile.
-        val from = if (a.coreProfileOn) "${a.coreName} games'" else "every game's"
+        val from = if (a.coreProfileOn) tr("{0} games'", a.coreName) else tr("every game's")
         add(PanelItem(
-            "Start again from $from", "Start again", if (confirmReset) "A again" else "",
-            if (confirmReset) "Press A again: this game's settings become a copy of $from" else "This game's settings, copied from $from",
+            tr("Start again from {0}", from), tr("Start again"), if (confirmReset) tr("A again") else "",
+            if (confirmReset) tr("Press A again: this game's settings become a copy of {0}", from) else tr("This game's settings, copied from {0}", from),
             Icons.Rounded.RestartAlt,
             { if (confirmReset) { confirmReset = false; a.resetProfile() } else confirmReset = true },
         ))
@@ -313,19 +315,19 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
             },
         ) { row, rq ->
             if (row == app.deckard.data.PanelRow.Brightness) SliderCard(
-                "Brightness", Icons.Rounded.BrightnessMedium,
+                tr("Brightness"), Icons.Rounded.BrightnessMedium,
                 value = s.brightness ?: a.systemBrightness,
-                valueLabel = s.brightness?.let { "${Math.round(it * 100)}%" } ?: "System (default)",
-                subtitle = "While playing, every game" + if (s.brightness == null) " · follows the system's" else " · A follows the system's",
+                valueLabel = s.brightness?.let { "${Math.round(it * 100)}%" } ?: tr("System (default)"),
+                subtitle = tr("While playing, every game") + if (s.brightness == null) tr(" · follows the system's") else tr(" · A follows the system's"),
                 onStep = { a.stepBrightness(it) },
                 onSet = { a.setBrightness(it) },
                 onClick = { a.followSystemBrightness() },
                 requester = rq,
             ) else SliderCard(
-                "Volume", Icons.AutoMirrored.Rounded.VolumeUp,
+                tr("Volume"), Icons.AutoMirrored.Rounded.VolumeUp,
                 value = if (a.volumeMax > 0) a.volume.toFloat() / a.volumeMax else 0f,
                 valueLabel = if (a.volumeMax > 0) "${a.volume * 100 / a.volumeMax}%" else "",
-                subtitle = "For every app",
+                subtitle = tr("For every app"),
                 onStep = { a.changeVolume(a.volume + it) },
                 onSet = { a.changeVolume(Math.round(it * a.volumeMax)) },
                 requester = rq,
@@ -340,35 +342,35 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
         }
         Spacer(Modifier.height(8.dp))
     }
-    if (a.menuOpen) HintBar("A" to "Change", "X" to "Default", "L1" to "Menu", "B" to "Close")
-    else HintBar("A" to "Change", "←→" to "Adjust", "X" to "Default", "B" to "Close")
+    if (a.menuOpen) HintBar("A" to tr("Change"), "X" to tr("Default"), "L1" to tr("Menu"), "B" to tr("Close"))
+    else HintBar("A" to tr("Change"), "←→" to tr("Adjust"), "X" to tr("Default"), "B" to tr("Close"))
 }
 
 /** How the game looks: the same rows in a game's profile and on its emulator's page. */
 private fun screenItems(a: PlayerActivity): List<Pair<app.deckard.data.GameRow, PanelItem>> = buildList {
     if (a.isDs) {
         add(app.deckard.data.GameRow.DsLayout to PanelItem(
-            "Screen layout", "Layout", a.dsLayout.label, a.dsLayout.about, Icons.Rounded.ViewAgenda, { a.cycleDsLayout() }, step = { a.cycleDsLayout(it) },
+            tr("Screen layout"), tr("Layout"), a.dsLayout.label, a.dsLayout.about, Icons.Rounded.ViewAgenda, { a.cycleDsLayout() }, step = { a.cycleDsLayout(it) },
             isDefault = a.dsLayout == DsLayout.Stacked, onDefault = { a.change { it.copy(dsLayout = DsLayout.Stacked) } },
         ))
         add(app.deckard.data.GameRow.DsMove to PanelItem(
-            "Move and resize screens", "Move screens", "",
-            if (a.dsLayout.isCustom) "Where ${a.dsLayout.label} puts them" else "Switches to Custom 1",
+            tr("Move and resize screens"), tr("Move screens"), "",
+            if (a.dsLayout.isCustom) tr("Where {0} puts them", a.dsLayout.label) else tr("Switches to Custom 1"),
             Icons.Rounded.OpenWith, { a.editScreens() },
         ))
     }
     add(app.deckard.data.GameRow.Shader to PanelItem(
-        "Shader", "Shader", a.filter.label, a.filter.about, Icons.Rounded.Tv, { a.cycleFilter() }, step = { a.cycleFilter(it) },
+        tr("Shader"), tr("Shader"), a.filter.label, a.filter.about, Icons.Rounded.Tv, { a.cycleFilter() }, step = { a.cycleFilter(it) },
         isDefault = a.filter == ScreenFilter.Sharp, onDefault = { val sys = a.system; a.change { it.copy(filters = it.filters + (sys to ScreenFilter.Sharp)) } },
     ))
     add(app.deckard.data.GameRow.Scaling to PanelItem(
-        "Scaling", "Scaling", a.scaling.label,
-        if (a.isDs && a.dsLayout.isCustom) "Not for the custom layouts" else a.scaling.about,
+        tr("Scaling"), tr("Scaling"), a.scaling.label,
+        if (a.isDs && a.dsLayout.isCustom) tr("Not for the custom layouts") else a.scaling.about,
         Icons.Rounded.AspectRatio, { a.cycleScaling() }, step = { a.cycleScaling(it) },
         isDefault = a.scaling == Scaling.Fit, onDefault = { val sys = a.system; a.change { it.copy(scalings = it.scalings + (sys to Scaling.Fit)) } },
     ))
     add(app.deckard.data.GameRow.Bezel to PanelItem(
-        "Bezel", "Bezel", a.bezel.label, a.bezelNote.ifEmpty { a.bezel.about },
+        tr("Bezel"), tr("Bezel"), a.bezel.label, a.bezelNote.ifEmpty { a.bezel.about },
         Icons.Rounded.Wallpaper, { a.cycleBezel() }, step = { a.cycleBezel(it) }, lit = a.bezel != Bezel.Off, dim = a.bezel == Bezel.Off,
         isDefault = a.bezel == Bezel.Off, onDefault = { val sys = a.system; a.change { it.copy(bezels = it.bezels + (sys to app.deckard.data.Bezel.Off)) } },
     ))
@@ -388,7 +390,7 @@ private fun ColumnScope.LightsPage(a: PlayerActivity) {
         onDispose { if (a.panelFirst === first) a.panelFirst = null }
     }
     val sticks = app.deckard.data.rememberStickLights()
-    PanelHeader("Joystick lights", "The joysticks show each change as you make it")
+    PanelHeader(tr("Joystick lights"), tr("The joysticks show each change as you make it"))
     Column(
         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -396,14 +398,14 @@ private fun ColumnScope.LightsPage(a: PlayerActivity) {
         app.deckard.ui.StickLightRows(sticks, first, roomy = false)
         Spacer(Modifier.height(8.dp))
     }
-    HintBar("A" to "Choose", "←→" to "Adjust", "B" to "Back")
+    HintBar("A" to tr("Choose"), "←→" to tr("Adjust"), "B" to tr("Back"))
 }
 
 /** Above a game profile's settings: whose they are. */
 @Composable
 private fun ProfileNote(title: String) {
     Text(
-        "These settings are only for $title. Other games don't change.",
+        tr("These settings are only for {0}. Other games don't change.", title),
         style = Type.body, color = Palette.Text,
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
             .background(Palette.Accent.copy(alpha = 0.16f)).padding(horizontal = 14.dp, vertical = 10.dp),
@@ -510,17 +512,17 @@ private fun ColumnScope.ControlsPage(a: PlayerActivity) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { requestFocusWhenReady(first) }
     val s = a.settings
-    PanelHeader("Controls", when { a.profileOn -> "Game profile · only for this game"; else -> "For ${a.coreName} games" })
+    PanelHeader(tr("Controls"), when { a.profileOn -> tr("Game profile · only for this game"); else -> tr("For {0} games", a.coreName) })
     Column(
         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        PanelLabel("Game buttons")
+        PanelLabel(tr("Game buttons"))
         PlayerAction.entries.filter { !it.hotkey && it.usedBy(a.coreId) }.forEachIndexed { i, act ->
             val waiting = a.capturing == act
             OptionCard(
                 act.labelOn(a.coreId), { a.capture(act) },
-                subtitle = if (waiting) "Press ${if (a.capturingMore) "another" else "the"} button for ${act.labelOn(a.coreId)}…" else s.replaced(act),
+                subtitle = if (waiting) tr("Press {0} button for {1}…", if (a.capturingMore) tr("another") else tr("the"), act.labelOn(a.coreId)) else s.replaced(act),
                 icon = Icons.Rounded.SportsEsports, showCheck = false, compact = true,
                 requester = if (i == 0) first else null,
                 modifier = Modifier.onX { a.changeControls { it.removeKey(act) } }.onY { a.changeControls { it.assignDefault(act, a.coreId) } }.onStart { a.capture(act, more = true) },
@@ -528,56 +530,63 @@ private fun ColumnScope.ControlsPage(a: PlayerActivity) {
             )
         }
         if (!a.analogStick) OptionCard(
-            "Left stick as the D-pad", { a.changeControls { it.copy(leftStickDpad = !it.leftStickDpad) } },
-            subtitle = if (s.leftStickDpad) "Up, down, left and right, as the D-pad does" else "Off: only the D-pad moves",
+            tr("Left stick as the D-pad"), { a.changeControls { it.copy(leftStickDpad = !it.leftStickDpad) } },
+            subtitle = if (s.leftStickDpad) tr("Up, down, left and right, as the D-pad does") else tr("Off: only the D-pad moves"),
             icon = Icons.Rounded.Gamepad, showCheck = false, compact = true,
             modifier = Modifier.onX { a.changeControls { it.copy(leftStickDpad = true) } }.onY { a.changeControls { it.copy(leftStickDpad = true) } },
-            trailing = { if (s.leftStickDpad) Tag("On", default = true) else Tag("Off", Palette.Dim) },
+            trailing = { if (s.leftStickDpad) Tag(tr("On"), default = true) else Tag(tr("Off"), Palette.Dim) },
         )
         if (a.system == "psp") OptionCard(
-            "Right stick as the D-pad", { a.change { it.copy(rightStickDpad = !it.rightStickDpad) } },
-            subtitle = if (s.rightStickDpad) "Up, down, left and right, as the D-pad does" else "Off: PSP games have no right stick",
+            tr("Right stick as the D-pad"), { a.change { it.copy(rightStickDpad = !it.rightStickDpad) } },
+            subtitle = if (s.rightStickDpad) tr("Up, down, left and right, as the D-pad does") else tr("Off: PSP games have no right stick"),
             icon = Icons.Rounded.Gamepad, showCheck = false, compact = true,
             modifier = Modifier.onX { a.change { it.copy(rightStickDpad = false) } }.onY { a.change { it.copy(rightStickDpad = false) } },
-            trailing = { if (s.rightStickDpad) Tag("On") else Tag("Off", Palette.Dim, default = true) },
+            trailing = { if (s.rightStickDpad) Tag(tr("On")) else Tag(tr("Off"), Palette.Dim, default = true) },
         )
-        PanelLabel("Player")
+        if (a.coreId in Rumble.CORES) OptionCard(
+            tr("Rumble"), { a.changeControls { it.copy(rumble = !it.rumble) } },
+            subtitle = if (s.rumble) tr("When the game asks for it") else tr("Off: the controller stays still"),
+            icon = Icons.Rounded.Vibration, showCheck = false, compact = true,
+            modifier = Modifier.onX { a.changeControls { it.copy(rumble = true) } }.onY { a.changeControls { it.copy(rumble = true) } },
+            trailing = { if (s.rumble) Tag(tr("On"), default = true) else Tag(tr("Off"), Palette.Dim) },
+        )
+        PanelLabel(tr("Player"))
         PlayerAction.entries.filter { it.hotkey }.forEach { act ->
             val waiting = a.capturing == act
             val key = s.key(act)
             OptionCard(
                 act.label, { a.capture(act) },
                 subtitle = when {
-                    waiting -> "Press ${if (a.capturingMore) "another" else "the"} button for ${act.label}…"
-                    key == null -> "Off · A to give it a button"
+                    waiting -> tr("Press {0} button for {1}…", if (a.capturingMore) tr("another") else tr("the"), act.label)
+                    key == null -> tr("Off · A to give it a button")
                     s.replaced(act) != null -> s.replaced(act)
-                    s.keysFor(act).size > 1 -> "X takes the last one off"
-                    else -> "X turns it off"
+                    s.keysFor(act).size > 1 -> tr("X takes the last one off")
+                    else -> tr("X turns it off")
                 },
                 icon = Icons.Rounded.Gamepad, showCheck = false, compact = true,
                 modifier = Modifier.onX { a.changeControls { it.removeKey(act) } }.onY { a.changeControls { it.assignDefault(act, a.coreId) } }.onStart { a.capture(act, more = true) },
-                trailing = { Tag(if (waiting) "…" else if (key == null) "Off" else keyNames(s.keysFor(act)), if (key == null && !waiting) Palette.Dim else Palette.Accent, default = !waiting && s.usual(act, a.coreId)) },
+                trailing = { Tag(if (waiting) "…" else if (key == null) tr("Off") else keyNames(s.keysFor(act)), if (key == null && !waiting) Palette.Dim else Palette.Accent, default = !waiting && s.usual(act, a.coreId)) },
             )
         }
-        PanelLabel("Menu button shortcuts")
+        PanelLabel(tr("Menu button shortcuts"))
         Shortcut.entries.forEach { sc ->
             val waiting = a.capturingShortcut == sc
             val key = s.shortcutKey(sc)
             OptionCard(
                 sc.label, { a.capturing = null; a.capturingShortcut = sc },
                 subtitle = when {
-                    waiting -> "Press the button to hold with the menu button…"
-                    key == null -> "Off · A to give it a button"
+                    waiting -> tr("Press the button to hold with the menu button…")
+                    key == null -> tr("Off · A to give it a button")
                     else -> sc.about
                 },
                 icon = Icons.Rounded.RadioButtonChecked, showCheck = false, compact = true,
                 modifier = Modifier.onX { a.changeControls { it.copy(shortcuts = it.shortcuts + (sc to null)) } }.onY { a.changeControls { it.defaultShortcut(sc) } },
-                trailing = { Tag(if (waiting) "…" else if (key == null) "Off" else "Menu + ${keyName(key)}", if (key == null && !waiting) Palette.Dim else Palette.Accent, default = !waiting && key == sc.defaultKey) },
+                trailing = { Tag(if (waiting) "…" else if (key == null) tr("Off") else tr("Menu + {0}", keyName(key)), if (key == null && !waiting) Palette.Dim else Palette.Accent, default = !waiting && key == sc.defaultKey) },
             )
         }
         Spacer(Modifier.height(8.dp))
     }
-    HintBar("A" to "Change", "Start" to "Add", "X" to "Remove", "Y" to "Default", "B" to "Back")
+    HintBar("A" to tr("Change"), "Start" to tr("Add"), "X" to tr("Remove"), "Y" to tr("Default"), "B" to tr("Back"))
 }
 
 /**
@@ -595,52 +604,52 @@ private fun ColumnScope.CorePage(a: PlayerActivity) {
     val split = basics.isNotEmpty()
     val groups = if (split && !a.panelCoreAdvanced) a.coreOptions.basicsGrouped(a.coreId) else a.coreOptions.grouped(a.coreId, advanced = split)
     LaunchedEffect(a.panelCoreAdvanced) { requestFocusWhenReady(first) }
-    PanelHeader(if (a.panelCoreAdvanced) "Advanced settings" else "Emulator settings", if (a.profileOn && !a.panelCoreAdvanced) "${a.coreName} · screen, speed and controls: only this game (its profile is on)" else "${a.coreName} · every game on it")
+    PanelHeader(if (a.panelCoreAdvanced) tr("Advanced settings") else tr("Emulator settings"), if (a.profileOn && !a.panelCoreAdvanced) tr("{0} · screen, speed and controls: only this game (its profile is on)", a.coreName) else tr("{0} · every game on it", a.coreName))
     Column(
         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (groups.isEmpty()) Text(
-            "${a.coreName} has no settings of its own to change.",
+            tr("{0} has no settings of its own to change.", a.coreName),
             style = Type.body, color = Palette.Dim, modifier = Modifier.padding(8.dp),
         )
         var firstDone = false
         val res = a.coreOptions.resolution
         if (!a.panelCoreAdvanced) {
             val s = a.settings
-            PanelLabel("Screen")
+            PanelLabel(tr("Screen"))
             ScreenRows(a, if (back) null else first)
             firstDone = true
             if (res != null) ListRow(PanelItem(
-                "Resolution", "Resolution", app.deckard.data.CoreOptions.resolutionLabel(res),
-                "How big the picture is drawn" + if (res.key.startsWith("mupen64plus")) " · from the next start" else "",
+                tr("Resolution"), tr("Resolution"), app.deckard.data.CoreOptions.resolutionLabel(res),
+                tr("How big the picture is drawn") + if (res.key.startsWith("mupen64plus")) tr(" · from the next start") else "",
                 Icons.Rounded.HighQuality, { a.cycleCoreOption(res) }, step = { a.cycleCoreOption(res, it) },
                 isDefault = res.value == res.def, onDefault = { if (res.value != res.def) a.cycleCoreOptionTo(res, res.def) },
             ))
-            PanelLabel("Speed")
+            PanelLabel(tr("Speed"))
             ListRow(PanelItem(
-                "Fast-forward", "Speed", if (s.fastForward) "${s.fastForwardSpeed}×" else "Off",
-                if (s.fastForward) "Speed while it's on" else "Its button and shortcut do nothing",
+                tr("Fast-forward"), tr("Speed"), if (s.fastForward) "${s.fastForwardSpeed}×" else tr("Off"),
+                if (s.fastForward) tr("Speed while it's on") else tr("Its button and shortcut do nothing"),
                 Icons.Rounded.FastForward, { a.cycleFastForward() }, dim = !s.fastForward, step = { a.cycleFastForward(it) },
                 isDefault = s.fastForward && s.fastForwardSpeed == 3,
                 onDefault = { a.changeControls { it.copy(fastForward = true, fastForwardSpeed = 3) } },
             ))
             ListRow(PanelItem(
-                "Fast-forward button", "Button", if (s.fastForwardToggle) "Toggle" else "Hold",
-                if (s.fastForwardToggle) "Press once to start, again to stop" else "Fast only while it's held",
+                tr("Fast-forward button"), tr("Button"), if (s.fastForwardToggle) tr("Toggle") else tr("Hold"),
+                if (s.fastForwardToggle) tr("Press once to start, again to stop") else tr("Fast only while it's held"),
                 Icons.Rounded.FastForward, { a.changeControls { it.copy(fastForwardToggle = !it.fastForwardToggle) } },
                 step = { a.changeControls { it.copy(fastForwardToggle = !it.fastForwardToggle) } },
                 isDefault = !s.fastForwardToggle, onDefault = { a.changeControls { it.copy(fastForwardToggle = false) } },
             ))
             ListRow(PanelItem(
-                "Rewind", "Rewind", if (s.rewind) "On" else "Off",
-                if (s.rewind) "Goes back up to 20 seconds · not in hardcore" else "No memory set aside for it",
+                tr("Rewind"), tr("Rewind"), if (s.rewind) tr("On") else tr("Off"),
+                if (s.rewind) tr("Goes back up to 20 seconds · not in hardcore") else tr("No memory set aside for it"),
                 Icons.Rounded.FastRewind, { a.toggleRewind() }, dim = !s.rewind, step = { a.toggleRewind() },
                 isDefault = s.rewind, onDefault = { if (!s.rewind) a.toggleRewind() },
             ))
-            PanelLabel("Controls")
+            PanelLabel(tr("Controls"))
             ListRow(PanelItem(
-                "Controls and shortcuts", "Controls", "", "Which button does what",
+                tr("Controls and shortcuts"), tr("Controls"), "", tr("Which button does what"),
                 Icons.Rounded.Gamepad, { a.coreFromControls = true; a.panelControls = true },
             ), if (back) first else null)
             PanelLabel(a.coreName)
@@ -652,25 +661,25 @@ private fun ColumnScope.CorePage(a: PlayerActivity) {
             val name = a.settings.playerName
             val rq = if (!firstDone) first.also { firstDone = true } else null
             OptionCard(
-                "Player name", { if (editing) { a.setPlayerName(text); editing = false } else editing = true },
-                subtitle = if (editing) "Type it, then Done · empty: this device's name" else "The nickname PSP games show · from the next start",
+                tr("Player name"), { if (editing) { a.setPlayerName(text); editing = false } else editing = true },
+                subtitle = if (editing) tr("Type it, then Done · empty: this device's name") else tr("The nickname PSP games show · from the next start"),
                 icon = Icons.Rounded.Person, showCheck = false, compact = true, requester = rq, modifier = Modifier.leftToMenu(),
                 trailing = { Tag(name.ifBlank { device }, if (name.isBlank()) Palette.Dim else Palette.Accent, default = name.isBlank()) },
             )
             if (editing) {
                 val field = remember { FocusRequester() }
                 LaunchedEffect(Unit) { runCatching { field.requestFocus() } }
-                app.deckard.ui.NameField(text, { text = it.take(32) }, { a.setPlayerName(text); editing = false }, field, label = "Player name")
+                app.deckard.ui.NameField(text, { text = it.take(32) }, { a.setPlayerName(text); editing = false }, field, label = tr("Player name"))
             }
         }
         if (a.coreOptions.hasResolution && !a.panelCoreAdvanced) {
             val on = a.settings.resolutionToScreen
             OptionCard(
-                "Resolution up to the screen", { a.toggleResolutionToScreen() },
-                subtitle = if (on) "For every emulator: choices stop at the first that fills the screen" else "Every resolution, even past the screen's",
+                tr("Resolution up to the screen"), { a.toggleResolutionToScreen() },
+                subtitle = if (on) tr("For every emulator: choices stop at the first that fills the screen") else tr("Every resolution, even past the screen's"),
                 icon = Icons.Rounded.Tune, showCheck = false, compact = true, requester = if (!firstDone) first.also { firstDone = true } else null,
                 modifier = Modifier.leftToMenu(),
-                trailing = { Tag(if (on) "On" else "Off", if (on) Palette.Accent else Palette.Dim, default = on) },
+                trailing = { Tag(if (on) tr("On") else tr("Off"), if (on) Palette.Accent else Palette.Dim, default = on) },
             )
         }
         groups.forEach { (name, opts) ->
@@ -680,7 +689,7 @@ private fun ColumnScope.CorePage(a: PlayerActivity) {
                 OptionCard(
                     o.label, { a.cycleCoreOption(o) },
                     subtitle = o.info.lineSequence().firstOrNull()?.takeIf { it.isNotBlank() }?.let { if (it.length > 120) it.take(117) + "…" else it }
-                        ?: if (o.value == o.def) "The default" else "Default: ${o.labelOf(o.def)}",
+                        ?: if (o.value == o.def) tr("The default") else tr("Default: {0}", o.labelOf(o.def)),
                     icon = Icons.Rounded.Tune, showCheck = false, compact = true, requester = req,
                     modifier = Modifier.leftToMenu().onPreviewKeyEvent { e ->
                         if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
@@ -696,29 +705,29 @@ private fun ColumnScope.CorePage(a: PlayerActivity) {
             }
         }
         if (split && !a.panelCoreAdvanced) OptionCard(
-            "Advanced settings", { a.panelCoreAdvanced = true },
-            subtitle = "${a.coreOptions.grouped(a.coreId, advanced = true).sumOf { it.second.size }} more: accuracy, timing, textures, controllers",
+            tr("Advanced settings"), { a.panelCoreAdvanced = true },
+            subtitle = tr("{0} more: accuracy, timing, textures, controllers", a.coreOptions.grouped(a.coreId, advanced = true).sumOf { it.second.size }),
             icon = Icons.Rounded.Tune, showCheck = false, compact = true, modifier = Modifier.leftToMenu(),
         )
         if (groups.isNotEmpty() || !a.panelCoreAdvanced) OptionCard(
-            "Back to the defaults", {
+            tr("Back to the defaults"), {
                 if (!confirmReset) confirmReset = true
                 else { confirmReset = false; if (a.panelCoreAdvanced) a.resetCoreOptions() else a.resetCore() }
             },
             subtitle = when {
-                !confirmReset && a.panelCoreAdvanced -> "All of ${a.coreName}'s own options"
-                !confirmReset -> "Everything about ${a.coreName}: screen, speed, controls and its own options"
-                else -> "Press A again: they all go back"
+                !confirmReset && a.panelCoreAdvanced -> tr("All of {0}'s own options", a.coreName)
+                !confirmReset -> tr("Everything about {0}: screen, speed, controls and its own options", a.coreName)
+                else -> tr("Press A again: they all go back")
             },
             icon = Icons.Rounded.RestartAlt, showCheck = false, compact = true, modifier = Modifier.leftToMenu(),
         )
         Text(
-            "Some take effect after Reset or the next start.",
+            tr("Some take effect after Reset or the next start."),
             style = Type.label, color = Palette.Dim, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
         )
         Spacer(Modifier.height(8.dp))
     }
-    HintBar("A" to "Change", "←→" to "Change", "X" to "Default", "B" to "Back")
+    HintBar("A" to tr("Change"), "←→" to tr("Change"), "X" to tr("Default"), "B" to tr("Back"))
 }
 
 /** The game's saves: A loads one. An in-game save restarts the game, so it asks first. */
@@ -731,38 +740,38 @@ private fun ColumnScope.SavesPage(a: PlayerActivity) {
     val picker = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
     ) { uri -> if (uri != null) a.importSave(uri) }
-    PanelHeader("Load a save", a.title)
+    PanelHeader(tr("Load a save"), a.title)
     Column(
         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         a.savesNote?.let { Text(it, style = Type.body, color = Palette.Text, modifier = Modifier.padding(8.dp)) }
-        if (a.saves.isEmpty()) Text("No other saves for this game yet.", style = Type.body, color = Palette.Dim, modifier = Modifier.padding(8.dp))
+        if (a.saves.isEmpty()) Text(tr("No other saves for this game yet."), style = Type.body, color = Palette.Dim, modifier = Modifier.padding(8.dp))
         a.saves.forEachIndexed { i, save ->
-            if (i == 0 || a.saves[i - 1].state != save.state) PanelLabel(if (save.state) "Save states" else "In-game saves")
+            if (i == 0 || a.saves[i - 1].state != save.state) PanelLabel(if (save.state) tr("Save states") else tr("In-game saves"))
             OptionCard(
                 save.label,
                 { if (!save.state && confirm != save) confirm = save else { confirm = null; a.loadSave(save) } },
-                subtitle = if (confirm == save) "Press A again: the game restarts with it" else save.about,
+                subtitle = if (confirm == save) tr("Press A again: the game restarts with it") else save.about,
                 icon = if (save.state) Icons.Rounded.Save else Icons.Rounded.SportsEsports, showCheck = false, compact = true,
                 requester = if (i == 0) first else null, modifier = Modifier.leftToMenu(),
             )
         }
-        PanelLabel("Another file")
+        PanelLabel(tr("Another file"))
         OptionCard(
-            "Choose a file…", { runCatching { picker.launch(arrayOf("*/*")) } },
-            subtitle = "An in-game save restarts the game with it",
+            tr("Choose a file…"), { runCatching { picker.launch(arrayOf("*/*")) } },
+            subtitle = tr("An in-game save restarts the game with it"),
             icon = Icons.Rounded.FolderOpen, showCheck = false, compact = true,
             requester = if (a.saves.isEmpty()) first else null, modifier = Modifier.leftToMenu(),
         )
         Text(
-            if (a.system == "psp") "A PSP game's own saves load from the game's menu (Deckard/saves/psp/SAVEDATA)."
-            else "The in-game save it replaces is kept in Deckard/backups.",
+            if (a.system == "psp") tr("A PSP game's own saves load from the game's menu (Deckard/saves/psp/SAVEDATA).")
+            else tr("The in-game save it replaces is kept in Deckard/backups."),
             style = Type.label, color = Palette.Dim, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
         )
         Spacer(Modifier.height(8.dp))
     }
-    HintBar("A" to "Load", "B" to "Back")
+    HintBar("A" to tr("Load"), "B" to tr("Back"))
 }
 
 /**
@@ -778,12 +787,12 @@ private fun ColumnScope.AchievementsPage(a: PlayerActivity) {
     val order = remember { a.raList.sortedWith(compareBy({ it.id !in a.raPins }, { it.unlocked })).map { it.id } }
     val byId = a.raList.associateBy { it.id }
     val list = order.mapNotNull { byId[it] } + a.raList.filter { it.id !in order }
-    PanelHeader("Achievements", "${a.raUnlocked} of ${a.raTotal} · A pins one over the game")
+    PanelHeader(tr("Achievements"), tr("{0} of {1} · A pins one over the game", a.raUnlocked, a.raTotal))
     Column(
         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (list.isEmpty()) Text("No achievements for this game yet.", style = Type.body, color = Palette.Dim, modifier = Modifier.padding(8.dp))
+        if (list.isEmpty()) Text(tr("No achievements for this game yet."), style = Type.body, color = Palette.Dim, modifier = Modifier.padding(8.dp))
         list.forEachIndexed { i, ach ->
             val pinned = ach.id in pins
             FocusCard(
@@ -801,16 +810,16 @@ private fun ColumnScope.AchievementsPage(a: PlayerActivity) {
                         if (ach.progress.isNotBlank() && !ach.unlocked) Text(ach.progress, style = Type.label, color = Palette.Accent)
                     }
                     when {
-                        pinned -> Tag("Pinned")
-                        ach.unlocked -> Tag("Earned", Palette.Dim)
-                        else -> Tag(if (ach.points == 1) "1 pt" else "${ach.points} pts", Palette.Dim)
+                        pinned -> Tag(tr("Pinned"))
+                        ach.unlocked -> Tag(tr("Earned"), Palette.Dim)
+                        else -> Tag(if (ach.points == 1) tr("1 pt") else tr("{0} pts", ach.points), Palette.Dim)
                     }
                 }
             }
         }
         Spacer(Modifier.height(8.dp))
     }
-    HintBar("A" to "Pin or unpin", "B" to "Back")
+    HintBar("A" to tr("Pin or unpin"), "B" to tr("Back"))
 }
 
 /** X on this row. */

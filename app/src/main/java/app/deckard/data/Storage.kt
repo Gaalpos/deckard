@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.Settings
+import app.deckard.tr
 import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
@@ -69,8 +70,8 @@ object Storage {
     fun pretty(path: String): String {
         val internal = Environment.getExternalStorageDirectory().path
         return when {
-            path == internal -> "Internal storage"
-            path.startsWith("$internal/") -> "Internal › " + path.removePrefix("$internal/").replace("/", " › ")
+            path == internal -> tr("Internal storage")
+            path.startsWith("$internal/") -> tr("Internal › ") + path.removePrefix("$internal/").replace("/", " › ")
             path.startsWith("/storage/") -> {
                 val rest = path.removePrefix("/storage/")
                 "SD card › " + rest.substringAfter('/', "").replace("/", " › ").ifEmpty { rest }

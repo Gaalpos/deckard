@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.deckard.tr
 import app.deckard.wasabi.data.GameProgress
 import app.deckard.wasabi.data.Profile
 import app.deckard.wasabi.data.WantGame
@@ -79,7 +80,7 @@ fun HomeScreen(vm: AppViewModel) {
             AnimatedContent(
                 targetState = vm.tab,
                 transitionSpec = { tabTransition(vm.tabDirection) },
-                label = "home tabs",
+                label = tr("home tabs"),
                 modifier = Modifier.weight(1f).padding(top = 4.dp).swipeToSwitchTabs { vm.cycleTab(it) },
             ) { t ->
                 when (t) {
@@ -95,17 +96,17 @@ fun HomeScreen(vm: AppViewModel) {
                 }
             }
             when (vm.tab) {
-                HomeTab.Library -> HintBar("A" to "Open", "X" to "Want to Play", "Y" to "Sort", "L1/R1" to "Tabs", REFRESH to "Refresh")
-                HomeTab.Profile -> HintBar(REFRESH to "Refresh", "L1/R1" to "Tabs", "Start" to "Settings")
-                HomeTab.Settings -> HintBar("A" to "Change", "Y" to "Move tab up", "L1/R1" to "Tabs", REFRESH to "Check for updates")
+                HomeTab.Library -> HintBar("A" to tr("Open"), "X" to tr("Want to Play"), "Y" to tr("Sort"), "L1/R1" to tr("Tabs"), REFRESH to tr("Refresh"))
+                HomeTab.Profile -> HintBar(REFRESH to tr("Refresh"), "L1/R1" to tr("Tabs"), "Start" to tr("Settings"))
+                HomeTab.Settings -> HintBar("A" to tr("Change"), "Y" to tr("Move tab up"), "L1/R1" to tr("Tabs"), REFRESH to tr("Check for updates"))
                 HomeTab.Browse -> if (vm.searchQuery.isNotBlank()) {
-                    HintBar("A" to "Open", "X" to "Want to Play", "L1/R1" to "Tabs", REFRESH to "Reload games")
+                    HintBar("A" to tr("Open"), "X" to tr("Want to Play"), "L1/R1" to tr("Tabs"), REFRESH to tr("Reload games"))
                 } else {
-                    HintBar("A" to "Open", "Y" to "Favorite", "L1/R1" to "Tabs", REFRESH to "Refresh")
+                    HintBar("A" to tr("Open"), "Y" to tr("Favorite"), "L1/R1" to tr("Tabs"), REFRESH to tr("Refresh"))
                 }
-                HomeTab.Playing -> HintBar("A" to "Open", "X" to "Want to Play", "Y" to "Remove", "L1/R1" to "Tabs", REFRESH to "Refresh")
-                HomeTab.Following -> HintBar("A" to "Open", "Y" to if (vm.followMode == FollowMode.Following) "Followers" else "Following", "L1/R1" to "Tabs", REFRESH to "Refresh")
-                else -> HintBar("A" to "Open", "X" to "Want to Play", "L1/R1" to "Tabs", REFRESH to "Refresh")
+                HomeTab.Playing -> HintBar("A" to tr("Open"), "X" to tr("Want to Play"), "Y" to tr("Remove"), "L1/R1" to tr("Tabs"), REFRESH to tr("Refresh"))
+                HomeTab.Following -> HintBar("A" to tr("Open"), "Y" to if (vm.followMode == FollowMode.Following) tr("Followers") else tr("Following"), "L1/R1" to tr("Tabs"), REFRESH to tr("Refresh"))
+                else -> HintBar("A" to tr("Open"), "X" to tr("Want to Play"), "L1/R1" to tr("Tabs"), REFRESH to tr("Refresh"))
             }
         }
     }
@@ -189,7 +190,7 @@ private fun EdgeFade(left: Boolean) {
     ) {
         Icon(
             if (left) Icons.AutoMirrored.Rounded.KeyboardArrowLeft else Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-            contentDescription = if (left) "More tabs to the left" else "More tabs to the right",
+            contentDescription = if (left) tr("More tabs to the left") else tr("More tabs to the right"),
             tint = Palette.Accent,
             modifier = Modifier.size(20.dp),
         )
@@ -220,7 +221,7 @@ private fun ProfileBar(state: Load<Profile>, modifier: Modifier = Modifier) {
         }
         if (p != null) {
             Column(horizontalAlignment = Alignment.End) {
-                Text("${num(p.points)} pts", color = Palette.Accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text(tr("{0} pts", num(p.points)), color = Palette.Accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 if (p.softPoints > 0) {
                     Text("${num(p.softPoints)} soft", color = Palette.Soft, fontSize = 11.sp)
                 }
@@ -259,7 +260,7 @@ private fun PlayingTab(vm: AppViewModel) {
             val games = vm.visibleRecent()
             val undo = vm.lastHidden
             if (games.isEmpty() && undo == null) {
-                EmptyView(if (s.data.isEmpty()) "No games played yet." else "All recent games are hidden. Show them again in Settings.")
+                EmptyView(if (s.data.isEmpty()) tr("No games played yet.") else tr("All recent games are hidden. Show them again in Settings."))
             } else CardGrid(vm.listState(HomeTab.Playing)) {
                 if (undo != null) {
                     fullWidthItem("undo") {
@@ -269,11 +270,11 @@ private fun PlayingTab(vm: AppViewModel) {
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                "Removed ${undo.title} from Playing",
+                                tr("Removed {0} from Playing", undo.title),
                                 color = Palette.Dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
                             )
-                            Pill("Undo", onClick = { vm.undoHide() }, compact = true, focusKey = "undo", vm = vm)
+                            Pill(tr("Undo"), onClick = { vm.undoHide() }, compact = true, focusKey = "undo", vm = vm)
                         }
                     }
                 }
@@ -284,7 +285,7 @@ private fun PlayingTab(vm: AppViewModel) {
                         trailing = {
                             Icon(
                                 Icons.Rounded.Close,
-                                contentDescription = "Remove from Playing",
+                                contentDescription = tr("Remove from Playing"),
                                 tint = Palette.Faint,
                                 modifier = Modifier.size(22.dp).clip(CircleShape).clickable { vm.hideFromPlaying(g.id) },
                             )
@@ -302,11 +303,11 @@ private fun WantToPlayTab(vm: AppViewModel) {
         null, Load.Loading -> LoadingView()
         is Load.Err -> ErrorView(s.message, vm) { vm.refresh() }
         is Load.Ok -> if (s.data.isEmpty()) {
-            EmptyView("Your Want to Play list is empty. Add games to it on retroachievements.org and they show up here.")
+            EmptyView(tr("Your Want to Play list is empty. Add games to it on retroachievements.org and they show up here."))
         } else CardGrid(vm.listState(HomeTab.WantToPlay)) {
             fullWidthItem("count") {
                 Text(
-                    "${num(s.data.size)} games on your list",
+                    tr("{0} games on your list", num(s.data.size)),
                     color = Palette.Dim, fontSize = 12.sp,
                     modifier = Modifier.padding(start = 2.dp, top = 2.dp, bottom = 2.dp),
                 )
@@ -328,7 +329,7 @@ fun WantRow(vm: AppViewModel, key: String, g: WantGame) {
             )
             Text(listOfNotNull(g.console, beatLabel(vm, g.id)).joinToString(" · "), color = Palette.Dim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                if (g.achievements > 0) "${num(g.achievements)} achievements · ${num(g.points)} pts" else "No achievements yet",
+                if (g.achievements > 0) tr("{0} achievements · {1} pts", num(g.achievements), num(g.points)) else tr("No achievements yet"),
                 color = if (g.achievements > 0) Palette.Accent else Palette.Faint,
                 fontSize = 11.sp,
             )
@@ -344,14 +345,14 @@ private fun LibraryTab(vm: AppViewModel) {
         is Load.Err -> ErrorView(s.message, vm) { vm.refresh() }
         is Load.Ok -> {
             val games = vm.sortedLibrary()
-            if (games.isEmpty()) EmptyView("Unlock an achievement and your games show up here.") else CardGrid(vm.listState(HomeTab.Library)) {
+            if (games.isEmpty()) EmptyView(tr("Unlock an achievement and your games show up here.")) else CardGrid(vm.listState(HomeTab.Library)) {
                 fullWidthItem("sort") {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Pill("Sort: ${vm.librarySort.label}", onClick = { vm.option() }, icon = Icons.AutoMirrored.Rounded.List)
+                        Pill(tr("Sort: {0}", vm.librarySort.label), onClick = { vm.option() }, icon = Icons.AutoMirrored.Rounded.List)
                         Spacer(Modifier.weight(1f))
                         val mastered = games.count { it.award == "mastered" }
                         Text(
-                            "${num(games.size)} games" + if (mastered > 0) " · $mastered mastered" else "",
+                            tr("{0} games", num(games.size)) + if (mastered > 0) tr(" · {0} mastered", mastered) else "",
                             color = Palette.Dim, fontSize = 12.sp,
                         )
                     }
@@ -404,7 +405,7 @@ fun GameRow(
                     )
                 }
             } else {
-                Text("No achievements yet", color = Palette.Faint, fontSize = 11.sp)
+                Text(tr("No achievements yet"), color = Palette.Faint, fontSize = 11.sp)
             }
         }
         trailing?.invoke()
@@ -417,7 +418,7 @@ private fun UnlocksTab(vm: AppViewModel) {
     when (val s = vm.unlocks) {
         null, Load.Loading -> LoadingView()
         is Load.Err -> ErrorView(s.message, vm) { vm.refresh() }
-        is Load.Ok -> if (s.data.isEmpty()) EmptyView("Nothing unlocked in the last 30 days.") else CardGrid(vm.listState(HomeTab.Unlocks)) {
+        is Load.Ok -> if (s.data.isEmpty()) EmptyView(tr("Nothing unlocked in the last 30 days.")) else CardGrid(vm.listState(HomeTab.Unlocks)) {
             items(s.data, key = { "${it.achievementId}:${it.date}" }) { u ->
                 FocusRow("u:${u.achievementId}:${u.date}", vm, onClick = { vm.openGame(u.gameId, u.gameTitle) }) {
                     Thumb(u.badgeUrl, 44.dp)
@@ -494,8 +495,8 @@ private fun Identity(vm: AppViewModel, p: Profile, showSignOut: Boolean = true) 
     p.motto?.let { Text("“$it”", color = Palette.Dim, fontSize = 13.sp, textAlign = TextAlign.Center) }
     Spacer(Modifier.height(2.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Pill("Awards", onClick = { vm.openAwards() }, focusKey = "p:awards", vm = vm, icon = Icons.Rounded.Star)
-        Pill("Stats", onClick = { vm.openStats() }, focusKey = "p:stats", vm = vm, icon = Icons.AutoMirrored.Rounded.List)
+        Pill(tr("Awards"), onClick = { vm.openAwards() }, focusKey = "p:awards", vm = vm, icon = Icons.Rounded.Star)
+        Pill(tr("Stats"), onClick = { vm.openStats() }, focusKey = "p:stats", vm = vm, icon = Icons.AutoMirrored.Rounded.List)
     }
 }
 
@@ -503,17 +504,17 @@ private fun Identity(vm: AppViewModel, p: Profile, showSignOut: Boolean = true) 
 private fun Stats(p: Profile) {
     Column(Modifier.widthIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         p.rank?.let { r ->
-            Stat("Site rank", "#${num(r)}" + if (p.totalRanked > 0) " of ${num(p.totalRanked)}" else "", Palette.Accent)
+            Stat(tr("Site rank"), "#${num(r)}" + if (p.totalRanked > 0) tr(" of {0}", num(p.totalRanked)) else "", Palette.Accent)
         }
-        Stat("Hardcore points", num(p.points), Palette.Accent)
-        Stat("Softcore points", num(p.softPoints), Palette.Soft)
+        Stat(tr("Hardcore points"), num(p.points), Palette.Accent)
+        Stat(tr("Softcore points"), num(p.softPoints), Palette.Soft)
         Stat("RetroPoints", num(p.truePoints), Palette.Text)
-        p.memberSince?.let { Stat("Member since", fullDate(it), Palette.Text) }
+        p.memberSince?.let { Stat(tr("Member since"), fullDate(it), Palette.Text) }
         p.richPresence?.let {
             Column(
                 Modifier.fillMaxWidth().clip(Design.cardShape).background(Palette.Surface).padding(10.dp),
             ) {
-                Text("Last seen", color = Palette.Dim, fontSize = 11.sp)
+                Text(tr("Last seen"), color = Palette.Dim, fontSize = 11.sp)
                 Text(it, color = Palette.Text, fontSize = 13.sp)
             }
         }

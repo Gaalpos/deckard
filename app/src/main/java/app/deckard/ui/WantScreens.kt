@@ -19,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import app.deckard.data.RaWeb
+import app.deckard.tr
 
 /**
  * retroachievements.org's own sign-in page, once, so Deckard can add games
@@ -32,9 +33,9 @@ fun RaWebSignInScreen(vm: AppViewModel) {
     DisposableEffect(Unit) { onDispose { vm.leftWebSignIn() } }
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
         Column(Modifier.padding(start = 24.dp, end = 24.dp, top = 14.dp, bottom = 8.dp)) {
-            Text("Sign in to retroachievements.org", style = Type.headline, color = Palette.Text)
+            Text(tr("Sign in to retroachievements.org"), style = Type.headline, color = Palette.Text)
             Text(
-                "Once, so Deckard can edit your Want to Play list. Your password goes to retroachievements.org, never to Deckard.",
+                tr("Once, so Deckard can edit your Want to Play list. Your password goes to retroachievements.org, never to Deckard."),
                 style = Type.body, color = Palette.Dim,
             )
         }
@@ -72,6 +73,6 @@ fun RaWebSignInScreen(vm: AppViewModel) {
             },
             onRelease = { it.destroy() },
         )
-        HintBar("B" to "Back")
+        HintBar("B" to tr("Back"))
     }
 }

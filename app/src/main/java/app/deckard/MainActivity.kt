@@ -520,7 +520,7 @@ private fun App(vm: AppViewModel, wasabi: app.deckard.wasabi.ui.AppViewModel) {
             activity?.finish()
         } else {
             lastBack = now
-            activity?.let { Toast.makeText(it, "Press B again to exit", Toast.LENGTH_SHORT).show() }
+            activity?.let { Toast.makeText(it, tr("Press B again to exit"), Toast.LENGTH_SHORT).show() }
         }
     }
     // Last, so it comes first: B closes the quick settings.
@@ -538,7 +538,7 @@ private fun App(vm: AppViewModel, wasabi: app.deckard.wasabi.ui.AppViewModel) {
             modifier = Modifier.graphicsLayer { alpha = screenAlpha },
             targetState = vm.screen,
             transitionSpec = { (fadeIn(Motion.enter()) + scaleIn(Motion.enter(), initialScale = 0.98f)) togetherWith fadeOut(Motion.exit()) },
-            label = "screen",
+            label = tr("screen"),
         ) { s ->
             when (s) {
                 Screen.Setup -> SetupScreen(vm)
