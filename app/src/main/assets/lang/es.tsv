@@ -266,7 +266,7 @@ Couldn't load the series	No se pudo cargar la serie
 Couldn't load the series' games (error {0}).	No se pudieron cargar los juegos de la serie (error {0}).
 Couldn't load the series' games (error {0}). Press {1} to retry.	No se pudieron cargar los juegos de la serie (error {0}). Pulsa {1} para reintentar.
 Couldn't load the state.	No se pudo cargar el estado.
-Couldn't open the .zip: {0}	No se pudo abrir el .zip: {0}
+Couldn't open the {0}: {1}	No se pudo abrir el {0}: {1}
 Couldn't open the room: {0}	No se pudo abrir la sala: {0}
 Couldn't play together.\n	No se pudo jugar juntos.\n
 Couldn't put that save in place. The one in use is unchanged.	No se pudo colocar esa partida. La que está en uso no ha cambiado.
@@ -1263,7 +1263,13 @@ The top screen big, the touch screen small beside it	La pantalla superior grande
 The touch screen big, the top screen small beside it	La pantalla táctil grande y la superior pequeña al lado
 The yellow cable: smeared color, blended dithering	El cable amarillo: colores corridos y tramas mezcladas
 Then press Start on games to add them	Luego pulsa Start en los juegos para añadirlos
-There's no game inside this .zip.	No hay ningún juego dentro de este .zip.
+There isn't enough free space on the device to unpack this game.	No hay suficiente espacio libre en el dispositivo para descomprimir este juego.
+There's no game inside this {0}.	No hay ningún juego dentro de este {0}.
+This {0} has a password. Deckard can only open archives without one.	Este {0} tiene contraseña. Deckard solo puede abrir archivos comprimidos sin ella.
+This {0} is damaged or incomplete. Copy the game to the device again.	Este {0} está dañado o incompleto. Vuelve a copiar el juego al dispositivo.
+This {0} is packed in a way Deckard can't read. Pack the game again with 7-Zip's normal settings, or as a .zip.	Este {0} está comprimido de una forma que Deckard no puede leer. Vuelve a comprimir el juego con los ajustes normales de 7-Zip, o como .zip.
+This {0} needs too much memory to unpack. Unpack it on a computer, or pack it again as a .zip.	Este {0} necesita demasiada memoria para descomprimirse. Descomprímelo en un ordenador, o vuelve a comprimirlo como .zip.
+Unpacking the game…	Descomprimiendo el juego…
 These settings are only for {0}. Other games don't change.	Estos ajustes son solo para {0}. Los demás juegos no cambian.
 They're sent when the connection is back	Se envían cuando vuelve la conexión
 This collection is empty.\nPress Select on any game to add it.	Esta colección está vacía.\nPulsa Select en cualquier juego para añadirlo.

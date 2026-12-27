@@ -56,6 +56,7 @@ app/src/main/java/app/deckard/
   data/StickLights.kt    the joystick lights (Retroid Pocket 6), through Retroid's system service
   data/Collections.kt    favorites and custom collections, ES-DE import
   data/RaApi.kt          RetroAchievements Web API (game, leaderboards, friends, unlocks)
+  data/GameArchive.kt    games in a .zip or .7z: finding and unpacking them
   data/RaMatch.kt        ROM or disc → RetroAchievements game: RA hash, then title
   data/RaWeb.kt          retroachievements.org scripts: a game's page, Want to Play changes
   data/Clubs.kt          the game clubs: Play Retro Games Club's API and retroshelf's clubs page
@@ -115,6 +116,7 @@ app/src/main/cpp/
                          bezels, AAudio sound, fast-forward, rewind
   achievements.cpp       RetroAchievements through rcheevos' rc_client
   discs.cpp              reads packed discs (CHD, PBP, CSO, RVZ, GCZ, CISO) for their hash
+  sevenzip.cpp           reads .7z games (LZMA, LZMA2 or stored), with libchdr's lzma
   libchdr/               libchdr (BSD) with its lzma, miniz and zstd, unmodified
   rcheevos/              rcheevos v12.5.0 (MIT), unmodified
 native/build-cores.sh    builds the bundled cores from source

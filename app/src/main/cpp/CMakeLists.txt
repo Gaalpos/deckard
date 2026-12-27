@@ -21,8 +21,9 @@ target_compile_options(chdr PRIVATE -O2 -w)
 
 # The built-in player's libretro frontend. The cores themselves are built
 # separately (native/build-cores.sh) and shipped as jniLibs.
-add_library(deckard_player SHARED player.cpp achievements.cpp discs.cpp)
+add_library(deckard_player SHARED player.cpp achievements.cpp discs.cpp sevenzip.cpp)
 target_compile_features(deckard_player PRIVATE cxx_std_17)
 target_compile_options(deckard_player PRIVATE -O2 -Wall)
-target_include_directories(deckard_player PRIVATE rcheevos/src ${CMAKE_CURRENT_SOURCE_DIR})
+target_include_directories(deckard_player PRIVATE rcheevos/src ${CMAKE_CURRENT_SOURCE_DIR}
+    libchdr/deps/lzma-26.02/include)
 target_link_libraries(deckard_player rcheevos chdr z GLESv3 EGL aaudio log dl)

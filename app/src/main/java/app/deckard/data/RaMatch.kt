@@ -8,7 +8,6 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.security.MessageDigest
 import java.text.Normalizer
-import java.util.zip.ZipFile
 
 /** Which RetroAchievements game a ROM is, and how sure Deckard is. */
 data class RaMatch(
@@ -31,7 +30,7 @@ object DiscHash {
 /**
  * Finds a ROM's RetroAchievements game. First the file's RA hash (the same
  * rules as rcheevos' rc_hash for cartridge systems, read straight or from a
- * .zip), looked up in the console's list of known hashes; then its title.
+ * .zip or .7z), looked up in the console's list of known hashes; then its title.
  * Results are kept per file.
  */
 class RaMatcher(context: Context) {
@@ -46,6 +45,8 @@ class RaMatcher(context: Context) {
         saved[game.path]?.let { s ->
             // From before discs had a hash (0.47): looked at again.
             if (system.raConsole in discConsoles && !s.has("disc")) return@let
+            // From before .7z files had one (0.50).
+            if (game.file.extension.lowercase() == "7z" && !s.has("7z")) return@let
             val id = s.optInt("id")
             // Misses are tried again after a week, in case RA added the game.
             if (id > 0) return@withContext RaMatch(id, s.optString("how"), s.optString("hash").ifEmpty { null })
@@ -75,7 +76,7 @@ class RaMatcher(context: Context) {
     }
 
     private fun remember(path: String, m: RaMatch?) {
-        saved[path] = JSONObject().put("id", m?.gameId ?: 0).put("how", m?.how.orEmpty()).put("hash", m?.hash.orEmpty()).put("disc", 1)
+        saved[path] = JSONObject().put("id", m?.gameId ?: 0).put("how", m?.how.orEmpty()).put("hash", m?.hash.orEmpty()).put("disc", 1).put("7z", 1)
             .put("t", System.currentTimeMillis())
         write()
     }
@@ -105,26 +106,17 @@ class RaMatcher(context: Context) {
             return t.replace(Regex("""\band\b"""), " ").filter { it.isLetterOrDigit() }
         }
 
-        private val zipExts = setOf("zip")
-        private val skipInZip = setOf("txt", "nfo", "jpg", "png", "diz", "xml")
-
         /**
          * RetroAchievements' hash for a ROM or, on the systems Deckard
-         * plays, a disc; null for the other disc systems or files Deckard can't read (7z).
+         * plays, a disc; null for the other disc systems.
          */
         fun hashFor(file: File, console: Int): String? {
             if (console in discConsoles) return DiscHash.of(file, console)
             if (console == 27) return md5(file.nameWithoutExtension.toByteArray())   // arcade: the set name
-            if (file.extension.lowercase() in zipExts) {
-                ZipFile(file).use { zip ->
-                    val entry = zip.entries().asSequence().filter { !it.isDirectory && it.name.substringAfterLast('.').lowercase() !in skipInZip }
-                        .maxByOrNull { it.size } ?: return null
-                    if (entry.size > MAX) return null
-                    val bytes = zip.getInputStream(entry).use { it.readBytes() }
-                    return hashBytes(bytes, console)
-                }
+            if (GameArchive.isArchive(file)) {
+                val inside = GameArchive.find(file) ?: return null
+                return if (inside.size > MAX) null else hashBytes(inside.bytes(), console)
             }
-            if (file.extension.lowercase() == "7z") return null
             if (console == 18) return hashNds(file)
             if (file.length() > MAX) return null
             if (console !in cartConsoles) return null

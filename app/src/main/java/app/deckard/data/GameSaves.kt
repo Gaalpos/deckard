@@ -41,13 +41,31 @@ object GameSaves {
         return t.format(if (t.year == LocalDateTime.now().year) shown else shownYear)
     }
 
+    /**
+     * A state from when Deckard gave Mesen-S a .7z as it was (up to 0.50): the archive's own bytes
+     * running as if they were the game. Mesen-S writes the name of the file it was given after
+     * "MSS", two numbers, forty letters and a zero; the other emulators refused a .7z.
+     */
+    fun ofPackedGame(state: File): Boolean = runCatching {
+        java.io.RandomAccessFile(state, "r").use { f ->
+            val head = ByteArray(0x38)
+            f.readFully(head)
+            if (String(head, 0, 3, Charsets.ISO_8859_1) != "MSS") return false
+            val length = java.nio.ByteBuffer.wrap(head).order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt(0x34)
+            if (length !in 1..1024) return false
+            val name = ByteArray(length)
+            f.readFully(name)
+            String(name, Charsets.UTF_8).endsWith(".7z", ignoreCase = true)
+        }
+    }.getOrDefault(false)
+
     /** Every save of [rom]'s, newest first within states and in-game saves. Reads folders: not for the main thread. */
     fun list(rom: File, system: String): List<GameSave> {
         val base = rom.nameWithoutExtension
         val inUse = sram(system, base)
         val out = mutableListOf<GameSave>()
         fun add(f: File, state: Boolean, label: String, from: String, inUse: Boolean = false) {
-            if (f.isFile && f.length() > 0 && out.none { it.file == f }) out += GameSave(f, state, label, from, inUse)
+            if (f.isFile && f.length() > 0 && out.none { it.file == f } && !(state && ofPackedGame(f))) out += GameSave(f, state, label, from, inUse)
         }
         add(state(system, base), true, tr("Save state"), "Deckard")
         add(resumeState(system, base), true, tr("Where you left off"), "Deckard")

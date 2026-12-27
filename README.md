@@ -120,6 +120,6 @@ to sign in again (RetroAchievements, Syncthing, RetroShelf) and download covers 
 
 Deckard is built on the emulators above, [rcheevos](https://github.com/RetroAchievements/rcheevos)
 (MIT) for achievements and [libchdr](https://github.com/rtissera/libchdr) (BSD-3-Clause, with
-lzma, miniz and zstd) to read packed discs. Covers come from
+lzma, miniz and zstd) to read packed discs and .7z games. Covers come from
 [libretro-thumbnails](https://github.com/libretro-thumbnails) and bezels from
 [The Bezel Project](https://github.com/thebezelproject).
