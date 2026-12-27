@@ -9,6 +9,7 @@
 // RaBridge.event for the on-screen popups.
 
 #include "achievements.h"
+#include "discs.h"
 
 #include <jni.h>
 #include <android/log.h>
@@ -46,12 +47,41 @@ bool haveMap = false;
 bool mapChanged = false;   // the core sent a (new) map: rebuild the regions before the next read
 uint32_t memConsole = 0;
 
+// Where the core's memory was when the regions were built, for cores without a map.
+void *memAt = nullptr;
+size_t memSize = 0;
+
 /** (Re)builds the memory regions rcheevos reads from. Some cores (mGBA) send their map on the first frame. */
 void buildRegions() {
     if (regionsReady) rc_libretro_memory_destroy(&regions);
     regionsReady = rc_libretro_memory_init(&regions, haveMap ? &mapCopy : nullptr, getCoreMemoryInfo, memConsole) != 0;
     mapChanged = false;
     if (!regionsReady) LOGE("no memory to watch for console %u", memConsole);
+}
+
+/**
+ * Whether the game's memory can be read now. PPSSPP has none until its first
+ * frames have started the game, and it can be elsewhere after a reset: asked
+ * for once at the start, as it was before, the PSP never had any.
+ */
+bool memoryReady() {
+    if (!memConsole) return false;
+    if (haveMap) {
+        if (mapChanged || !regionsReady) buildRegions();
+        return regionsReady;
+    }
+    void *at = coreMem.data ? coreMem.data(RETRO_MEMORY_SYSTEM_RAM) : nullptr;
+    size_t size = at && coreMem.size ? coreMem.size(RETRO_MEMORY_SYSTEM_RAM) : 0;
+    if (!size) at = nullptr;
+    if (at == memAt && size == memSize) return regionsReady;
+    memAt = at;
+    memSize = size;
+    if (at) buildRegions();
+    else {
+        if (regionsReady) rc_libretro_memory_destroy(&regions);
+        regionsReady = false;
+    }
+    return regionsReady;
 }
 
 // Server requests waiting for an answer, by id.
@@ -103,8 +133,7 @@ void getCoreMemoryInfo(uint32_t id, rc_libretro_core_memory_info_t *info) {
 }
 
 uint32_t readMemory(uint32_t address, uint8_t *buffer, uint32_t n, rc_client_t *) {
-    if (mapChanged && memConsole) buildRegions();
-    if (!regionsReady) return 0;
+    if (!memoryReady()) return 0;
     return rc_libretro_memory_read(&regions, address, buffer, n);
 }
 
@@ -205,14 +234,24 @@ struct LoadArgs {
 };
 LoadArgs loadArgs;
 
+// Signed in, and waiting for the game's memory: loaded without it, every achievement would count as broken.
+int framesWaited = -1;
+constexpr int MAX_WAIT = 60 * 60;
+
+void loadGame(rc_client_t *c) {
+    framesWaited = -1;
+    rc_client_begin_identify_and_load_game(c, loadArgs.consoleId, loadArgs.path.c_str(),
+                                           loadArgs.data.empty() ? nullptr : loadArgs.data.data(), loadArgs.data.size(),
+                                           onGameLoaded, nullptr);
+}
+
 void onLogin(int result, const char *error, rc_client_t *c, void *) {
     if (result != RC_OK) {
         sendEvent(EV_LOGIN_FAILED, 0, nullptr, error ? error : rc_error_str(result), nullptr, nullptr);
         return;
     }
-    rc_client_begin_identify_and_load_game(c, loadArgs.consoleId, loadArgs.path.c_str(),
-                                           loadArgs.data.empty() ? nullptr : loadArgs.data.data(), loadArgs.data.size(),
-                                           onGameLoaded, nullptr);
+    if (memoryReady()) loadGame(c);
+    else framesWaited = 0;
 }
 
 }  // namespace
@@ -240,9 +279,14 @@ void start(const CoreMemory &mem, const std::string &user, const std::string &to
     if (!bridge || user.empty() || token.empty() || consoleId == 0) return;
     coreMem = mem;
     memConsole = consoleId;
-    buildRegions();
+    memAt = nullptr;
+    memSize = 0;
+    framesWaited = -1;
 
     client = rc_client_create(readMemory, serverCall);
+    rc_hash_callbacks_t readers{};
+    discs::readers(readers);
+    rc_client_set_hash_callbacks(client, &readers);
     rc_client_enable_logging(client, RC_CLIENT_LOG_LEVEL_WARN, logMessage);
     rc_client_set_event_handler(client, onEvent);
     rc_client_set_hardcore_enabled(client, hc ? 1 : 0);
@@ -278,7 +322,17 @@ void pump() {
 }
 
 void frame() {
-    if (client) rc_client_do_frame(client);
+    if (!client) return;
+    bool ready = memoryReady();
+    if (framesWaited >= 0) {
+        if (ready) loadGame(client);
+        else if (++framesWaited == MAX_WAIT) {
+            framesWaited = -1;
+            sendEvent(EV_LOAD_FAILED, 0, nullptr, "The emulator doesn't share the game's memory", nullptr, nullptr);
+        }
+    }
+    // Without memory every check would see zeros, and some would pass.
+    if (ready) rc_client_do_frame(client);
 }
 
 void idle() {
@@ -298,6 +352,9 @@ void stop() {
     if (regionsReady) rc_libretro_memory_destroy(&regions);
     regionsReady = false;
     memConsole = 0;
+    memAt = nullptr;
+    memSize = 0;
+    framesWaited = -1;
     std::lock_guard<std::mutex> l(pendingLock);
     pending.clear();
     answers.clear();

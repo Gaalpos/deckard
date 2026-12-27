@@ -229,7 +229,8 @@ class PlayerActivity : ComponentActivity() {
     /** The core has its own settings switched on (a game's own still come first). */
     internal var coreProfileOn by mutableStateOf(false)
 
-    private var keyBits: Map<Int, Int> = dpadBits
+    /** Physical key code → what it presses: joypad bits (several for a combination), or one hotkey's. */
+    private var keyMasks: Map<Int, Int> = dpadBits.mapValues { 1 shl it.value }
     internal var system = "other"
     internal var filter by mutableStateOf(ScreenFilter.Sharp)
     internal var scaling by mutableStateOf(Scaling.Fit)
@@ -431,8 +432,8 @@ class PlayerActivity : ComponentActivity() {
     /** What each button does: a back button's own comes before anything else on it. */
     private fun readKeys() {
         val back = settings.backButtons
-        keyBits = dpadBits + settings.keyBits().filterKeys { it !in back } +
-            back.mapNotNull { (c, t) -> (t as? app.deckard.data.BackTarget.Button)?.let { c to it.action.bit } }
+        keyMasks = (dpadBits + settings.keyBits().filterKeys { it !in back }).mapValues { 1 shl it.value } +
+            back.mapNotNull { (c, t) -> (t as? app.deckard.data.BackTarget.Buttons)?.let { c to it.mask } }
     }
 
     /**
@@ -1398,27 +1399,24 @@ class PlayerActivity : ComponentActivity() {
             }
             return true
         }
-        val bit = keyBits[code] ?: return super.dispatchKeyEvent(event)   // volume etc. stay Android's
+        val mask = keyMasks[code] ?: return super.dispatchKeyEvent(event)   // volume etc. stay Android's
         if (event.action == KeyEvent.ACTION_DOWN) keysHeld.add(code)
-        else if (event.action == KeyEvent.ACTION_UP) {
-            keysHeld.remove(code)
+        else if (event.action == KeyEvent.ACTION_UP) keysHeld.remove(code)
+        if (mask >= 1 shl 16) {
             // Another button on the same action is still down.
-            if (keysHeld.any { keyBits[it] == bit }) return true
-        }
-        if (bit >= 16) {
+            if (event.action == KeyEvent.ACTION_UP && keysHeld.any { keyMasks[it] == mask }) return true
             val down = event.action == KeyEvent.ACTION_DOWN
             // Some handhelds report the pad twice: a second press within 150 ms is the same one.
             val duplicate = down && code == lastHotkey && event.eventTime - lastHotkeyTime < 150
             if (down) { lastHotkey = code; lastHotkeyTime = event.eventTime }
-            if (event.repeatCount == 0 && !duplicate) hotkey(bit, down)
+            if (event.repeatCount == 0 && !duplicate) hotkey(Integer.numberOfTrailingZeros(mask), down)
             return true
         }
-        when (event.action) {
-            KeyEvent.ACTION_DOWN -> keyMask = keyMask or (1 shl bit)
-            KeyEvent.ACTION_UP -> keyMask = keyMask and (1 shl bit).inv()
-        }
-        // Select + Start together: the menu (the game doesn't see the pair).
-        if (keyMask and (1 shl SELECT) != 0 && keyMask and (1 shl START) != 0) {
+        // Everything held, so letting go of a combination leaves what another button still presses.
+        keyMask = keysHeld.fold(0) { m, k -> m or (keyMasks[k] ?: 0) } and 0xFFFF
+        // Select + Start together: the menu (the game doesn't see the pair), unless one button was made to press both.
+        val pair = (1 shl SELECT) or (1 shl START)
+        if (keyMask and pair == pair && keysHeld.none { (keyMasks[it] ?: 0) and pair == pair }) {
             openMenu()
             return true
         }
@@ -1493,7 +1491,7 @@ class PlayerActivity : ComponentActivity() {
         val view = glView ?: return
         val take = Runnable {
             app.deckard.data.Screenshots.take(this, view, title, io) { ok ->
-                show(Popup(null, "Screenshot", if (ok) "Saved" else "Couldn't save it", if (ok) "In Pictures/Deckard" else null, short = true))
+                show(Popup(null, "Screenshot", if (ok) "Saved" else "Couldn't save it", if (ok) "See it in Deckard's Screenshots" else null, short = true))
             }
         }
         if (Native.steady()) handler.postDelayed(take, 40) else take.run()   // not one of the black frames
@@ -1614,7 +1612,7 @@ class PlayerActivity : ComponentActivity() {
         if (system == "gc") {
             // Pads name their triggers' axes one way or the other. With the menu button held they're a shortcut's.
             fun axis(a: Int, b: Int) = if (menuHeld) 0f else maxOf(event.getAxisValue(a), event.getAxisValue(b))
-            fun travel(a: PlayerAction) = settings.keysFor(a).maxOfOrNull {
+            fun travel(a: PlayerAction) = settings.keysFor(a).filter { it !in settings.backButtons }.maxOfOrNull {
                 when (it) {
                     KeyEvent.KEYCODE_BUTTON_L2 -> axis(MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_BRAKE)
                     KeyEvent.KEYCODE_BUTTON_R2 -> axis(MotionEvent.AXIS_RTRIGGER, MotionEvent.AXIS_GAS)

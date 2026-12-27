@@ -1,0 +1,1 @@
+libchdr as shipped with pcsx_rearmed at e18c57469424764a191275868fa292da5899cb42 (deps/libchdr; https://github.com/rtissera/libchdr), BSD-3-Clause, with its lzma (public domain), miniz (MIT) and zstd (BSD) decoders. Unmodified; build files and tests are left out.

@@ -54,16 +54,24 @@ fun BackButtonsScreen(vm: AppViewModel) {
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
         Column(Modifier.weight(1f).fillMaxWidth()) {
             Page(
-                "Back buttons",
-                "For handhelds and pads with extra buttons, on the back or elsewhere. Add one by pressing it, then choose what it does in " +
-                    "every game in the built-in player: a game button, or a shortcut without holding the menu button.",
+                "Back buttons and combinations",
+                "Add a button by pressing it, then choose what it does in every game in the built-in player: one game button, several at once " +
+                    "(L + R), or a shortcut without holding the menu button.",
             ) {
                 OptionCard(
                     title = "Add a back button",
-                    subtitle = if (vm.capturingBack) "Press it now…" else vm.backNote ?: "A, then press the button",
+                    subtitle = if (vm.capturingBack && !vm.capturingAny) "Press it now…" else vm.backNote?.takeIf { !vm.capturingAny } ?: "For handhelds and pads with extra buttons: A, then press the button",
                     icon = Icons.Rounded.Add, showCheck = false, requester = first,
                     onClick = { vm.startBackCapture() },
-                    trailing = { if (vm.capturingBack) Tag("…") },
+                    trailing = { if (vm.capturingBack && !vm.capturingAny) Tag("…") },
+                )
+                OptionCard(
+                    title = "Combination on an ordinary button",
+                    subtitle = if (vm.capturingBack && vm.capturingAny) "Press it now…" else vm.backNote?.takeIf { vm.capturingAny }
+                        ?: "R2 as L + R, say: in games it then does only that",
+                    icon = Icons.Rounded.SportsEsports, showCheck = false,
+                    onClick = { vm.startBackCapture(any = true) },
+                    trailing = { if (vm.capturingBack && vm.capturingAny) Tag("…") },
                 )
                 buttons.forEach { (code, target) ->
                     key(code) {
@@ -91,27 +99,33 @@ fun BackButtonPickScreen(vm: AppViewModel, code: Int) {
     val chosen = remember { FocusRequester() }
     LaunchedEffect(Unit) { requestFocusWhenReady(chosen) }
     val now = vm.player.backButtons[code]
+    // Where the focus starts: on what it did when the page opened.
+    val opened = remember { now }
+    val start = (opened as? BackTarget.Buttons)?.actions?.first()
     fun pick(t: BackTarget?) { vm.setBackButton(code, t); vm.back() }
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
         Column(Modifier.weight(1f).fillMaxWidth()) {
-            Page(BackButtons.name(code), "What it does in games.") {
-                OptionCard("Nothing", { pick(null) }, icon = Icons.Rounded.Block, selected = now == null, requester = if (now == null) chosen else null)
+            Page(BackButtons.name(code), "In games it presses: ${now?.label ?: "nothing"}. A adds a game button or takes it off; all of them are pressed together.") {
+                OptionCard("Nothing", { pick(null) }, icon = Icons.Rounded.Block, selected = now == null, requester = if (opened == null) chosen else null)
                 Text("GAME BUTTONS", style = Type.label, color = Palette.Accent, modifier = Modifier.padding(start = 6.dp, top = 12.dp, bottom = 2.dp))
                 PlayerAction.entries.filter { !it.hotkey }.forEach { a ->
-                    val t = BackTarget.Button(a)
-                    OptionCard(a.label, { pick(t) }, icon = Icons.Rounded.SportsEsports, selected = now == t, requester = if (now == t) chosen else null)
+                    val on = a in (now as? BackTarget.Buttons)?.actions.orEmpty()
+                    OptionCard(
+                        a.label, { vm.setBackButton(code, BackTarget.toggled(now, a)) }, icon = Icons.Rounded.SportsEsports, selected = on,
+                        requester = if (a == start) chosen else null,
+                    )
                 }
                 Text("SHORTCUTS", style = Type.label, color = Palette.Accent, modifier = Modifier.padding(start = 6.dp, top = 12.dp, bottom = 2.dp))
                 Shortcut.entries.forEach { s ->
                     val t = BackTarget.Direct(s)
                     OptionCard(
                         s.label, { pick(t) }, subtitle = if (s == Shortcut.Rewind) "While it's held" else s.about,
-                        icon = Icons.Rounded.RadioButtonChecked, selected = now == t, requester = if (now == t) chosen else null,
+                        icon = Icons.Rounded.RadioButtonChecked, selected = now == t, requester = if (opened == t) chosen else null,
                     )
                 }
                 Spacer(Modifier.height(12.dp))
             }
         }
-        HintBar("A" to "Choose", "B" to "Back")
+        HintBar("A" to "Choose", "B" to "Done")
     }
 }

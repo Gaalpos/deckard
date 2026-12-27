@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
@@ -54,6 +55,7 @@ fun menuIcon(item: MenuItem): ImageVector = when (item) {
     MenuItem.Achievements -> Icons.Rounded.EmojiEvents
     MenuItem.PlayTime -> Icons.Rounded.Timer
     MenuItem.Together -> Icons.Rounded.Groups
+    MenuItem.Screenshots -> Icons.Rounded.PhotoLibrary
     MenuItem.Clubs -> Icons.Rounded.Forum
     MenuItem.Apps -> Icons.Rounded.Android
     MenuItem.Settings -> Icons.Rounded.Settings

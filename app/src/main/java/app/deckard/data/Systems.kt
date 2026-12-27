@@ -38,7 +38,7 @@ object Systems {
     val all: List<GameSystem> = listOf(
         // Nintendo
         s("nes", "Nintendo Entertainment System", "NES", "Nintendo", 1983, "nes unf unif fds", ra = 7, aliases = "famicom fc", builtIn = true, color = 0xFFE4002B),
-        s("fds", "Famicom Disk System", "FDS", "Nintendo", 1986, "fds", ra = 7, builtIn = true, color = 0xFFC8102E),
+        s("fds", "Famicom Disk System", "FDS", "Nintendo", 1986, "fds", ra = 81, builtIn = true, color = 0xFFC8102E),
         s("snes", "Super Nintendo", "SNES", "Nintendo", 1990, "sfc smc fig swc bs st", ra = 3, aliases = "sfc superfamicom snesna", builtIn = true, color = 0xFF7B5CC8),
         s("n64", "Nintendo 64", "N64", "Nintendo", 1996, "n64 z64 v64 ndd", ra = 2, builtIn = true, color = 0xFF009E3D),
         s("gc", "GameCube", "GC", "Nintendo", 2001, "iso rvz gcz ciso gcm dol elf m3u", ra = 16, aliases = "gamecube ngc", color = 0xFF6A5ACD, zipped = false),
@@ -64,7 +64,7 @@ object Systems {
         s("saturn", "Sega Saturn", "Saturn", "Sega", 1994, "chd cue iso m3u ccd mds", ra = 39, color = 0xFF5C6BC0, zipped = false),
         s("dreamcast", "Dreamcast", "DC", "Sega", 1998, "chd cdi gdi m3u cue", ra = 40, aliases = "dc", color = 0xFFF57C00, zipped = false),
         // Sony
-        s("psx", "PlayStation", "PS1", "Sony", 1994, "chd cue pbp m3u iso img ccd ecm exe", ra = 12, aliases = "ps1 playstation", builtIn = true, color = 0xFF9E9E9E, zipped = false),
+        s("psx", "PlayStation", "PS1", "Sony", 1994, "chd cue pbp m3u iso img ccd ecm exe", ra = 12, aliases = "ps ps1 playstation", builtIn = true, color = 0xFF9E9E9E, zipped = false),
         s("ps2", "PlayStation 2", "PS2", "Sony", 2000, "chd iso cso zso gz m3u", ra = 21, color = 0xFF283593, zipped = false),
         s("psp", "PlayStation Portable", "PSP", "Sony", 2004, "iso cso chd pbp", ra = 41, builtIn = true, color = 0xFF212121, zipped = false),
         s("psvita", "PlayStation Vita", "Vita", "Sony", 2011, "vpk psvita", aliases = "vita", color = 0xFF0D47A1, zipped = false),

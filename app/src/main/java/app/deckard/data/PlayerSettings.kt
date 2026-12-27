@@ -201,7 +201,7 @@ enum class Shortcut(val label: String, val about: String, val suggestedKey: Int?
     Reset("Reset", "Restarts the game", null),
     Quit("Quit", "Back to Deckard", null),
     // Last: where someone already gave its button to another shortcut, that one keeps it.
-    Screenshot("Screenshot", "Saves the game's picture in Pictures/Deckard", KeyEvent.KEYCODE_BUTTON_THUMBR),
+    Screenshot("Screenshot", "Saves the game's picture: see it in Deckard's Screenshots", KeyEvent.KEYCODE_BUTTON_THUMBR),
     Performance("Performance overlay", "Frames per second and more: on, and again for off", null);
 
     val defaultKey: Int? get() = if (this == QuickSettings) suggestedKey else null
@@ -567,6 +567,10 @@ data class PlayerSettings(
         .filter { it != PlayerAction.Rewind || rewind }
         .filter { it != PlayerAction.FastForward || fastForward }
         .flatMap { a -> keysFor(a).map { it to a.bit } }.toMap()
+
+    /** What one of [a]'s buttons does instead, when it was given something of its own ([backButtons]). */
+    fun replaced(a: PlayerAction): String? = keysFor(a).firstOrNull { it in backButtons }
+        ?.let { "${keyName(it)} does ${backButtons[it]?.label ?: "nothing"} instead (Back buttons)" }
 
     fun filter(system: String) = filters[system] ?: ScreenFilter.Sharp
     fun scaling(system: String) = scalings[system] ?: Scaling.Fit

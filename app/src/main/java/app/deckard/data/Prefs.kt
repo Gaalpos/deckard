@@ -17,6 +17,13 @@ enum class HomeLayout(val label: String) {
     Shelf("Shelf"),
 }
 
+/** Where the shelf shows its Pinned row. */
+enum class PinnedPlace(val label: String, val about: String) {
+    Top("Top", "Above your games"),
+    Middle("Middle", "Between your games and the second row"),
+    Bottom("Bottom", "Under your games"),
+}
+
 /** RetroAchievements in the built-in player. */
 enum class RaMode(val label: String) {
     Off("Off"),
@@ -48,6 +55,15 @@ class Prefs(context: Context) {
     var homeLayout: HomeLayout
         get() = sp.getString("homeLayout", null)?.let { runCatching { HomeLayout.valueOf(it) }.getOrNull() } ?: HomeLayout.Shelf
         set(v) = sp.edit().putString("homeLayout", v.name).apply()
+
+    var pinnedPlace: PinnedPlace
+        get() = PinnedPlace.entries.firstOrNull { it.name == sp.getString("pinnedPlace", null) } ?: PinnedPlace.Bottom
+        set(v) = sp.edit().putString("pinnedPlace", v.name).apply()
+
+    /** The shelf's second row: Favorites, or Recently played when Favorites is the first. */
+    var homeSecondRow: Boolean
+        get() = sp.getBoolean("homeSecondRow", true)
+        set(v) = sp.edit().putBoolean("homeSecondRow", v).apply()
 
     /** The collection the app starts on: the shelf's games, or the tile focused first (Favorites, Recent, "c:<id>", "all"). */
     var homeCollection: String?

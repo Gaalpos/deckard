@@ -74,6 +74,7 @@ import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.EmojiEvents
@@ -108,6 +109,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.deckard.data.Game
+import app.deckard.data.PinnedPlace
 import coil3.compose.AsyncImage
 import java.io.File
 
@@ -187,7 +189,32 @@ fun ShelfHome(vm: AppViewModel) {
                 val secondScale = remember(shrunk) { { shrunk + (1f - shrunk) * grow.value } }
                 val cardH = big
                 val cardW = big * 0.75f
+                val pinnedRow = @Composable {
+                    if (pins.isNotEmpty()) {
+                        Text(
+                            "PINNED", style = Type.label, color = Palette.Accent,
+                            modifier = Modifier.height(RowLabel).padding(start = 28.dp, top = 8.dp),
+                        )
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 28.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            itemsIndexed(pins, key = { _, p -> p.key }) { i, pin ->
+                                PinTile(
+                                    vm, pin, pinReq[i],
+                                    // Focus here leaves the game rows as they were: their sizes and the game shown above.
+                                    onFocus = { if (!vm.homeMenu) { vm.shelfFocus = 2 to i; vm.onPins = true } },
+                                    first = i == 0, last = i == pins.lastIndex,
+                                )
+                            }
+                        }
+                    }
+                }
+                // Between the rows without a second one is the bottom.
+                val pinsAt = if (vm.pinnedPlace == PinnedPlace.Middle && second == null) PinnedPlace.Bottom else vm.pinnedPlace
                 Column(Modifier.fillMaxSize()) {
+                    if (pinsAt == PinnedPlace.Top) pinnedRow()
                     if (mainGames.isEmpty()) {
                         Text(
                             if (main.key == RECENT) "Games you play show up here." else "Nothing in ${main.title} yet.",
@@ -209,6 +236,7 @@ fun ShelfHome(vm: AppViewModel) {
                             )
                         }
                     }
+                    if (pinsAt == PinnedPlace.Middle) pinnedRow()
                     if (second != null) {
                         Text(
                             second.title.uppercase(), style = Type.label, color = Palette.Accent,
@@ -224,26 +252,7 @@ fun ShelfHome(vm: AppViewModel) {
                             }
                         }
                     }
-                    if (pins.isNotEmpty()) {
-                        Text(
-                            "PINNED", style = Type.label, color = Palette.Accent,
-                            modifier = Modifier.height(RowLabel).padding(start = 28.dp, top = 8.dp),
-                        )
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 28.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            itemsIndexed(pins, key = { _, p -> p.key }) { i, pin ->
-                                PinTile(
-                                    vm, pin, pinReq[i],
-                                    // Focus here leaves the game rows as they were: their sizes and the game shown above.
-                                    onFocus = { if (!vm.homeMenu) { vm.shelfFocus = 2 to i; vm.onPins = true } },
-                                    first = i == 0, last = i == pins.lastIndex,
-                                )
-                            }
-                        }
-                    }
+                    if (pinsAt == PinnedPlace.Bottom) pinnedRow()
                 }
             }
         }
@@ -313,6 +322,7 @@ private fun PinTile(vm: AppViewModel, pin: Pin, requester: FocusRequester, onFoc
 fun pinIcon(pin: Pin): ImageVector = when {
     pin.key == PIN_ACHIEVEMENTS -> Icons.Rounded.EmojiEvents
     pin.key == PIN_PLAYTIME -> Icons.Rounded.Timer
+    pin.key == PIN_SCREENSHOTS -> Icons.Rounded.PhotoLibrary
     pin.key == PIN_CLUBS -> Icons.Rounded.Forum
     pin.key == PIN_SEARCH -> Icons.Rounded.Search
     pin.key == PIN_LIBRARY -> Icons.Rounded.Apps
@@ -582,6 +592,7 @@ fun ShelfMenu(vm: AppViewModel) {
                         MenuItem.Achievements -> { vm.homeMenu = false; vm.openAchievements() }
                         MenuItem.PlayTime -> go(Screen.PlayTime)
                         MenuItem.Together -> go(Screen.Together(null))
+                        MenuItem.Screenshots -> go(Screen.Screenshots)
                         MenuItem.Clubs -> go(Screen.Clubs)
                         MenuItem.Apps -> go(Screen.Apps)
                         MenuItem.Settings -> if (vm.screen == Screen.Settings) vm.homeMenu = false else go(Screen.Settings)
@@ -619,6 +630,7 @@ fun ShelfMenu(vm: AppViewModel) {
                             MenuItem.Library -> gameCount(vm.totalGames)
                             MenuItem.Achievements -> vm.raUser ?: "Sign in to RetroAchievements"
                             MenuItem.Together -> "Join a game hosted on this Wi-Fi"
+                            MenuItem.Screenshots -> "The ones you took in games"
                             MenuItem.Clubs -> "Games played together now"
                             MenuItem.PlayTime -> if (vm.totalPlaySeconds > 0) playtime(vm.totalPlaySeconds) + " in all" else null
                             MenuItem.Settings -> vm.newRelease?.let { "Deckard ${it.version} is out" }

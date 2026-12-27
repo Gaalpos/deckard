@@ -57,6 +57,8 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.ViewCarousel
 import androidx.compose.material.icons.rounded.ViewDay
 import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material3.Text
@@ -83,6 +85,7 @@ import androidx.compose.ui.unit.dp
 import app.deckard.data.HomeLayout
 import kotlinx.coroutines.delay
 import app.deckard.data.MediaSource
+import app.deckard.data.PinnedPlace
 import app.deckard.data.RaMode
 import app.deckard.data.Storage
 
@@ -236,13 +239,29 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     onDefault = { vm.chooseHomeLayout(HomeLayout.Shelf) },
                     trailing = { Tag(vm.homeLayout.label, default = vm.homeLayout == HomeLayout.Shelf) },
                 )
+                if (vm.homeLayout == HomeLayout.Shelf) OptionCard(
+                    title = if (vm.shelf.key == FAVORITES) "Recently played row" else "Favorites row",
+                    subtitle = if (vm.homeSecondRow) "The shelf's second row, when there's something in it" else "Hidden: the first row has its place",
+                    icon = Icons.Rounded.Star, showCheck = false,
+                    onClick = { vm.showSecondRow(!vm.homeSecondRow) },
+                    onDefault = { vm.showSecondRow(true) },
+                    trailing = { Tag(if (vm.homeSecondRow) "Shown" else "Hidden", default = vm.homeSecondRow) },
+                )
                 OptionCard(
                     title = "Pinned",
                     subtitle = if (vm.pins.isEmpty()) "Nothing pinned: the shelf has no Pinned row"
-                    else "The shelf's bottom row: " + vm.pins.joinToString(", ") { it.title },
+                    else "What it shows and in which order: " + vm.pins.joinToString(", ") { it.title },
                     icon = Icons.Rounded.PushPin, showCheck = false,
                     onClick = { go(Screen.PinOptions) },
                     requester = req(Screen.PinOptions),
+                )
+                if (vm.homeLayout == HomeLayout.Shelf && vm.pins.isNotEmpty()) OptionCard(
+                    title = "Pinned row's place",
+                    subtitle = vm.pinnedPlace.about,
+                    icon = Icons.Rounded.SwapVert, showCheck = false,
+                    onClick = { vm.choosePinnedPlace(PinnedPlace.entries.let { it[(vm.pinnedPlace.ordinal + 1) % it.size] }) },
+                    onDefault = { vm.choosePinnedPlace(PinnedPlace.Bottom) },
+                    trailing = { Tag(vm.pinnedPlace.label, default = vm.pinnedPlace == PinnedPlace.Bottom) },
                 )
                 OptionCard(
                     title = "Left side menu",

@@ -142,8 +142,8 @@ fun PlayerSection(
         requester = controlsRequester,
     )
     OptionCard(
-        title = "Back buttons",
-        subtitle = if (p.backButtons.isEmpty()) "Extra buttons on the back of a handheld or a pad: make them a game button or a shortcut"
+        title = "Back buttons and combinations",
+        subtitle = if (p.backButtons.isEmpty()) "Make an extra button, or any other, press one game button, several at once or a shortcut"
         else p.backButtons.entries.joinToString(" · ") { (c, t) -> app.deckard.data.BackButtons.name(c) + ": " + (t?.label ?: "nothing") },
         icon = Icons.Rounded.Gamepad, showCheck = false,
         onClick = openBackButtons,
@@ -517,6 +517,7 @@ private fun ControlRow(vm: AppViewModel, a: PlayerAction, requester: FocusReques
         title = a.labelOn(core),
         subtitle = when {
             waiting -> "Press ${if (vm.capturingMore) "another" else "the"} button for ${a.labelOn(core)}…"
+            s.replaced(a) != null -> s.replaced(a)
             keys.size > 1 -> "Any of them · X takes the last one off"
             a.hotkey && keys.isEmpty() -> "Off · A to give it a button"
             a == PlayerAction.FastForward -> "Hold for faster play · X turns it off"

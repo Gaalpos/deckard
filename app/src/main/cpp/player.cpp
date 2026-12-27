@@ -42,6 +42,7 @@
 
 #include "libretro.h"
 #include "achievements.h"
+#include "discs.h"
 
 /** Core options Deckard sets (key → value); any other option keeps the core's default. */
 static std::map<std::string, std::string> coreOptions;
@@ -1683,6 +1684,11 @@ JNIEXPORT void JNICALL Java_app_deckard_player_Native_raStart(JNIEnv *env, jclas
     ach::CoreMemory mem{core.get_memory_data, core.get_memory_size};
     ach::start(mem, str(env, user), str(env, token), hardcore, uint32_t(consoleId), str(env, rom),
                romData.empty() ? nullptr : romData.data(), romData.size());
+}
+
+/** A file's RetroAchievements hash, for the library: "" when it can't be worked out. No game needs to be running. */
+JNIEXPORT jstring JNICALL Java_app_deckard_data_DiscHash_hash(JNIEnv *env, jclass, jint consoleId, jstring path) {
+    return env->NewStringUTF(discs::hash(uint32_t(consoleId), str(env, path)).c_str());
 }
 
 /** Hardcore off for the rest of the session (allowed any time; turning it on would need a reset). */

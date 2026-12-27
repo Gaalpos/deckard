@@ -64,7 +64,7 @@ fun PinOptionsScreen(vm: AppViewModel) {
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
         Text("Pinned", style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
         Text(
-            "The shelf's bottom row: collections, systems and parts of Deckard you want a press away. " +
+            "The shelf's Pinned row: collections, systems and parts of Deckard you want a press away. " +
                 "A pins or unpins; Y picks a pin up to move it with up and down.",
             style = Type.body, color = Palette.Dim,
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 8.dp),

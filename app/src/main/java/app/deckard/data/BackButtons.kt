@@ -7,7 +7,8 @@ import android.view.KeyEvent
  * Buttons on the back of a handheld or a pad (M1, M2, paddles…). Android has no
  * names for them, and controllers list spare buttons they don't have, so Deckard
  * learns them: Settings → Emulation → Back buttons, then a press. Each one then
- * does what a game button or a shortcut does ([PlayerSettings.backButtons]).
+ * does what a shortcut or one or more game buttons do ([PlayerSettings.backButtons]).
+ * An ordinary button can be added too, to press several at once.
  *
  * One that the handheld's own software already turned into an ordinary button
  * (A, L1…) can't be told apart from it.
@@ -29,18 +30,32 @@ object BackButtons {
     fun name(code: Int): String = if (code < 0) "Button ${-code}" else "Button ${keyName(code)}"
 }
 
-/** What a back button does: a game button or one of the menu button's shortcuts, on its own. */
+/** What a back button does: game buttons, all pressed together, or one of the menu button's shortcuts, on its own. */
 sealed interface BackTarget {
     val id: String
 
-    data class Button(val action: PlayerAction) : BackTarget { override val id get() = "button:${action.name}" }
+    /** In [PlayerAction]'s order, never empty. */
+    data class Buttons(val actions: List<PlayerAction>) : BackTarget {
+        override val id get() = "button:" + actions.joinToString("+") { it.name }
+        /** The joypad bits they press. */
+        val mask get() = actions.fold(0) { m, a -> m or (1 shl a.bit) }
+    }
     data class Direct(val shortcut: Shortcut) : BackTarget { override val id get() = "shortcut:${shortcut.name}" }
 
-    val label: String get() = when (this) { is Button -> action.label; is Direct -> shortcut.label }
+    val label: String get() = when (this) { is Buttons -> actions.joinToString(" + ") { it.label }; is Direct -> shortcut.label }
 
     companion object {
+        fun buttons(actions: Collection<PlayerAction>): BackTarget? =
+            PlayerAction.entries.filter { it in actions && !it.hotkey }.takeIf { it.isNotEmpty() }?.let { Buttons(it) }
+
+        /** [now] with [a] added, or taken off when it's there already; null: none left. */
+        fun toggled(now: BackTarget?, a: PlayerAction): BackTarget? {
+            val had = (now as? Buttons)?.actions.orEmpty()
+            return buttons(if (a in had) had - a else had + a)
+        }
+
         fun from(id: String): BackTarget? = when (id.substringBefore(':')) {
-            "button" -> PlayerAction.entries.firstOrNull { it.name == id.substringAfter(':') }?.let { Button(it) }
+            "button" -> id.substringAfter(':').split('+').let { names -> buttons(PlayerAction.entries.filter { it.name in names }) }
             "shortcut" -> Shortcut.entries.firstOrNull { it.name == id.substringAfter(':') }?.let { Direct(it) }
             else -> null
         }

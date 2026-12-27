@@ -18,6 +18,16 @@ data class RaMatch(
     val hash: String?,
 )
 
+/** The hash of a disc, packed or not (cpp/discs.cpp), or of a .pbp. */
+object DiscHash {
+    fun of(file: File, console: Int): String? = runCatching {
+        System.loadLibrary("deckard_player")
+        hash(console, file.path).ifEmpty { null }
+    }.getOrNull()
+
+    @JvmStatic private external fun hash(consoleId: Int, path: String): String
+}
+
 /**
  * Finds a ROM's RetroAchievements game. First the file's RA hash (the same
  * rules as rcheevos' rc_hash for cartridge systems, read straight or from a
@@ -34,6 +44,8 @@ class RaMatcher(context: Context) {
     /** null: no match (for now). */
     suspend fun match(api: RaApi, game: Game, system: GameSystem): RaMatch? = withContext(Dispatchers.IO) {
         saved[game.path]?.let { s ->
+            // From before discs had a hash (0.47): looked at again.
+            if (system.raConsole in discConsoles && !s.has("disc")) return@let
             val id = s.optInt("id")
             // Misses are tried again after a week, in case RA added the game.
             if (id > 0) return@withContext RaMatch(id, s.optString("how"), s.optString("hash").ifEmpty { null })
@@ -63,7 +75,7 @@ class RaMatcher(context: Context) {
     }
 
     private fun remember(path: String, m: RaMatch?) {
-        saved[path] = JSONObject().put("id", m?.gameId ?: 0).put("how", m?.how.orEmpty()).put("hash", m?.hash.orEmpty())
+        saved[path] = JSONObject().put("id", m?.gameId ?: 0).put("how", m?.how.orEmpty()).put("hash", m?.hash.orEmpty()).put("disc", 1)
             .put("t", System.currentTimeMillis())
         write()
     }
@@ -97,10 +109,11 @@ class RaMatcher(context: Context) {
         private val skipInZip = setOf("txt", "nfo", "jpg", "png", "diz", "xml")
 
         /**
-         * RetroAchievements' hash for a cartridge ROM, or null for systems
-         * whose hash needs more (CDs) or files Deckard can't read (7z).
+         * RetroAchievements' hash for a ROM or, on the systems Deckard
+         * plays, a disc; null for the other disc systems or files Deckard can't read (7z).
          */
         fun hashFor(file: File, console: Int): String? {
+            if (console in discConsoles) return DiscHash.of(file, console)
             if (console == 27) return md5(file.nameWithoutExtension.toByteArray())   // arcade: the set name
             if (file.extension.lowercase() in zipExts) {
                 ZipFile(file).use { zip ->
@@ -120,14 +133,17 @@ class RaMatcher(context: Context) {
 
         private const val MAX = 64L * 1024 * 1024
 
+        /** PlayStation, GameCube and PSP: read by the player's own code. */
+        private val discConsoles = setOf(12, 16, 41)
+
         /** Consoles hashed as whole files (with the header rules below). */
-        private val cartConsoles = setOf(1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 13, 14, 15, 17, 24, 25, 28, 29, 33, 44, 45, 46, 50, 51, 53)
+        private val cartConsoles = setOf(1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 13, 14, 15, 17, 24, 25, 28, 29, 33, 44, 45, 46, 50, 51, 53, 81)
 
         private fun hashBytes(b: ByteArray, console: Int): String? {
             if (console == 18) return hashNdsBytes(b)
             if (console !in cartConsoles) return null
             val start = when (console) {
-                7 -> if (b.size > 16 && (b.startsWith("NES\u001a") || b.startsWith("FDS\u001a"))) 16 else 0
+                7, 81 -> if (b.size > 16 && (b.startsWith("NES\u001a") || b.startsWith("FDS\u001a"))) 16 else 0
                 3 -> if (b.size % 8192 == 512) 512 else 0                       // SNES copier header
                 8 -> if (b.size % 1024 == 512) 512 else 0                       // PC Engine header
                 13 -> if (b.startsWith("LYNX\u0000")) 64 else 0                 // Lynx header

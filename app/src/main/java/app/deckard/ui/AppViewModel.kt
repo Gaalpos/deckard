@@ -1,6 +1,7 @@
 package app.deckard.ui
 
 import app.deckard.data.CoverCandidate
+import app.deckard.data.PinnedPlace
 import app.deckard.data.RetroShelf
 import app.deckard.data.CoverSearch
 
@@ -141,6 +142,9 @@ sealed interface Screen {
     data object PlayTime : Screen
     /** The game clubs: what people are playing together now. */
     data object Clubs : Screen
+    /** The pictures the Screenshot shortcut saved, and one of them full screen. */
+    data object Screenshots : Screen
+    data object ScreenshotView : Screen
     /** The device's apps, and making Deckard the home app. */
     data object Apps : Screen
     /** Playing together on the same Wi-Fi: hosting [path], or (null) the games hosted nearby. */
@@ -198,6 +202,7 @@ enum class MenuItem(val label: String) {
     Recent("Recently played"),
     Achievements("Achievements"),
     PlayTime("Play time"),
+    Screenshots("Screenshots"),
     Together("Play together"),
     Clubs("Clubs"),
     Apps("Apps"),
@@ -213,7 +218,8 @@ const val PIN_LIBRARY = "go:library"
 const val PIN_SETTINGS = "go:settings"
 const val PIN_APPS = "go:apps"
 const val PIN_CLUBS = "go:clubs"
-private val shortcutPins = listOf(PIN_ACHIEVEMENTS, PIN_PLAYTIME, PIN_CLUBS, PIN_SEARCH, PIN_LIBRARY, PIN_APPS, PIN_SETTINGS)
+const val PIN_SCREENSHOTS = "go:screenshots"
+private val shortcutPins = listOf(PIN_ACHIEVEMENTS, PIN_PLAYTIME, PIN_SCREENSHOTS, PIN_CLUBS, PIN_SEARCH, PIN_LIBRARY, PIN_APPS, PIN_SETTINGS)
 
 /** Pinned until the user changes them. */
 private val defaultPins = listOf(PIN_ACHIEVEMENTS, PIN_PLAYTIME, ALL)
@@ -304,6 +310,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- settings that redraw the UI ----
 
+    var pinnedPlace by mutableStateOf(prefs.pinnedPlace)
+        private set
+    var homeSecondRow by mutableStateOf(prefs.homeSecondRow)
+        private set
     var homeLayout by mutableStateOf(prefs.homeLayout)
         private set
     var mediaSource by mutableStateOf(prefs.mediaSource)
@@ -883,6 +893,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun clearLaunchError() { launchError = null }
 
     fun chooseHomeLayout(l: HomeLayout) { prefs.homeLayout = l; homeLayout = l }
+    fun choosePinnedPlace(p: PinnedPlace) { prefs.pinnedPlace = p; pinnedPlace = p }
+    fun showSecondRow(on: Boolean) { prefs.homeSecondRow = on; homeSecondRow = on }
     fun chooseMediaSource(m: MediaSource) {
         prefs.mediaSource = m
         mediaSource = m
@@ -1116,10 +1128,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val shelf: GameList get() = shelfState.value
     private val shelfState = derivedStateOf { listFor(homeCollection) ?: listFor(RECENT)!! }
 
-    /** The row under it: Favorites, or Recently played when Favorites is already the main row. */
+    /** The row under it, unless hidden: Favorites, or Recently played when Favorites is already the main row. */
     val secondShelf: GameList? get() = secondShelfState.value
     private val secondShelfState = derivedStateOf {
-        listFor(if (shelf.key == FAVORITES) RECENT else FAVORITES)?.takeIf { it.games.isNotEmpty() }
+        listFor(if (shelf.key == FAVORITES) RECENT else FAVORITES)?.takeIf { homeSecondRow && it.games.isNotEmpty() }
     }
 
     /** The shelf's focused game: its picture fills the background. */
@@ -2064,29 +2076,35 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     private var backAsked = 0L
 
-    fun startBackCapture() {
+    /** Waiting for an ordinary button, to give it a combination, rather than for a spare one. */
+    var capturingAny by mutableStateOf(false)
+        private set
+
+    fun startBackCapture(any: Boolean = false) {
         backNote = null
+        capturingAny = any
         capturingBack = true
         backAsked = android.os.SystemClock.uptimeMillis()
         captureTimeout?.cancel()
         captureTimeout = viewModelScope.launch {
             delay(8_000)
-            if (capturingBack) { capturingBack = false; backNote = "Nothing came through: Android doesn't pass that button on, or it needs turning on in the device's settings" }
+            if (capturingBack) { capturingBack = false; backNote = if (capturingAny) "Nothing was pressed" else "Nothing came through: Android doesn't pass that button on, or it needs turning on in the device's settings" }
         }
     }
 
     /** Called by MainActivity with every key while [capturingBack]; true when it was taken. */
     fun captureBack(e: android.view.KeyEvent): Boolean {
         if (e.eventTime - backAsked < 200) return true   // the press that asked, reported twice
-        val code = app.deckard.data.BackButtons.code(e)
+        val code = app.deckard.data.BackButtons.code(e) ?: e.keyCode.takeIf { capturingAny && android.view.KeyEvent.isGamepadButton(it) && !app.deckard.data.isMenuButton(e) }
         if (code == null && !android.view.KeyEvent.isGamepadButton(e.keyCode)) return false
         captureTimeout?.cancel()
         capturingBack = false
         if (code == null) {
-            backNote = "That came through as ${app.deckard.data.keyName(e.keyCode)}, an ordinary button. If it's on the back, the device's own settings decide what it does"
+            backNote = "That came through as ${app.deckard.data.keyName(e.keyCode)}, an ordinary button. If it's on the back, the device's own settings decide what it does. Combination on an ordinary button, below, changes it anyway"
             return true
         }
-        if (code !in player.backButtons) setBackButton(code, null)
+        // An ordinary one starts as what it does now, so nothing changes until something is picked.
+        if (code !in player.backButtons) setBackButton(code, app.deckard.data.BackTarget.buttons(app.deckard.data.PlayerAction.entries.filter { code in player.keysFor(it) }))
         open(Screen.BackButtonPick(code))
         return true
     }
@@ -2447,6 +2465,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             Screen.Update -> cancelUpdate()
             Screen.Clubs -> clubFocus?.takeIf { k -> clubsShown().any { it.key == k } }?.let { toggleFollow(it) }
             // Twice: the first press asks.
+            Screen.Screenshots, Screen.ScreenshotView -> shotNow()?.let { shot ->
+                if (screenshotArmed == shot.file.path) { screenshotArmed = null; deleteScreenshot(shot) } else screenshotArmed = shot.file.path
+            }
             Screen.PlayTime -> playTimeFocus?.let { p ->
                 if (playTimeArmed == p) { playTimeArmed = null; removePlayTime(p) } else playTimeArmed = p
             }
@@ -2534,6 +2555,43 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         runCatching { app.startActivity(Updates.permissionIntent(app)) }
     }
 
+    // ---- screenshots ----
+
+    /** Newest first; null until they're read. */
+    var screenshots by mutableStateOf<List<app.deckard.data.Screenshots.Shot>?>(null)
+        private set
+    /** The one with focus, or full screen. */
+    var screenshotIndex by mutableStateOf(0)
+    /** X was pressed once on this one: again deletes it. */
+    var screenshotArmed by mutableStateOf<String?>(null)
+
+    fun loadScreenshots() {
+        viewModelScope.launch {
+            val now = withContext(Dispatchers.IO) { app.deckard.data.Screenshots.all() }
+            // Still on the same picture when newer ones came before it.
+            val was = shotNow()?.file
+            screenshots = now
+            screenshotIndex = now.indexOfFirst { it.file == was }.takeIf { it >= 0 } ?: screenshotIndex.coerceIn(0, maxOf(0, now.lastIndex))
+        }
+    }
+
+    private fun shotNow() = screenshots?.getOrNull(screenshotIndex)
+
+    fun nextScreenshot(by: Int) {
+        val n = screenshots?.size ?: return
+        screenshotArmed = null
+        screenshotIndex = (screenshotIndex + by).coerceIn(0, maxOf(0, n - 1))
+    }
+
+    private fun deleteScreenshot(shot: app.deckard.data.Screenshots.Shot) {
+        viewModelScope.launch {
+            if (!withContext(Dispatchers.IO) { app.deckard.data.Screenshots.delete(getApplication(), shot) }) return@launch
+            val left = screenshots.orEmpty() - shot
+            screenshotIndex = screenshotIndex.coerceIn(0, maxOf(0, left.lastIndex))
+            screenshots = left
+        }
+    }
+
     // ---- pins on the shelf ----
 
     /** Pinned keys in order (some may point at a collection that's gone; [pins] skips those). */
@@ -2550,6 +2608,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 when (key) {
                     PIN_ACHIEVEMENTS -> Pin(key, "Achievements", raUser ?: "Sign in to RetroAchievements", null, null)
                     PIN_PLAYTIME -> Pin(key, "Play time", if (totalPlaySeconds > 0) playtime(totalPlaySeconds) + " in all" else "Time per game", null, null)
+                    PIN_SCREENSHOTS -> Pin(key, "Screenshots", "The ones you took in games", null, null)
                     PIN_CLUBS -> Pin(key, "Clubs", "Games played together now", null, null)
                     PIN_SEARCH -> Pin(key, "Search", "Every game, every system", null, null)
                     PIN_LIBRARY -> Pin(key, "Library", "Collections and systems", null, null)
@@ -2589,6 +2648,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             PIN_ACHIEVEMENTS -> openAchievements()
             PIN_PLAYTIME -> open(Screen.PlayTime)
             PIN_CLUBS -> open(Screen.Clubs)
+            PIN_SCREENSHOTS -> open(Screen.Screenshots)
             PIN_SEARCH -> open(Screen.Search)
             PIN_LIBRARY -> open(Screen.Library)
             PIN_SETTINGS -> open(Screen.Settings)
@@ -2740,6 +2800,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             Screen.Search -> if (searchOnKeys) searchType(" ") else focusedGame?.let { openDetails(it) }
             Screen.Library -> open(Screen.Search)
             Screen.PlayTime -> togglePlayTimeView()
+            Screen.Screenshots, Screen.ScreenshotView -> shotNow()?.let { shot -> runCatching { app.deckard.data.Screenshots.share(getApplication(), shot) } }
             Screen.Clubs -> clubsShown().firstOrNull { it.key == clubFocus }?.let { openClubPage(it) }
             Screen.Apps -> appsFocus?.let { openAppInfo(getApplication(), it) }
             Screen.ScreenOptions -> screenFocus?.let { cycleSystemBezel(it) }
@@ -2760,6 +2821,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** L1 / R1: the previous or next tab on a details page, or the other one in Clubs. */
     fun onShoulder(dir: Int) {
         if (screen == Screen.Clubs) { pickClubTab(ClubTab.entries[(clubTab.ordinal + dir).mod(ClubTab.entries.size)]); return }
+        if (screen == Screen.ScreenshotView) { nextScreenshot(dir); return }
         val s = screen as? Screen.Details ?: return
         val st = details[s.path] ?: return
         val tabs = tabsFor(st)

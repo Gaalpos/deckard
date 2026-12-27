@@ -520,7 +520,7 @@ private fun ColumnScope.ControlsPage(a: PlayerActivity) {
             val waiting = a.capturing == act
             OptionCard(
                 act.labelOn(a.coreId), { a.capture(act) },
-                subtitle = if (waiting) "Press ${if (a.capturingMore) "another" else "the"} button for ${act.labelOn(a.coreId)}…" else null,
+                subtitle = if (waiting) "Press ${if (a.capturingMore) "another" else "the"} button for ${act.labelOn(a.coreId)}…" else s.replaced(act),
                 icon = Icons.Rounded.SportsEsports, showCheck = false, compact = true,
                 requester = if (i == 0) first else null,
                 modifier = Modifier.onX { a.changeControls { it.removeKey(act) } }.onY { a.changeControls { it.assignDefault(act, a.coreId) } }.onStart { a.capture(act, more = true) },
@@ -550,6 +550,7 @@ private fun ColumnScope.ControlsPage(a: PlayerActivity) {
                 subtitle = when {
                     waiting -> "Press ${if (a.capturingMore) "another" else "the"} button for ${act.label}…"
                     key == null -> "Off · A to give it a button"
+                    s.replaced(act) != null -> s.replaced(act)
                     s.keysFor(act).size > 1 -> "X takes the last one off"
                     else -> "X turns it off"
                 },
