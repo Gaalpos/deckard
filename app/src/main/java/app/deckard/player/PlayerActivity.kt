@@ -89,6 +89,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import app.deckard.data.BIT_FAST_FORWARD
 import app.deckard.data.BIT_REWIND
+import app.deckard.data.GameArchive
+import app.deckard.data.GameSaves
 import app.deckard.data.PlayerSettings
 import app.deckard.data.Prefs
 import app.deckard.data.Scaling
@@ -116,7 +118,6 @@ import java.io.File
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.Executors
-import java.util.zip.ZipFile
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
@@ -134,6 +135,10 @@ import javax.microedition.khronos.opengles.GL10
  */
 class PlayerActivity : ComponentActivity() {
     companion object {
+        /** Games this big, unpacked, take long enough that the player says what it's doing. */
+        private const val BIG = 24L * 1024 * 1024
+        /** How unpacking a big game went, for the player that opens next (the process plays one game). */
+        private var unpacked: Result<File>? = null
         const val EXTRA_CORE = "app.deckard.player.CORE"
         const val EXTRA_ROM = "app.deckard.player.ROM"
         /** Brought back from Deckard's own screens (see [app.deckard.data.RunningGame]): to play on, with the quick settings, or to close. */
@@ -170,6 +175,8 @@ class PlayerActivity : ComponentActivity() {
     /** Where the game was when it was last closed: written on close, loaded at start. Apart from the save state. */
     private var resumePath = ""
     private var loadError by mutableStateOf<String?>(null)
+    /** A big game is being unpacked; until it's done [loadError] says so, and there's no game to play or save. */
+    private var unpacking by mutableStateOf(false)
     internal var menuOpen by mutableStateOf(false)
     /** The quick settings panel on the right (like SteamOS's quick access menu). */
     internal var panelOpen by mutableStateOf(false)
@@ -344,14 +351,7 @@ class PlayerActivity : ComponentActivity() {
         setUpTogether()
         Native.setUsername(raw.playerName.ifBlank { app.deckard.data.Together.deviceName(this) })
         applySettings()
-        loadError = start()
-        Native.setRewindEnabled(loadError == null && settings.rewind && !playingTogether)
-        if (loadError == null && !playingTogether) resume()
-        if (loadError == null && playingTogether) handler.postDelayed(watchRoom, 500)
-        if (loadError == null) startAchievements()
-        if (loadError == null) app.deckard.data.RunningGame.note(this, intent.getStringExtra(EXTRA_ROM).orEmpty(), title, system)
-        // What the core's options are, for Settings → Emulation when no game is running.
-        if (loadError == null) Native.coreOptions().let { json -> io.execute { app.deckard.data.CoreOptions.saveList(this, coreId, json) } }
+        open()
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 back()
@@ -362,6 +362,45 @@ class PlayerActivity : ComponentActivity() {
                 Box(Modifier.fillMaxSize().onFocusChanged { keyFocus.anyFocused = it.hasFocus }) { PlayerScreen() }
             }
         }
+    }
+
+    /** Starts the game: at once, or for a big one in an archive after unpacking it out of the way, with a note on the screen. */
+    private fun open() {
+        val rom = File(intent.getStringExtra(EXTRA_ROM).orEmpty())
+        val ready = unpacked
+        unpacked = null
+        if (ready != null) { ready.onSuccess(::begin).onFailure { loadError = GameArchive.message(rom, it) }; return }
+        if (!rom.isFile || !GameArchive.isArchive(rom)) { begin(rom); return }
+        val inside = runCatching { GameArchive.find(rom) }.getOrElse { loadError = GameArchive.message(rom, it); return }
+        if (inside == null) { loadError = tr("There's no game inside this {0}.", "." + rom.extension.lowercase()); return }
+        val dir = File(cacheDir, "player")
+        if (inside.size < BIG) {
+            runCatching { GameArchive.unpack(inside, dir) }.onSuccess(::begin).onFailure { loadError = GameArchive.message(rom, it) }
+            return
+        }
+        unpacking = true
+        loadError = tr("Unpacking the game…")
+        kotlin.concurrent.thread(name = "unpack") {
+            val done = runCatching { GameArchive.unpack(inside, dir) }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                // Opened anew, as if it had been ready all along: the game's picture never shows in a window that was there before it.
+                unpacked = done
+                recreate()
+            }
+        }
+    }
+
+    /** Loads the game from [content] (the game's file, or what was in its archive) and gets everything around it going. */
+    private fun begin(content: File) {
+        loadError = start(content)
+        Native.setRewindEnabled(loadError == null && settings.rewind && !playingTogether)
+        if (loadError == null && !playingTogether) resume()
+        if (loadError == null && playingTogether) handler.postDelayed(watchRoom, 500)
+        if (loadError == null) startAchievements()
+        if (loadError == null) app.deckard.data.RunningGame.note(this, intent.getStringExtra(EXTRA_ROM).orEmpty(), title, system)
+        // What the core's options are, for Settings → Emulation when no game is running.
+        if (loadError == null) Native.coreOptions().let { json -> io.execute { app.deckard.data.CoreOptions.saveList(this, coreId, json) } }
     }
 
     /** Back (B, or Android's back): one step out of whatever is open. */
@@ -690,7 +729,7 @@ class PlayerActivity : ComponentActivity() {
         val sys = system
         val base = File(intent.getStringExtra(EXTRA_ROM).orEmpty()).nameWithoutExtension
         io.execute {
-            val ok = if (save.state) Native.loadState(save.file.path) else {
+            val ok = if (save.state) !GameSaves.ofPackedGame(save.file) && Native.loadState(save.file.path) else {
                 Native.saveSram()
                 app.deckard.data.GameSaves.backUp(sys, listOf(app.deckard.data.GameSaves.sram(sys, base))) && Native.loadSram(save.file.path)
             }
@@ -836,18 +875,16 @@ class PlayerActivity : ComponentActivity() {
     internal fun openBluetooth() = runCatching { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
 
     /** Loads the core and the game; returns what went wrong, or null. */
-    private fun start(): String? {
+    private fun start(content: File): String? {
         val core = BuiltInCores.byId(intent.getStringExtra(EXTRA_CORE)) ?: return tr("Unknown built-in core.")
         val rom = intent.getStringExtra(EXTRA_ROM)?.let(::File) ?: return tr("No game was given.")
         if (!rom.isFile) return tr("The game file isn't there anymore:\n{0}", rom.path)
-        val content = runCatching { unpack(rom) }.getOrElse { return tr("Couldn't open the .zip: {0}", it.message) }
-            ?: return tr("There's no game inside this .zip.")
         val saves = BuiltInCores.saveDir(system).apply { mkdirs() }
         val states = BuiltInCores.stateDir(system).apply { mkdirs() }
         val base = rom.nameWithoutExtension
         statePath = File(states, "$base.state").path
         resumePath = File(states, "$base.resume.state").path
-        File(statePath).takeIf { it.isFile }?.let { stateSavedAt = it.lastModified() }
+        File(statePath).takeIf { it.isFile && !GameSaves.ofPackedGame(it) }?.let { stateSavedAt = it.lastModified() }
         gamePath = content.path
         consoleId = Systems.byId(system)?.raConsole ?: 0
         val sram = File(saves, "$base.srm")
@@ -876,7 +913,8 @@ class PlayerActivity : ComponentActivity() {
     private fun resume() {
         val picked = intent.getStringExtra(EXTRA_STATE)
         val file = File(picked ?: resumePath)
-        if (picked == null && !settings.resume || !file.isFile) return
+        // One from before Deckard unpacked .7z games (0.50): there's no game in it to go back to.
+        if (picked == null && (!settings.resume || GameSaves.ofPackedGame(file)) || !file.isFile) return
         val prefs = Prefs(this)
         val hardcore = prefs.raMode == RaMode.Hardcore && prefs.raPlayUser != null && prefs.raToken != null && consoleId != 0
         if (hardcore) {
@@ -884,7 +922,7 @@ class PlayerActivity : ComponentActivity() {
             return
         }
         if (picked != null) {
-            val ok = Native.loadState(picked)
+            val ok = !GameSaves.ofPackedGame(file) && Native.loadState(picked)
             show(Popup(null, tr("Save state"), if (ok) tr("Loaded") else tr("It doesn't fit this game or emulator"), null, short = true))
         } else if (Native.loadState(resumePath)) {
             show(Popup(null, tr("Picked up where you left off"), title, tr("Reset in the menu starts over"), short = true))
@@ -1053,21 +1091,6 @@ class PlayerActivity : ComponentActivity() {
 
     private fun notTogether(what: String) =
         show(Popup(null, tr("{0} is off", what), tr("Not while playing together"), null, short = true))
-
-    /** A .zip's game, unpacked to the cache (the largest file that isn't a text or image). */
-    private fun unpack(rom: File): File? {
-        if (rom.extension.lowercase() != "zip") return rom
-        ZipFile(rom).use { zip ->
-            val skip = setOf("txt", "nfo", "diz", "jpg", "png", "xml", "pdf")
-            val entry = zip.entries().asSequence()
-                .filter { !it.isDirectory && it.name.substringAfterLast('.').lowercase() !in skip }
-                .maxByOrNull { it.size } ?: return null
-            val dir = File(cacheDir, "player").apply { deleteRecursively(); mkdirs() }
-            val out = File(dir, entry.name.substringAfterLast('/'))
-            zip.getInputStream(entry).use { input -> out.outputStream().use { input.copyTo(it) } }
-            return out
-        }
-    }
 
     private val rotationKeeper by lazy { app.deckard.data.SystemRotation.Keeper(this) }
 
@@ -1754,7 +1777,8 @@ class PlayerActivity : ComponentActivity() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         ) {
-            Text(tr("Couldn't start the game"), style = Type.headline, color = Palette.Text)
+            if (unpacking) app.deckard.ui.ExpressiveLoading()
+            Text(if (unpacking) title else tr("Couldn't start the game"), style = Type.headline, color = Palette.Text, textAlign = TextAlign.Center)
             Text(message, style = Type.body, color = Palette.Dim, textAlign = TextAlign.Center)
             PillButton(tr("Back to Deckard"), { quit() }, requester = back)
         }

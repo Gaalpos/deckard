@@ -307,7 +307,7 @@ Series, Similar, Compare (you and the people you follow) and Leaderboards.
 It needs a RetroAchievements sign-in (Settings → RetroAchievements).
 
 A ROM is matched to its RetroAchievements game by its hash (cartridge systems,
-also inside .zip files, and PlayStation, PSP and GameCube discs), and
+also inside .zip and .7z files, and PlayStation, PSP and GameCube discs), and
 otherwise by its title; a title match is marked "Other version", since
 achievements may not unlock with that file. Series, Similar and time to
 beat come from the game's public page on retroachievements.org, read by a
@@ -636,8 +636,7 @@ back. Then pick a mode:
   Favorites and Want to Play don't wait for that: while online, Deckard
   keeps their achievements and your unlocks ready (twice a day, and right
   away for a game newly added to either list), without showing them as
-  played on the site. `.7z` files can't be prepared this
-  way. Offline
+  played on the site. Offline
   unlocks wait in a queue and are sent with their real unlock time once
   there's a connection (on the next game start, when Deckard comes back to
   the front, or from Settings).
