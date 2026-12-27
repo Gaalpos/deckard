@@ -17,6 +17,8 @@ else to install. Free software (GPL-3.0).
 | Home: your games in a row | Move down for your favorites |
 | ![Search](screenshots/search.webp) | ![A game's details](screenshots/details-achievements.webp) |
 | Search every system at once | A game's details and achievements |
+| ![Library](screenshots/library.webp) | ![The menu in a game](screenshots/game-menu.webp) |
+| Library: collections and systems | The menu while you play |
 
 ## Getting started
 
