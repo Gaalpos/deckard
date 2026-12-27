@@ -187,7 +187,7 @@ fun SearchScreen(vm: AppViewModel) {
                         onFocus = { vm.searchOnKeys = false; vm.searchResultIndex = i; vm.focusedGame = g },
                     ) { focused ->
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Cover(vm.coverFor(g), system, Modifier.size(44.dp), radius = 8.dp, placeholderText = 10.sp)
+                            Cover(vm.coverFor(g), system, Modifier.size(44.dp), radius = 8.dp)
                             Column(Modifier.weight(1f)) {
                                 Text(g.title, style = Type.title, color = Palette.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 val sub = listOfNotNull(system?.name, g.tags.ifEmpty { null }).joinToString(" · ")

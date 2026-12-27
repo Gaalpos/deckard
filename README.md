@@ -74,6 +74,10 @@ The [full guide](docs/GUIDE.md) explains each one, and every setting.
 
 Other systems open in RetroArch or their own app.
 
+The systems' icons are RetroArch's [Monochrome](https://github.com/libretro/retroarch-assets/tree/master/xmb/monochrome)
+icons, by the libretro team and contributors, under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (converted to WebP).
+
 ## Achievements
 
 Sign in with your [RetroAchievements](https://retroachievements.org) account in

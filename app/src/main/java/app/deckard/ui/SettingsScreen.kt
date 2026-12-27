@@ -50,7 +50,6 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.PushPin
-import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Public
@@ -593,7 +592,7 @@ private fun EmulationSystems(vm: AppViewModel, first: FocusRequester, req: (Scre
             onDefault = { vm.resetEmulator(sg.system.id) },
             subtitle = (o?.label?.let { if (isDefault) withDefault(it) else it } ?: tr("No emulator installed")) +
                 if (builtIn) " · " + vm.systemSettings(sg.system.id).let { s -> s.filter(sg.system.id).label + " · " + s.scaling(sg.system.id).label } else "",
-            icon = Icons.Rounded.Memory, showCheck = false,
+            system = sg.system, showCheck = false,
             requester = req(Screen.Emulator(sg.system.id)) ?: if (i == 0) first else null,
             onClick = { vm.emulatorFocus = sg.system.id; go(Screen.Emulator(sg.system.id)) },
             trailing = if (o == null) { { Tag(tr("Missing"), Palette.Error) } } else null,

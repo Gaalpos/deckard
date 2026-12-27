@@ -91,7 +91,7 @@ fun GameMenuScreen(vm: AppViewModel, s: Screen.GameMenu) {
                             file, system,
                             // Free to be narrower: a tall cover shrinks to the height there is.
                             if (file != null) Modifier else Modifier.fillMaxWidth().aspectRatio(0.8f),
-                            radius = 14.dp, placeholderText = 24.sp, ownShape = true,
+                            radius = 14.dp, ownShape = true,
                         )
                     }
                 }
@@ -189,7 +189,7 @@ fun GameMenuScreen(vm: AppViewModel, s: Screen.GameMenu) {
                     OptionCard(
                         title = system?.name ?: tr("Emulator"),
                         subtitle = option?.label ?: tr("No emulator installed"),
-                        icon = Icons.Rounded.Memory, showCheck = false,
+                        icon = Icons.Rounded.Memory, system = system, showCheck = false,
                         onClick = { vm.open(Screen.Emulator(game.systemId)) },
                         requester = last,
                         modifier = Modifier.wrapFocus(down = first),

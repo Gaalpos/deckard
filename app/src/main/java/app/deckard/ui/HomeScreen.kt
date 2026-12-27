@@ -322,8 +322,15 @@ private fun SystemTile(
                 }
             }
         }
-        // With covers in the top right, maker and name sit together bottom left.
-        val withCovers = covers.isNotEmpty()
+        // The system's icon, over the name.
+        sg.system?.system?.let {
+            Icon(
+                systemIcon(it), contentDescription = null, tint = Color.White.copy(alpha = 0.9f),
+                modifier = Modifier.align(Alignment.TopStart).size(if (big) 50.dp else 42.dp),
+            )
+        }
+        // With something above them, maker and name sit together bottom left.
+        val withCovers = covers.isNotEmpty() || sg.system != null
         Column(
             Modifier.align(if (withCovers) Alignment.BottomStart else Alignment.TopStart)
                 .padding(end = if (withCovers) (if (big) 64.dp else 48.dp) else 0.dp),
@@ -353,11 +360,20 @@ private fun SystemTile(
 
 @Composable
 private fun SystemName(sg: AppViewModel.HomeItem, big: Boolean) {
+    // Smaller for a long word ("Recientes"), which would be cut in two.
+    val longest = sg.short.split(' ').maxOf { it.length }
+    val size = when {
+        longest > 8 -> if (big) 19 else 18
+        !big -> 24
+        longest > 4 -> 26
+        longest > 3 -> 32
+        else -> 40
+    }
     Text(
         sg.short,
         color = Color.White,
-        fontSize = if (big) 40.sp else 24.sp,
-        lineHeight = if (big) 42.sp else 26.sp,
+        fontSize = size.sp,
+        lineHeight = (size + 2).sp,
         fontWeight = FontWeight.Black,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,

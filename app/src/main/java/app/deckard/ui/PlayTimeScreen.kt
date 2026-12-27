@@ -149,7 +149,7 @@ fun PlayTimeScreen(vm: AppViewModel) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 Text("${i + 1}", style = Type.label, color = Palette.Faint, modifier = Modifier.widthIn(min = 22.dp))
                                 val system = vm.systemOf(game)
-                                Cover(vm.coverFor(game), system, Modifier.size(44.dp), radius = 8.dp, placeholderText = 9.sp)
+                                Cover(vm.coverFor(game), system, Modifier.size(44.dp), radius = 8.dp)
                                 Column(Modifier.weight(1f)) {
                                     Text(game.title, color = Palette.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(

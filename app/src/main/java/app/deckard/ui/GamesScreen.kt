@@ -81,6 +81,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (sg != null) Icon(systemIcon(sg.system), contentDescription = null, tint = Palette.Accent, modifier = Modifier.size(36.dp))
             Column(Modifier.weight(1f)) {
                 Text(list?.title ?: tr("Games"), style = Type.headline, color = Palette.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
@@ -148,7 +149,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
                                 onFocus = { vm.gameIndex[s.systemId] = i; focusedIndex = i; vm.focusedGame = g; focusedMissing = null },
                             ) { focused ->
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    if (showArt) Cover(vm.coverFor(g), system, Modifier.size(44.dp), radius = 8.dp, placeholderText = 10.sp)
+                                    if (showArt) Cover(vm.coverFor(g), system, Modifier.size(44.dp), radius = 8.dp)
                                     Column(Modifier.weight(1f)) {
                                         Text(g.title, style = Type.title, color = Palette.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         // In a collection, the system comes first.
@@ -224,7 +225,7 @@ fun GamesScreen(vm: AppViewModel, s: Screen.Games) {
                                             file, system,
                                             // Free to be narrower: a tall cover shrinks to the height there is.
                             if (file != null) Modifier else Modifier.fillMaxWidth().aspectRatio(0.8f),
-                                            radius = 14.dp, placeholderText = 28.sp, ownShape = true,
+                                            radius = 14.dp, ownShape = true,
                                         )
                                     }
                                     Text(

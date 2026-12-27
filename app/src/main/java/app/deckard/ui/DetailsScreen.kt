@@ -175,7 +175,7 @@ private fun DetailsHeader(vm: AppViewModel, st: DetailsState, game: app.deckard.
             when {
                 cover != null -> Cover(cover, system, Modifier.fillMaxSize(), radius = 10.dp)
                 ra?.iconUrl != null -> Thumb(ra.iconUrl, 72.dp)
-                else -> Cover(null, system, Modifier.fillMaxSize(), radius = 12.dp, placeholderText = 14.sp)
+                else -> Cover(null, system, Modifier.fillMaxSize(), radius = 12.dp)
             }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {

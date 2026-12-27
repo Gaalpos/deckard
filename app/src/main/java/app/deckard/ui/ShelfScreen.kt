@@ -310,7 +310,12 @@ private fun PinTile(vm: AppViewModel, pin: Pin, requester: FocusRequester, onFoc
             contentAlignment = Alignment.Center,
         ) {
             if (cover != null) Cover(cover, item?.system?.system, Modifier.fillMaxSize(), radius = 0.dp, fit = false)
-            else Icon(pinIcon(pin), contentDescription = null, tint = if (bg != null) Color.White else Palette.Accent, modifier = Modifier.size(22.dp))
+            else {
+                val tint = if (bg != null) Color.White else Palette.Accent
+                val system = item?.system?.system
+                if (system != null) Icon(systemIcon(system), contentDescription = null, tint = tint, modifier = Modifier.size(28.dp))
+                else Icon(pinIcon(pin), contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+            }
         }
         Column {
             Text(pin.title, style = Type.title, color = if (bg != null) Color.White else Palette.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -478,13 +483,13 @@ private fun GameCard(
     val ratio = coverRatio(cover)
     val w = if (cover != null && ratio > 0f) height * ratio.coerceIn(0.45f, 1.8f) else width
     ShelfFocusBox(w, height, size, requester, enabled, onFocus, onClick, first, last, menuOpen = { vm.homeMenu }) {
-        Cover(cover, vm.systemOf(game), Modifier.fillMaxSize(), radius = 0.dp, fit = true, placeholderText = 16.sp)
+        Cover(cover, vm.systemOf(game), Modifier.fillMaxSize(), radius = 0.dp, fit = true, titled = true)
         if (cover == null) {
             // Without a cover the placeholder only shows the system: the title goes underneath.
             Text(
-                game.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                game.title, color = Color.White, fontSize = 12.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold,
                 maxLines = 3, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
+                modifier = Modifier.align(Alignment.BottomStart).padding(8.dp),
             )
         }
         if (vm.collections.favorites.contains(game.path)) {
@@ -502,14 +507,14 @@ private fun GameCard(
 private fun LibraryCard(vm: AppViewModel, width: Dp, height: Dp, size: () -> Float, requester: FocusRequester, enabled: Boolean, onFocus: () -> Unit) {
     ShelfFocusBox(width, height, size, requester, enabled, onFocus, onClick = { vm.open(Screen.Library) }, last = true, menuOpen = { vm.homeMenu }) {
         Column(
-            Modifier.fillMaxSize().background(Palette.SurfaceHi).padding(16.dp),
+            Modifier.fillMaxSize().background(Palette.SurfaceHi).padding(horizontal = 4.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Icon(Icons.Rounded.Apps, contentDescription = null, tint = Palette.Accent, modifier = Modifier.size(40.dp))
             Spacer(Modifier.height(10.dp))
-            Text(tr("Library"), style = Type.title, color = Palette.Text)
-            Text(gameCount(vm.totalGames), style = Type.label, color = Palette.Dim)
+            Text(tr("Library"), style = Type.title, color = Palette.Text, maxLines = 1)
+            Text(gameCount(vm.totalGames), style = Type.label, color = Palette.Dim, maxLines = 1)
         }
     }
 }

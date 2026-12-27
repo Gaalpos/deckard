@@ -2,11 +2,13 @@ package app.deckard.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -14,9 +16,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.deckard.data.GameSystem
@@ -36,7 +36,7 @@ import java.io.File
 
 /**
  * A game's cover, fitted inside its box. Without one, a soft placeholder in
- * the system's color with its short name.
+ * the system's color with its icon.
  */
 @Composable
 fun Cover(
@@ -44,10 +44,11 @@ fun Cover(
     system: GameSystem?,
     modifier: Modifier = Modifier,
     radius: Dp = 10.dp,
-    placeholderText: TextUnit = 13.sp,
     fit: Boolean = true,
     /** Size the box to the picture's own shape (width from the caller), so nothing floats around it. */
     ownShape: Boolean = false,
+    /** The game's title goes over the placeholder's lower half: the icon keeps to the upper one. */
+    titled: Boolean = false,
 ) {
     val shape = RoundedCornerShape(radius)
     if (file != null) {
@@ -71,16 +72,11 @@ fun Cover(
         )
     } else {
         val base = system?.let { lerp(Color(it.color), Palette.Surface, 0.55f) } ?: Palette.Track
-        Box(modifier.clip(shape).background(base), contentAlignment = Alignment.Center) {
-            Text(
-                system?.short ?: "?",
-                color = Color.White.copy(alpha = 0.55f),
-                fontSize = placeholderText,
-                fontWeight = FontWeight.Black,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                modifier = Modifier.padding(4.dp),
-            )
+        Box(modifier.clip(shape).background(base), contentAlignment = BiasAlignment(0f, if (titled) -0.8f else 0f)) {
+            if (system != null) Icon(
+                systemIcon(system), contentDescription = system.short, tint = Color.White.copy(alpha = 0.6f),
+                modifier = Modifier.sizeIn(maxWidth = 112.dp, maxHeight = 112.dp).fillMaxSize(if (titled) 0.5f else 0.7f),
+            ) else Text("?", color = Color.White.copy(alpha = 0.55f), fontSize = 13.sp, fontWeight = FontWeight.Black)
         }
     }
 }

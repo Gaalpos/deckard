@@ -84,7 +84,7 @@ fun PinOptionsScreen(vm: AppViewModel) {
                         OptionCard(
                             title = pin.title,
                             subtitle = if (isMoving) tr("Up and down to move · A to put it down") else pin.detail,
-                            icon = pinIcon(pin), showCheck = false,
+                            icon = pinIcon(pin), system = pin.item?.system?.system, showCheck = false,
                             selected = isMoving,
                             requester = rowReq[i],
                             modifier = Modifier

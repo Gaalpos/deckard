@@ -210,6 +210,8 @@ fun OptionCard(
     icon: ImageVector? = null,
     /** A picture in the icon's place, shown in full color (a site's own icon). */
     image: androidx.compose.ui.graphics.painter.Painter? = null,
+    /** A system's icon in the icon's place, tinted like one. */
+    system: app.deckard.data.GameSystem? = null,
     selected: Boolean = false,
     showCheck: Boolean = true,
     enabled: Boolean = true,
@@ -245,13 +247,15 @@ fun OptionCard(
                     contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                     modifier = Modifier.size(if (compact) 34.dp else 40.dp).clip(RoundedCornerShape(if (compact) 10.dp else 12.dp)),
                 )
-            } else if (icon != null) {
+            } else if (icon != null || system != null) {
                 Box(
                     Modifier.size(if (compact) 34.dp else 40.dp).clip(RoundedCornerShape(if (compact) 10.dp else 12.dp))
                         .background(if (selected) Palette.Accent else Palette.Track),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(icon, contentDescription = null, tint = if (selected) Palette.OnAccent else Palette.Accent, modifier = Modifier.size(if (compact) 19.dp else 22.dp))
+                    val tint = if (selected) Palette.OnAccent else Palette.Accent
+                    if (system != null) Icon(systemIcon(system), contentDescription = null, tint = tint, modifier = Modifier.size(if (compact) 26.dp else 30.dp))
+                    else if (icon != null) Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(if (compact) 19.dp else 22.dp))
                 }
             }
             Column(Modifier.weight(1f)) {
