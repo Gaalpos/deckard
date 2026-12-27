@@ -1069,6 +1069,7 @@ Sent for each play: the game's file name and path, its name, system and a finger
 Separate	Separados
 Series	Serie
 Settings	Ajustes
+Settings → RetroAchievements → Earn achievements in Deckard	Ajustes → RetroAchievements → Conseguir logros en Deckard
 Settings → RetroAchievements, with your username and Web API key. Then your games, unlocks, friends and awards show here.	Ajustes → RetroAchievements, con tu nombre de usuario y tu clave de API web. Después, tus juegos, logros, amigos y premios aparecen aquí.
 Settings, collections and play time to a folder	Ajustes, colecciones y tiempo de juego en una carpeta
 Settings, collections, controls and play time, in one file. Pick a folder Syncthing syncs and your other devices' play time counts here too. Sign-in keys are never written: sign in again after a restore.	Ajustes, colecciones, controles y tiempo de juego, en un solo archivo. Elige una carpeta que sincronice Syncthing y aquí contará también el tiempo de tus otros dispositivos. Las claves de sesión nunca se escriben: inicia sesión de nuevo tras restaurar.
@@ -1424,6 +1425,7 @@ You unlocked it in softcore {0}.	Lo desbloqueaste en softcore {0}.
 You unlocked it {0}	Lo desbloqueaste {0}
 You'll need your username and Web API key to sign in again. Your settings, favorites and hidden games stay on this device.	Necesitarás tu nombre de usuario y tu clave de API web para volver a entrar. Tus ajustes, favoritos y juegos ocultos se quedan en este dispositivo.
 You're at least halfway through these	En estos llevas al menos la mitad
+You're not signed in to earn achievements	No has iniciado sesión para conseguir logros
 You're player {0} · 	Eres el jugador {0} · 
 Your copy of the game isn't the same as the host's.	Tu copia del juego no es igual que la del anfitrión.
 Your data	Tus datos

@@ -97,8 +97,10 @@ class Prefs(context: Context) {
     // RetroAchievements in the built-in player: the token from a password sign-in (never the password).
     val raPlayUser: String? get() = sp.getString("raPlayUser", null)
     val raToken: String? get() = sp.getString("raToken", null)
-    fun savePlayToken(user: String, token: String) = sp.edit().putString("raPlayUser", user).putString("raToken", token).apply()
-    fun clearPlayToken() = sp.edit().remove("raPlayUser").remove("raToken").apply()
+    fun savePlayToken(user: String, token: String) = sp.edit().putString("raPlayUser", user).putString("raToken", token).remove("raPlayLeft").apply()
+    fun clearPlayToken() = sp.edit().remove("raPlayUser").remove("raToken").putBoolean("raPlayLeft", true).apply()
+    /** Signed out by hand: the player doesn't bring it up. */
+    val raPlayLeft: Boolean get() = sp.getBoolean("raPlayLeft", false)
 
     /** When Favorites and Want to Play were last made ready for offline play, and which games that was. */
     var raOfflineAt: Long

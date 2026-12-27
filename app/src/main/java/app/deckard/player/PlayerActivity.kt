@@ -942,7 +942,11 @@ class PlayerActivity : ComponentActivity() {
         val user = prefs.raPlayUser
         val token = prefs.raToken
         raMode = prefs.raMode
-        if (raMode == RaMode.Off || user == null || token == null || consoleId == 0) return
+        if (raMode == RaMode.Off || consoleId == 0) return
+        if (user == null || token == null) {
+            if (prefs.raUser != null && !prefs.raPlayLeft) remindToSignIn()
+            return
+        }
         val connect = RaConnect(this).apply { clientClause = Native.raUserAgentClause() }
         RaBridge.connect = connect
         RaBridge.listener = ::onRaEvent
@@ -958,6 +962,20 @@ class PlayerActivity : ComponentActivity() {
             }
             Native.raStart(user, token, hardcore, consoleId, gamePath)
         }
+    }
+
+    /**
+     * With a RetroAchievements profile but no sign-in for playing (a reinstall loses it), nothing
+     * can be earned: said once a day. Kept as a file's date: Deckard's settings belong to its other process.
+     */
+    private fun remindToSignIn() {
+        val said = File(filesDir, "ra/sign-in-reminder")
+        val today = java.time.LocalDate.now()
+        val last = said.lastModified()
+        if (last > 0 && Instant.ofEpochMilli(last).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == today) return
+        runCatching { said.parentFile?.mkdirs(); said.writeText("") }
+        show(Popup(null, "RetroAchievements", tr("You're not signed in to earn achievements"),
+            tr("Settings → RetroAchievements → Earn achievements in Deckard")))
     }
 
     private fun onRaEvent(e: RaEvent) {

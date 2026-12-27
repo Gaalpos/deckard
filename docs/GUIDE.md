@@ -629,7 +629,9 @@ process and both processes write to the file, so it's read fresh each time.
 
 Settings → RetroAchievements → Earn achievements in Deckard signs in with
 your password once; Deckard keeps only the token RetroAchievements sends
-back. Then pick a mode:
+back. It's separate from the profile sign-in, and reinstalling Deckard loses
+it: with a profile but without this, the player says so once a day, unless
+you signed out yourself. Then pick a mode:
 
 - **Casual** (default): save states allowed. Works offline: the first time
   you play a game online, its achievements are kept on the device. Games in
