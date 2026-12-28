@@ -45,6 +45,7 @@ app/src/main/java/app/deckard/
   data/RaAccount.kt      RetroAchievements username + Web API key check
   data/Emulators.kt      emulator catalog (after ES-DE's Android rules) and launching
   data/Artwork.kt        covers: ES-DE media, libretro-thumbnails downloads, picked covers
+  data/Cheats.kt         cheats: a game's own, libretro-database's, and each core's way of writing codes
   data/CoverSearch.kt    Find a cover: libretro-thumbnails and Wikipedia lookups
   data/MenuButtons.kt    one or two buttons under the screen (Retroid Pocket 6's Home)
   data/BackButtons.kt    buttons on the back: telling them apart, and what each does
@@ -109,6 +110,7 @@ app/src/main/java/app/deckard/
   player/Bezels.kt       bezels: your own or The Bezel Project's, matched and downloaded
   player/Native.kt       bridge to the native player
   player/Rumble.kt       each player's rumble, on the controller's motors or the device's
+  player/CheatsPanel.kt  the Cheats page in the game's menu
   player/BuiltInCores.kt bundled cores and where saves, states and BIOS live
   player/RaBridge.kt     native ↔ Kotlin for achievements: server requests, events
   player/AchievementOverlay.kt popups and indicators over the game

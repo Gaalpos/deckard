@@ -124,6 +124,7 @@ internal fun QuickPanel(a: PlayerActivity) {
                 when {
                     a.panelControls -> ControlsPage(a)
                     a.panelCore -> CorePage(a)
+                    a.cheats.page != null -> CheatsPage(a)
                     a.panelSlots != null -> SlotsPage(a, a.panelSlots == true)
                     a.panelSaves -> SavesPage(a)
                     a.panelAch -> AchievementsPage(a)
@@ -143,7 +144,7 @@ internal val LocalPanelLeft = androidx.compose.runtime.compositionLocalOf<(() ->
 
 /** Left with the panel beside a menu: to the menu. */
 @Composable
-private fun Modifier.leftToMenu(): Modifier {
+internal fun Modifier.leftToMenu(): Modifier {
     val toMenu = LocalPanelLeft.current ?: return this
     return onPreviewKeyEvent {
         if (it.key.nativeKeyCode != KeyEvent.KEYCODE_DPAD_LEFT) false

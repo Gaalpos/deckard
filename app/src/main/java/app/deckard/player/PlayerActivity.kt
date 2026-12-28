@@ -67,6 +67,7 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -200,6 +201,8 @@ class PlayerActivity : ComponentActivity() {
     internal var panelSaves by mutableStateOf(false)
     /** The quick settings show the save states' slots: to save in one (true), to load one (false), or not at all. */
     internal var panelSlots by mutableStateOf<Boolean?>(null)
+    /** The game's cheats and their page in the panel. */
+    internal val cheats = GameCheats(this)
     /** The quick settings show the joystick lights' page. */
     internal var panelLights by mutableStateOf(false)
     internal var saves by mutableStateOf<List<app.deckard.data.GameSave>>(emptyList())
@@ -219,7 +222,7 @@ class PlayerActivity : ComponentActivity() {
     private val paused get() = menuOpen || panelOpen || editingScreens
     /** When the newest save state is from. */
     private val stateSavedAt: Long? get() = slots.mapNotNull { it.at }.maxOrNull()
-    private val gameBase get() = File(intent.getStringExtra(EXTRA_ROM).orEmpty()).nameWithoutExtension
+    internal val gameBase get() = File(intent.getStringExtra(EXTRA_ROM).orEmpty()).nameWithoutExtension
     private var note by mutableStateOf<String?>(null)
 
     // RetroAchievements
@@ -438,6 +441,7 @@ class PlayerActivity : ComponentActivity() {
         Native.setRewindEnabled(loadError == null && settings.rewind && !playingTogether)
         if (loadError == null && !playingTogether) resume()
         if (loadError == null && playingTogether) handler.postDelayed(watchRoom, 500)
+        if (loadError == null) startCheats(hardcoreAsked())
         if (loadError == null) startAchievements()
         if (loadError == null) app.deckard.data.RunningGame.note(this, intent.getStringExtra(EXTRA_ROM).orEmpty(), title, system)
         // What the core's options are, for Settings → Emulation when no game is running.
@@ -453,6 +457,8 @@ class PlayerActivity : ComponentActivity() {
             panelOpen && panelControls -> panelControls = false
             panelOpen && panelCore && panelCoreAdvanced -> panelCoreAdvanced = false
             panelOpen && panelCore -> { panelCore = false; if (menuOpen) menuFirst?.let { runCatching { it.requestFocus() } } }
+            panelOpen && cheats.page == GameCheats.Page.Found -> { cheats.note = null; cheats.page = GameCheats.Page.Mine }
+            panelOpen && cheats.page != null -> closeSlots()
             panelOpen && panelSlots != null -> closeSlots()
             panelOpen && panelSaves -> { panelSaves = false; if (menuOpen) menuFirst?.let { runCatching { it.requestFocus() } } }
             panelOpen && panelAch -> { panelAch = false; panelSaves = false; if (menuOpen) menuFirst?.let { runCatching { it.requestFocus() } } }
@@ -736,7 +742,7 @@ class PlayerActivity : ComponentActivity() {
     internal fun openCoreOptions() {
         coreFromControls = false
         readCoreOptions()
-        panelControls = false; panelSlots = null
+        panelControls = false; panelSlots = null; cheats.page = null
         panelCore = true; panelCoreAdvanced = false
         if (!panelOpen) openPanel(core = true) else panelFirst?.let { runCatching { it.requestFocus() } }
     }
@@ -759,7 +765,7 @@ class PlayerActivity : ComponentActivity() {
             runOnUiThread {
                 saves = list
                 panelControls = false; panelCore = false; panelAch = false; panelLights = false
-                panelSaves = true; panelSlots = null
+                panelSaves = true; panelSlots = null; cheats.page = null
                 if (!panelOpen) openPanel()
             }
         }
@@ -798,7 +804,7 @@ class PlayerActivity : ComponentActivity() {
         readAchievements()
         panelControls = false
         panelCore = false
-        panelAch = true; panelSaves = false; panelSlots = null
+        panelAch = true; panelSaves = false; panelSlots = null; cheats.page = null
         if (!panelOpen) openPanel(ach = true) else panelFirst?.let { runCatching { it.requestFocus() } }
     }
 
@@ -951,6 +957,12 @@ class PlayerActivity : ComponentActivity() {
     private var gamePath = ""
     private var consoleId = 0
 
+    /** Whether the game is to be played in hardcore; the server may still say no. */
+    private fun hardcoreAsked(): Boolean {
+        val prefs = Prefs(this)
+        return prefs.raMode == RaMode.Hardcore && prefs.raPlayUser != null && prefs.raToken != null && consoleId != 0
+    }
+
     /**
      * Signs in and loads the game's achievements, when there's a sign-in and
      * RetroAchievements knows the system. Hardcore without a connection
@@ -966,9 +978,7 @@ class PlayerActivity : ComponentActivity() {
         val file = File(picked ?: resumePath)
         // One from before Deckard unpacked .7z games (0.50): there's no game in it to go back to.
         if (picked == null && (!settings.resume || GameSaves.ofPackedGame(file)) || !file.isFile) return
-        val prefs = Prefs(this)
-        val hardcore = prefs.raMode == RaMode.Hardcore && prefs.raPlayUser != null && prefs.raToken != null && consoleId != 0
-        if (hardcore) {
+        if (hardcoreAsked()) {
             if (picked != null) show(Popup(null, tr("No save states in hardcore"), tr("RetroAchievements' rules"), null, short = true))
             return
         }
@@ -1008,8 +1018,10 @@ class PlayerActivity : ComponentActivity() {
             if (online) connect.flush(user, token)
             runOnUiThread {
                 raHardcore = hardcore
+                if (hardcore) cheats.apply()   // none, even one turned on just before this was known
                 if (raMode == RaMode.Hardcore && !online) {
                     show(Popup(null, tr("Offline"), tr("Playing in casual this time"), tr("Hardcore needs a connection")))
+                    giveCheats()
                 }
             }
             Native.raStart(user, token, hardcore, consoleId, gamePath)
@@ -1055,6 +1067,7 @@ class PlayerActivity : ComponentActivity() {
                         // RetroAchievements hasn't approved Deckard for hardcore yet: keep playing, as casual.
                         Native.raLeaveHardcore()
                         raHardcore = false
+                        giveCheats()
                         show(Popup(null, tr("Hardcore isn't available yet"), tr("Playing in casual"),
                             tr("RetroAchievements hasn't approved Deckard for hardcore")))
                     } else {
@@ -1348,7 +1361,7 @@ class PlayerActivity : ComponentActivity() {
             startSide = side
             panelControls = false
             panelCore = false
-            panelAch = false; panelSaves = false; panelLights = false; panelSlots = null
+            panelAch = false; panelSaves = false; panelLights = false; panelSlots = null; cheats.page = null
             readDevice()
             panelOpen = true
         }
@@ -1381,7 +1394,7 @@ class PlayerActivity : ComponentActivity() {
     internal fun closePanel() {
         panelOpen = false
         panelCore = false
-        panelAch = false; panelSaves = false; panelLights = false; panelSlots = null
+        panelAch = false; panelSaves = false; panelLights = false; panelSlots = null; cheats.page = null
         menuOpen = false
         capturing = null
         capturingShortcut = null
@@ -1723,13 +1736,42 @@ class PlayerActivity : ComponentActivity() {
         savesNote = null
         note = null
         panelControls = false; panelCore = false; panelAch = false; panelLights = false; panelSaves = false
-        panelSlots = save
+        panelSlots = save; cheats.page = null
         if (!panelOpen) openPanel()
     }
 
-    /** Back from the slots to the game's menu, saying [done] there. */
+    /** Whether cheats don't count now: in hardcore, and playing together (the others' games would come apart). */
+    internal val cheatsOff get() = playingTogether || raHardcore
+    internal val canCheat get() = !playingTogether && app.deckard.data.Cheats.supported(coreId)
+    internal val gameTitle get() = title
+    internal fun inBackground(f: () -> Unit) = io.execute(f)
+
+    /** The game menu's Cheats, where the quick settings are. */
+    private fun openCheats() {
+        if (cheatsOff) return
+        note = null
+        cheats.note = null
+        panelControls = false; panelCore = false; panelAch = false; panelLights = false; panelSaves = false; panelSlots = null
+        cheats.page = GameCheats.Page.Mine
+        if (!panelOpen) openPanel()
+    }
+
+    /** The game's cheats as it starts. In hardcore there are none: whether it is comes from the server (see [startAchievements]). */
+    private fun startCheats(hardcoreAsked: Boolean) {
+        if (!canCheat) return
+        cheats.read()
+        if (!hardcoreAsked) giveCheats() else if (coreId == BuiltInCores.ppsspp.id) Native.setOption("ppsspp_cheats", "disabled")
+    }
+
+    private fun giveCheats() {
+        if (!canCheat) return
+        cheats.apply()
+        if (!cheatsOff && cheats.on > 0) show(Popup(null, tr("Cheats"), tr("{0} on", cheats.on), null, short = true, icon = Icons.Rounded.AutoFixHigh))
+    }
+
+    /** Back from the slots, or the cheats, to the game's menu, saying [done] there. */
     private fun closeSlots(done: String? = null) {
-        panelSlots = null
+        panelSlots = null; cheats.page = null
         if (!menuOpen) { panelOpen = false; menuOpen = true }
         note = done
         menuFirst?.let { runCatching { it.requestFocus() } }
@@ -2087,6 +2129,10 @@ class PlayerActivity : ComponentActivity() {
                                 note = if (raHardcore) tr("Off in hardcore") else stateSavedAt?.let { ago(it) } ?: tr("None yet"),
                                 enabled = stateSavedAt != null && !raHardcore,
                             ),
+                            if (canCheat) MenuTile(
+                                tr("Cheats"), Icons.Rounded.AutoFixHigh, { openCheats() },
+                                note = if (raHardcore) tr("Off in hardcore") else if (cheats.on > 0) tr("{0} on", cheats.on) else null, enabled = !raHardcore,
+                            ) else null,
                             if (canLoadSaves) MenuTile(tr("Load a save"), Icons.Rounded.FolderOpen, { openSaves() }) else null,
                             if (raGame != null) MenuTile(
                                 tr("Achievements"), Icons.Rounded.EmojiEvents, { openAchievements() },
@@ -2125,6 +2171,11 @@ class PlayerActivity : ComponentActivity() {
                         if (canLoadSaves) OptionCard(
                             tr("Load a save"), { openSaves() }, subtitle = tr("Save states, in-game saves, backups or a file"),
                             icon = Icons.Rounded.FolderOpen, showCheck = false,
+                        )
+                        if (canCheat) OptionCard(
+                            tr("Cheats"), { openCheats() },
+                            subtitle = if (raHardcore) tr("Off in hardcore") else if (cheats.on > 0) tr("{0} on", cheats.on) else tr("Find this game's, or type a code"),
+                            icon = Icons.Rounded.AutoFixHigh, showCheck = false, enabled = !raHardcore,
                         )
                         if (discs.first > 1) OptionCard(
                             tr("Change disc"), { nextDisc() },

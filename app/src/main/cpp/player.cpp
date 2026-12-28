@@ -187,6 +187,8 @@ struct Core {
     void (*unload_game)();
     void *(*get_memory_data)(unsigned);
     size_t (*get_memory_size)(unsigned);
+    void (*cheat_reset)();
+    void (*cheat_set)(unsigned, bool, const char *);
 };
 
 Core core;
@@ -866,7 +868,8 @@ bool loadSymbols() {
            sym(core.unserialize, "retro_unserialize") && sym(core.load_game, "retro_load_game") &&
            sym(core.unload_game, "retro_unload_game") &&
            sym(core.get_memory_data, "retro_get_memory_data") &&
-           sym(core.get_memory_size, "retro_get_memory_size");
+           sym(core.get_memory_size, "retro_get_memory_size") &&
+           sym(core.cheat_reset, "retro_cheat_reset") && sym(core.cheat_set, "retro_cheat_set");
 }
 
 bool saveSram() {
@@ -1474,6 +1477,21 @@ int blackPhase = 0;
 bool blackNow = false;
 
 /** One frame forward: fast-forward runs several, with only the last one's sound. */
+/**
+ * The codes to play with, given to the core between two frames once it has
+ * run (melonDS starts its console on the first one). All of them each time:
+ * the cores can't turn a single one off.
+ */
+std::vector<std::string> cheats;
+bool cheatsChanged = false;
+
+void giveCheats() {
+    cheatsChanged = false;
+    core.cheat_reset();
+    if (ach::hardcore()) return;
+    for (size_t i = 0; i < cheats.size(); i++) core.cheat_set(unsigned(i), true, cheats[i].c_str());
+}
+
 void runFrames(int n, double fps, bool fast) {
     bool keep = rewindOn.load() && !ach::hardcore();
     for (int i = 0; i < n; i++) {
@@ -1484,6 +1502,7 @@ void runFrames(int n, double fps, bool fast) {
             hwStarted = true;
             runGlTasks();   // what waited for the core to start (a resume point)
         }
+        if (cheatsChanged) giveCheats();
         ach::frame();
         if (keep) rewindRing.capture(fps);
     }
@@ -1669,6 +1688,8 @@ Java_app_deckard_player_Native_load(JNIEnv *env, jclass, jstring coreLib, jstrin
     pointerTapped = false;
     for (Pad &p : pads) p.center();
     optionsChanged = false;
+    cheats.clear();
+    cheatsChanged = false;
     return nullptr;
 }
 
@@ -1906,6 +1927,20 @@ JNIEXPORT jboolean JNICALL Java_app_deckard_player_Native_loadState(JNIEnv *env,
         ok = putState(p, buf);
     });
     return ok;
+}
+
+/** The cheat codes that are on, each as the core reads it: they count from the next frame. None in hardcore. */
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_setCheats(JNIEnv *env, jclass, jobjectArray codes) {
+    std::vector<std::string> list;
+    for (jsize i = 0; i < env->GetArrayLength(codes); i++) {
+        auto s = static_cast<jstring>(env->GetObjectArrayElement(codes, i));
+        list.push_back(str(env, s));
+        env->DeleteLocalRef(s);
+    }
+    std::lock_guard<std::recursive_mutex> lock(coreLock);
+    if (!loaded || (list.empty() && cheats.empty())) return;   // nothing to undo: the core is left alone
+    cheats.swap(list);
+    cheatsChanged = true;
 }
 
 /** The discs of this game: how many, and which is in (from 0). */

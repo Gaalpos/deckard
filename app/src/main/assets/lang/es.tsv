@@ -106,9 +106,11 @@ Achievement unlocked	Logro desbloqueado
 Achievements	Logros
 Achievements, Play time and All games	Logros, Tiempo de juego y Todos los juegos
 Add	Añadir
+Add / remove	Añadir / quitar
 Add a back button	Añadir un botón trasero
 Add a button by pressing it, then choose what it does in every game in the built-in player: one game button, several at once (L + R), or a shortcut without holding the menu button.	Añade un botón pulsándolo y elige qué hace en todos los juegos del reproductor integrado: un botón del juego, varios a la vez (L + R) o un atajo sin mantener el botón de menú.
 Add another	Añadir otro
+Add it	Añadirlo
 Add the game to Want to Play, or remove it (on a game, or the selected game in a list)	Añadir el juego a Quiero jugar, o quitarlo (en un juego, o en el seleccionado de una lista)
 Add to Favorites	Añadir a Favoritos
 Add to favorites	Añadir a favoritos
@@ -212,6 +214,7 @@ Center across	Centrar a lo ancho
 Center up and down	Centrar a lo alto
 Change	Cambiar
 Change disc	Cambiar disco
+Cheats	Trucos
 Check every button, stick and trigger: each lights up as you press it	Comprueba cada botón, stick y gatillo: se iluminan al pulsarlos
 Check for updates	Buscar actualizaciones
 Check for updates automatically	Buscar actualizaciones automáticamente
@@ -233,6 +236,7 @@ Close to mastering	Cerca de dominarlos
 Closing a game keeps its place · not in hardcore	Al cerrar un juego se conserva por dónde ibas · no en hardcore
 Club game	Juego del club
 Clubs	Clubes
+Code (several lines: a + between them)	Código (varias líneas: un + entre ellas)
 Collection	Colección
 Collections	Colecciones
 Collections and systems	Colecciones y sistemas
@@ -276,6 +280,7 @@ Couldn't reach GitHub	No se pudo conectar con GitHub
 Couldn't reach retroachievements.org.	No se pudo conectar con retroachievements.org.
 Couldn't reach retroshelf · check the Wi-Fi and press A again	No se pudo conectar con retroshelf · revisa el Wi-Fi y pulsa A otra vez
 Couldn't reach Syncthing.	No se pudo conectar con Syncthing.
+Couldn't reach the collection. Is there a connection?	No se pudo abrir la colección. ¿Hay conexión?
 Couldn't reach the host: {0}	No se pudo conectar con el anfitrión: {0}
 Couldn't read the list from retroachievements.org. Press {0} to retry.	No se pudo leer la lista de retroachievements.org. Pulsa {0} para reintentar.
 Couldn't read this game's page on retroachievements.org.	No se pudo leer la página de este juego en retroachievements.org.
@@ -420,6 +425,8 @@ File	Archivo
 Fills the screen, out of shape	Llena la pantalla, deformando la imagen
 Filter	Filtro
 Find a cover	Buscar una carátula
+Find cheats	Buscar trucos
+Find this game's, or type a code	Busca los de este juego o escribe un código
 Finding your games…	Buscando tus juegos…
 Fit	Ajustar
 Fit, fill or whole pixels	Ajustar, llenar o píxeles enteros
@@ -624,6 +631,7 @@ Look for new games on start	Buscar juegos nuevos al iniciar
 Look in games	Aspecto en los juegos
 Look on home	Aspecto en el inicio
 Looking at this device's apps…	Buscando las apps de este dispositivo…
+Looking for cheats…	Buscando trucos…
 Looking for games nearby…	Buscando juegos cerca…
 Looking the game up on RetroAchievements…	Buscando el juego en RetroAchievements…
 Looking this game up on RetroAchievements…	Buscando este juego en RetroAchievements…
@@ -673,6 +681,7 @@ Network error: {0}	Error de red: {0}
 New achievement sets being made right now	Nuevos conjuntos de logros en preparación
 New collection	Nueva colección
 New collection…	Nueva colección…
+New ones	Nuevos
 Next	Siguiente
 Next custom DS layout	Siguiente disposición de DS personalizada
 Next shader	Siguiente shader
@@ -810,6 +819,7 @@ Off: the shortcut is only for games	Desactivado: el atajo es solo para los juego
 Offline	Sin conexión
 Offline · showing saved data	Sin conexión · se muestran los datos guardados
 On	Activado
+On / off	Activar / desactivar
 On home, with the {0}	En el inicio, con el {0}
 On or off	Activado o desactivado
 On or off, effect, brightness and colors	Encendidas o apagadas, efecto, brillo y colores
@@ -873,6 +883,7 @@ Pick a system to search its games. Press Y or tap the star to keep favorites at 
 Pick systems, then every game or only the ones without a cover	Elige sistemas, y luego todos los juegos o solo los que no tienen carátula
 Pick the folder that holds one folder per system, like ROMs/snes and ROMs/psx. ES-DE's folder names work as they are.	Elige la carpeta que contiene una carpeta por sistema, como ROMs/snes y ROMs/psx. Los nombres de carpeta de ES-DE valen tal cual.
 Pick the game's own multiplayer (Ad Hoc) once it's running.	Elige el multijugador propio del juego (Ad Hoc) cuando esté en marcha.
+Pick the ones for your version of the game	Elige los de tu versión del juego
 Pick up	Coger
 Pick your home screen	Elige tu pantalla de inicio
 Picked	Elegido
@@ -943,6 +954,7 @@ Press any button on it while playing	Pulsa cualquier botón en él mientras jueg
 Press it now…	Púlsalo ahora…
 Press once to start, again to stop	Pulsa una vez para empezar y otra para parar
 Press the button to hold with the menu button…	Pulsa el botón que irá junto con el de menú…
+Press X again to remove it	Pulsa X otra vez para quitarlo
 Press {0} button for {1}…	Pulsa el botón {0} para {1}…
 Previous / next tab (on a game: its tabs)	Pestaña anterior / siguiente (en un juego: sus pestañas)
 Princess	Princesa
@@ -1143,6 +1155,7 @@ Smooth	Suave
 Soft, blended pixels	Píxeles suaves y mezclados
 Soft, clean ticks and chimes	Clics y campanillas suaves y limpios
 Softcore points	Puntos softcore
+Some cheats only show after a reset, or stay until one once they're off. A cheat can spoil a saved game: keep a save state first.	Algunos trucos solo se notan tras reiniciar el juego, o siguen hasta reiniciarlo aunque los desactives. Un truco puede estropear una partida: guarda antes un estado.
 Some take effect after Reset or the next start.	Algunas se aplican tras Reiniciar o en el próximo inicio.
 Something went wrong.	Algo salió mal.
 Sort	Ordenar
@@ -1217,6 +1230,7 @@ Takes about a minute	Se tarda más o menos un minuto
 Teal	Verde azulado
 That came through as {0}, an ordinary button. If it's on the back, the device's own settings decide what it does. Combination on an ordinary button, below, changes it anyway	Llegó como {0}, un botón corriente. Si está en la parte trasera, los ajustes del propio dispositivo deciden qué hace. Combinación en un botón corriente, más abajo, lo cambia de todos modos
 That file couldn't be read as a save.	No se pudo leer ese archivo como partida guardada.
+That isn't a code for this system. One looks like {0}	No es un código de este sistema. Son así: {0}
 That picture couldn't be downloaded. Try another one.	No se pudo descargar esa imagen. Prueba con otra.
 That player is taken, or the room is full.	Ese jugador está ocupado, o la sala está llena.
 That state doesn't fit this game or emulator.	Ese estado no corresponde a este juego o emulador.
@@ -1226,6 +1240,7 @@ The 200 games with the most players	Los 200 juegos con más jugadores
 The button that reloads what you're looking at	El botón que recarga lo que estás viendo
 The clubs you follow aren't on the lists right now.	Los clubes que sigues no están ahora en las listas.
 The code expired · A for a new one	El código caducó · A para otro nuevo
+The collection has none for a game with this name.	La colección no tiene trucos para un juego con este nombre.
 The colors fade out and in	Los colores se apagan y se encienden poco a poco
 The colors stay as they are	Los colores se quedan como están
 The console's artwork around the game	La ilustración de la consola alrededor del juego
@@ -1309,6 +1324,7 @@ This game has no leaderboards.	Este juego no tiene clasificaciones.
 This game plays with its own settings	Este juego usa sus propios ajustes
 This game runs at 50 pictures a second (a European version), which a 120 Hz screen can't alternate evenly	Este juego va a 50 imágenes por segundo (versión europea), que una pantalla de 120 Hz no puede alternar de forma regular
 This game's settings, copied from {0}	Los ajustes de este juego, copiados de {0}
+This game's, from libretro's collection on the internet	Los de este juego, de la colección de libretro en internet
 this handheld	esta portátil
 This isn't a Wasabi backup	Esto no es una copia de Wasabi
 this system	este sistema
@@ -1340,6 +1356,7 @@ Touch only	Solo táctil
 Touch screen	Pantalla táctil
 Triangle	Triángulo
 Try again	Reintentar
+Turn all off	Desactivar todos
 Turn off	Apagar
 Turn them on	Activarlos
 Turning off…	Apagando…
@@ -1351,6 +1368,7 @@ Two devices changed the same save before they synced, so Syncthing kept both. Pi
 Two devices changed the same save · press A to choose	Dos dispositivos cambiaron la misma partida · pulsa A para elegir
 Two: Home (left) opens the left panel, Back (right) the right panel, with the game menu in a game	Dos: Inicio (izquierda) abre el panel izquierdo y Atrás (derecha) el derecho, con el menú del juego dentro de un juego
 Type	Escribir
+Type a code	Escribir un código
 Type a game name to search {0} games.	Escribe el nombre de un juego para buscar entre {0}.
 Type a name: any part of it works, and a system too ("gba advance").	Escribe un nombre: vale cualquier parte, y también un sistema ("gba advance").
 Type it, then Done · empty: this device's name	Escríbelo y pulsa Hecho · vacío: el nombre de este dispositivo
@@ -1404,6 +1422,7 @@ Website	Sitio web
 Welcome	Bienvenida
 What each button does	Qué hace cada botón
 What each button does, along the bottom · here and in the menus in games	Qué hace cada botón, en la parte de abajo · aquí y en los menús de los juegos
+What it does	Qué hace
 What it shows	Qué muestra
 What it shows and in which order: 	Qué muestra y en qué orden: 
 What people are playing together now.	A qué juega la gente en grupo ahora.
@@ -1522,6 +1541,7 @@ Your Want to Play list is empty.\nAdd a game from its options: Start on the game
 {0} of {1} players ({2}) · {3} in hardcore	{0} de {1} jugadores ({2}) · {3} en hardcore
 {0} of {1} systems · 	{0} de {1} sistemas · 
 {0} of {1} · A pins one over the game	{0} de {1} · A fija uno sobre el juego
+{0} on	Activados: {0}
 {0} on {1} systems	{0} en {1} sistemas
 {0} picked	{0} elegidos
 {0} playing	{0} jugando

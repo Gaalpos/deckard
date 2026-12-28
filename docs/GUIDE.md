@@ -419,6 +419,27 @@ them back. It's one for each game. Slot 1 is `<game>.state`, the others
 `<game>.state2` to `<game>.state5`; next to them are the picture (`.pic`, a
 WebP) and the replaced one (`-undo`).
 
+<a id="cheats"></a>
+**Cheats**, in the game's menu while playing: **Find cheats** looks for the game,
+by its name, in libretro's collection
+([libretro-database](https://github.com/libretro/libretro-database),
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)) and lists what
+there is for each version of it, your region's first: a code for another region's
+version rarely works. A adds one, turned on, or takes it out again. **Type a code** adds
+one of your own: Game Genie, GameShark, Action Replay, Code Breaker or
+CWCheat, whichever that system had; Deckard shows what one looks like. Codes with
+a "??" to fill in are left out. In the game's list, A turns a cheat on or off and X, twice, removes it.
+The ones that are on stay on the next time you play.
+
+- Some only show after a Reset, or stay until one once they're off. One can
+  spoil a saved game, so keep a save state before trying it.
+- They're off in hardcore achievements and in Play together. GameCube games
+  don't have them yet, and Sega CD games only take the codes for the
+  console's memory (`FF….:….`).
+- They're kept in `Deckard/cheats/<system>/<game>.json`. On PSP, PPSSPP's own cheat
+  file for the game is replaced once you turn one on here; if you had
+  made it yourself, a copy goes to `Deckard/backups/psp-cheats/`.
+
 **Load a save**, in a game's options (Start) and in the game's own menu while
 playing, lists the game's save states, its in-game save, the copies in
 `Deckard/backups/`, same-named `.srm` and `.sav` files next to the ROM and
@@ -668,7 +689,7 @@ back. It's separate from the profile sign-in, and reinstalling Deckard loses
 it: with a profile but without this, the player says so once a day, unless
 you signed out yourself. Then pick a mode:
 
-- **Casual** (default): save states allowed. Works offline: the first time
+- **Casual** (default): save states and cheats allowed. Works offline: the first time
   you play a game online, its achievements are kept on the device. Games in
   Favorites and Want to Play don't wait for that: while online, Deckard
   keeps their achievements and your unlocks ready (twice a day, and right
@@ -677,7 +698,7 @@ you signed out yourself. Then pick a mode:
   unlocks wait in a queue and are sent with their real unlock time once
   there's a connection (on the next game start, when Deckard comes back to
   the front, or from Settings).
-- **Hardcore**: no save states, and it needs a connection. Deckard
+- **Hardcore**: no save states or cheats, and it needs a connection. Deckard
   introduces itself to RetroAchievements as Deckard, and RetroAchievements
   only accepts hardcore from emulators it has approved, so for now a
   hardcore session says so and carries on in casual.

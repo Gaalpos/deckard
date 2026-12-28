@@ -32,6 +32,8 @@ object Native {
     @JvmStatic external fun captureState()
     @JvmStatic external fun saveState(path: String): Boolean
     @JvmStatic external fun loadState(path: String): Boolean
+    /** The cheat codes that are on, as the core reads them (see [Cheats.forCore]); they count from the next frame. */
+    @JvmStatic external fun setCheats(codes: Array<String>)
     @JvmStatic external fun reset()
     /** How many discs the game has (an .m3u's), and which is in, from 0. */
     @JvmStatic external fun discs(): IntArray

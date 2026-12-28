@@ -56,6 +56,7 @@ quick settings, quit.
 - **In English and Spanish:** choose on the first page of setup or in Settings.
 - **Saves on all your devices** with [Syncthing-Fork](docs/GUIDE.md#sync-syncthing-fork).
 - **Two players:** a second controller joins in NES, SNES, N64, GameCube, PS1 and Sega games.
+- **Cheats:** find your game's inside the app, or type a code (not for GameCube yet).
 - **Play together (beta):** N64 and PSP games over the same Wi-Fi.
 
 The [full guide](docs/GUIDE.md) explains each one, and every setting.
@@ -126,5 +127,7 @@ to sign in again (RetroAchievements, Syncthing, RetroShelf) and download covers 
 Deckard is built on the emulators above, [rcheevos](https://github.com/RetroAchievements/rcheevos)
 (MIT) for achievements and [libchdr](https://github.com/rtissera/libchdr) (BSD-3-Clause, with
 lzma, miniz and zstd) to read packed discs and .7z games. Covers come from
-[libretro-thumbnails](https://github.com/libretro-thumbnails) and bezels from
+[libretro-thumbnails](https://github.com/libretro-thumbnails), cheats from
+[libretro-database](https://github.com/libretro/libretro-database)
+([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)) and bezels from
 [The Bezel Project](https://github.com/thebezelproject).

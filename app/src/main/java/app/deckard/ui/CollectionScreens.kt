@@ -210,9 +210,9 @@ private fun MenuSection(title: String) {
     )
 }
 
-/** A name field in Deckard's colors. */
+/** A name field in Deckard's colors; for a [code], in capitals and with nothing corrected. */
 @Composable
-internal fun NameField(value: String, onValueChange: (String) -> Unit, onDone: () -> Unit, requester: FocusRequester, label: String = tr("Name")) {
+internal fun NameField(value: String, onValueChange: (String) -> Unit, onDone: () -> Unit, requester: FocusRequester, label: String = tr("Name"), max: Int = 40, code: Boolean = false) {
     val colors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = Palette.Accent,
         unfocusedBorderColor = Palette.Faint,
@@ -223,10 +223,11 @@ internal fun NameField(value: String, onValueChange: (String) -> Unit, onDone: (
         unfocusedTextColor = Palette.Text,
     )
     OutlinedTextField(
-        value = value, onValueChange = { onValueChange(it.take(40)) },
+        value = value, onValueChange = { onValueChange(it.take(max)) },
         label = { Text(label) }, singleLine = true,
         shape = RoundedCornerShape(18.dp), colors = colors,
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+        keyboardOptions = if (code) KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false, imeAction = ImeAction.Done)
+        else KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { onDone() }),
         modifier = Modifier.fillMaxWidth().focusRequester(requester),
     )

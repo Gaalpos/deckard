@@ -13,10 +13,17 @@ index 9bd3a12..fb6afe9 100644
 +$(LIBOBJDIR)/z80.o : CFLAGS+= -O1 -mllvm -tail-dup-indirect-size=1 -mllvm -disable-early-taildup \
 +	-mllvm -disable-tail-duplicate -mllvm -tail-dup-placement=false -mllvm -disable-machine-sink
 diff --git a/libblastem.c b/libblastem.c
-index df76337..e77920e 100644
+index df76337..55a678b 100644
 --- a/libblastem.c
 +++ b/libblastem.c
-@@ -492,12 +492,12 @@ RETRO_API void retro_set_environment(retro_environment_t re)
+@@ -1,5 +1,6 @@
+ #include <stdio.h>
+ #include <stdlib.h>
++#include <ctype.h>
+ #include <string.h>
+ #include <setjmp.h>
+ #include "libretro.h"
+@@ -492,12 +493,12 @@ RETRO_API void retro_set_environment(retro_environment_t re)
  		{ pad_num, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_UP,    "D-Pad Up" }, \
  		{ pad_num, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_DOWN,  "D-Pad Down" }, \
  		{ pad_num, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_RIGHT, "D-Pad Right" }, \
@@ -34,7 +41,7 @@ index df76337..e77920e 100644
  		{ pad_num, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_SELECT,    "Mode" }, \
  		{ pad_num, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_START,    "Start" }, \
  
-@@ -882,6 +882,10 @@ RETRO_API void retro_reset(void)
+@@ -882,6 +883,10 @@ RETRO_API void retro_reset(void)
   * In this case, the video callback can take a NULL argument for data.
   */
  static uint8_t started;
@@ -45,7 +52,22 @@ index df76337..e77920e 100644
  static void poll_input(void);
  //cartridge SRAM in the layout the frontend sees, see sram_view_system() below
  static uint8_t *sram_view;
-@@ -922,6 +926,11 @@ RETRO_API void retro_run(void)
+@@ -895,6 +900,7 @@ static char *bram_path(const char *name);
+ static void bram_setup(void);
+ static void bram_save_if_changed(uint8_t now);
+ static void bram_close(void);
++static void cheat_write_ram(void);
+ RETRO_API void retro_run(void)
+ {
+ 	bool options_updated = false;
+@@ -916,12 +922,18 @@ RETRO_API void retro_run(void)
+ 	sram_view_first_frame();
+ 	//once per frame, before the machine that will read it runs
+ 	poll_input();
++	cheat_write_ram();
+ 	frame_presented = 0;
+ 	if (started) {
+ 		current_system->resume_context(current_system);
  	} else {
  		current_system->start_context(current_system, NULL);
  		started = 1;
@@ -57,7 +79,7 @@ index df76337..e77920e 100644
  	}
  	//A system that returned without presenting anything still owes the frontend
  	//a frame, so that it gets one per call and its pacing and audio sync have
-@@ -976,6 +985,16 @@ RETRO_API bool retro_serialize(void *data, size_t size)
+@@ -976,16 +988,234 @@ RETRO_API bool retro_serialize(void *data, size_t size)
  RETRO_API bool retro_unserialize(const void *data, size_t size)
  {
  	const size_t *buffer = data;
@@ -74,7 +96,225 @@ index df76337..e77920e 100644
  	current_system->deserialize(current_system, (uint8_t *)(buffer + 1), *buffer);
  	return 1;
  }
-@@ -1380,6 +1399,27 @@ static void register_disk_control(retro_environment_t re)
+ 
++//Deckard: cheats. A code for the cartridge changes the ROM in memory, and what was
++//there comes back with retro_cheat_reset(); one for the RAM is written before every frame.
++//Mega Drive: Game Genie (ABCD-EFGH) and Pro Action Replay (AAAAAA:VVVV, AAAAAA:VV).
++//Master System, Game Gear, SG-1000: Game Genie (VVA-AAA or VVA-AAA-CCC) and Pro Action Replay (00AA-AAVV).
++static system_type stype;
++#define MAX_CHEAT_WRITES 4096
++typedef struct {
++	uint32_t address; //RAM: the byte's place in it; ROM: the byte's place in the file
++	uint8_t  value;
++	uint8_t  old;     //ROM only
++} cheat_write;
++static cheat_write cheat_ram[MAX_CHEAT_WRITES], cheat_rom[MAX_CHEAT_WRITES];
++static uint32_t cheat_ram_count, cheat_rom_count;
++
++static uint8_t cheat_is_genesis(void)
++{
++	return stype == SYSTEM_GENESIS || stype == SYSTEM_SEGACD || stype == SYSTEM_32X;
++}
++
++static uint8_t *cheat_rom_byte(uint32_t address)
++{
++	if (cheat_is_genesis()) {
++		genesis_context *gen = (genesis_context *)current_system;
++		//a Sega CD game has no cartridge to change, only the console's BIOS
++		if (stype == SYSTEM_SEGACD || !gen->cart || address >= gen->header.info.rom_size) {
++			return NULL;
++		}
++		return ((uint8_t *)gen->cart) + (address ^ 1); //host-order words
++	}
++#ifndef NO_Z80
++	sms_context *sms = (sms_context *)current_system;
++	if (sms->rom && address < sms->rom_size) {
++		return sms->rom + address;
++	}
++#endif
++	return NULL;
++}
++
++static void cheat_add_rom(uint32_t address, uint8_t value)
++{
++	uint8_t *byte = cheat_rom_byte(address);
++	if (byte && cheat_rom_count < MAX_CHEAT_WRITES) {
++		cheat_rom[cheat_rom_count++] = (cheat_write){ .address = address, .value = value, .old = *byte };
++		*byte = value;
++	}
++}
++
++static void cheat_add_ram(uint32_t address, uint8_t value)
++{
++	if (cheat_ram_count < MAX_CHEAT_WRITES) {
++		cheat_ram[cheat_ram_count++] = (cheat_write){ .address = address, .value = value };
++	}
++}
++
++static void cheat_write_ram(void)
++{
++	if (!cheat_ram_count) {
++		return;
++	}
++	uint8_t *ram = NULL;
++	uint8_t swap = 0;
++	if (cheat_is_genesis()) {
++		ram = (uint8_t *)((genesis_context *)current_system)->work_ram;
++		swap = 1;
++	}
++#ifndef NO_Z80
++	else if (stype == SYSTEM_SMS || stype == SYSTEM_GAME_GEAR || stype == SYSTEM_SG1000) {
++		ram = ((sms_context *)current_system)->ram;
++	}
++#endif
++	if (!ram) {
++		return;
++	}
++	for (uint32_t i = 0; i < cheat_ram_count; i++)
++	{
++		ram[cheat_ram[i].address ^ swap] = cheat_ram[i].value;
++	}
++}
++
++static void cheat_genesis(const char *code, size_t len)
++{
++	static const char letters[] = "ABCDEFGHJKLMNPRSTVWXYZ0123456789";
++	uint32_t address = 0, value = 0;
++	uint8_t bytes = 2;
++	if (len == 9 && code[4] == '-') {
++		uint32_t n[8];
++		for (int i = 0; i < 8; i++)
++		{
++			const char *found = strchr(letters, toupper((unsigned char)code[i < 4 ? i : i + 1]));
++			if (!found || !*found) {
++				return;
++			}
++			n[i] = found - letters;
++		}
++		value = n[0] << 3 | n[1] >> 2 | (n[4] & 1) << 12 | (n[5] & 1) << 15 | (n[5] >> 1) << 8 | (n[6] >> 3) << 13;
++		address = (n[1] & 3) << 14 | n[2] << 9 | (n[3] & 0xF) << 20 | (n[3] >> 4) << 8 | (n[4] >> 1) << 16 | (n[6] & 7) << 5 | n[7];
++	} else if ((len == 11 || len == 9) && code[6] == ':') {
++		char *end;
++		address = strtoul(code, &end, 16);
++		if (end != code + 6) {
++			return;
++		}
++		value = strtoul(code + 7, &end, 16);
++		if (end != code + len) {
++			return;
++		}
++		if (len == 9) {
++			bytes = 1;
++		} else if (address & 1) {
++			bytes = 1; //a word can't start here: the byte that's meant is its low one
++			value &= 0xFF;
++		}
++	} else {
++		return;
++	}
++	void (*add)(uint32_t, uint8_t) = cheat_add_rom;
++	if (address >= 0xE00000) {
++		address &= 0xFFFF;
++		add = cheat_add_ram;
++	}
++	if (bytes == 2) {
++		address &= ~1;
++		add(address, value >> 8);
++		add(address + 1, value);
++	} else {
++		add(address, value);
++	}
++}
++
++#ifndef NO_Z80
++static void cheat_sms(const char *code, size_t len)
++{
++	uint32_t d[9];
++	int digits = 0;
++	for (size_t i = 0; i < len; i++)
++	{
++		if (code[i] == '-') {
++			continue;
++		}
++		if (digits == 9 || !isxdigit((unsigned char)code[i])) {
++			return;
++		}
++		char digit[2] = { code[i], 0 };
++		d[digits++] = strtoul(digit, NULL, 16);
++	}
++	if (len == 9 && digits == 8) { //Pro Action Replay
++		uint32_t address = d[2] << 12 | d[3] << 8 | d[4] << 4 | d[5];
++		if (address >= 0xC000) {
++			uint32_t mask = stype == SYSTEM_SG1000 ? 0x3FF : 0x1FFF;
++			cheat_add_ram(address & mask, d[6] << 4 | d[7]);
++		}
++		return;
++	}
++	if (!((len == 7 && digits == 6) || (len == 11 && digits == 9))) {
++		return;
++	}
++	uint8_t value = d[0] << 4 | d[1], compare = 0;
++	uint32_t address = (d[5] << 12 | d[2] << 8 | d[3] << 4 | d[4]) ^ 0xF000;
++	if (digits == 9) {
++		compare = d[6] << 4 | d[8];
++		compare = (compare >> 2 | compare << 6) ^ 0xBA;
++	}
++	if (address >= 0xC000) {
++		return;
++	}
++	//The first two banks stay where they are in nearly every game; the third shows any of the others,
++	//and the code counts for each that has the byte it looks for there.
++	sms_context *sms = (sms_context *)current_system;
++	uint32_t place = address < 0x8000 ? address : 0x8000 | (address & 0x3FFF);
++	do {
++		uint8_t *byte = cheat_rom_byte(place);
++		if (byte && (digits == 6 || *byte == compare)) {
++			cheat_add_rom(place, value);
++		}
++		place += 0x4000;
++	} while (address >= 0x8000 && place < sms->rom_size);
++}
++#endif
++
+ RETRO_API void retro_cheat_reset(void)
+ {
++	//the last change first, for two codes on the same byte
++	while (cheat_rom_count)
++	{
++		cheat_write *change = cheat_rom + --cheat_rom_count;
++		uint8_t *byte = current_system ? cheat_rom_byte(change->address) : NULL;
++		if (byte) {
++			*byte = change->old;
++		}
++	}
++	cheat_ram_count = 0;
+ }
+ 
+ RETRO_API void retro_cheat_set(unsigned index, bool enabled, const char *code)
+ {
++	if (!enabled || !code || !current_system) {
++		return;
++	}
++	while (*code)
++	{
++		size_t len = strcspn(code, "+");
++		if (cheat_is_genesis()) {
++			cheat_genesis(code, len);
++		}
++#ifndef NO_Z80
++		else if (stype == SYSTEM_SMS || stype == SYSTEM_GAME_GEAR || stype == SYSTEM_SG1000) {
++			cheat_sms(code, len);
++		}
++#endif
++		code += len;
++		if (*code) {
++			code++;
++		}
++	}
+ }
+ 
+ static system_type option_system_type(void)
+@@ -1380,6 +1610,27 @@ static void register_disk_control(retro_environment_t re)
  		re(RETRO_ENVIRONMENT_SET_DISK_CONTROL_INTERFACE, &basic);
  	}
  }
@@ -102,7 +342,7 @@ index df76337..e77920e 100644
  RETRO_API bool retro_load_game(const struct retro_game_info *game)
  {
  	last_warning[0] = 0;
-@@ -1513,6 +1553,7 @@ static bool load_game(const struct retro_game_info *game)
+@@ -1513,6 +1764,7 @@ static bool load_game(const struct retro_game_info *game)
  	set_megawifi_storage();
  	sram_view_setup();
  	bram_setup();
@@ -110,7 +350,15 @@ index df76337..e77920e 100644
  	//only a disc can be swapped
  	if (stype != SYSTEM_SEGACD && stype != SYSTEM_32XCD) {
  		discs_clear();
-@@ -1557,6 +1598,8 @@ RETRO_API void retro_unload_game(void)
+@@ -1544,6 +1796,7 @@ RETRO_API void retro_unload_game(void)
+ 	media.buffer = NULL;
+ 	//before the context frees the memory it points at
+ 	bram_close();
++	retro_cheat_reset();
+ 	current_system->free_context(current_system);
+ 	current_system = NULL;
+ 	megawifi_set_storage_prefix(NULL);
+@@ -1557,6 +1810,8 @@ RETRO_API void retro_unload_game(void)
  	//the next system loaded has never run, so retro_run() must start it rather
  	//than resume it; resuming would enter the recompiler at a NULL resume_pc
  	started = 0;
@@ -119,7 +367,7 @@ index df76337..e77920e 100644
  }
  
  //Cartridge SRAM as the frontend sees it, laid out the way Genesis Plus GX lays
-@@ -1573,7 +1616,7 @@ RETRO_API void retro_unload_game(void)
+@@ -1573,7 +1828,7 @@ RETRO_API void retro_unload_game(void)
  //the standalone emulator's save files are not touched.
  static genesis_context *sram_view_system(void)
  {
@@ -128,7 +376,7 @@ index df76337..e77920e 100644
  		return NULL;
  	}
  	genesis_context *gen = (genesis_context *)current_system;
-@@ -1845,7 +1888,8 @@ static void bram_setup(void)
+@@ -1845,7 +2100,8 @@ static void bram_setup(void)
  		char region = !(gen->version_reg & 0x80) ? 'J' : (gen->version_reg & 0x40) ? 'E' : 'U';
  		snprintf(name, sizeof(name), "scd_%c.brm", region);
  	}
@@ -138,7 +386,7 @@ index df76337..e77920e 100644
  	if (cd->bram_cart && cd->bram_cart_id < 8) {
  		static const char *sizes[8] = { "64Kbit", "128Kbit", "256Kbit", "512Kbit", "1Mbit", "2Mbit", "4Mbit", "8Mbit" };
  		if (cart_per_game) {
-@@ -1886,12 +1930,16 @@ RETRO_API void *retro_get_memory_data(unsigned id)
+@@ -1886,12 +2142,16 @@ RETRO_API void *retro_get_memory_data(unsigned id)
  	switch (id) {
  	case RETRO_MEMORY_SYSTEM_RAM:
  		switch (stype) {
@@ -157,7 +405,7 @@ index df76337..e77920e 100644
  			sms_context *sms = (sms_context *)current_system;
  			return sms->ram;
  		}
-@@ -1902,7 +1950,16 @@ RETRO_API void *retro_get_memory_data(unsigned id)
+@@ -1902,7 +2162,16 @@ RETRO_API void *retro_get_memory_data(unsigned id)
  		if (sram_view) {
  			return sram_view;
  		}
@@ -175,7 +423,7 @@ index df76337..e77920e 100644
  			genesis_context *gen = (genesis_context *)current_system;
  			if (gen->save_type != SAVE_NONE)
  				return gen->save_storage;
-@@ -1920,9 +1977,13 @@ RETRO_API size_t retro_get_memory_size(unsigned id)
+@@ -1920,9 +2189,13 @@ RETRO_API size_t retro_get_memory_size(unsigned id)
  	case RETRO_MEMORY_SYSTEM_RAM:
  		switch (stype) {
  		case SYSTEM_GENESIS:
@@ -189,7 +437,7 @@ index df76337..e77920e 100644
  			return SMS_RAM_SIZE;
  #endif
  		}
-@@ -1931,7 +1992,15 @@ RETRO_API size_t retro_get_memory_size(unsigned id)
+@@ -1931,7 +2204,15 @@ RETRO_API size_t retro_get_memory_size(unsigned id)
  		if (sram_view) {
  			return sram_view_size;
  		}
@@ -206,7 +454,7 @@ index df76337..e77920e 100644
  			genesis_context *gen = (genesis_context *)current_system;
  			if (gen->save_type != SAVE_NONE)
  				return gen->save_size;
-@@ -2048,12 +2117,20 @@ uint32_t render_overscan_bot()
+@@ -2048,12 +2329,20 @@ uint32_t render_overscan_bot()
  //the discarded frame polled at - so the core would only ever poll during the
  //frames the frontend feeds it stale input with, and the player's presses would
  //never arrive.
@@ -229,7 +477,7 @@ index df76337..e77920e 100644
  	};
  	//TODO: handle other input device types
  	//TODO: handle more than 2 ports when appropriate
-@@ -2064,7 +2141,12 @@ static void poll_input(void)
+@@ -2064,7 +2353,12 @@ static void poll_input(void)
  		{
  			int16_t new_state = retro_input_state(port, RETRO_DEVICE_JOYPAD, 0, id);
  			if (new_state != prev_state[port][id]) {
