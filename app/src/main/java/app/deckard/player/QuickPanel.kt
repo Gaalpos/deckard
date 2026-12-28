@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BrightnessMedium
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Gamepad
@@ -45,6 +46,7 @@ import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Tune
@@ -121,6 +123,7 @@ internal fun QuickPanel(a: PlayerActivity) {
                 when {
                     a.panelControls -> ControlsPage(a)
                     a.panelCore -> CorePage(a)
+                    a.panelSlots != null -> SlotsPage(a, a.panelSlots == true)
                     a.panelSaves -> SavesPage(a)
                     a.panelAch -> AchievementsPage(a)
                     a.panelLights -> LightsPage(a)
@@ -730,6 +733,48 @@ private fun ColumnScope.CorePage(a: PlayerActivity) {
     HintBar("A" to tr("Change"), "←→" to tr("Change"), "X" to tr("Default"), "B" to tr("Back"))
 }
 
+/** The save states' slots: A saves in one or loads it. The last one used comes first under the buttons. */
+@Composable
+private fun ColumnScope.SlotsPage(a: PlayerActivity, saving: Boolean) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(saving) { requestFocusWhenReady(first) }
+    // To load, only those with something in them (the menu's Load state is off without any).
+    val shown = a.slots.filter { saving || it.at != null }
+    val start = shown.find { it.number == a.slot } ?: shown.firstOrNull()
+    PanelHeader(if (saving) tr("Save state") else tr("Load state"), a.title)
+    // Always takes its line, so the rows don't move when a note shows.
+    Text(a.savesNote ?: "", style = Type.label, color = Palette.Accent, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 22.dp))
+    Column(
+        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        shown.forEach { s ->
+            OptionCard(
+                tr("Slot {0}", s.number), { a.pickSlot(s.number) },
+                subtitle = s.at?.let { app.deckard.data.GameSaves.date(it) + " · " + a.ago(it) } ?: tr("Empty"),
+                icon = if (saving) Icons.Rounded.Save else Icons.Rounded.Download, showCheck = false, compact = true,
+                requester = if (s == start) first else null, modifier = Modifier.leftToMenu(),
+                trailing = if (s.at != null) { { app.deckard.ui.StatePicture(s.file, s.at) } } else null,
+            )
+        }
+        a.undoSlot?.let { u ->
+            PanelLabel(tr("Undo"))
+            OptionCard(
+                tr("Slot {0}, the one it replaced", u.number), { a.undoSave() },
+                subtitle = tr("Puts back the one from {0}. Again, and they change back", a.ago(u.at ?: 0)),
+                icon = Icons.AutoMirrored.Rounded.Undo, showCheck = false, compact = true, modifier = Modifier.leftToMenu(),
+                trailing = { app.deckard.ui.StatePicture(u.file, u.at ?: 0) },
+            )
+        }
+        Text(
+            tr("The shortcuts save and load the slot you used last."),
+            style = Type.label, color = Palette.Dim, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+        )
+        Spacer(Modifier.height(8.dp))
+    }
+    HintBar("A" to if (saving) tr("Save here") else tr("Load"), "B" to tr("Back"))
+}
+
 /** The game's saves: A loads one. An in-game save restarts the game, so it asks first. */
 @Composable
 private fun ColumnScope.SavesPage(a: PlayerActivity) {
@@ -755,6 +800,7 @@ private fun ColumnScope.SavesPage(a: PlayerActivity) {
                 subtitle = if (confirm == save) tr("Press A again: the game restarts with it") else save.about,
                 icon = if (save.state) Icons.Rounded.Save else Icons.Rounded.SportsEsports, showCheck = false, compact = true,
                 requester = if (i == 0) first else null, modifier = Modifier.leftToMenu(),
+                trailing = if (save.state) { { app.deckard.ui.StatePicture(save.file) } } else null,
             )
         }
         PanelLabel(tr("Another file"))

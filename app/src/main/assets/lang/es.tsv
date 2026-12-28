@@ -286,6 +286,7 @@ Couldn't sign in	No se pudo iniciar sesión
 Couldn't sign in.	No se pudo iniciar sesión.
 Couldn't start the game	No se pudo iniciar el juego
 Couldn't start the game: {0}	No se pudo iniciar el juego: {0}
+Couldn't undo it.	No se pudo deshacer.
 Couldn't update Want to Play (error {0}).	No se pudo actualizar Quiero jugar (error {0}).
 Couldn't write there: {0}	No se pudo escribir ahí: {0}
 Counted for every game started from Deckard	Cuenta todos los juegos iniciados desde Deckard
@@ -366,6 +367,7 @@ Earning as {0}	Consigues logros como {0}
 Easy to find and copy off	Fácil de encontrar y copiar
 Edit pins	Editar fijados
 Effect	Efecto
+Empty	Vacía
 Emulation	Emulación
 Emulator	Emulador
 Emulator settings	Ajustes del emulador
@@ -605,6 +607,7 @@ Load	Cargar
 Load a save	Cargar una partida
 Load state	Cargar estado
 Loaded	Cargado
+Loaded slot {0}	Ranura {0} cargada
 Loading leaderboards…	Cargando clasificaciones…
 Loading player counts…	Cargando número de jugadores…
 Loading the game list…	Cargando la lista de juegos…
@@ -942,6 +945,7 @@ Publisher	Editora
 Pulse	Pulso
 Purple	Morado
 Put down	Soltar
+Puts back the one from {0}. Again, and they change back	Recupera el de {0}. Otra vez, y se vuelven a cambiar
 Quick settings	Ajustes rápidos
 Quit	Salir
 R without its click	R sin su clic
@@ -973,7 +977,6 @@ Removed from Want to Play	Quitado de Quiero jugar
 Removed {0} from Playing	{0} quitado de Jugando
 removes all play time	elimina todo el tiempo de juego
 Removing…	Quitando…
-Replaces the one from {0}	Sustituye al de {0}
 Rescan library	Buscar juegos de nuevo
 Reset	Reiniciar
 Reset in the menu starts over	Reiniciar, en el menú, empieza de nuevo
@@ -1022,16 +1025,20 @@ Runs Syncthing while you play, then hands it back. In Syncthing-Fork: Settings �
 Same	Iguales
 Save	Partida
 Save conflicts	Conflictos de partidas
+Save here	Guardar aquí
 Save state	Guardar estado
 Save state is in the game's menu	Guardar estado está en el menú del juego
 Save states	Estados guardados
 Save states allowed; works offline, unlocks sent later	Permite estados guardados; funciona sin conexión y los logros se envían después
 Save states, in-game saves, backups or a file	Estados guardados, partidas del juego, copias o un archivo
 Saved	Guardado
+Saved in slot {0}	Guardado en la ranura {0}
+Saved in slot {0}.	Guardado en la ranura {0}.
 Saved {0}	Guardado: {0}
 Saved {0} · {1}	Guardada {0} · {1}
 Saved · press A to forget it	Guardada · pulsa A para olvidarla
 Saves exactly where you are	Guarda exactamente donde estás
+Saves exactly where you are, in one of {0} slots	Guarda justo donde estás, en una de {0} ranuras
 Saves the game's picture: see it in Deckard's Screenshots	Guarda la imagen del juego: la verás en Capturas de Deckard
 Saving on retroachievements.org…	Guardando en retroachievements.org…
 Saving…	Guardando…
@@ -1118,6 +1125,9 @@ Size	Tamaño
 Skip	Omitir
 Skipped	Omitido
 Sky	Cielo
+Slot {0}	Ranura {0}
+Slot {0} has its other state back.	La ranura {0} vuelve a tener su otro estado.
+Slot {0}, the one it replaced	Ranura {0}, el que se sustituyó
 Smooth	Suave
 Soft, blended pixels	Píxeles suaves y mezclados
 Soft, clean ticks and chimes	Clics y campanillas suaves y limpios
@@ -1151,7 +1161,6 @@ Start with {0} players	Empezar con {0} jugadores
 Started	Empezado
 Starting	Empezando
 Starting…	Empezando…
-State saved.	Estado guardado.
 Stats	Estadísticas
 Status unknown	Estado desconocido
 Steady	Fijo
@@ -1238,6 +1247,7 @@ The menu button opens both, side by side · L1 R1 or the D-pad switch	El botón 
 The menu button opens only the game menu; the right panel has its shortcut	El botón de menú abre solo el menú del juego; el panel derecho tiene su atajo
 The menu button opens only the left panel	El botón de menú abre solo el panel izquierdo
 The menu in a game: Resume, Save state, Load state, Emulator settings, Reset, Quit…	El menú dentro de un juego: Seguir, Guardar estado, Cargar estado, Ajustes del emulador, Reiniciar, Salir…
+The newest is from {0}	El más reciente es de {0}
 The nickname PSP games show you as, and other players see	El apodo con el que te muestran los juegos de PSP y que ven los demás jugadores
 The nickname PSP games show · from the next start	El apodo que muestran los juegos de PSP · desde el próximo inicio
 The ones you took in games	Las que hiciste en los juegos
@@ -1256,6 +1266,7 @@ The server refused a request	El servidor rechazó una petición
 The server took too long. Try again.	El servidor tardó demasiado. Inténtalo de nuevo.
 The shelf's Pinned row: collections, systems and parts of Deckard you want a press away. A pins or unpins; Y picks a pin up to move it with up and down.	La fila Fijados del estante: colecciones, sistemas y partes de Deckard que quieres a una pulsación. A fija o suelta; Y coge un elemento para moverlo con arriba y abajo.
 The shelf's second row, when there's something in it	La segunda fila del estante, cuando hay algo en ella
+The shortcuts save and load the slot you used last.	Los atajos guardan y cargan la última ranura que usaste.
 The system's · A sets one for playing	El del sistema · A pone uno para jugar
 The tile home opens on	El mosaico en el que se abre el inicio
 The top and touch screens trade places	La pantalla superior y la táctil cambian de sitio

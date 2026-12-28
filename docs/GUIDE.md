@@ -384,6 +384,14 @@ closing a game, or leaving it with the Home button, keeps its exact place
 in `<game>.resume.state`, and starting the game again picks up from there.
 Not in hardcore, where save states aren't allowed.
 
+**Save states**: each game has five slots, with a picture and the date. Save
+state and Load state in the game's menu show them; the shortcuts use the slot
+you used last (when the game starts, the newest). What the last save replaced
+is kept: **Undo**, under the slots, puts it back, and doing it again changes
+them back. It's one for each game. Slot 1 is `<game>.state`, the others
+`<game>.state2` to `<game>.state5`; next to them are the picture (`.pic`, a
+WebP) and the replaced one (`-undo`).
+
 **Load a save**, in a game's options (Start) and in the game's own menu while
 playing, lists the game's save states, its in-game save, the copies in
 `Deckard/backups/`, same-named `.srm` and `.sav` files next to the ROM and

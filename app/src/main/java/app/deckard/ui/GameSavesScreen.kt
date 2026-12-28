@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -26,7 +27,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import app.deckard.data.GameSave
 import app.deckard.data.GameSaves
@@ -81,6 +84,7 @@ fun GameSavesScreen(vm: AppViewModel, s: Screen.GameSaves) {
                         },
                         icon = if (save.state) Icons.Rounded.Save else Icons.Rounded.SportsEsports, showCheck = false,
                         requester = if (i == 0) first else null,
+                        trailing = if (save.state) { { StatePicture(save.file) } } else null,
                         onClick = { if (asks && confirm != save) confirm = save else { confirm = null; vm.playWithSave(game, save) } },
                     )
                 }
@@ -98,5 +102,26 @@ fun GameSavesScreen(vm: AppViewModel, s: Screen.GameSaves) {
             }
         }
         HintBar("A" to tr("Load"), "B" to tr("Back"))
+    }
+}
+
+/** The picture kept with a save state; nothing for one without (from before 0.54, or another emulator's). [at] says when the file changed. */
+@Composable
+fun StatePicture(state: java.io.File, at: Long = 0) {
+    val picture by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, state, at) {
+        // The picture is written just after its state.
+        repeat(3) {
+            value = withContext(Dispatchers.IO) {
+                runCatching { android.graphics.BitmapFactory.decodeFile(GameSaves.picture(state).path) }.getOrNull()
+            }?.asImageBitmap()
+            if (value != null || at == 0L) return@produceState
+            delay(400)
+        }
+    }
+    picture?.let {
+        androidx.compose.foundation.Image(
+            it, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            modifier = Modifier.size(96.dp, 54.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)),
+        )
     }
 }

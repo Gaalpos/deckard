@@ -78,6 +78,7 @@ object SaveConflicts {
                 if (depth > 0) out += scan(f, depth - 1)
             } else {
                 val m = pattern.matchEntire(f.name) ?: return@forEach
+                if (m.groupValues[5].endsWith(".pic")) return@forEach   // a save state's picture: nothing to choose
                 val original = File(f.parentFile, m.groupValues[1] + m.groupValues[5])
                 // Syncthing keeps each version's own modification time: when that device saved it.
                 out += original to SaveVersion(f, f.lastModified(), f.length(), m.groupValues[4])

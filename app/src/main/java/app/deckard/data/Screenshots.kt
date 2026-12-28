@@ -74,6 +74,14 @@ object Screenshots {
         }.onFailure { done(false) }
     }
 
+    /** A small copy of [view]'s picture now, for a save state; [done] gets it on the main thread, or null. */
+    fun small(view: SurfaceView, done: (Bitmap?) -> Unit) {
+        runCatching {
+            val shot = Bitmap.createBitmap(480, (480L * view.height / view.width).toInt().coerceIn(1, 1080), Bitmap.Config.ARGB_8888)
+            PixelCopy.request(view, shot, { done(if (it == PixelCopy.SUCCESS) shot.apply { setHasAlpha(false) } else null) }, Handler(Looper.getMainLooper()))
+        }.onFailure { done(null) }
+    }
+
     private fun save(c: Context, shot: Bitmap, title: String) {
         // The game's picture can leave see-through pixels behind: what's on the screen has none.
         shot.setHasAlpha(false)

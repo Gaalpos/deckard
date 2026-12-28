@@ -18,8 +18,11 @@ data class GameSave(val file: File, val state: Boolean, val label: String, val f
     val about: String get() = GameSaves.date(file.lastModified()) + " · " + from
 }
 
+/** One of a game's places for a save state (from 1); [at] is null while it's empty. */
+data class StateSlot(val number: Int, val file: File, val at: Long?)
+
 /**
- * The saves found for a game in the built-in player: its save state and where
+ * The saves found for a game in the built-in player: its save states and where
  * it was left, the save in use, the copies in Deckard/backups, and saves other
  * emulators keep under the game's name. Whatever a chosen save replaces goes
  * to Deckard/backups, never away.
@@ -33,7 +36,70 @@ object GameSaves {
     private const val MAX_IMPORT = 256L * 1024 * 1024
 
     fun sram(system: String, base: String) = File(BuiltInCores.saveDir(system), "$base.srm")
-    fun state(system: String, base: String) = File(BuiltInCores.stateDir(system), "$base.state")
+    const val SLOTS = 5
+    private const val TWICE = 10_000L
+    /** What goes with a state: the achievements' progress, the disc that was in, its picture (not an image's name, or the gallery shows it). */
+    private val parts = listOf("", ".ach", ".disc", ".pic")
+
+    /** Slot 1 is the name from when there was only one (up to 0.53). */
+    private fun slotName(base: String, slot: Int) = if (slot == 1) "$base.state" else "$base.state$slot"
+    fun state(system: String, base: String, slot: Int = 1) = File(BuiltInCores.stateDir(system), slotName(base, slot))
+    /** The state the last save over a slot replaced. */
+    private fun replaced(system: String, base: String, slot: Int) = File(state(system, base, slot).path + "-undo")
+    fun picture(state: File) = File(state.path + ".pic")
+    private fun isState(f: File) = f.isFile && f.length() > 0 && !ofPackedGame(f)
+
+    fun slots(system: String, base: String): List<StateSlot> = (1..SLOTS).map { n ->
+        val f = state(system, base, n)
+        StateSlot(n, f, if (isState(f)) f.lastModified() else null)
+    }
+
+    /** The slot whose last save can be undone, with the state that would come back: one for each game. */
+    fun undoable(system: String, base: String): StateSlot? = (1..SLOTS).firstNotNullOfOrNull { n ->
+        replaced(system, base, n).takeIf(::isState)?.let { StateSlot(n, it, it.lastModified()) }
+    }
+
+    /** A state with what goes with it, to another name; what was there goes. */
+    private fun move(from: File, to: File): Boolean {
+        if (!from.renameTo(to)) return false
+        parts.drop(1).forEach { p ->
+            val part = File(from.path + p)
+            if (!part.isFile || !part.renameTo(File(to.path + p))) File(to.path + p).delete()
+        }
+        return true
+    }
+
+    private fun drop(state: File) = parts.forEach { File(state.path + it).delete() }
+
+    /** [save] writes a state to the path it's given; once it's whole it goes in [slot], and the one there is kept for [undo]. */
+    fun saveIn(system: String, base: String, slot: Int, save: (String) -> Boolean): Boolean {
+        val to = state(system, base, slot)
+        val new = File(to.path + "-new")
+        if (!save(new.path)) { drop(new); return false }
+        // Saved twice in a row by mistake: what the first one replaced is still what undo should bring back.
+        val again = isState(replaced(system, base, slot)) && System.currentTimeMillis() - to.lastModified() in 0..TWICE
+        if (isState(to) && !again) {
+            if (!move(to, replaced(system, base, slot))) { drop(new); return false }
+            (1..SLOTS).filter { it != slot }.forEach { drop(replaced(system, base, it)) }
+        }
+        if (move(new, to)) return true
+        if (!to.isFile) move(replaced(system, base, slot), to)
+        drop(new)
+        return false
+    }
+
+    /** Changes places between a slot's state and the one its last save replaced: again, and they change back. */
+    fun undo(system: String, base: String, slot: Int): Boolean {
+        val now = state(system, base, slot)
+        val before = replaced(system, base, slot)
+        if (!isState(before)) return false
+        if (!now.isFile) return move(before, now)
+        val aside = File(now.path + "-new")
+        if (!move(now, aside)) return false
+        if (!move(before, now)) { move(aside, now); return false }
+        return move(aside, before)
+    }
+
     fun resumeState(system: String, base: String) = File(BuiltInCores.stateDir(system), "$base.resume.state")
 
     fun date(millis: Long): String {
@@ -67,14 +133,17 @@ object GameSaves {
         fun add(f: File, state: Boolean, label: String, from: String, inUse: Boolean = false) {
             if (f.isFile && f.length() > 0 && out.none { it.file == f } && !(state && ofPackedGame(f))) out += GameSave(f, state, label, from, inUse)
         }
-        add(state(system, base), true, tr("Save state"), "Deckard")
+        for (n in 1..SLOTS) {
+            add(state(system, base, n), true, tr("Slot {0}", n), "Deckard")
+            add(replaced(system, base, n), true, tr("Slot {0}, the one it replaced", n), "Deckard")
+        }
         add(resumeState(system, base), true, tr("Where you left off"), "Deckard")
         add(inUse, false, tr("In-game save"), tr("in use"), inUse = true)
         backups.listFiles()?.filter { it.isDirectory }?.forEach { d ->
             // Folders made here say the system; the ones from a sync conflict don't.
             val of = File(d, ".system").takeIf { it.isFile }?.readText()?.trim()
             if (of != null && of != system) return@forEach
-            add(File(d, "$base.state"), true, tr("Save state"), "backup")
+            for (n in 1..SLOTS) add(File(d, slotName(base, n)), true, tr("Slot {0}", n), "backup")
             add(File(d, "$base.resume.state"), true, tr("Where you left off"), "backup")
             add(File(d, "$base.srm"), false, tr("In-game save"), "backup")
         }

@@ -171,7 +171,11 @@ class PlayerActivity : ComponentActivity() {
     private val handler = Handler(Looper.getMainLooper())
 
     internal var title = ""
-    private var statePath = ""
+    /** The game's save states, and the one that can be undone: read at the start and after each change. */
+    internal var slots by mutableStateOf<List<app.deckard.data.StateSlot>>(emptyList())
+    internal var undoSlot by mutableStateOf<app.deckard.data.StateSlot?>(null)
+    /** The slot the shortcuts save and load: the last one used, or the newest at the start. */
+    internal var slot by mutableStateOf(1)
     /** Where the game was when it was last closed: written on close, loaded at start. Apart from the save state. */
     private var resumePath = ""
     private var loadError by mutableStateOf<String?>(null)
@@ -190,6 +194,8 @@ class PlayerActivity : ComponentActivity() {
     internal var panelAch by mutableStateOf(false)
     /** The quick settings show the game's saves, to load one. */
     internal var panelSaves by mutableStateOf(false)
+    /** The quick settings show the save states' slots: to save in one (true), to load one (false), or not at all. */
+    internal var panelSlots by mutableStateOf<Boolean?>(null)
     /** The quick settings show the joystick lights' page. */
     internal var panelLights by mutableStateOf(false)
     internal var saves by mutableStateOf<List<app.deckard.data.GameSave>>(emptyList())
@@ -207,7 +213,9 @@ class PlayerActivity : ComponentActivity() {
     internal var editingScreens by mutableStateOf(false)
     /** The game waits while any of these is open. */
     private val paused get() = menuOpen || panelOpen || editingScreens
-    private var stateSavedAt by mutableStateOf<Long?>(null)
+    /** When the newest save state is from. */
+    private val stateSavedAt: Long? get() = slots.mapNotNull { it.at }.maxOrNull()
+    private val gameBase get() = File(intent.getStringExtra(EXTRA_ROM).orEmpty()).nameWithoutExtension
     private var note by mutableStateOf<String?>(null)
 
     // RetroAchievements
@@ -412,6 +420,7 @@ class PlayerActivity : ComponentActivity() {
             panelOpen && panelControls -> panelControls = false
             panelOpen && panelCore && panelCoreAdvanced -> panelCoreAdvanced = false
             panelOpen && panelCore -> { panelCore = false; if (menuOpen) menuFirst?.let { runCatching { it.requestFocus() } } }
+            panelOpen && panelSlots != null -> closeSlots()
             panelOpen && panelSaves -> { panelSaves = false; if (menuOpen) menuFirst?.let { runCatching { it.requestFocus() } } }
             panelOpen && panelAch -> { panelAch = false; panelSaves = false; if (menuOpen) menuFirst?.let { runCatching { it.requestFocus() } } }
             panelOpen && panelLights -> { startSide = 1; panelLights = false }   // the quick settings take the focus again
@@ -693,7 +702,7 @@ class PlayerActivity : ComponentActivity() {
     internal fun openCoreOptions() {
         coreFromControls = false
         readCoreOptions()
-        panelControls = false
+        panelControls = false; panelSlots = null
         panelCore = true; panelCoreAdvanced = false
         if (!panelOpen) openPanel(core = true) else panelFirst?.let { runCatching { it.requestFocus() } }
     }
@@ -716,7 +725,7 @@ class PlayerActivity : ComponentActivity() {
             runOnUiThread {
                 saves = list
                 panelControls = false; panelCore = false; panelAch = false; panelLights = false
-                panelSaves = true
+                panelSaves = true; panelSlots = null
                 if (!panelOpen) openPanel()
             }
         }
@@ -735,6 +744,7 @@ class PlayerActivity : ComponentActivity() {
             }
             runOnUiThread {
                 if (ok) {
+                    slots.find { it.file == save.file }?.let { slot = it.number }
                     closePanel()
                     show(Popup(null, tr("Loaded"), save.label, save.about, short = true))
                 } else savesNote = if (save.state) tr("That state doesn't fit this game or emulator.") else tr("{0} can't take that save while it runs.", coreName)
@@ -754,7 +764,7 @@ class PlayerActivity : ComponentActivity() {
         readAchievements()
         panelControls = false
         panelCore = false
-        panelAch = true; panelSaves = false
+        panelAch = true; panelSaves = false; panelSlots = null
         if (!panelOpen) openPanel(ach = true) else panelFirst?.let { runCatching { it.requestFocus() } }
     }
 
@@ -882,9 +892,9 @@ class PlayerActivity : ComponentActivity() {
         val saves = BuiltInCores.saveDir(system).apply { mkdirs() }
         val states = BuiltInCores.stateDir(system).apply { mkdirs() }
         val base = rom.nameWithoutExtension
-        statePath = File(states, "$base.state").path
         resumePath = File(states, "$base.resume.state").path
-        File(statePath).takeIf { it.isFile && !GameSaves.ofPackedGame(it) }?.let { stateSavedAt = it.lastModified() }
+        readSlots()
+        slot = slots.filter { it.at != null }.maxByOrNull { it.at!! }?.number ?: 1
         gamePath = content.path
         consoleId = Systems.byId(system)?.raConsole ?: 0
         val sram = File(saves, "$base.srm")
@@ -923,6 +933,7 @@ class PlayerActivity : ComponentActivity() {
         }
         if (picked != null) {
             val ok = !GameSaves.ofPackedGame(file) && Native.loadState(picked)
+            if (ok) slots.find { it.file == file }?.let { slot = it.number }
             show(Popup(null, tr("Save state"), if (ok) tr("Loaded") else tr("It doesn't fit this game or emulator"), null, short = true))
         } else if (Native.loadState(resumePath)) {
             show(Popup(null, tr("Picked up where you left off"), title, tr("Reset in the menu starts over"), short = true))
@@ -1295,7 +1306,7 @@ class PlayerActivity : ComponentActivity() {
             startSide = side
             panelControls = false
             panelCore = false
-            panelAch = false; panelSaves = false; panelLights = false
+            panelAch = false; panelSaves = false; panelLights = false; panelSlots = null
             readDevice()
             panelOpen = true
         }
@@ -1328,7 +1339,7 @@ class PlayerActivity : ComponentActivity() {
     internal fun closePanel() {
         panelOpen = false
         panelCore = false
-        panelAch = false; panelSaves = false; panelLights = false
+        panelAch = false; panelSaves = false; panelLights = false; panelSlots = null
         menuOpen = false
         capturing = null
         capturingShortcut = null
@@ -1511,8 +1522,8 @@ class PlayerActivity : ComponentActivity() {
     /** A menu-button shortcut, pressed with [key]. */
     private fun shortcut(s: Shortcut, key: Int) {
         when (s) {
-            Shortcut.SaveState -> saveState(fromMenu = false)
-            Shortcut.LoadState -> loadState(fromMenu = false)
+            Shortcut.SaveState -> saveState()
+            Shortcut.LoadState -> loadState()
             Shortcut.FastForward -> if (!playingTogether && settings.fastForward) {
                 fastForwardOn = !fastForwardOn
                 Native.setFastForward(if (fastForwardOn) settings.fastForwardSpeed else 1)
@@ -1549,42 +1560,114 @@ class PlayerActivity : ComponentActivity() {
         if (Native.steady()) handler.postDelayed(take, 40) else take.run()   // not one of the black frames
     }
 
-    private fun saveState(fromMenu: Boolean) {
-        if (playingTogether) { if (fromMenu) note = tr("No save states while playing together.") else notTogether(tr("Save state")); return }
-        if (raHardcore) {
-            if (!fromMenu) show(Popup(null, tr("No save states in hardcore"), tr("RetroAchievements' rules"), null, short = true))
+    /** Reads the slots' files: off the main thread, but for the start. */
+    private fun readSlots() {
+        slots = GameSaves.slots(system, gameBase)
+        undoSlot = GameSaves.undoable(system, gameBase)
+    }
+
+    /** No save states now, and why, on the screen. */
+    private fun statesOff(what: String): Boolean {
+        if (playingTogether) notTogether(what)
+        else if (raHardcore) show(Popup(null, tr("No save states in hardcore"), tr("RetroAchievements' rules"), null, short = true))
+        return playingTogether || raHardcore
+    }
+
+    /** The game menu's Save state and Load state: the slots, where the quick settings are. */
+    private fun openSlots(save: Boolean) {
+        if (playingTogether) { note = tr("No save states while playing together."); return }
+        if (raHardcore) return
+        savesNote = null
+        note = null
+        panelControls = false; panelCore = false; panelAch = false; panelLights = false; panelSaves = false
+        panelSlots = save
+        if (!panelOpen) openPanel()
+    }
+
+    /** Back from the slots to the game's menu, saying [done] there. */
+    private fun closeSlots(done: String? = null) {
+        panelSlots = null
+        if (!menuOpen) { panelOpen = false; menuOpen = true }
+        note = done
+        menuFirst?.let { runCatching { it.requestFocus() } }
+    }
+
+    private var savingState = false
+
+    /** Saves in slot [n], with a picture of the game; [done] says on the main thread how it went. */
+    private fun saveIn(n: Int, done: (Boolean) -> Unit) {
+        if (savingState) return
+        savingState = true
+        val sys = system
+        val base = gameBase
+        val saved = java.util.concurrent.atomic.AtomicBoolean()
+        io.execute {
+            val ok = GameSaves.saveIn(sys, base, n) { Native.saveState(it) }
+            saved.set(ok)
+            readSlots()
+            runOnUiThread {
+                savingState = false
+                if (ok) slot = n
+                done(ok)
+            }
+        }
+        // After the state on the same thread, so it's in its place by then.
+        val view = glView ?: return
+        val take = Runnable {
+            app.deckard.data.Screenshots.small(view) { shot ->
+                if (shot != null) io.execute {
+                    if (saved.get()) runCatching {
+                        GameSaves.picture(GameSaves.state(sys, base, n)).outputStream().use { shot.compress(android.graphics.Bitmap.CompressFormat.WEBP_LOSSY, 80, it) }
+                    }
+                }
+            }
+        }
+        if (Native.steady()) handler.postDelayed(take, 40) else take.run()   // not one of the black frames
+    }
+
+    /** A slot picked in the menu's slots: saved in, or loaded. */
+    internal fun pickSlot(n: Int) {
+        if (panelSlots == true) {
+            saveIn(n) { ok -> if (ok) closeSlots(tr("Saved in slot {0}.", n)) else savesNote = tr("Couldn't save the state.") }
             return
         }
+        val file = slots.find { it.number == n && it.at != null }?.file ?: return
         io.execute {
-            val ok = Native.saveState(statePath)
+            val ok = Native.loadState(file.path)
             runOnUiThread {
-                if (ok) stateSavedAt = System.currentTimeMillis()
-                if (fromMenu) note = if (ok) tr("State saved.") else tr("Couldn't save the state.")
-                else show(Popup(null, tr("Save state"), if (ok) tr("Saved") else tr("Couldn't save it"), null, short = true))
+                if (ok) { slot = n; closePanel() } else savesNote = tr("Couldn't load the state.")
             }
         }
     }
 
-    private fun loadState(fromMenu: Boolean) {
-        if (playingTogether) { if (fromMenu) note = tr("No save states while playing together.") else notTogether(tr("Load state")); return }
-        if (raHardcore) {
-            if (!fromMenu) show(Popup(null, tr("No save states in hardcore"), tr("RetroAchievements' rules"), null, short = true))
-            return
+    /** Puts back what the last save replaced. The newer one takes its place there, so doing it again brings it back. */
+    internal fun undoSave() {
+        val n = undoSlot?.number ?: return
+        io.execute {
+            val ok = GameSaves.undo(system, gameBase, n)
+            readSlots()
+            runOnUiThread { savesNote = if (ok) tr("Slot {0} has its other state back.", n) else tr("Couldn't undo it.") }
         }
-        if (stateSavedAt == null) {
-            if (!fromMenu) show(Popup(null, tr("Load state"), tr("No saved state yet"), settings.shortcutKey(Shortcut.SaveState)?.let { tr("Menu button + {0} saves one", keyName(it)) } ?: tr("Save state is in the game's menu"), short = true))
+    }
+
+    /** The Save state shortcut: in the slot last used. */
+    private fun saveState() {
+        if (statesOff(tr("Save state"))) return
+        val n = slot
+        saveIn(n) { ok -> show(Popup(null, tr("Save state"), if (ok) tr("Saved in slot {0}", n) else tr("Couldn't save it"), null, short = true)) }
+    }
+
+    /** The Load state shortcut: the slot last used. */
+    private fun loadState() {
+        if (statesOff(tr("Load state"))) return
+        val from = slots.find { it.number == slot && it.at != null }
+        if (from == null) {
+            show(Popup(null, tr("Load state"), tr("No saved state yet"), settings.shortcutKey(Shortcut.SaveState)?.let { tr("Menu button + {0} saves one", keyName(it)) } ?: tr("Save state is in the game's menu"), short = true))
             return
         }
         io.execute {
-            val ok = Native.loadState(statePath)
-            runOnUiThread {
-                when {
-                    ok && fromMenu -> closeMenu()
-                    ok -> show(Popup(null, tr("Load state"), tr("Loaded"), null, short = true))
-                    fromMenu -> note = tr("Couldn't load the state.")
-                    else -> show(Popup(null, tr("Load state"), tr("Couldn't load it"), null, short = true))
-                }
-            }
+            val ok = Native.loadState(from.file.path)
+            runOnUiThread { show(Popup(null, tr("Load state"), if (ok) tr("Loaded slot {0}", from.number) else tr("Couldn't load it"), null, short = true)) }
         }
     }
 
@@ -1844,11 +1927,11 @@ class PlayerActivity : ComponentActivity() {
                         head = MenuTile(tr("Resume"), Icons.Rounded.PlayArrow, { closeMenu() }),
                         tiles = listOfNotNull(
                             MenuTile(
-                                tr("Save state"), Icons.Rounded.Save, { saveState(fromMenu = true) },
+                                tr("Save state"), Icons.Rounded.Save, { openSlots(save = true) },
                                 note = if (raHardcore) tr("Off in hardcore") else null, enabled = !raHardcore,
                             ),
                             MenuTile(
-                                tr("Load state"), Icons.Rounded.Download, { loadState(fromMenu = true) },
+                                tr("Load state"), Icons.Rounded.Download, { openSlots(save = false) },
                                 note = if (raHardcore) tr("Off in hardcore") else stateSavedAt?.let { ago(it) } ?: tr("None yet"),
                                 enabled = stateSavedAt != null && !raHardcore,
                             ),
@@ -1871,18 +1954,18 @@ class PlayerActivity : ComponentActivity() {
                             modifier = Modifier.wrapFocus(up = last),
                         )
                         OptionCard(
-                            tr("Save state"), { saveState(fromMenu = true) },
+                            tr("Save state"), { openSlots(save = true) },
                             subtitle = when {
                                 raHardcore -> tr("Off in hardcore")
-                                else -> stateSavedAt?.let { tr("Replaces the one from {0}", ago(it)) } ?: tr("Saves exactly where you are")
+                                else -> tr("Saves exactly where you are, in one of {0} slots", GameSaves.SLOTS)
                             },
                             icon = Icons.Rounded.Save, showCheck = false, enabled = !raHardcore,
                         )
                         OptionCard(
-                            tr("Load state"), { loadState(fromMenu = true) },
+                            tr("Load state"), { openSlots(save = false) },
                             subtitle = when {
                                 raHardcore -> tr("Off in hardcore")
-                                else -> stateSavedAt?.let { tr("From {0}", ago(it)) } ?: tr("No saved state yet")
+                                else -> stateSavedAt?.let { tr("The newest is from {0}", ago(it)) } ?: tr("No saved state yet")
                             },
                             icon = Icons.Rounded.Download, showCheck = false, enabled = stateSavedAt != null && !raHardcore,
                         )
@@ -1927,7 +2010,7 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    private fun ago(millis: Long): String {
+    internal fun ago(millis: Long): String {
         val d = Duration.between(Instant.ofEpochMilli(millis), Instant.now())
         return when {
             d.toMinutes() < 1 -> tr("just now")
