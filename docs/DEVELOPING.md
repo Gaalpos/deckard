@@ -108,7 +108,7 @@ app/src/main/java/app/deckard/
   player/DsScreenEditor.kt moving and resizing the DS's screens (Custom layout)
   player/Bezels.kt       bezels: your own or The Bezel Project's, matched and downloaded
   player/Native.kt       bridge to the native player
-  player/Rumble.kt       the game's rumble, on the controller's motors or the device's
+  player/Rumble.kt       each player's rumble, on the controller's motors or the device's
   player/BuiltInCores.kt bundled cores and where saves, states and BIOS live
   player/RaBridge.kt     native ↔ Kotlin for achievements: server requests, events
   player/AchievementOverlay.kt popups and indicators over the game

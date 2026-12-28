@@ -247,6 +247,7 @@ Connect	Conectar
 Connected	Conectado
 Connection lost	Conexión perdida
 Console	Consola
+Controllers swapped	Mandos intercambiados
 Controls	Controles
 Controls and screen	Controles y pantalla
 Controls and shortcuts	Controles y atajos
@@ -386,6 +387,7 @@ Every button as printed, and shortcuts off	Cada botón como está impreso, y los
 Every button is the game's; the menu button opens the menus	Todos los botones son del juego; el botón de menú abre los menús
 Every collection and system · {0}	Todas las colecciones y sistemas · {0}
 Every color, one after another	Todos los colores, uno tras otro
+Every controller is player 1	Todos los mandos son el jugador 1
 Every emulator	Todos los emuladores
 every game	todos los juegos
 Every game already has a cover.	Todos los juegos ya tienen carátula.
@@ -899,11 +901,16 @@ Played {0}d ago	Jugado hace {0} d
 Played {0}mo ago	Jugado hace {0} meses
 Player	Reproductor
 Player 	Jugador 
+Player 1	Jugador 1
+Player 1 becomes player 2, and the other way round	El jugador 1 pasa a ser el jugador 2, y al revés
 Player 1's save is used by everyone.	Todos usan la partida del jugador 1.
+Player 2	Jugador 2
 Player name	Nombre del jugador
 Player {0}	Jugador {0}
 Players	Jugadores
 PLAYERS {0}/{1}	JUGADORES {0}/{1}
+Player 2 is in	El jugador 2 ha entrado
+Player 2 left	El jugador 2 se ha ido
 Playing	Jugando
 Playing in casual	Juegas en casual
 Playing in casual this time	Esta vez juegas en casual
@@ -932,6 +939,7 @@ Press A to sign in once	Pulsa A para iniciar sesión una vez
 Press A to sign out of the website	Pulsa A para cerrar sesión en el sitio web
 Press again to delete	Pulsa otra vez para eliminar
 Press B again to exit	Pulsa B otra vez para salir
+Press any button on it while playing	Pulsa cualquier botón en él mientras juegas
 Press it now…	Púlsalo ahora…
 Press once to start, again to stop	Pulsa una vez para empezar y otra para parar
 Press the button to hold with the menu button…	Pulsa el botón que irá junto con el de menú…
@@ -1067,6 +1075,7 @@ Search for	Buscar
 Search for “{0}”	Buscar «{0}»
 Search games	Buscar juegos
 Search this list	Buscar en esta lista
+Second controller	Segundo mando
 See achievements for your games	Ver los logros de tus juegos
 See it in Deckard's Screenshots	La verás en Capturas de Deckard
 Sega CD games need the console's BIOS. Put the one for your games' region in {0}: {1}	Los juegos de Mega-CD necesitan la BIOS de la consola. Pon la de la región de tus juegos en {0}: {1}
@@ -1179,8 +1188,10 @@ Strength	Intensidad
 Stretch	Estirar
 Super Game Boy borders	Marcos de Super Game Boy
 Support Deckard · ko-fi.com/gaalpos	Apoya a Deckard · ko-fi.com/gaalpos
+Swap controllers	Intercambiar mandos
 Swap screens	Intercambiar pantallas
 Swap the DS's screens	Intercambiar las pantallas de la DS
+Swap them in the game's menu. Emulator settings, Controls: every controller as player 1	Se intercambian en el menú del juego. Ajustes del emulador, Controles: todos los mandos como jugador 1
 Swapped	Intercambiadas
 Switch any time in Settings.	Cámbiala cuando quieras en Ajustes.
 Switch image	Cambiar imagen
@@ -1229,6 +1240,7 @@ The first {0} games · keep typing to narrow it down	Los primeros {0} juegos · 
 The frame some Game Boy games draw around the picture	El marco que algunos juegos de Game Boy dibujan alrededor de la imagen
 The Game Boy Color's softer colors and grid	Los colores más suaves y la rejilla de la Game Boy Color
 The Game Boy Pocket's gray dots	Los puntos grises de la Game Boy Pocket
+The first one used in a game is player 1, the next is player 2: NES, SNES, N64, GameCube, PlayStation and Sega	El primero que se usa en un juego es el jugador 1 y el siguiente, el 2: NES, SNES, N64, GameCube, PlayStation y Sega
 The game file isn't there anymore:\n{0}	El archivo del juego ya no está:\n{0}
 The game's own save is kept	La partida propia del juego se conserva
 The games in the shelf's row	Los juegos de la fila del estante

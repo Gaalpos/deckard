@@ -199,18 +199,28 @@ std::vector<uint8_t> sramSaved;   // what's on disk, to skip writes that change 
 retro_system_av_info av{};
 retro_pixel_format pixfmt = RETRO_PIXEL_FORMAT_0RGB1555;
 float aspect = 4.0f / 3.0f;
-std::atomic<uint32_t> buttons{0};   // held now
-std::atomic<uint32_t> pressed{0};   // pressed since the last poll, so a tap shorter than a frame still counts
-uint32_t polled = 0;                // what the core sees this frame
+/** One player's controller, as the core reads it: port 1 is pads[0], port 2 pads[1]. */
+struct Pad {
+    std::atomic<uint32_t> buttons{0};   // held now
+    std::atomic<uint32_t> pressed{0};   // pressed since the last poll, so a tap shorter than a frame still counts
+    uint32_t polled = 0;                // what the core sees this frame
+    std::atomic<int> stickLX{0}, stickLY{0};   // only for analog systems (N64, PSP); else the stick is the D-pad
+    std::atomic<int> stickRX{0}, stickRY{0};
+    std::atomic<int> triggerL{0}, triggerR{0};   // how far L2 and R2 are in (GameCube); 0 where only the buttons count
+    /** What the core wants the motors to do, 0..65535 (strong << 16 | weak). */
+    std::atomic<uint32_t> rumble{0};
 
-// Touch (libretro's pointer: -0x7FFF..0x7FFF across the picture) and the right stick.
+    void release() { buttons = 0; pressed = 0; triggerL = 0; triggerR = 0; }
+    void center() { stickLX = 0; stickLY = 0; stickRX = 0; stickRY = 0; triggerL = 0; triggerR = 0; }
+};
+constexpr unsigned PLAYERS = 2;
+Pad pads[PLAYERS];
+
+// Touch (libretro's pointer: -0x7FFF..0x7FFF across the picture).
 std::atomic<int> pointerX{0}, pointerY{0};
 std::atomic<bool> pointerDown{false};
 std::atomic<bool> pointerTapped{false};   // went down since the last poll, so a quick tap still counts
 bool pointerPolled = false;
-std::atomic<int> stickRX{0}, stickRY{0};
-std::atomic<int> triggerL{0}, triggerR{0};   // how far L2 and R2 are in (GameCube); 0 where only the buttons count
-std::atomic<int> stickLX{0}, stickLY{0};   // only for analog systems (N64, PSP); else the stick is the D-pad
 /** Where the picture was drawn last, in view pixels: touches are placed relative to it. */
 std::atomic<float> quadL{0}, quadT{0}, quadW{1}, quadH{1};
 // The DS's Custom layout: the core gives both screens stacked (256x384, no
@@ -363,10 +373,9 @@ void dropCoreContext() {
 
 // ---- discs and rumble ----
 retro_disk_control_ext_callback diskControl{};
-/** What the core wants the motors to do, 0..65535 (strong << 16 | weak). */
-std::atomic<uint32_t> rumble{0};
 bool setRumble(unsigned port, enum retro_rumble_effect effect, uint16_t strength) {
-    if (port != 0) return false;
+    if (port >= PLAYERS) return false;
+    std::atomic<uint32_t> &rumble = pads[port].rumble;
     uint32_t now = rumble.load();
     uint32_t next;
     do next = effect == RETRO_RUMBLE_STRONG ? (uint32_t(strength) << 16 | (now & 0xFFFF)) : ((now & 0xFFFF0000u) | strength);
@@ -610,7 +619,7 @@ bool environment(unsigned cmd, void *data) {
             *static_cast<unsigned *>(data) = language;
             return true;
         case RETRO_ENVIRONMENT_GET_INPUT_MAX_USERS:
-            *static_cast<unsigned *>(data) = 1;
+            *static_cast<unsigned *>(data) = PLAYERS;
             return true;
         case RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE & 0xFFFF:
             *static_cast<int *>(data) = 3;
@@ -770,15 +779,16 @@ size_t audioBatch(const int16_t *data, size_t frames) {
 }
 
 void inputPoll() {
-    polled = buttons.load(std::memory_order_relaxed) | pressed.exchange(0, std::memory_order_relaxed);
+    for (Pad &p : pads) p.polled = p.buttons.load(std::memory_order_relaxed) | p.pressed.exchange(0, std::memory_order_relaxed);
     pointerPolled = pointerDown.load(std::memory_order_relaxed) | pointerTapped.exchange(false, std::memory_order_relaxed);
 }
 
 int16_t inputState(unsigned port, unsigned device, unsigned index, unsigned id) {
-    if (port != 0) return 0;
+    if (port >= PLAYERS) return 0;
+    const Pad &pad = pads[port];
     switch (device & RETRO_DEVICE_MASK) {
         case RETRO_DEVICE_POINTER:
-            if (index != 0) return 0;
+            if (port != 0 || index != 0) return 0;
             switch (id) {
                 case RETRO_DEVICE_ID_POINTER_X: return int16_t(pointerX.load(std::memory_order_relaxed));
                 case RETRO_DEVICE_ID_POINTER_Y: return int16_t(pointerY.load(std::memory_order_relaxed));
@@ -788,20 +798,20 @@ int16_t inputState(unsigned port, unsigned device, unsigned index, unsigned id) 
             }
         case RETRO_DEVICE_ANALOG:
             if (index == RETRO_DEVICE_INDEX_ANALOG_LEFT)
-                return int16_t(id == RETRO_DEVICE_ID_ANALOG_X ? stickLX.load(std::memory_order_relaxed) : stickLY.load(std::memory_order_relaxed));
+                return int16_t(id == RETRO_DEVICE_ID_ANALOG_X ? pad.stickLX.load(std::memory_order_relaxed) : pad.stickLY.load(std::memory_order_relaxed));
             if (index == RETRO_DEVICE_INDEX_ANALOG_BUTTON) {
-                if (id == RETRO_DEVICE_ID_JOYPAD_L2) return int16_t(triggerL.load(std::memory_order_relaxed));
-                if (id == RETRO_DEVICE_ID_JOYPAD_R2) return int16_t(triggerR.load(std::memory_order_relaxed));
+                if (id == RETRO_DEVICE_ID_JOYPAD_L2) return int16_t(pad.triggerL.load(std::memory_order_relaxed));
+                if (id == RETRO_DEVICE_ID_JOYPAD_R2) return int16_t(pad.triggerR.load(std::memory_order_relaxed));
                 return 0;
             }
             if (index != RETRO_DEVICE_INDEX_ANALOG_RIGHT) return 0;
-            return int16_t(id == RETRO_DEVICE_ID_ANALOG_X ? stickRX.load(std::memory_order_relaxed) : stickRY.load(std::memory_order_relaxed));
+            return int16_t(id == RETRO_DEVICE_ID_ANALOG_X ? pad.stickRX.load(std::memory_order_relaxed) : pad.stickRY.load(std::memory_order_relaxed));
         case RETRO_DEVICE_JOYPAD:
             break;
         default:
             return 0;
     }
-    uint32_t b = polled;
+    uint32_t b = pad.polled;
     if (id == RETRO_DEVICE_ID_JOYPAD_MASK) return int16_t(b & 0xFFFF);
     return (b >> id) & 1;
 }
@@ -889,7 +899,7 @@ void unload() {
     if (hwReady && std::this_thread::get_id() == glThread && hw.context_destroy) hw.context_destroy();
     hwRequested = hwReady = hwStarted = hwFrame = hwFrameNew = hwShared = false;
     diskControl = {};
-    rumble = 0;
+    for (Pad &p : pads) p.rumble = 0;
     {   // anything still queued was for this game
         std::lock_guard<std::mutex> lock(glTaskLock);
         glTasks.clear();
@@ -1657,12 +1667,7 @@ Java_app_deckard_player_Native_load(JNIEnv *env, jclass, jstring coreLib, jstrin
     rewinding = false;
     pointerDown = false;
     pointerTapped = false;
-    stickRX = 0;
-    stickRY = 0;
-    stickLX = 0;
-    stickLY = 0;
-    triggerL = 0;
-    triggerR = 0;
+    for (Pad &p : pads) p.center();
     optionsChanged = false;
     return nullptr;
 }
@@ -1741,17 +1746,15 @@ JNIEXPORT jdoubleArray JNICALL Java_app_deckard_player_Native_perf(JNIEnv *env, 
     return a;
 }
 
-JNIEXPORT void JNICALL Java_app_deckard_player_Native_setButtons(JNIEnv *, jclass, jint mask) {
-    buttons.store(uint32_t(mask), std::memory_order_relaxed);
-    pressed.fetch_or(uint32_t(mask), std::memory_order_relaxed);
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_setButtons(JNIEnv *, jclass, jint player, jint mask) {
+    Pad &p = pads[player];
+    p.buttons.store(uint32_t(mask), std::memory_order_relaxed);
+    p.pressed.fetch_or(uint32_t(mask), std::memory_order_relaxed);
 }
 
 /** Lets go of everything, taps not yet seen included (the menu opening or closing). */
 JNIEXPORT void JNICALL Java_app_deckard_player_Native_clearButtons(JNIEnv *, jclass) {
-    buttons.store(0, std::memory_order_relaxed);
-    pressed.store(0, std::memory_order_relaxed);
-    triggerL = 0;
-    triggerR = 0;
+    for (Pad &p : pads) p.release();
 }
 
 JNIEXPORT jboolean JNICALL Java_app_deckard_player_Native_saveSram(JNIEnv *, jclass) {
@@ -1922,7 +1925,7 @@ JNIEXPORT jboolean JNICALL Java_app_deckard_player_Native_setDisc(JNIEnv *, jcla
 }
 
 /** How strongly the game wants the controller to shake: the strong motor << 16 | the weak one, each 0..65535. */
-JNIEXPORT jint JNICALL Java_app_deckard_player_Native_rumble(JNIEnv *, jclass) { return jint(rumble.load()); }
+JNIEXPORT jint JNICALL Java_app_deckard_player_Native_rumble(JNIEnv *, jclass, jint player) { return jint(pads[player].rumble.load()); }
 
 JNIEXPORT void JNICALL Java_app_deckard_player_Native_reset(JNIEnv *, jclass) {
     onGlThread([] {
@@ -1979,6 +1982,11 @@ JNIEXPORT void JNICALL Java_app_deckard_player_Native_setRewindEnabled(JNIEnv *,
 
 /** A core option: read when the core loads, or (set while it runs) on its next check for changes. */
 JNIEXPORT void JNICALL Java_app_deckard_player_Native_setPortDevice(JNIEnv *, jclass, jint device) { portDevice = unsigned(device); }
+
+/** What's in port 2 (a libretro device; 0: nothing), while the game runs: a second player came or went. */
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_setSecondPort(JNIEnv *, jclass, jint device) {
+    onGlThread([device] { if (loaded) core.set_controller_port_device(1, unsigned(device)); });
+}
 
 JNIEXPORT void JNICALL Java_app_deckard_player_Native_setLanguage(JNIEnv *, jclass, jint retro) { language = unsigned(retro); }
 
@@ -2124,19 +2132,19 @@ JNIEXPORT void JNICALL Java_app_deckard_player_Native_setBezel(JNIEnv *env, jcla
 }
 
 /** The right stick, -1..1 each way (it moves the DS's touch cursor). */
-JNIEXPORT void JNICALL Java_app_deckard_player_Native_setLeftStick(JNIEnv *, jclass, jfloat x, jfloat y) {
-    stickLX = int(std::lround(std::clamp(x, -1.0f, 1.0f) * 0x7FFF));
-    stickLY = int(std::lround(std::clamp(y, -1.0f, 1.0f) * 0x7FFF));
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_setLeftStick(JNIEnv *, jclass, jint player, jfloat x, jfloat y) {
+    pads[player].stickLX = int(std::lround(std::clamp(x, -1.0f, 1.0f) * 0x7FFF));
+    pads[player].stickLY = int(std::lround(std::clamp(y, -1.0f, 1.0f) * 0x7FFF));
 }
 
-JNIEXPORT void JNICALL Java_app_deckard_player_Native_setRightStick(JNIEnv *, jclass, jfloat x, jfloat y) {
-    stickRX = int(std::lround(std::clamp(x, -1.0f, 1.0f) * 0x7FFF));
-    stickRY = int(std::lround(std::clamp(y, -1.0f, 1.0f) * 0x7FFF));
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_setRightStick(JNIEnv *, jclass, jint player, jfloat x, jfloat y) {
+    pads[player].stickRX = int(std::lround(std::clamp(x, -1.0f, 1.0f) * 0x7FFF));
+    pads[player].stickRY = int(std::lround(std::clamp(y, -1.0f, 1.0f) * 0x7FFF));
 }
 
-JNIEXPORT void JNICALL Java_app_deckard_player_Native_setTriggers(JNIEnv *, jclass, jfloat l, jfloat r) {
-    triggerL = int(std::lround(std::clamp(l, 0.0f, 1.0f) * 0x7FFF));
-    triggerR = int(std::lround(std::clamp(r, 0.0f, 1.0f) * 0x7FFF));
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_setTriggers(JNIEnv *, jclass, jint player, jfloat l, jfloat r) {
+    pads[player].triggerL = int(std::lround(std::clamp(l, 0.0f, 1.0f) * 0x7FFF));
+    pads[player].triggerR = int(std::lround(std::clamp(r, 0.0f, 1.0f) * 0x7FFF));
 }
 
 JNIEXPORT void JNICALL Java_app_deckard_player_Native_audioStart(JNIEnv *, jclass) { audioStart(); }

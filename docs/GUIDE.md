@@ -367,6 +367,17 @@ the BIOS folder: one of `bios_CD_U.bin`, `bios_CD_E.bin` and `bios_CD_J.bin`
 emulator when one is installed. A game played in RetroArch before keeps its
 save there: Load a save, in the game's options, brings it over.
 
+<a id="two-players"></a>
+**Two players:** connect another controller (Bluetooth or USB) and press any
+button on it while playing. The first controller used in a game is player 1, the
+next one is player 2; the handheld's own buttons count as a controller too. It
+works for NES, SNES, N64, GameCube, PS1 and Sega games (not the Game Gear). While two
+are in, the game's menu has **Swap controllers**. Both use the same button
+settings, and either one can open the menu; fast-forward and rewind buttons are
+player 1's. If you'd rather change between controllers on your own, set Settings →
+Emulation → Controls → **Second controller** to Player 1 and every one of them plays
+as player 1. In Play together, each device has one player.
+
 **Rumble** (on by default, in each emulator's Controls): GameCube and PS1 games
 shake the controller, or the handheld itself when the controller has no motor;
 so do N64 games with a Rumble Pak chosen in the emulator's settings, and Game Boy cartridges

@@ -17,6 +17,7 @@ import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Gamepad
+import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.SportsEsports
@@ -420,6 +421,15 @@ fun ControlsScreen(vm: AppViewModel, core: String? = null) {
                     onClick = { vm.setRumble(core, !p.rumble) },
                     onDefault = { vm.setRumble(core, true) },
                     trailing = { if (p.rumble) Tag(tr("On"), default = true) else Tag(tr("Off"), Palette.Dim) },
+                )
+                if (core == null) OptionCard(
+                    title = tr("Second controller"),
+                    subtitle = if (p.secondPlayer) tr("The first one used in a game is player 1, the next is player 2: NES, SNES, N64, GameCube, PlayStation and Sega")
+                    else tr("Every controller is player 1"),
+                    icon = Icons.Rounded.Group, showCheck = false,
+                    onClick = { vm.playerDefault { it.copy(secondPlayer = !it.secondPlayer) } },
+                    onDefault = { vm.playerDefault { it.copy(secondPlayer = true) } },
+                    trailing = { if (p.secondPlayer) Tag(tr("Player 2"), default = true) else Tag(tr("Player 1"), Palette.Dim) },
                 )
                 if (core == null) {
                     ControlsLabel(tr("Shortcuts"))

@@ -37,6 +37,18 @@ object BuiltInCores {
     /** Whether every system [core] plays is one of those. */
     fun isBeta(core: BuiltInCore) = core == blastem
 
+    /** What goes in port 2 for a second player (a libretro device), or null: [core]'s [systemId] has one controller, or Deckard gives it one. */
+    fun secondPort(core: String, systemId: String): Int? = when (core) {
+        fceumm.id, mesens.id -> 0x101                                  // their plain pad, whatever they'd have picked for the game
+        pcsx.id -> 0x205                                               // a DualShock, as in port 1
+        joey64.id, dolphin.id -> 1
+        blastem.id -> if (systemId == "gamegear") null else 1
+        else -> null
+    }
+
+    /** Whether [core] has nothing in port 2 until a second player comes. The others have an idle pad there from the start. */
+    fun emptySecondPort(core: String) = core == dolphin.id
+
     /** The BIOS files [systemId]'s games can't start without in BlastEm and that aren't in the BIOS folder: none, all of them, or any one of the Sega CD's. */
     fun missingBios(systemId: String): List<String> = when (systemId) {
         "segacd" -> listOf("bios_CD_U.bin", "bios_CD_E.bin", "bios_CD_J.bin").let { all -> if (all.any { File(systemDir(), it).isFile }) emptyList() else all }

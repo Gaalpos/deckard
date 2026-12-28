@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Gamepad
+import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.OpenWith
@@ -552,6 +553,17 @@ private fun ColumnScope.ControlsPage(a: PlayerActivity) {
             icon = Icons.Rounded.Vibration, showCheck = false, compact = true,
             modifier = Modifier.onX { a.changeControls { it.copy(rumble = true) } }.onY { a.changeControls { it.copy(rumble = true) } },
             trailing = { if (s.rumble) Tag(tr("On"), default = true) else Tag(tr("Off"), Palette.Dim) },
+        )
+        if (a.canBeTwo) OptionCard(
+            tr("Second controller"), { a.setSecondPlayer(!s.secondPlayer) },
+            subtitle = when {
+                !s.secondPlayer -> tr("Every controller is player 1")
+                a.secondIn -> tr("Player 2 is in")
+                else -> tr("Press any button on it while playing")
+            },
+            icon = Icons.Rounded.Group, showCheck = false, compact = true,
+            modifier = Modifier.onX { a.setSecondPlayer(true) }.onY { a.setSecondPlayer(true) },
+            trailing = { if (s.secondPlayer) Tag(tr("Player 2"), default = true) else Tag(tr("Player 1"), Palette.Dim) },
         )
         PanelLabel(tr("Player"))
         PlayerAction.entries.filter { it.hotkey }.forEach { act ->

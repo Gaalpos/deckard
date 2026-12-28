@@ -12,11 +12,11 @@ import kotlin.math.abs
 import kotlin.math.max
 
 /**
- * The game's rumble, on the controller being played with, or the device itself
- * when that one has no motor. [want] is told every frame what the game asks for
+ * One player's rumble, on the controller they play with, or the device itself
+ * when that one has no motor (for player 2, only if it's the device's own). [want] is told every frame what the game asks for
  * and only passes on what changed.
  */
-class Rumble(private val c: Context) {
+class Rumble(private val c: Context, private val second: Boolean = false) {
     /** The controller the last button came from. */
     @Volatile var controller = -1
     @Volatile var on = true
@@ -24,6 +24,8 @@ class Rumble(private val c: Context) {
     private val worker = Executors.newSingleThreadExecutor()
     private var level = 0
     private var at = 0L
+    /** The device itself is what shakes now. */
+    private var ownOn = false
 
     /** The core's strong motor << 16 | its weak one; 0 stops. Called from the GL thread. */
     fun want(motors: Int) {
@@ -49,18 +51,19 @@ class Rumble(private val c: Context) {
     private fun motors(): VibratorManager? =
         InputDevice.getDevice(controller)?.vibratorManager?.takeIf { it.vibratorIds.isNotEmpty() }
 
-    private fun own(): Vibrator? = c.getSystemService(VibratorManager::class.java)?.defaultVibrator?.takeIf { it.hasVibrator() }
+    private fun own(): Vibrator? = if (second && InputDevice.getDevice(controller)?.isExternal != false) null else c.getSystemService(VibratorManager::class.java)?.defaultVibrator?.takeIf { it.hasVibrator() }
 
     private fun shake(strength: Int) {
         val pad = motors()
         val adjusts = if (pad != null) pad.getVibrator(pad.vibratorIds[0]).hasAmplitudeControl() else own()?.hasAmplitudeControl() == true
         val effect = VibrationEffect.createOneShot(LENGTH, if (adjusts) strength.coerceIn(1, 255) else VibrationEffect.DEFAULT_AMPLITUDE)
-        if (pad != null) pad.vibrate(CombinedVibration.createParallel(effect)) else own()?.vibrate(effect)
+        if (pad != null) pad.vibrate(CombinedVibration.createParallel(effect)) else own()?.let { ownOn = true; it.vibrate(effect) }
     }
 
     private fun stop() {
         motors()?.cancel()
-        own()?.cancel()
+        if (ownOn) c.getSystemService(VibratorManager::class.java)?.defaultVibrator?.cancel()
+        ownOn = false
     }
 
     companion object {

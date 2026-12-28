@@ -21,8 +21,8 @@ object Native {
     @JvmStatic external fun surfaceChanged(width: Int, height: Int)
     @JvmStatic external fun drawFrame(nowNanos: Long, refreshRate: Float, paused: Boolean)
 
-    /** RETRO_DEVICE_ID_JOYPAD_* bits of the buttons held now. */
-    @JvmStatic external fun setButtons(mask: Int)
+    /** RETRO_DEVICE_ID_JOYPAD_* bits of the buttons [player] (0 or 1) holds now. */
+    @JvmStatic external fun setButtons(player: Int, mask: Int)
     @JvmStatic external fun clearButtons()
 
     @JvmStatic external fun saveSram(): Boolean
@@ -36,8 +36,8 @@ object Native {
     /** How many discs the game has (an .m3u's), and which is in, from 0. */
     @JvmStatic external fun discs(): IntArray
     @JvmStatic external fun setDisc(index: Int): Boolean
-    /** What the game wants from the motors: the strong one << 16 | the weak one, each 0..65535. */
-    @JvmStatic external fun rumble(): Int
+    /** What the game wants from [player]'s motors: the strong one << 16 | the weak one, each 0..65535. */
+    @JvmStatic external fun rumble(player: Int): Int
 
     /** Core frames per normal frame: 1, or the fast-forward speed. */
     @JvmStatic external fun setFastForward(speed: Int)
@@ -53,6 +53,8 @@ object Native {
     @JvmStatic external fun setLanguage(retro: Int)
     /** Port 1's libretro device, before the game loads (RETRO_DEVICE_JOYPAD = 1). */
     @JvmStatic external fun setPortDevice(device: Int)
+    /** What's in port 2, while the game runs (0: nothing). May wait for a frame: not on the main thread. */
+    @JvmStatic external fun setSecondPort(device: Int)
     /** The core's options as JSON (see player.cpp): what they are and what they're set to. */
     @JvmStatic external fun coreOptions(): String
     /** ScreenFilter's and Scaling's ordinals. */
@@ -75,10 +77,10 @@ object Native {
     @JvmStatic external fun setPointer(x: Float, y: Float, down: Boolean)
     /** The right stick, -1..1 each way. */
     /** The left stick as an analog stick (N64, PSP); other systems use it as the D-pad. */
-    @JvmStatic external fun setLeftStick(x: Float, y: Float)
-    @JvmStatic external fun setRightStick(x: Float, y: Float)
+    @JvmStatic external fun setLeftStick(player: Int, x: Float, y: Float)
+    @JvmStatic external fun setRightStick(player: Int, x: Float, y: Float)
     /** How far L2 and R2 are pressed, 0..1, for the cores that read it (the GameCube's triggers); [clearButtons] lets go of them. */
-    @JvmStatic external fun setTriggers(left: Float, right: Float)
+    @JvmStatic external fun setTriggers(player: Int, left: Float, right: Float)
     /** The DS's Custom layout: on or off, and each screen's left, top and width as fractions of the view (width 0 hides it). */
     @JvmStatic external fun setDsScreens(on: Boolean, tx: Float, ty: Float, tw: Float, bx: Float, by: Float, bw: Float)
     /** A bezel: RGBA pixels (premultiplied) [w] × [h] and its see-through window, in its pixels; null pixels for none. */

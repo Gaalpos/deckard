@@ -301,6 +301,8 @@ data class PlayerSettings(
     val leftStickDpad: Boolean = true,
     /** The controller shakes when the game says so ([app.deckard.player.Rumble]). */
     val rumble: Boolean = true,
+    /** Another controller joins as player 2, in games for two; off, every controller is player 1. Every game's, never a game's own. */
+    val secondPlayer: Boolean = true,
     /** Buttons on the back, by [BackButtons.code], and what each does (null: nothing). Every game's, never a game's own. */
     val backButtons: Map<Int, BackTarget?> = emptyMap(),
     val filters: Map<String, ScreenFilter> = emptyMap(),
@@ -699,6 +701,7 @@ data class PlayerSettings(
         .put("perf", perfOverlay).put("perfLevel", perfLevel.name).put("perfRight", perfRight)
         .put("blackFrames", blackFrames)
         .put("playerName", playerName)
+        .put("secondPlayer", secondPlayer)
         // Saved under new names since tiles became the default (0.17): the old "false" was the old default, not a choice.
         .put("tilesGame", panelTiles)
         .put("quickOnHome", quickOnHome)
@@ -776,6 +779,7 @@ data class PlayerSettings(
                 perfRight = j.optBoolean("perfRight", false),
                 blackFrames = j.optBoolean("blackFrames", false),
                 playerName = j.optString("playerName", ""),
+                secondPlayer = j.optBoolean("secondPlayer", true),
                 gameRowsHidden = j.optJSONArray("gameRowsHidden")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet(),
                 panelTiles = j.optBoolean("tilesGame", true),
                 quickOnHome = j.optBoolean("quickOnHome", false),

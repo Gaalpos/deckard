@@ -55,6 +55,7 @@ quick settings, quit.
 - **Covers and play time** for every game.
 - **In English and Spanish:** choose on the first page of setup or in Settings.
 - **Saves on all your devices** with [Syncthing-Fork](docs/GUIDE.md#sync-syncthing-fork).
+- **Two players:** a second controller joins in NES, SNES, N64, GameCube, PS1 and Sega games.
 - **Play together (beta):** N64 and PSP games over the same Wi-Fi.
 
 The [full guide](docs/GUIDE.md) explains each one, and every setting.

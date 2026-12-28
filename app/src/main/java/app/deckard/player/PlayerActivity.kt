@@ -56,6 +56,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Group
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.automirrored.rounded.ExitToApp
 import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.Download
@@ -103,6 +105,7 @@ import app.deckard.data.RaConnect
 import app.deckard.data.RaMode
 import app.deckard.data.Systems
 import kotlin.concurrent.thread
+import kotlin.math.abs
 import app.deckard.ui.AccentColor
 import app.deckard.ui.DeckardTheme
 import app.deckard.ui.HintBar
@@ -161,6 +164,7 @@ class PlayerActivity : ComponentActivity() {
         )
         private const val SELECT = 2
         private const val START = 3
+        private const val NO_DEVICE = Int.MIN_VALUE
         private const val DPAD_BITS = (1 shl 4) or (1 shl 5) or (1 shl 6) or (1 shl 7)
         /** Systems whose games read the left stick as an analog stick. */
     }
@@ -231,12 +235,36 @@ class PlayerActivity : ComponentActivity() {
     @Volatile private var running = false
     private var glView: GLSurfaceView? = null
     private val rumble by lazy { Rumble(this) }
+    private val rumble2 by lazy { Rumble(this, second = true) }
     /** How many discs the game has, and which is in (from 0): read when the menu opens. */
     private var discs by mutableStateOf(0 to 0)
-    private var keyMask = 0
-    /** The buttons held now: two can be on the same action, which lasts until both are let go. */
-    private val keysHeld = mutableSetOf<Int>()
-    private var stickMask = 0
+
+    /** One player: the controller they play with, and what they hold on it. */
+    private class Pad {
+        /** Its input device, or [NO_DEVICE] until one is used. */
+        var device = NO_DEVICE
+        var keyMask = 0
+        /** The buttons held now: two can be on the same action, which lasts until both are let go. */
+        val keysHeld = mutableSetOf<Int>()
+        var stickMask = 0
+        /** The last button pressed and when, to know a second report of it. */
+        var lastKey = 0
+        var lastKeyAt = 0L
+        /** When [stickMask] last changed, for the same. */
+        var stickAt = 0L
+
+        fun release() {
+            keyMask = 0
+            keysHeld.clear()
+            stickMask = 0
+        }
+    }
+
+    /** Player 1 and player 2 (see [playerOf]). */
+    private val pads = arrayOf(Pad(), Pad())
+    /** A second player is in. */
+    internal var secondIn by mutableStateOf(false)
+        private set
 
     // Controls, speed and screen (Settings → Emulation, the quick settings, this menu)
     /** Everything in player.json: the all-games settings and every game's own. */
@@ -303,6 +331,8 @@ class PlayerActivity : ComponentActivity() {
     private var menuHeld = false
     private var comboUsed = false
     private var menuUpAt = 0L
+    /** Whose menu button is held: only their buttons are its shortcuts. */
+    private var menuPlayer = 0
     /** The only menu button, held on its own: Deckard's left side menu. Letting go of it then does nothing more. */
     private val menuHold = Runnable {
         if (!menuHeld || comboUsed || loadError != null || isFinishing) return@Runnable
@@ -328,6 +358,7 @@ class PlayerActivity : ComponentActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         refresh = display?.refreshRate ?: 60f
         getSystemService(android.hardware.display.DisplayManager::class.java).registerDisplayListener(watchDisplay, handler)
+        getSystemService(android.hardware.input.InputManager::class.java).registerInputDeviceListener(watchPads, handler)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowCompat.getInsetsController(window, window.decorView).apply {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -471,6 +502,7 @@ class PlayerActivity : ComponentActivity() {
         profileOn = raw.hasProfile(gameKey)
         coreProfileOn = raw.hasCoreProfile(coreId)
         readKeys()
+        if (secondIn && !twoPlayers) secondLeaves()
         filter = settings.filter(system)
         scaling = settings.scaling(system)
         Native.setScreen(filter.ordinal, scaling.ordinal)
@@ -813,6 +845,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     /** The Xbox button layout on or off (for Deckard as a whole, not a game's own). */
+    internal fun setSecondPlayer(on: Boolean) = changeShared { it.copy(secondPlayer = on) }
     internal fun toggleXboxLayout() = changeAll { it.copy(xboxLayout = !it.xboxLayout) }
 
     internal fun cycleDsLayout(by: Int = 1) {
@@ -1166,6 +1199,7 @@ class PlayerActivity : ComponentActivity() {
         running = false
         Native.audioStop()
         rumble.want(0)
+        rumble2.want(0)
         if (settings.resume && !playingTogether && !raHardcore) Native.captureState()
         glView?.onPause()
         io.execute { Native.saveSram() }
@@ -1175,9 +1209,11 @@ class PlayerActivity : ComponentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         rumble.end()
+        rumble2.end()
         RaBridge.listener = null
         handler.removeCallbacks(watchRoom)
         getSystemService(android.hardware.display.DisplayManager::class.java).unregisterDisplayListener(watchDisplay)
+        getSystemService(android.hardware.input.InputManager::class.java).unregisterInputDeviceListener(watchPads)
         if (isFinishing) {
             if (playingTogether) Native.netplayAbort()   // a wait on the room ends at once
             // Saves the cartridge, then ends the player's process for a clean next start.
@@ -1204,9 +1240,7 @@ class PlayerActivity : ComponentActivity() {
 
     private fun resumeGame() {
         if (paused) return
-        keyMask = 0
-        keysHeld.clear()
-        stickMask = 0
+        pads.forEach { it.release() }
         Native.clearButtons()
         running = true
     }
@@ -1399,8 +1433,100 @@ class PlayerActivity : ComponentActivity() {
         return super.dispatchTouchEvent(ev)
     }
 
+    // ---- two players ----
+
+    /** This game can be played by two here: a second controller is player 2. */
+    internal val canBeTwo get() = !playingTogether && BuiltInCores.secondPort(coreId, system) != null
+    private val twoPlayers get() = settings.secondPlayer && canBeTwo
+
+    /**
+     * Who [e] comes from: 0 or 1. The first controller used in the game is
+     * player 1's, and the next one a [press] comes from is player 2's.
+     * Anything else (a third one, the device's own keys) counts as player 1's.
+     * [twin] tells a press player 1's controller made at the same moment: some handhelds
+     * report their own under two devices, and that's nobody new.
+     */
+    private fun playerOf(e: android.view.InputEvent, press: Boolean, twin: (Pad) -> Boolean): Int {
+        val (one, two) = pads
+        if (!twoPlayers) return 0
+        if (e.deviceId == two.device) return 1
+        if (!press || e.deviceId == one.device) return 0
+        val d = e.device ?: return 0
+        if (d.isVirtual || !(d.supportsSource(InputDevice.SOURCE_GAMEPAD) || d.supportsSource(InputDevice.SOURCE_JOYSTICK))) return 0
+        if (one.device == NO_DEVICE) { one.device = e.deviceId; return 0 }
+        if (two.device != NO_DEVICE || twin(one)) return 0
+        two.device = e.deviceId
+        rumble2.controller = e.deviceId
+        secondIn = true
+        // Its sticks were player 1's until now.
+        one.stickMask = 0
+        Native.setButtons(0, one.keyMask)
+        Native.setLeftStick(0, 0f, 0f)
+        Native.setRightStick(0, 0f, 0f)
+        val port = BuiltInCores.secondPort(coreId, system) ?: 1
+        io.execute { Native.setSecondPort(port) }
+        show(Popup(null, tr("Second controller"), tr("Player 2 is in"), tr("Swap them in the game's menu. Emulator settings, Controls: every controller as player 1"), icon = Icons.Rounded.Group))
+        return 1
+    }
+
+    /** Everything let go on player [p]'s controller. */
+    private fun letGo(p: Int) {
+        pads[p].release()
+        Native.setButtons(p, 0)
+        Native.setTriggers(p, 0f, 0f)
+        Native.setLeftStick(p, 0f, 0f)
+        Native.setRightStick(p, 0f, 0f)
+    }
+
+    private fun secondLeaves() {
+        pads[1].device = NO_DEVICE
+        secondIn = false
+        letGo(1)
+        rumble2.want(0)
+        if (BuiltInCores.emptySecondPort(coreId)) io.execute { Native.setSecondPort(0) }
+    }
+
+    /** Player 1's controller becomes player 2's, and the other way round. */
+    private fun swapPlayers() {
+        val (one, two) = pads
+        if (two.device == NO_DEVICE) return
+        if (one.device == NO_DEVICE) {
+            // Player 1's went away: the one left takes its place, alone.
+            one.device = two.device
+            rumble.controller = one.device
+            secondLeaves()
+            return
+        }
+        one.device = two.device.also { two.device = one.device }
+        rumble.controller = one.device
+        rumble2.controller = two.device
+        letGo(0)
+        letGo(1)
+    }
+
+    private fun swapAndPlay() {
+        swapPlayers()
+        show(Popup(null, tr("Second controller"), tr("Controllers swapped"), null, short = true, icon = Icons.Rounded.SwapHoriz))
+        closeMenu()
+    }
+
+    /** A controller went away: nothing stays pressed, and its place is free for the next one. */
+    private val watchPads = object : android.hardware.input.InputManager.InputDeviceListener {
+        override fun onInputDeviceAdded(id: Int) {}
+        override fun onInputDeviceChanged(id: Int) {}
+        override fun onInputDeviceRemoved(id: Int) {
+            if (id == pads[1].device) {
+                secondLeaves()
+                show(Popup(null, tr("Second controller"), tr("Player 2 left"), null, short = true, icon = Icons.Rounded.Group))
+            } else if (id == pads[0].device) {
+                pads[0].device = NO_DEVICE
+                letGo(0)
+            }
+        }
+    }
+
     private fun handleKey(event: KeyEvent): Boolean {
-        rumble.controller = event.deviceId
+        if (event.deviceId != pads[1].device) rumble.controller = event.deviceId
         if (isMenuButton(event)) {
             menuButton(event)
             return true
@@ -1448,8 +1574,13 @@ class PlayerActivity : ComponentActivity() {
             return true
         }
         if (loadError != null || paused) return super.dispatchKeyEvent(event)
+        val press = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && (KeyEvent.isGamepadButton(event.keyCode) || event.keyCode in dpadBits)
+        val player = playerOf(event, press) { one -> code == one.lastKey && event.eventTime - one.lastKeyAt < 150 }
+        val pad = pads[player]
+        if (press) { pad.lastKey = code; pad.lastKeyAt = event.eventTime }
         // A back button with a shortcut of its own: no menu button needed.
         (settings.backButtons[code] as? app.deckard.data.BackTarget.Direct)?.let { t ->
+            if (player != 0) return true
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
                 val duplicate = code == lastHotkey && event.eventTime - lastHotkeyTime < 150
                 lastHotkey = code
@@ -1459,7 +1590,7 @@ class PlayerActivity : ComponentActivity() {
             }
             return true
         }
-        if (menuHeld) {
+        if (menuHeld && player == menuPlayer) {
             // Menu button held: this button is a shortcut, and the game doesn't see it.
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
                 handler.removeCallbacks(menuHold)
@@ -1471,11 +1602,12 @@ class PlayerActivity : ComponentActivity() {
             return true
         }
         val mask = keyMasks[code] ?: return super.dispatchKeyEvent(event)   // volume etc. stay Android's
-        if (event.action == KeyEvent.ACTION_DOWN) keysHeld.add(code)
-        else if (event.action == KeyEvent.ACTION_UP) keysHeld.remove(code)
+        if (event.action == KeyEvent.ACTION_DOWN) pad.keysHeld.add(code)
+        else if (event.action == KeyEvent.ACTION_UP) pad.keysHeld.remove(code)
         if (mask >= 1 shl 16) {
+            if (player != 0) return true   // the game's speed is player 1's
             // Another button on the same action is still down.
-            if (event.action == KeyEvent.ACTION_UP && keysHeld.any { keyMasks[it] == mask }) return true
+            if (event.action == KeyEvent.ACTION_UP && pad.keysHeld.any { keyMasks[it] == mask }) return true
             val down = event.action == KeyEvent.ACTION_DOWN
             // Some handhelds report the pad twice: a second press within 150 ms is the same one.
             val duplicate = down && code == lastHotkey && event.eventTime - lastHotkeyTime < 150
@@ -1484,32 +1616,35 @@ class PlayerActivity : ComponentActivity() {
             return true
         }
         // Everything held, so letting go of a combination leaves what another button still presses.
-        keyMask = keysHeld.fold(0) { m, k -> m or (keyMasks[k] ?: 0) } and 0xFFFF
+        pad.keyMask = pad.keysHeld.fold(0) { m, k -> m or (keyMasks[k] ?: 0) } and 0xFFFF
         // Select + Start together: the menu (the game doesn't see the pair), unless one button was made to press both.
         val pair = (1 shl SELECT) or (1 shl START)
-        if (keyMask and pair == pair && keysHeld.none { (keyMasks[it] ?: 0) and pair == pair }) {
+        if (pad.keyMask and pair == pair && pad.keysHeld.none { (keyMasks[it] ?: 0) and pair == pair }) {
             openMenu()
             return true
         }
-        Native.setButtons(keyMask or stickMask)
+        Native.setButtons(player, pad.keyMask or pad.stickMask)
         return true
     }
 
     private fun menuButton(e: KeyEvent) {
+        val player = if (e.deviceId == pads[1].device) 1 else 0
         when (e.action) {
             KeyEvent.ACTION_DOWN -> {
                 // The second report some handhelds send for one press comes right after: skip it.
                 if (e.repeatCount > 0 || menuHeld || e.eventTime - menuUpAt < 150) return
                 menuHeld = true
+                menuPlayer = player
                 comboUsed = false
-                keyMask = 0
-                keysHeld.clear()
-                Native.setButtons(stickMask)
+                pads[player].keyMask = 0
+                pads[player].keysHeld.clear()
+                Native.setButtons(player, pads[player].stickMask)
                 if (!twoButtons && raw.holdForMenu && loadError == null && !editingScreens && capturing == null && capturingShortcut == null) {
                     handler.postDelayed(menuHold, app.deckard.data.MenuButtons.HOLD_MS)
                 }
             }
             KeyEvent.ACTION_UP -> {
+                if (menuHeld && player != menuPlayer) return
                 handler.removeCallbacks(menuHold)
                 if (!menuHeld) return
                 menuHeld = false
@@ -1741,11 +1876,15 @@ class PlayerActivity : ComponentActivity() {
         if (loadError != null || paused || event.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK) {
             return super.dispatchGenericMotionEvent(event)
         }
+        val hatX = event.getAxisValue(MotionEvent.AXIS_HAT_X)
+        val hatY = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
+        val player = playerOf(event, maxOf(abs(hatX), abs(hatY)) > 0.5f) { one -> one.stickMask != 0 && event.eventTime - one.stickAt < 150 }
+        val pad = pads[player]
         val analog = analogStick
-        if (analog) Native.setLeftStick(event.getAxisValue(MotionEvent.AXIS_X), event.getAxisValue(MotionEvent.AXIS_Y))
+        if (analog) Native.setLeftStick(player, event.getAxisValue(MotionEvent.AXIS_X), event.getAxisValue(MotionEvent.AXIS_Y))
         val hatOnly = analog || !settings.leftStickDpad
-        val x = event.getAxisValue(MotionEvent.AXIS_HAT_X).takeIf { it != 0f || hatOnly } ?: event.getAxisValue(MotionEvent.AXIS_X)
-        val y = event.getAxisValue(MotionEvent.AXIS_HAT_Y).takeIf { it != 0f || hatOnly } ?: event.getAxisValue(MotionEvent.AXIS_Y)
+        val x = hatX.takeIf { it != 0f || hatOnly } ?: event.getAxisValue(MotionEvent.AXIS_X)
+        val y = hatY.takeIf { it != 0f || hatOnly } ?: event.getAxisValue(MotionEvent.AXIS_Y)
         var m = 0
         if (y < -0.5f) m = m or (1 shl 4)
         if (y > 0.5f) m = m or (1 shl 5)
@@ -1760,11 +1899,12 @@ class PlayerActivity : ComponentActivity() {
             if (rx < -0.5f) m = m or (1 shl 6)
             if (rx > 0.5f) m = m or (1 shl 7)
         }
-        stickMask = m and DPAD_BITS
-        Native.setButtons(keyMask or stickMask)
+        if (pad.stickMask != m and DPAD_BITS) pad.stickAt = event.eventTime
+        pad.stickMask = m and DPAD_BITS
+        Native.setButtons(player, pad.keyMask or pad.stickMask)
         if (system == "gc") {
             // Pads name their triggers' axes one way or the other. With the menu button held they're a shortcut's.
-            fun axis(a: Int, b: Int) = if (menuHeld) 0f else maxOf(event.getAxisValue(a), event.getAxisValue(b))
+            fun axis(a: Int, b: Int) = if (menuHeld && player == menuPlayer) 0f else maxOf(event.getAxisValue(a), event.getAxisValue(b))
             fun travel(a: PlayerAction) = settings.keysFor(a).filter { it !in settings.backButtons }.maxOfOrNull {
                 when (it) {
                     KeyEvent.KEYCODE_BUTTON_L2 -> axis(MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_BRAKE)
@@ -1772,10 +1912,10 @@ class PlayerActivity : ComponentActivity() {
                     else -> 0f
                 }
             } ?: 0f
-            Native.setTriggers(travel(PlayerAction.L2), travel(PlayerAction.R2))
+            Native.setTriggers(player, travel(PlayerAction.L2), travel(PlayerAction.R2))
         }
         // The right stick: the DS's touch cursor, the N64's C buttons, the GameCube's C stick (cores without one ignore it).
-        Native.setRightStick(if (rightDpad) 0f else rx, if (rightDpad) 0f else ry)
+        Native.setRightStick(player, if (rightDpad) 0f else rx, if (rightDpad) 0f else ry)
         return true
     }
 
@@ -1808,7 +1948,11 @@ class PlayerActivity : ComponentActivity() {
                                 override fun onDrawFrame(gl: GL10?) {
                                     Native.drawFrame(System.nanoTime(), refresh, !running)
                                     rumble.on = settings.rumble
-                                    rumble.want(if (running) Native.rumble() else 0)
+                                    rumble.want(if (running) Native.rumble(0) else 0)
+                                    if (secondIn) {
+                                        rumble2.on = settings.rumble
+                                        rumble2.want(if (running) Native.rumble(1) else 0)
+                                    }
                                 }
                             })
                             renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
@@ -1950,6 +2094,7 @@ class PlayerActivity : ComponentActivity() {
                             ) else null,
                             if (discs.first > 1) MenuTile(tr("Change disc"), Icons.Rounded.Album, { nextDisc() }, note = tr("Disc {0} of {1}", discs.second + 1, discs.first)) else null,
                             if (isDs) MenuTile(tr("Move screens"), Icons.Rounded.OpenWith, { menuOpen = false; editScreens() }) else null,
+                            if (secondIn) MenuTile(tr("Swap controllers"), Icons.Rounded.SwapHoriz, { swapAndPlay() }) else null,
                             MenuTile(tr("Emulator"), Icons.Rounded.Tune, { openCoreOptions() }, note = coreName),
                             MenuTile(tr("Reset"), Icons.Rounded.RestartAlt, { if (playingTogether) notTogether(tr("Reset")) else { Native.reset(); closeMenu() } }),
                             MenuTile(tr("Quit"), Icons.AutoMirrored.Rounded.ExitToApp, { quit() }),
@@ -1997,6 +2142,11 @@ class PlayerActivity : ComponentActivity() {
                             subtitle = (if (raTotal > 0) tr("{0} of {1}", raUnlocked, raTotal) else tr("None yet")) +
                                 if (raPins.isNotEmpty()) tr(" · {0} pinned over the game", raPins.size) else tr(" · pin one to see it while playing"),
                             icon = Icons.Rounded.EmojiEvents, showCheck = false,
+                        )
+                        if (secondIn) OptionCard(
+                            tr("Swap controllers"), { swapAndPlay() },
+                            subtitle = tr("Player 1 becomes player 2, and the other way round"),
+                            icon = Icons.Rounded.SwapHoriz, showCheck = false,
                         )
                         OptionCard(
                             tr("Emulator settings"), { openCoreOptions() },

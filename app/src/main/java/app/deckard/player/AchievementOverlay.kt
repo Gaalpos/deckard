@@ -70,6 +70,8 @@ data class Popup(
     val title: String,
     val detail: String?,
     val short: Boolean = false,
+    /** Drawn when there's no [badge]. */
+    val icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Rounded.EmojiEvents,
 )
 
 /**
@@ -127,7 +129,7 @@ private fun PopupCard(p: Popup) {
         Modifier.widthIn(max = 560.dp).clip(RoundedCornerShape(22.dp)).background(Palette.Surface.copy(alpha = 0.95f)).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Badge(p.badge, 56)
+        Badge(p.badge, 56, p.icon)
         Column(Modifier.padding(end = 8.dp)) {
             Text(p.heading, style = Type.label, color = Palette.Accent)
             Text(p.title, style = Type.title, color = Palette.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -165,11 +167,11 @@ private fun PinnedCard(a: RaAchievement) {
 }
 
 @Composable
-internal fun Badge(url: String?, size: Int) {
+internal fun Badge(url: String?, size: Int, icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Rounded.EmojiEvents) {
     val m = Modifier.size(size.dp).clip(RoundedCornerShape((size / 4).dp))
     if (url.isNullOrBlank()) {
         Box(m.background(Palette.SurfaceHi), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.EmojiEvents, contentDescription = null, tint = Palette.Accent, modifier = Modifier.size((size / 2).dp))
+            Icon(icon, contentDescription = null, tint = Palette.Accent, modifier = Modifier.size((size / 2).dp))
         }
     } else {
         AsyncImage(model = url, contentDescription = null, modifier = m.background(Palette.SurfaceHi))
