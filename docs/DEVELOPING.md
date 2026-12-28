@@ -111,6 +111,7 @@ app/src/main/java/app/deckard/
   player/Native.kt       bridge to the native player
   player/Rumble.kt       each player's rumble, on the controller's motors or the device's
   player/CheatsPanel.kt  the Cheats page in the game's menu
+  data/Bios.kt           the BIOS files the bundled cores read, their sizes, and adding them
   player/BuiltInCores.kt bundled cores and where saves, states and BIOS live
   player/RaBridge.kt     native ↔ Kotlin for achievements: server requests, events
   player/AchievementOverlay.kt popups and indicators over the game

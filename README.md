@@ -75,8 +75,8 @@ The [full guide](docs/GUIDE.md) explains each one, and every setting.
 | GameCube (experimental) | [Dolphin](https://github.com/libretro/dolphin) | GPL-2.0-or-later |
 | Mega Drive, Sega CD, 32X, Master System, Game Gear, SG-1000 (all beta) | [BlastEm](https://github.com/libretro/blastem) | GPL-3.0 |
 
-**Beta** means it hasn't been tried with real games of that system yet. Sega CD and 32X games
-need the console's [BIOS files](docs/GUIDE.md#sega).
+**Beta** means it hasn't been tried with real games of that system yet. Sega CD, 32X and Famicom Disk System games
+need the console's [BIOS files](docs/GUIDE.md#bios).
 
 Other systems open in RetroArch or their own app.
 

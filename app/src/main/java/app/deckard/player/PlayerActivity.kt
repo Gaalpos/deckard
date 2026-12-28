@@ -95,6 +95,7 @@ import app.deckard.data.BIT_REWIND
 import app.deckard.data.GameArchive
 import app.deckard.data.GameSaves
 import app.deckard.data.PlayerSettings
+import app.deckard.data.Bios
 import app.deckard.data.Prefs
 import app.deckard.data.Scaling
 import app.deckard.data.step
@@ -945,13 +946,22 @@ class PlayerActivity : ComponentActivity() {
             File(rom.parentFile, "$base.sav").takeIf { it.isFile && it.length() > 0 }
                 ?.let { runCatching { it.copyTo(sram) } }
         }
-        val failed = Native.load(core.lib, content.path, BuiltInCores.systemDir().path, saves.path, sram.path) ?: return null
-        val bios = if (core == BuiltInCores.blastem) BuiltInCores.missingBios(system) else emptyList()
-        return when {
-            bios.isEmpty() -> failed
-            system == "segacd" -> tr("Sega CD games need the console's BIOS. Put the one for your games' region in {0}: {1}", BuiltInCores.systemDir().path, bios.joinToString(", "))
-            else -> tr("32X games need the console's BIOS. Missing from {0}: {1}", BuiltInCores.systemDir().path, bios.joinToString(", "))
+        // Known before starting: FCEUmm plays on with a file that's another one.
+        if (core == BuiltInCores.fceumm || core == BuiltInCores.blastem) if (!Bios.ready(system)) return Bios.problem(system)
+        fun load() = Native.load(core.lib, content.path, BuiltInCores.systemDir().path, saves.path, sram.path)
+        var failed = load()
+        // Mesen-S starts a game without its chip's file all the same, and the game hangs. For the DSP-1
+        // (Super Mario Kart, Pilotwings) it has a stand-in that needs none.
+        val chip = Native.missingChip()
+        if (chip != null && chip.startsWith("dsp1")) {
+            Native.setOption("mesen-s_hle_coprocessor", "enabled")
+            failed = load()
+        } else if (chip != null) {
+            Native.unload()
+            return Bios.chipProblem(chip)
         }
+        // A Sega CD game from another region than the BIOS there.
+        return if (failed == null) null else Bios.problem(system) ?: failed
     }
 
     private var gamePath = ""

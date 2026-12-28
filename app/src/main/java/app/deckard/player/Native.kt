@@ -8,6 +8,8 @@ object Native {
 
     /** Loads a core (e.g. "libcore_mgba.so") and a game; null on success, else what went wrong. */
     @JvmStatic external fun load(coreLib: String, rom: String, systemDir: String, saveDir: String, sram: String): String?
+    /** The file for a SNES cartridge's chip that Mesen-S didn't find in [load], or null. */
+    @JvmStatic external fun missingChip(): String?
     @JvmStatic external fun unload()
     /** The core asked to stop (Joey64: a room it couldn't join); asking clears it. */
     @JvmStatic external fun shutdownAsked(): Boolean

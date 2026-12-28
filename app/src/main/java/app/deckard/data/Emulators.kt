@@ -250,7 +250,7 @@ object Emulators {
         return all.firstOrNull { it.id == savedId && isInstalled(context, it) }
             // Deckard's own player first, before ES-DE's pick: achievements and the menu button work there.
             // Not without the BIOS it needs, though: another emulator may do without (PicoDrive plays the 32X that way).
-            ?: all.firstOrNull { it.builtIn != null && app.deckard.player.BuiltInCores.missingBios(systemId).isEmpty() }
+            ?: all.firstOrNull { it.builtIn != null && Bios.ready(systemId) }
             ?: esDeLabel?.let { l -> all.firstOrNull { it.matchesEsDe(l) && isInstalled(context, it) } }
             ?: all.firstOrNull { it.builtIn == null && isInstalled(context, it) }
             ?: all.firstOrNull { it.builtIn != null }

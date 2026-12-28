@@ -119,6 +119,8 @@ sealed interface Screen {
     data object ScreenOptions : Screen
     /** Settings → Emulation → Games with their own settings. */
     data object GameProfiles : Screen
+    /** Settings → Emulation → BIOS files. */
+    data object BiosFiles : Screen
     /** Settings → Left panel, Right panel and Game menu: look, how each opens, order and what shows. */
     data object MenuOptions : Screen
     data object PanelOptions : Screen

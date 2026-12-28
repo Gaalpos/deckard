@@ -510,6 +510,8 @@ static unsigned portDevice = RETRO_DEVICE_JOYPAD;
 /** The player's name for RETRO_ENVIRONMENT_GET_USERNAME (set before the game loads). */
 static std::string username;
 static std::mutex netNoteLock;
+/** Mesen-S's word, in its log while a game loads, on a chip's file it didn't find. */
+static std::string missingFile;
 static std::string netNote;
 
 void coreLog(enum retro_log_level level, const char *fmt, ...) {
@@ -518,6 +520,11 @@ void coreLog(enum retro_log_level level, const char *fmt, ...) {
     va_start(ap, fmt);
     vsnprintf(buf, sizeof buf, fmt, ap);
     va_end(ap);
+    static const char chip[] = "Could not find firmware file for DSP: ";
+    if (const char *at = strstr(buf, chip)) {
+        missingFile = at + sizeof chip - 1;
+        while (!missingFile.empty() && isspace((unsigned char) missingFile.back())) missingFile.pop_back();
+    }
     int prio = level >= RETRO_LOG_ERROR ? ANDROID_LOG_ERROR : level == RETRO_LOG_WARN ? ANDROID_LOG_WARN : ANDROID_LOG_DEBUG;
     __android_log_write(prio, "DeckardCore", buf);
     if (!strncmp(buf, "Netplay: ", 9) && (strstr(buf, "can't join") || strstr(buf, "has disconnected") ||
@@ -1634,6 +1641,7 @@ JNIEXPORT jstring JNICALL
 Java_app_deckard_player_Native_load(JNIEnv *env, jclass, jstring coreLib, jstring rom, jstring sysDir, jstring saveDirectory, jstring sram) {
     std::lock_guard<std::recursive_mutex> lock(coreLock);
     unload();
+    missingFile.clear();
     systemDir = str(env, sysDir);
     saveDir = str(env, saveDirectory);
     sramPath = str(env, sram);
@@ -1713,6 +1721,11 @@ JNIEXPORT void JNICALL Java_app_deckard_player_Native_netplayAbort(JNIEnv *, jcl
     if (!h) return;
     auto fn = reinterpret_cast<void (*)()>(dlsym(h, "joey64_netplay_abort"));
     if (fn) fn();
+}
+
+JNIEXPORT jstring JNICALL Java_app_deckard_player_Native_missingChip(JNIEnv *env, jclass) {
+    std::lock_guard<std::recursive_mutex> lock(coreLock);
+    return missingFile.empty() ? nullptr : env->NewStringUTF(missingFile.c_str());
 }
 
 JNIEXPORT void JNICALL Java_app_deckard_player_Native_unload(JNIEnv *, jclass) {

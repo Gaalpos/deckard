@@ -363,8 +363,8 @@ and R; a Master System's and Game Gear's 1 and 2 are B and A, and Start is the
 Master System's Pause. Sega CD and 32X games need the console's own files in
 the BIOS folder: one of `bios_CD_U.bin`, `bios_CD_E.bin` and `bios_CD_J.bin`
 (the one for the game's region), and `32X_G_BIOS.bin`, `32X_M_BIOS.bin` and
-`32X_S_BIOS.bin`. Until they're there, those two systems open in another
-emulator when one is installed. A game played in RetroArch before keeps its
+`32X_S_BIOS.bin`; see [BIOS files](#bios). Until they're there, those two
+systems open in another emulator when one is installed. A game played in RetroArch before keeps its
 save there: Load a save, in the game's options, brings it over.
 
 <a id="two-players"></a>
@@ -402,9 +402,28 @@ In a game, the menu button (the round button under a Retroid Pocket
 Classic's screen, or a pad's Home button) or Select + Start opens the menu: Resume, Save
 state, Load state, Quick settings, Reset and Quit. The game's own saves go to
 `Deckard/saves/<system>/` and save states to `Deckard/states/<system>/` in
-the device's storage. BIOS files (e.g. `disksys.rom` for the FDS, or the
-optional `gba_bios.bin`) are read from `Bios/` when that folder exists,
-otherwise from RetroArch's `system` folder.
+the device's storage.
+
+<a id="bios"></a>
+**BIOS files** come from the consoles themselves, so Deckard can't include
+them. Settings → Emulation → BIOS files lists the ones the built-in emulators
+read, and which are there. A on one adds it from anywhere on the device and
+gives it the right name; a file of the wrong size isn't taken, and one it
+replaces is kept as `<name>.old`. They can also be put in the folder by hand:
+`Bios/` when it exists, otherwise RetroArch's `system`, otherwise
+`Deckard/bios`.
+
+- **Needed:** `disksys.rom` for the FDS, and the [Sega CD's and 32X's](#sega).
+  Without them the game says which one is missing, or opens in another
+  emulator when one is installed.
+- **A few SNES games** have an extra chip whose file is needed: `dsp2.rom`
+  (Dungeon Master), `dsp3.rom` (SD Gundam GX), `dsp4.rom` (Top Gear 3000),
+  `st010.rom` (F1 ROC II) and `st011.rom` (Hayazashi Nidan Morita Shogi).
+  Super Mario Kart, Pilotwings and the other DSP-1 games need none: the
+  emulator's own stand-in for that chip is used, unless `dsp1.rom` or
+  `dsp1b.rom` is there.
+- **Optional:** a PlayStation's (`scph5501.bin`, …), `gba_bios.bin`,
+  `gb_bios.bin` and `gbc_bios.bin`, in place of the emulators' own.
 
 **Resume where you left off** (on by default, Settings → Emulation):
 closing a game, or leaving it with the Home button, keeps its exact place

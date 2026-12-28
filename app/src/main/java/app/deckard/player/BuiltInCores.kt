@@ -25,7 +25,7 @@ object BuiltInCores {
     /** libretro's Dolphin, on OpenGL ES 3.2; its Sys folder is copied to the BIOS folder (see [ensureDolphinAssets]). */
     val dolphin = BuiltInCore("dolphin", "Dolphin", "GPL-2.0-or-later", "GameCube")
 
-    /** BlastEm: Sega's consoles from the SG-1000 to the 32X. The Sega CD and the 32X need their BIOS (see [missingBios]). */
+    /** BlastEm: Sega's consoles from the SG-1000 to the 32X. The Sega CD and the 32X need their BIOS (see [app.deckard.data.Bios]). */
     val blastem = BuiltInCore("blastem", "BlastEm", "GPL-3.0", "Sega")
 
     val all = listOf(fceumm, mgba, mesens, melondsds, joey64, ppsspp, pcsx, dolphin, blastem)
@@ -48,13 +48,6 @@ object BuiltInCores {
 
     /** Whether [core] has nothing in port 2 until a second player comes. The others have an idle pad there from the start. */
     fun emptySecondPort(core: String) = core == dolphin.id
-
-    /** The BIOS files [systemId]'s games can't start without in BlastEm and that aren't in the BIOS folder: none, all of them, or any one of the Sega CD's. */
-    fun missingBios(systemId: String): List<String> = when (systemId) {
-        "segacd" -> listOf("bios_CD_U.bin", "bios_CD_E.bin", "bios_CD_J.bin").let { all -> if (all.any { File(systemDir(), it).isFile }) emptyList() else all }
-        "sega32x" -> listOf("32X_G_BIOS.bin", "32X_M_BIOS.bin", "32X_S_BIOS.bin").filter { !File(systemDir(), it).isFile }
-        else -> emptyList()
-    }
 
     /** BlastEm's name for [systemId]'s console, where a game's file alone could be taken for another's. */
     fun blastemSystem(systemId: String): String? = when (systemId) {

@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.BrightnessMedium
@@ -177,6 +178,12 @@ fun PlayerSection(
             if (own + cores > 0) tr(" · instead of these, while they're on") else "",
         icon = Icons.Rounded.Person, showCheck = false,
         onClick = { vm.open(Screen.GameProfiles) },
+    )
+    OptionCard(
+        title = tr("BIOS files"),
+        subtitle = tr("The consoles' own files that some games need: which are there, and adding them"),
+        icon = Icons.Rounded.Memory, showCheck = false,
+        onClick = { vm.open(Screen.BiosFiles) },
     )
 }
 

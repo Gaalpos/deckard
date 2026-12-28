@@ -559,6 +559,7 @@ private fun App(vm: AppViewModel, wasabi: app.deckard.wasabi.ui.AppViewModel) {
                 Screen.RetroShelfLink -> app.deckard.ui.RetroShelfScreen(vm)
                 Screen.ScreenOptions -> ScreenOptionsScreen(vm)
                 Screen.GameProfiles -> app.deckard.ui.GameProfilesScreen(vm)
+                Screen.BiosFiles -> app.deckard.ui.BiosScreen(vm)
                 Screen.Update -> UpdateScreen(vm)
                 Screen.MenuOptions -> MenuOptionsScreen(vm)
                 Screen.PanelOptions -> app.deckard.ui.PanelOptionsScreen(vm)

@@ -68,7 +68,7 @@
 12 weeks ago	Hace 12 semanas
 1st: {0} · {1}	1.º: {0} · {1}
 30 days	30 días
-32X games need the console's BIOS. Missing from {0}: {1}	Los juegos de 32X necesitan la BIOS de la consola. Falta en {0}: {1}
+32X games: they need all three	Juegos de 32X: necesitan los tres
 7 days	7 días
 8-bit chiptune blips and a power-up	Pitidos chiptune de 8 bits y un power-up
 90 days	90 días
@@ -111,6 +111,7 @@ Add a back button	Añadir un botón trasero
 Add a button by pressing it, then choose what it does in every game in the built-in player: one game button, several at once (L + R), or a shortcut without holding the menu button.	Añade un botón pulsándolo y elige qué hace en todos los juegos del reproductor integrado: un botón del juego, varios a la vez (L + R) o un atajo sin mantener el botón de menú.
 Add another	Añadir otro
 Add it	Añadirlo
+Add it in Settings → Emulation → BIOS files, or put it in {0}	Añádelo en Ajustes → Emulación → Archivos de BIOS, o ponlo en {0}
 Add the game to Want to Play, or remove it (on a game, or the selected game in a list)	Añadir el juego a Quiero jugar, o quitarlo (en un juego, o en el seleccionado de una lista)
 Add to Favorites	Añadir a Favoritos
 Add to favorites	Añadir a favoritos
@@ -147,6 +148,7 @@ Android's status bar is hidden · a swipe from the top shows it	La barra de esta
 another	otro
 Another device	Otro dispositivo
 Another file	Otro archivo
+Another SNES emulator, such as Snes9x, may play it without the file: choose it in the game's options.	Otro emulador de SNES, como Snes9x, puede abrirlo sin el archivo: elígelo en las opciones del juego.
 Any of them · X takes the last one off	Cualquiera de ellos · X quita el último
 App info	Información de la app
 Apps	Apps
@@ -181,6 +183,7 @@ beaten by {0}	terminado por {0}
 Best streak	Mejor racha
 Between your games and the second row	Entre tus juegos y la segunda fila
 Bezel	Marco
+BIOS files	Archivos de BIOS
 Bit-crushed beeps and servo whirs	Pitidos digitales y zumbidos de servos
 Black frame insertion	Inserción de imágenes negras
 Black frames	Imágenes negras
@@ -223,6 +226,7 @@ Checking for updates…	Buscando actualizaciones…
 Checking the people you follow…	Consultando a la gente que sigues…
 Checking…	Comprobando…
 Choose	Elegir
+Choose a file	Elegir un archivo
 Choose a file…	Elegir un archivo…
 Choose another folder	Elegir otra carpeta
 Choose which community lists appear in Browse	Elige qué listas de la comunidad aparecen en Explorar
@@ -296,6 +300,7 @@ Couldn't start the game: {0}	No se pudo iniciar el juego: {0}
 Couldn't undo it.	No se pudo deshacer.
 Couldn't update Want to Play (error {0}).	No se pudo actualizar Quiero jugar (error {0}).
 Couldn't write there: {0}	No se pudo escribir ahí: {0}
+Couldn't write to {0}	No se pudo escribir en {0}
 Counted for every game started from Deckard	Cuenta todos los juegos iniciados desde Deckard
 Counted from when a game starts until Deckard is back on screen.	Cuenta desde que empieza un juego hasta que Deckard vuelve a la pantalla.
 Counting 	Contando 
@@ -413,6 +418,7 @@ Everything about {0}: screen, speed, controls and its own options	Todo sobre {0}
 Everything is up to date	Todo está al día
 Everything sent · {0}	Todo enviado · {0}
 Fairy	Hada
+Famicom Disk System games	Juegos de Famicom Disk System
 Fast only while it's held	Rápido solo mientras se mantiene
 Fast-forward	Avance rápido
 Fast-forward button	Botón de avance rápido
@@ -422,6 +428,7 @@ Favorite	Favorito
 Favorites	Favoritos
 Favorites row	Fila Favoritos
 File	Archivo
+Files from the consoles themselves, which Deckard can't include. They go in {0}; A adds one from anywhere and gives it the right name.	Archivos de las propias consolas, que Deckard no puede incluir. Van en {0}; A añade uno desde cualquier sitio y le pone el nombre correcto.
 Fills the screen, out of shape	Llena la pantalla, deformando la imagen
 Filter	Filtro
 Find a cover	Buscar una carátula
@@ -449,6 +456,7 @@ For You	Para ti
 For {0} games	Para los juegos de {0}
 For {0} games: a change here turns on their own settings. 	Para los juegos de {0}: un cambio aquí activa sus propios ajustes. 
 Forget	Olvidar
+Found	Está
 Found at {0}	Encontradas en {0}
 Found {0} of {1} covers.	Se encontraron {0} de {1} carátulas.
 Found {0} of {1} missing covers.	Se encontraron {0} de las {1} carátulas que faltaban.
@@ -470,7 +478,10 @@ Game	Juego
 game	juego
 Game and emulator profiles	Perfiles de juegos y emuladores
 Game art	Arte del juego
+Game Boy Advance: the console's own, in place of the emulator's	Game Boy Advance: la de la consola, en lugar de la del emulador
+Game Boy Color: the console's own, in place of the emulator's	Game Boy Color: la de la consola, en lugar de la del emulador
 Game Boy, Game Boy Color and GBA	Game Boy, Game Boy Color y GBA
+Game Boy: the console's own, in place of the emulator's	Game Boy: la de la consola, en lugar de la del emulador
 Game buttons	Botones del juego
 GAME BUTTONS	BOTONES DEL JUEGO
 game menu	menú del juego
@@ -674,6 +685,7 @@ Moving	Moviendo
 Name	Nombre
 Name it, then press Start on games to add them.	Ponle nombre y pulsa Start en los juegos para añadirlos.
 Name it; the game goes in right away.	Ponle nombre; el juego entra en ella al momento.
+Needed to play	Necesarios para jugar
 Needs a 120 Hz screen	Necesita una pantalla de 120 Hz
 Needs Syncthing's API key, copied once from its web GUI	Necesita la clave de API de Syncthing, copiada una vez desde su interfaz web
 Neither this file nor its title is in RetroAchievements' list. Hacks, translations and homebrew often aren't.	Ni este archivo ni su título están en la lista de RetroAchievements. Los hacks, las traducciones y los juegos caseros no suelen estar.
@@ -757,6 +769,7 @@ None yet · in a game, turn on Game profile in the quick settings (menu button +
 None yet. The ones you take show up here.	Aún ninguna. Las que hagas aparecerán aquí.
 Normal	Normal
 Not a Deckard backup.	No es una copia de Deckard.
+Not added	Sin añadir
 Not at 50 Hz	No a 50 Hz
 Not available	No disponible
 Not connected to Syncthing.	Sin conexión con Syncthing.
@@ -775,6 +788,7 @@ Not placed yet: as Stacked until it is	Aún sin colocar: como Apiladas hasta ent
 Not set	Sin asignar
 Not shared yet: {0}	Aún sin compartir: {0}
 Not signed in	Sin sesión iniciada
+Not the right file: it should be {0} bytes	No es el archivo correcto: debería ocupar {0} bytes
 Not unlocked yet.	Aún no desbloqueado.
 Not while playing together	No mientras jugáis juntos
 Nothing	Nada
@@ -862,6 +876,7 @@ Opens Android's Bluetooth	Abre el Bluetooth de Android
 Opens Android's settings for Deckard.	Abre los ajustes de Android para Deckard.
 Opens Android's Wi-Fi	Abre el Wi-Fi de Android
 Opens the left panel over the game, which waits · a press still opens the game menu	Abre el panel izquierdo sobre el juego, que espera · una pulsación sigue abriendo el menú del juego
+Optional	Opcionales
 Options	Opciones
 Orange	Naranja
 Other	Otra
@@ -928,6 +943,7 @@ Playing in casual this time	Esta vez juegas en casual
 Playing now	Jugando ahora
 Playing now · back to the game	Jugando ahora · volver al juego
 Playing together	Jugando juntos
+PlayStation: the console's own, in place of the emulator's	PlayStation: la de la consola, en lugar de la del emulador
 Playtime	Tiempo de juego
 Points per week	Puntos por semana
 Position	Posición
@@ -1090,7 +1106,9 @@ Search this list	Buscar en esta lista
 Second controller	Segundo mando
 See achievements for your games	Ver los logros de tus juegos
 See it in Deckard's Screenshots	La verás en Capturas de Deckard
-Sega CD games need the console's BIOS. Put the one for your games' region in {0}: {1}	Los juegos de Mega-CD necesitan la BIOS de la consola. Pon la de la región de tus juegos en {0}: {1}
+Sega CD games from America	Juegos de Sega CD de América
+Sega CD games from Europe	Juegos de Sega CD de Europa
+Sega CD games from Japan	Juegos de Sega CD de Japón
 Select	Elegir
 Selected	Seleccionado
 Sending…	Enviando…
@@ -1152,6 +1170,7 @@ Slot {0}	Ranura {0}
 Slot {0} has its other state back.	La ranura {0} vuelve a tener su otro estado.
 Slot {0}, the one it replaced	Ranura {0}, el que se sustituyó
 Smooth	Suave
+SNES games with an extra chip	Juegos de SNES con un chip extra
 Soft, blended pixels	Píxeles suaves y mezclados
 Soft, clean ticks and chimes	Clics y campanillas suaves y limpios
 Softcore points	Puntos softcore
@@ -1230,7 +1249,9 @@ Takes about a minute	Se tarda más o menos un minuto
 Teal	Verde azulado
 That came through as {0}, an ordinary button. If it's on the back, the device's own settings decide what it does. Combination on an ordinary button, below, changes it anyway	Llegó como {0}, un botón corriente. Si está en la parte trasera, los ajustes del propio dispositivo deciden qué hace. Combinación en un botón corriente, más abajo, lo cambia de todos modos
 That file couldn't be read as a save.	No se pudo leer ese archivo como partida guardada.
+That file couldn't be read.	No se pudo leer ese archivo.
 That isn't a code for this system. One looks like {0}	No es un código de este sistema. Son así: {0}
+That isn't {0}: it should be {1} bytes. Unpack it first if it's in a .zip.	Ese no es {0}: debería ocupar {1} bytes. Si está en un .zip, descomprímelo antes.
 That picture couldn't be downloaded. Try another one.	No se pudo descargar esa imagen. Prueba con otra.
 That player is taken, or the room is full.	Ese jugador está ocupado, o la sala está llena.
 That state doesn't fit this game or emulator.	Ese estado no corresponde a este juego o emulador.
@@ -1244,6 +1265,7 @@ The collection has none for a game with this name.	La colección no tiene trucos
 The colors fade out and in	Los colores se apagan y se encienden poco a poco
 The colors stay as they are	Los colores se quedan como están
 The console's artwork around the game	La ilustración de la consola alrededor del juego
+The consoles' own files that some games need: which are there, and adding them	Los archivos de las consolas que algunos juegos necesitan: cuáles están, y añadirlos
 The corner it's in, for every game	La esquina en la que está, para todos los juegos
 The corner of the screen it's in	La esquina de la pantalla en la que está
 The custom layouts' editor	El editor de las disposiciones personalizadas
@@ -1323,6 +1345,7 @@ This game has no achievements yet.	Este juego aún no tiene logros.
 This game has no leaderboards.	Este juego no tiene clasificaciones.
 This game plays with its own settings	Este juego usa sus propios ajustes
 This game runs at 50 pictures a second (a European version), which a 120 Hz screen can't alternate evenly	Este juego va a 50 imágenes por segundo (versión europea), que una pantalla de 120 Hz no puede alternar de forma regular
+This game's cartridge has an extra chip, and the emulator needs that chip's file.	El cartucho de este juego lleva un chip extra, y el emulador necesita el archivo de ese chip.
 This game's settings, copied from {0}	Los ajustes de este juego, copiados de {0}
 This game's, from libretro's collection on the internet	Los de este juego, de la colección de libretro en internet
 this handheld	esta portátil
@@ -1453,6 +1476,7 @@ Whole size	Tamaño entero
 Win condition	Condición de victoria
 With this game in it	Con este juego dentro
 Without a cover	Sin carátula
+Wrong file	Incorrecto
 X again deletes it	X otra vez la elimina
 X again removes it	X otra vez lo elimina
 X again removes its time	X otra vez elimina su tiempo
@@ -1513,6 +1537,8 @@ Your Want to Play list is empty.\nAdd a game from its options: Start on the game
 {0} followers	{0} seguidores
 {0} games	{0} juegos
 {0} games in the series	{0} juegos en la serie
+{0} games need the console's BIOS, the one for the game's region.	Los juegos de {0} necesitan la BIOS de la consola, la de la región del juego.
+{0} games need the console's BIOS.	Los juegos de {0} necesitan la BIOS de la consola.
 {0} games on your list	{0} juegos en tu lista
 {0} games run on this now, so the settings here aren't used for them	Ahora los juegos de {0} usan este, así que los ajustes de aquí no se aplican a ellos
 {0} games without a cover	{0} juegos sin carátula
@@ -1523,10 +1549,13 @@ Your Want to Play list is empty.\nAdd a game from its options: Start on the game
 {0} has no settings of its own to change.	{0} no tiene ajustes propios que cambiar.
 {0} hidden 	{0} ocultos 
 {0} in hardcore	{0} en hardcore
+{0} is in place.	{0} ya está en su sitio.
+{0} is missing	Falta {0}
 {0} is off	{0} está desactivado
 {0} is out	{0} disponible
 {0} is out · A for what's new and install	{0} disponible · A para ver las novedades e instalar
 {0} isn't installed.	{0} no está instalado.
+{0} isn't the right file: it should be {1} bytes	{0} no es el archivo correcto: debería ocupar {1} bytes
 {0} members	{0} miembros
 {0} min ago	hace {0} min
 {0} missable	{0} que se pueden perder
