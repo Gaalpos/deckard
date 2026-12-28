@@ -3,7 +3,7 @@
 # copies them to app/src/main/jniLibs/arm64-v8a/ as libcore_<name>.so.
 #
 #   native/build-cores.sh            build all cores (checks out missing submodules)
-#   native/build-cores.sh fceumm     build one (fceumm, mgba, mesens, melondsds, joey64, ppsspp, pcsx, dolphin, blastem)
+#   native/build-cores.sh fceumm     build one (fceumm, mgba, mesens, melondsds, joey64, ppsspp, pcsx, dolphin, blastem, pcefast, ngp, wswan)
 #
 # Needs the Android NDK and the SDK's CMake (for mGBA and melonDS DS). Each core's source is a
 # git submodule under native/cores/ at a pinned commit, and so are the libraries melonDS DS
@@ -32,6 +32,9 @@ CORES=(
   "pcsx        pcsx_rearmed"
   "dolphin     dolphin"
   "blastem     blastem"
+  "pcefast     beetle-pce-fast"
+  "ngp         beetle-ngp"
+  "wswan       beetle-wswan"
 )
 
 # Checks out a core's submodule (and its own submodules) if it isn't there yet.
@@ -42,8 +45,8 @@ fetch() {  # dir
   fi
 }
 
-ndk_build() {  # jni dir -> libretro .so path
-  "$NDK/ndk-build" -s -C "$1" APP_ABI=$ABI APP_PLATFORM=android-$API -j"$JOBS" >&2
+ndk_build() {  # jni dir, more settings -> libretro .so path
+  "$NDK/ndk-build" -s -C "$1" "${@:2}" APP_ABI=$ABI APP_PLATFORM=android-$API -j"$JOBS" >&2
   echo "$1/../libs/$ABI/libretro.so"
 }
 
@@ -117,6 +120,21 @@ build_blastem() {
 
 build_fceumm() { ndk_build "$SRC/libretro-fceumm/jni"; }
 build_mesens() { ndk_build "$SRC/Mesen-S/Libretro/jni"; }
+
+# PC Engine, Neo Geo Pocket and WonderSwan: libretro's Beetle cores, from Mednafen.
+build_pcefast() { ndk_build "$SRC/beetle-pce-fast/jni" APP_CFLAGS=-DUSE_CHEATS; }   # its Android build leaves cheats out
+build_ngp() {
+  # Its saves handed to the player, instead of a file of its own written only when a game closes
+  git -C "$SRC/beetle-ngp" apply --check "$HERE/patches/ngp-saves.patch" 2>/dev/null \
+    && git -C "$SRC/beetle-ngp" apply "$HERE/patches/ngp-saves.patch"
+  ndk_build "$SRC/beetle-ngp/jni"
+}
+build_wswan() {
+  # Games played with the console upright start that way
+  git -C "$SRC/beetle-wswan" apply --check "$HERE/patches/wswan-upright.patch" 2>/dev/null \
+    && git -C "$SRC/beetle-wswan" apply "$HERE/patches/wswan-upright.patch"
+  ndk_build "$SRC/beetle-wswan/jni"
+}
 
 build_mgba() {
   local b="$SRC/mgba/build-android"

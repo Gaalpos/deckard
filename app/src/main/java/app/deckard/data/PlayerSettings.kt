@@ -153,7 +153,7 @@ enum class PlayerAction(
         else -> defaultKey
     }
 
-    /** The button's name on the console [core] plays: a PlayStation's shapes, a GameCube's L, R and Z, a Mega Drive's six (and a Master System's 1 and 2). */
+    /** The button's name on the console [core] plays: a PlayStation's shapes, a GameCube's L, R and Z, a Mega Drive's six (and a Master System's 1 and 2), a PC Engine's I to VI, a WonderSwan's second pad. */
     fun labelOn(core: String?): String = if (core == "dolphin") when (this) {
         L2 -> "L"
         R2 -> "R"
@@ -171,6 +171,28 @@ enum class PlayerAction(
         Select -> "Mode"
         Start -> tr("Start / Pause")
         else -> label
+    } else if (core == "pcefast") when (this) {
+        A -> "I"
+        B -> "II"
+        Y -> "III"
+        X -> "IV"
+        L -> "V"
+        R -> "VI"
+        L2 -> tr("2 or 6 buttons")
+        Start -> "Run"
+        else -> label
+    } else if (core == "ngp") when (this) {
+        A -> "B"
+        B -> "A"
+        Start -> "Option"
+        else -> label
+    } else if (core == "wswan") when (this) {
+        R2 -> "Y ▲"
+        R -> "Y ▶"
+        L2 -> "Y ▼"
+        L -> "Y ◀"
+        Select -> tr("Turn the screen")
+        else -> label
     } else if (core != "ppsspp" && core != "pcsx") label else when (this) {
         A -> tr("Circle")
         B -> tr("Cross")
@@ -186,6 +208,9 @@ enum class PlayerAction(
         "ppsspp" -> this !in setOf(L2, R2, L3, R3)
         "dolphin" -> this != L && this != Select
         "blastem" -> this !in setOf(L2, R2, L3, R3)
+        "pcefast" -> this !in setOf(R2, L3, R3)
+        "ngp" -> this in setOf(A, B, Start)
+        "wswan" -> this !in setOf(L3, R3)   // X and Y in the games played upright
         else -> true
     }
 

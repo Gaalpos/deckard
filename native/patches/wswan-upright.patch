@@ -1,0 +1,29 @@
+diff --git a/libretro.c b/libretro.c
+index 19273c6..9c856cf 100644
+--- a/libretro.c
++++ b/libretro.c
+@@ -61,6 +61,7 @@ typedef enum
+ static retro_display_rotation_t retro_display_rotation = DISPLAY_ROTATION_MANUAL;
+ 
+ static bool rotate_tall               = false;
++static bool cart_tall                 = false; /* The game is played with the console upright */
+ static bool select_pressed_last_frame = false;
+ static bool hw_rotate_enabled         = false;
+ 
+@@ -734,6 +735,7 @@ static bool Load(const uint8_t *data, size_t size, bool persistent)
+       wswan_is_ww = !blisted;
+    }
+ 
++   cart_tall        = header[6] & 0x01;
+    has_rtc          = header[7] == 0x01 || wswan_is_ww;
+    rtc_load_pending = has_rtc;
+ 
+@@ -1341,7 +1343,7 @@ bool retro_load_game(const struct retro_game_info *info)
+     * gfx driver) is supported */
+    hw_rotate_enabled = environ_cb(RETRO_ENVIRONMENT_SET_ROTATION, (void*)&rot_angle);
+ 
+-   rotate_tall = false;
++   rotate_tall = cart_tall;
+    select_pressed_last_frame = false;
+    rotate_joymap = 0;
+ 

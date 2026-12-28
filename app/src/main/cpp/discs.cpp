@@ -1,5 +1,5 @@
 // See discs.h. Two ways in, as rcheevos asks for them: 2048-byte sectors of a
-// CD's or UMD's first track, and a GameCube disc as one long file.
+// CD's or UMD's game track, and a GameCube disc as one long file.
 
 #include "discs.h"
 
@@ -84,7 +84,7 @@ constexpr uint32_t MAX_BLOCK = 16 << 20;
 
 // ---- discs read by sector ----
 
-/** 2048 bytes of data in every sector of a CD's first track. */
+/** 2048 bytes of data in every sector of a CD's track. */
 struct Sectors {
     std::unique_ptr<Blocks> from;
     uint32_t stride = 2048;     // from one sector to the next
@@ -115,7 +115,8 @@ struct ChdBlocks : Blocks {
     bool load(uint64_t i, Bytes &out) override { return chd_read(chd, uint32_t(i), out.data()) == CHDERR_NONE; }
 };
 
-std::unique_ptr<Sectors> openChd(const char *path) {
+/** [data]: the first track with data, which on a PC Engine CD is the second; else the first track, if it has any. */
+std::unique_ptr<Sectors> openChd(const char *path, bool data) {
     auto b = std::make_unique<ChdBlocks>();
     if (chd_open(path, CHD_OPEN_READ, nullptr, &b->chd) != CHDERR_NONE) return nullptr;
     const chd_header *h = chd_get_header(b->chd);
@@ -124,19 +125,29 @@ std::unique_ptr<Sectors> openChd(const char *path) {
     b->size = uint64_t(h->totalhunks) * h->hunkbytes;
 
     auto s = std::make_unique<Sectors>();
-    char meta[256] = {0}, type[32] = {0}, pregapType[32] = {0};
-    int track = 0, frames = 0, pregap = 0;
-    uint32_t len = 0;
-    if (chd_get_metadata(b->chd, CDROM_TRACK_METADATA2_TAG, 0, meta, sizeof meta - 1, &len, nullptr, nullptr) == CHDERR_NONE)
-        sscanf(meta, "TRACK:%d TYPE:%31s SUBTYPE:%*s FRAMES:%d PREGAP:%d PGTYPE:%31s", &track, type, &frames, &pregap, pregapType);
-    else if (chd_get_metadata(b->chd, CDROM_TRACK_METADATA_TAG, 0, meta, sizeof meta - 1, &len, nullptr, nullptr) == CHDERR_NONE)
-        sscanf(meta, "TRACK:%d TYPE:%31s", &track, type);
-    if (type[0]) {
-        if (strcmp(type, "AUDIO") == 0) return nullptr;
+    uint32_t start = 0;   // where the track begins in the file
+    for (uint32_t i = 0; ; i++) {
+        char meta[256] = {0}, type[32] = {0}, pregapType[32] = {0};
+        int track = 0, frames = 0, pregap = 0;
+        uint32_t len = 0;
+        if (chd_get_metadata(b->chd, CDROM_TRACK_METADATA2_TAG, i, meta, sizeof meta - 1, &len, nullptr, nullptr) == CHDERR_NONE)
+            sscanf(meta, "TRACK:%d TYPE:%31s SUBTYPE:%*s FRAMES:%d PREGAP:%d PGTYPE:%31s", &track, type, &frames, &pregap, pregapType);
+        else if (chd_get_metadata(b->chd, CDROM_TRACK_METADATA_TAG, i, meta, sizeof meta - 1, &len, nullptr, nullptr) == CHDERR_NONE)
+            sscanf(meta, "TRACK:%d TYPE:%31s SUBTYPE:%*s FRAMES:%d", &track, type, &frames);
+        if (!type[0]) {
+            if (i > 0) return nullptr;   // all of them music
+            break;                       // a DVD's (chdman createdvd): plain sectors
+        }
+        if (strcmp(type, "AUDIO") == 0) {
+            if (!data || frames < 0) return nullptr;
+            start += (uint32_t(frames) + 3) / 4 * 4;   // each track is filled up to a multiple of four
+            continue;
+        }
         s->stride = 2352 + 96;   // a CD's frames, always at full size
         s->raw = strstr(type, "RAW") != nullptr;
-        s->first = pregapType[0] == 'V' ? uint32_t(std::max(pregap, 0)) : 0;   // the gap is in the file
-    }   // else a DVD's (chdman createdvd): plain sectors
+        s->first = start + (pregapType[0] == 'V' ? uint32_t(std::max(pregap, 0)) : 0);   // the gap is in the file
+        break;
+    }
     s->from = std::move(b);
     return s;
 }
@@ -215,8 +226,8 @@ bool hasExt(const char *path, const char *ext) {
     return dot && strcasecmp(dot + 1, ext) == 0;
 }
 
-std::unique_ptr<Sectors> openPacked(const char *path) {
-    if (hasExt(path, "chd")) return openChd(path);
+std::unique_ptr<Sectors> openPacked(const char *path, bool data) {
+    if (hasExt(path, "chd")) return openChd(path, data);
     auto s = std::make_unique<Sectors>();
     if (hasExt(path, "cso")) {
         auto b = std::make_unique<CsoBlocks>(path);
@@ -242,9 +253,9 @@ struct Track {
 void *openTrack(const char *path, uint32_t track, const rc_hash_iterator_t *it) {
     auto t = std::make_unique<Track>();
     if (hasExt(path, "chd") || hasExt(path, "cso") || hasExt(path, "pbp")) {
-        // Every system Deckard plays keeps its game in the first track.
+        // Every system Deckard plays keeps its game in the first track, or (PC Engine CD) in the first with data.
         if (track != 1 && track != RC_HASH_CDTRACK_FIRST_DATA) return nullptr;
-        t->packed = openPacked(path);
+        t->packed = openPacked(path, track == RC_HASH_CDTRACK_FIRST_DATA);
         if (!t->packed) return nullptr;
     } else if (!it || !(t->plain = plainDiscs.open_track_iterator(path, track, it))) return nullptr;
     return t.release();

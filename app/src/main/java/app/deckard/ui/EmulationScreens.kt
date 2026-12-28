@@ -157,7 +157,7 @@ fun CoreOptionsScreen(vm: AppViewModel, s: Screen.CoreOptions) {
                 Spacer(Modifier.height(12.dp))
             }
         }
-        HintBar("A" to tr("Change"), "←→" to tr("Change"), "X" to tr("Default"), "B" to tr("Back"))
+        HintBar("A/←→" to tr("Change"), "X" to tr("Default"), "B" to tr("Back"))
     }
 }
 

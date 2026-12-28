@@ -313,7 +313,7 @@ Series, Similar, Compare (you and the people you follow) and Leaderboards.
 It needs a RetroAchievements sign-in (Settings → RetroAchievements).
 
 A ROM is matched to its RetroAchievements game by its hash (cartridge systems,
-also inside .zip and .7z files, and PlayStation, PSP and GameCube discs), and
+also inside .zip and .7z files, and PlayStation, PSP, PC Engine CD and GameCube discs), and
 otherwise by its title; a title match is marked "Other version", since
 achievements may not unlock with that file. Series, Similar and time to
 beat come from the game's public page on retroachievements.org, read by a
@@ -328,8 +328,9 @@ folder (e.g. `ROMs/psx`) added once in their own game-folder settings.
 ## Built-in player
 
 NES and Famicom Disk System, SNES, Game Boy, Game Boy Color, Game Boy
-Advance, Nintendo DS, Nintendo 64, PlayStation, PSP, GameCube and Sega (Mega Drive,
-Sega CD, 32X, Master System, Game Gear, SG-1000) games can run inside Deckard, with no other app installed. Each of
+Advance, Nintendo DS, Nintendo 64, PlayStation, PSP, GameCube, Sega (Mega Drive,
+Sega CD, 32X, Master System, Game Gear, SG-1000), PC Engine (and CD), Neo Geo Pocket
+and WonderSwan games can run inside Deckard, with no other app installed. Each of
 these systems offers a "(Built-in)" choice in its emulator list; it's the
 default unless you picked another emulator for that system in Deckard
 (ES-DE's choice doesn't override it).
@@ -345,6 +346,9 @@ default unless you picked another emulator for that system in Deckard
 | PS1 | [PCSX-ReARMed](https://github.com/libretro/pcsx_rearmed) | GPL-2.0-or-later |
 | GameCube (experimental) | [Dolphin](https://github.com/libretro/dolphin), libretro's build, on OpenGL ES 3.2 | GPL-2.0-or-later |
 | Mega Drive, Sega CD, 32X, Master System, Game Gear, SG-1000 (all beta) | [BlastEm](https://github.com/libretro/blastem), with [Deckard's changes](../native/patches/blastem-deckard.patch) | GPL-3.0 |
+| PC Engine / TurboGrafx-16 and CD (beta) | [Beetle PCE Fast](https://github.com/libretro/beetle-pce-fast-libretro) | GPL-2.0 |
+| Neo Geo Pocket and Color (beta) | [Beetle NeoPop](https://github.com/libretro/beetle-ngp-libretro), with [Deckard's change](../native/patches/ngp-saves.patch) | GPL-2.0 |
+| WonderSwan and Color (beta) | [Beetle Cygne](https://github.com/libretro/beetle-wswan-libretro), with [Deckard's change](../native/patches/wswan-upright.patch) | GPL-2.0 |
 
 **Beta** systems haven't been tried with real games yet; their emulator says
 "(Built-in, beta)" in Deckard. If a game doesn't work, choose another emulator
@@ -373,11 +377,27 @@ the BIOS folder: one of `bios_CD_U.bin`, `bios_CD_E.bin` and `bios_CD_J.bin`
 systems open in another emulator when one is installed. A game played in RetroArch before keeps its
 save there: Load a save, in the game's options, brings it over.
 
+<a id="pcengine"></a>
+**PC Engine:** I and II are A and B, and Run is Start. For the few games made for
+the six-button pad (Street Fighter II), L2 changes between 2 and 6 buttons: then
+III, IV, V and VI are Y, X, L and R. CD games need the console's System Card,
+`syscard3.pce` (or the American `syscard3u.pce`); see [BIOS files](#bios).
+SuperGrafx games (`.sgx`) need another emulator.
+
+**Neo Geo Pocket:** the console's A is B, its B is A, and Option is Start. It needs
+no BIOS. Its save is a file like any other system's (`.srm`); a `.flash` one from
+RetroArch comes over with Load a save.
+
+**WonderSwan:** the console has two D-pads. The second one is L and R (left and
+right) and R2 and L2 (up and down). Games made to be played with the console
+upright start that way: there the D-pad is the second one, the first is Y, X, A
+and B, and the console's A and B are L and R. Select turns the screen.
+
 <a id="two-players"></a>
 **Two players:** connect another controller (Bluetooth or USB) and press any
 button on it while playing. The first controller used in a game is player 1, the
 next one is player 2; the handheld's own buttons count as a controller too. It
-works for NES, SNES, N64, GameCube, PS1 and Sega games (not the Game Gear). While two
+works for NES, SNES, N64, GameCube, PS1, Sega (not the Game Gear) and PC Engine games. While two
 are in, the game's menu has **Swap controllers**. Both use the same button
 settings, and either one can open the menu; fast-forward and rewind buttons are
 player 1's. If you'd rather change between controllers on your own, set Settings →
@@ -389,7 +409,7 @@ shake the controller, or the handheld itself when the controller has no motor;
 so do N64 games with a Rumble Pak chosen in the emulator's settings, and Game Boy cartridges
 that had a motor.
 
-**Games on several discs** (PS1, GameCube, Sega CD): put them in one `.m3u`, a text file
+**Games on several discs** (PS1, GameCube, Sega CD, PC Engine CD): put them in one `.m3u`, a text file
 with one disc's file name per line. The game's menu then has **Change disc**,
 which puts in the next one. A save state remembers which disc was in.
 
@@ -419,7 +439,8 @@ replaces is kept as `<name>.old`. They can also be put in the folder by hand:
 `Bios/` when it exists, otherwise RetroArch's `system`, otherwise
 `Deckard/bios`.
 
-- **Needed:** `disksys.rom` for the FDS, and the [Sega CD's and 32X's](#sega).
+- **Needed:** `disksys.rom` for the FDS, the [Sega CD's and 32X's](#sega),
+  and `syscard3.pce` for the PC Engine CD.
   Without them the game says which one is missing, or opens in another
   emulator when one is installed.
 - **A few SNES games** have an extra chip whose file is needed: `dsp2.rom`
@@ -458,8 +479,9 @@ The ones that are on stay on the next time you play.
 
 - Some only show after a Reset, or stay until one once they're off. One can
   spoil a saved game, so keep a save state before trying it.
-- They're off in hardcore achievements and in Play together. GameCube games
-  don't have them yet, and Sega CD games only take the codes for the
+- They're off in hardcore achievements and in Play together. GameCube and
+  Neo Geo Pocket games don't have them, WonderSwan ones only those you type in,
+  and Sega CD games only take the codes for the
   console's memory (`FF….:….`).
 - They're kept in `Deckard/cheats/<system>/<game>.json`. On PSP, PPSSPP's own cheat
   file for the game is replaced once you turn one on here; if you had
@@ -740,7 +762,7 @@ it unpins itself once earned. Achievements use
 in `app/src/main/cpp/rcheevos/`.
 
 They work on every system the built-in player runs. Discs can be plain or
-packed: `.chd`, `.pbp` and `.cso` for PlayStation and PSP; `.rvz` (as Dolphin
+packed: `.chd`, `.pbp` and `.cso` for PlayStation and PSP; `.chd` for PC Engine CD; `.rvz` (as Dolphin
 makes them), `.gcz` and `.ciso` for the GameCube. RetroAchievements only knows
 some versions of each game: when it says this one has none, another region's
 may.

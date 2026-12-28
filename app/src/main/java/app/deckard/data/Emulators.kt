@@ -124,7 +124,7 @@ object Emulators {
     private val blastem = builtIn(app.deckard.player.BuiltInCores.blastem)
     private val segaCores = listOf(blastem, ra("Genesis Plus GX", "genesis_plus_gx"), ra("PicoDrive", "picodrive"))
     private val arcadeCores = listOf(ra("FinalBurn Neo", "fbneo"), ra("MAME 2003-Plus", "mame2003_plus"), ra("MAME", "mamearcade"))
-    private val pceCores = listOf(ra("Beetle PCE FAST", "mednafen_pce_fast"), ra("Beetle PCE", "mednafen_pce"))
+    private val pceCores = listOf(builtIn(app.deckard.player.BuiltInCores.pcefast), ra("Beetle PCE FAST", "mednafen_pce_fast"), ra("Beetle PCE", "mednafen_pce"))
 
     private val psxApps = listOf(
         standalone(duckStation, Arg.ExtraBool("resumeState", false), Arg.Extra("bootPath", RomRef.DuckStation), clear = true),
@@ -198,12 +198,12 @@ object Emulators {
         ),
         "pcengine" to pceCores,
         "pcenginecd" to pceCores,
-        "ngp" to listOf(ra("Beetle NeoPop", "mednafen_ngp")),
-        "ngpc" to listOf(ra("Beetle NeoPop", "mednafen_ngp")),
+        "ngp" to listOf(builtIn(app.deckard.player.BuiltInCores.ngp), ra("Beetle NeoPop", "mednafen_ngp")),
+        "ngpc" to listOf(builtIn(app.deckard.player.BuiltInCores.ngp), ra("Beetle NeoPop", "mednafen_ngp")),
         "neogeo" to arcadeCores,
         "arcade" to arcadeCores,
-        "wonderswan" to listOf(ra("Beetle Cygne", "mednafen_wswan")),
-        "wonderswancolor" to listOf(ra("Beetle Cygne", "mednafen_wswan")),
+        "wonderswan" to listOf(builtIn(app.deckard.player.BuiltInCores.wswan), ra("Beetle Cygne", "mednafen_wswan")),
+        "wonderswancolor" to listOf(builtIn(app.deckard.player.BuiltInCores.wswan), ra("Beetle Cygne", "mednafen_wswan")),
         "atari2600" to listOf(ra("Stella", "stella")),
         "atari5200" to listOf(ra("a5200", "a5200")),
         "atari7800" to listOf(ra("ProSystem", "prosystem")),

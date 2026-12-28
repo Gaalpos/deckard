@@ -147,7 +147,8 @@ object GameSaves {
             add(File(d, "$base.resume.state"), true, tr("Where you left off"), "backup")
             add(File(d, "$base.srm"), false, tr("In-game save"), "backup")
         }
-        for (ext in listOf("srm", "sav")) {
+        // A Neo Geo Pocket's .flash is what RetroArch keeps, and the same thing as Deckard's .srm.
+        for (ext in listOf("srm", "sav") + if (system == "ngp" || system == "ngpc") listOf("flash") else emptyList()) {
             add(File(rom.parentFile, "$base.$ext"), false, tr("In-game save"), tr("next to the game"))
             retroArch(File(storage, "RetroArch/saves"), "$base.$ext", 3).forEach { add(it, false, tr("In-game save"), "RetroArch") }
         }

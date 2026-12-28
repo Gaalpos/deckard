@@ -388,6 +388,7 @@ class PlayerActivity : ComponentActivity() {
         Native.setOption("ppsspp_backend", "opengl")
         // Sega: which console, where the file alone could be mistaken for another's.
         if (coreId == BuiltInCores.blastem.id) BuiltInCores.blastemSystem(system)?.let { Native.setOption("blastem_system_type", it) }
+        if (coreId == BuiltInCores.pcefast.id) Native.setOption("pce_fast_cdbios", Bios.systemCard())
         // PS1: a DualShock in port 1 (RETRO_DEVICE_SUBCLASS(ANALOG, 1)): sticks for games that use them, buttons for the rest.
         Native.setPortDevice(if (coreId == app.deckard.player.BuiltInCores.pcsx.id) 0x205 else 1)
         if (coreId == app.deckard.player.BuiltInCores.ppsspp.id) app.deckard.player.BuiltInCores.ensurePpssppAssets(this)
@@ -948,7 +949,9 @@ class PlayerActivity : ComponentActivity() {
                 ?.let { runCatching { it.copyTo(sram) } }
         }
         // Known before starting: FCEUmm plays on with a file that's another one.
-        if (core == BuiltInCores.fceumm || core == BuiltInCores.blastem) if (!Bios.ready(system)) return Bios.problem(system)
+        if (core == BuiltInCores.fceumm || core == BuiltInCores.blastem || core == BuiltInCores.pcefast) if (!Bios.ready(system)) return Bios.problem(system)
+        if (core == BuiltInCores.pcefast && content.extension.lowercase() == "sgx")
+            return tr("This is a SuperGrafx game, which {0} can't play. Choose another emulator in the game's options.", core.name)
         fun load() = Native.load(core.lib, content.path, BuiltInCores.systemDir().path, saves.path, sram.path)
         var failed = load()
         // Mesen-S starts a game without its chip's file all the same, and the game hangs. For the DSP-1

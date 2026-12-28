@@ -39,8 +39,8 @@ object Cheats {
         }
     }
 
-    /** Dolphin only takes the codes it already has for a game. */
-    fun supported(core: String) = core != BuiltInCores.dolphin.id
+    /** Dolphin only takes the codes it already has for a game; Beetle NeoPop takes none. */
+    fun supported(core: String) = core != BuiltInCores.dolphin.id && core != BuiltInCores.ngp.id
 
     /** What a code looks like on [system], for typing one in. */
     fun example(system: String): String = when (system) {
@@ -53,6 +53,8 @@ object Cheats {
         "nds" -> "02113374 03E70000"
         "psp" -> "0x20471750 0x3B9AC9FF"
         "mastersystem", "gamegear", "sg-1000" -> "00A-17B-C49 · 00C1-4708"
+        "pcengine", "pcenginecd" -> "1F0681:04"
+        "wonderswan", "wonderswancolor" -> "1A2B:63"
         else -> "AJ6T-AAFA · FFFE12:0063"
     }
 
@@ -105,6 +107,9 @@ object Cheats {
                 if (words.isEmpty() || words.size % 2 != 0 || words.any { it.length != 8 || !hex.matches(it) }) null
                 else words.chunked(2).joinToString("+") { (a, v) -> "0x$a 0x$v" }
             }
+            // The core reads a code of up to 255 characters.
+            "pcengine", "pcenginecd" -> each("[0-9A-F]{6}:[0-9A-F]{2}")?.takeIf { it.length < 256 }
+            "wonderswan", "wonderswancolor" -> each("[0-9A-F]{1,5}:[0-9A-F]{2}")
             "mastersystem", "gamegear", "sg-1000" -> each("[0-9A-F]{4}-[0-9A-F]{4}", "[0-9A-F]{3}-[0-9A-F]{3}(-[0-9A-F]{3})?")
             "genesis", "megadrive", "segacd", "sega32x" -> each(
                 "[A-HJ-NPR-TV-Z0-9]{4}-[A-HJ-NPR-TV-Z0-9]{4}", "[0-9A-F]{6}:([0-9A-F]{2}|[0-9A-F]{4})", "[0-9A-F]{10}",
@@ -150,6 +155,9 @@ object Cheats {
         "megadrive" to listOf("Sega - Mega Drive - Genesis"),
         "segacd" to listOf("Sega - Mega-CD - Sega CD"),
         "sega32x" to listOf("Sega - 32X"),
+        "pcengine" to listOf("NEC - PC Engine - TurboGrafx 16"),
+        "pcenginecd" to listOf("NEC - PC Engine CD - TurboGrafx-CD"),
+        // Not the WonderSwan's: its codes there are for the cartridge, and the emulator only changes the memory.
     )
 
     fun canFind(system: String) = system in folders

@@ -120,6 +120,9 @@ internal fun QuickPanel(a: PlayerActivity) {
         ) {
             androidx.compose.runtime.CompositionLocalProvider(
                 LocalPanelLeft provides if (a.menuOpen) { { a.menuFirst?.let { runCatching { it.requestFocus() } }; Unit } } else null,
+                // Half of a small screen has no room for a setting's name and its value side by side.
+                app.deckard.ui.LocalNarrow provides
+                    (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / 2 < 400),
             ) {
                 when {
                     a.panelControls -> ControlsPage(a)
@@ -460,7 +463,7 @@ internal fun TileRow(items: List<PanelItem>, columns: Int, firstRequester: Focus
                     item.icon, item.tile,
                     listOfNotNull(
                         item.tileValue.takeIf { it.isNotEmpty() }?.let { it to if (item.lit) Palette.Accent else Palette.Dim },
-                        if (item.isDefault) "(default)" to Palette.Dim else null,
+                        if (item.isDefault) tr(" (default)").trim() to Palette.Dim else null,
                     ),
                     tint = if (item.lit) Palette.Accent else Palette.Dim,
                 )
@@ -743,7 +746,7 @@ private fun ColumnScope.CorePage(a: PlayerActivity) {
         )
         Spacer(Modifier.height(8.dp))
     }
-    HintBar("A" to tr("Change"), "←→" to tr("Change"), "X" to tr("Default"), "B" to tr("Back"))
+    HintBar("A/←→" to tr("Change"), "X" to tr("Default"), "B" to tr("Back"))
 }
 
 /** The save states' slots: A saves in one or loads it. The last one used comes first under the buttons. */
@@ -934,6 +937,7 @@ internal fun SliderCard(
     /** The bar's own colors, with a mark at the level, instead of one that fills up. */
     track: androidx.compose.ui.graphics.Brush? = null,
 ) {
+    val narrow = app.deckard.ui.LocalNarrow.current
     val latest by androidx.compose.runtime.rememberUpdatedState(onDefault)
     val token = remember { Any() }
     androidx.compose.runtime.DisposableEffect(token) { onDispose { app.deckard.ui.DefaultAction.withdraw(token) } }
@@ -961,10 +965,14 @@ internal fun SliderCard(
                 contentAlignment = Alignment.Center,
             ) { Icon(icon, contentDescription = null, tint = Palette.Accent, modifier = Modifier.size(if (roomy) 22.dp else 19.dp)) }
             Column(Modifier.weight(1f)) {
-                Text(title, style = if (roomy) Type.title else Type.body, color = Palette.Text)
-                Text(subtitle, style = if (roomy) Type.body else Type.label, color = Palette.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // In a narrow panel the value is beside the title, so the line under them is whole.
+                if (narrow) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(title, style = Type.body, color = Palette.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text(valueLabel, style = Type.label, color = if (focused) Palette.Accent else Palette.Dim, maxLines = 1)
+                } else Text(title, style = if (roomy) Type.title else Type.body, color = Palette.Text)
+                Text(subtitle, style = if (roomy) Type.body else Type.label, color = Palette.Dim, maxLines = if (narrow) 2 else 1, overflow = TextOverflow.Ellipsis)
             }
-            Text(valueLabel, style = Type.label, color = if (focused) Palette.Accent else Palette.Dim)
+            if (!narrow) Text(valueLabel, style = Type.label, color = if (focused) Palette.Accent else Palette.Dim)
         }
         Spacer(Modifier.height(10.dp))
         var barW by remember { mutableStateOf(1) }

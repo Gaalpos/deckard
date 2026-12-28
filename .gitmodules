@@ -64,3 +64,15 @@
 	path = native/cores/blastem
 	url = https://github.com/libretro/blastem.git
 	ignore = dirty
+[submodule "native/cores/beetle-pce-fast"]
+	path = native/cores/beetle-pce-fast
+	url = https://github.com/libretro/beetle-pce-fast-libretro
+	ignore = dirty
+[submodule "native/cores/beetle-ngp"]
+	path = native/cores/beetle-ngp
+	url = https://github.com/libretro/beetle-ngp-libretro
+	ignore = dirty
+[submodule "native/cores/beetle-wswan"]
+	path = native/cores/beetle-wswan
+	url = https://github.com/libretro/beetle-wswan-libretro
+	ignore = dirty

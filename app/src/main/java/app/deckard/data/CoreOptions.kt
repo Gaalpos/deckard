@@ -2,6 +2,7 @@ package app.deckard.data
 
 import android.content.Context
 import app.deckard.Lang
+import app.deckard.tr
 import org.json.JSONObject
 import java.io.File
 import kotlin.math.abs
@@ -22,7 +23,8 @@ data class CoreOption(
         val l = values.firstOrNull { it.first == v }?.second ?: v
         // A factor: the picture size it makes
         if (CoreOptions.isFactor(key)) CoreOptions.sizeOf(key, v)?.let { (w, h) -> return "${v}× · ${w}×$h" }
-        return l
+        // Without a name of its own
+        return when (l) { "enabled" -> tr("On"); "disabled" -> tr("Off"); else -> l }
     }
     val valueLabel get() = labelOf(value)
 
@@ -104,6 +106,8 @@ object CoreOptions {
         "ppsspp_upnp_use_original_port", "ppsspp_port_offset", "ppsspp_minimum_timeout", "ppsspp_forced_first_connect",
         // The Sega console a game is for, and its Sega CD save (one per game, kept like any other)
         "blastem_system_type", "blastem_scd_system_bram",
+        // The PC Engine CD's System Card: the one in the BIOS folder
+        "pce_fast_cdbios",
     )
 
     /** Per core, the settings shown first; the rest are under Advanced. Cores not here show everything at once. */
@@ -119,6 +123,11 @@ object CoreOptions {
             "ppsspp_texture_anisotropic_filtering", "ppsspp_mulitsample_level", "ppsspp_frameskip", "ppsspp_cpu_core",
             "ppsspp_button_preference", "ppsspp_language", "ppsspp_analog_deadzone",
         ),
+        "pcefast" to listOf(
+            "pce_fast_palette", "pce_fast_default_joypad_type_p1", "pce_fast_default_joypad_type_p2",
+            "pce_fast_nospritelimit", "pce_fast_ocmultiplier", "pce_fast_cdspeed", "pce_fast_turbo_toggling",
+        ),
+        "wswan" to listOf("wswan_rotate_display", "wswan_rotate_keymap", "wswan_mono_palette", "wswan_language"),
     )
 
     fun managed(key: String) = managedKeys.any { key.startsWith(it) }

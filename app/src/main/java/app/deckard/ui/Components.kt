@@ -222,6 +222,7 @@ fun OptionCard(
     onDefault: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    val narrow = LocalNarrow.current
     val latest by androidx.compose.runtime.rememberUpdatedState(onDefault)
     val token = remember { Any() }
     val defaultable = if (onDefault == null) Modifier else Modifier
@@ -263,12 +264,16 @@ fun OptionCard(
                 if (!subtitle.isNullOrBlank()) {
                     Text(subtitle, style = Type.body, color = Palette.Dim, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
+                if (narrow && trailing != null) Box(Modifier.padding(top = 6.dp)) { trailing() }
             }
-            trailing?.invoke()
+            if (!narrow) trailing?.invoke()
             if (showCheck) CheckDot(selected)
         }
     }
 }
+
+/** In a panel too narrow for a card's text and its value side by side: the value goes under the text. */
+val LocalNarrow = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 /** A button of a left side menu shown as tiles ([TileMenu]). */
 class MenuTile(
@@ -549,15 +554,7 @@ fun HintBar(vararg hints: Pair<String, String>, always: Boolean = false) {
         Spacer(Modifier.height(8.dp))
         return
     }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .background(Palette.Bg)
-            .padding(horizontal = 12.dp, vertical = 3.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    val content = @Composable {
         hints.forEach { (key, label) ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 key.split('/').forEach { ButtonBadge(it) }
@@ -565,6 +562,21 @@ fun HintBar(vararg hints: Pair<String, String>, always: Boolean = false) {
             }
         }
     }
+    // Closer together in a narrow panel, and on a second line when they still don't fit.
+    if (LocalNarrow.current) androidx.compose.foundation.layout.FlowRow(
+        Modifier.fillMaxWidth().background(Palette.Bg).padding(horizontal = 6.dp, vertical = 3.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) { content() }
+    else Row(
+        Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .background(Palette.Bg)
+            .padding(horizontal = 12.dp, vertical = 3.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) { content() }
 }
 
 /**

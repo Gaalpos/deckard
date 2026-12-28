@@ -55,8 +55,8 @@ quick settings, quit.
 - **Covers and play time** for every game.
 - **In English and Spanish:** choose on the first page of setup or in Settings.
 - **Saves on all your devices** with [Syncthing-Fork](docs/GUIDE.md#sync-syncthing-fork).
-- **Two players:** a second controller joins in NES, SNES, N64, GameCube, PS1 and Sega games.
-- **Cheats:** find your game's inside the app, or type a code (not for GameCube yet).
+- **Two players:** a second controller joins in NES, SNES, N64, GameCube, PS1, Sega and PC Engine games.
+- **Cheats:** find your game's inside the app, or type a code (not for GameCube or Neo Geo Pocket).
 - **Play together (beta):** N64 and PSP games over the same Wi-Fi.
 
 The [full guide](docs/GUIDE.md) explains each one, and every setting.
@@ -74,8 +74,11 @@ The [full guide](docs/GUIDE.md) explains each one, and every setting.
 | PSP | [PPSSPP](https://github.com/hrydgard/ppsspp) | GPL-2.0-or-later |
 | GameCube (experimental) | [Dolphin](https://github.com/libretro/dolphin) | GPL-2.0-or-later |
 | Mega Drive, Sega CD, 32X, Master System, Game Gear, SG-1000 (all beta) | [BlastEm](https://github.com/libretro/blastem) | GPL-3.0 |
+| PC Engine / TurboGrafx-16 and CD (beta) | [Beetle PCE Fast](https://github.com/libretro/beetle-pce-fast-libretro) | GPL-2.0 |
+| Neo Geo Pocket and Color (beta) | [Beetle NeoPop](https://github.com/libretro/beetle-ngp-libretro) | GPL-2.0 |
+| WonderSwan and Color (beta) | [Beetle Cygne](https://github.com/libretro/beetle-wswan-libretro) | GPL-2.0 |
 
-**Beta** means it hasn't been tried with real games of that system yet. Sega CD, 32X and Famicom Disk System games
+**Beta** means it hasn't been tried with real games of that system yet. Sega CD, 32X, PC Engine CD and Famicom Disk System games
 need the console's [BIOS files](docs/GUIDE.md#bios).
 
 Other systems open in RetroArch or their own app.

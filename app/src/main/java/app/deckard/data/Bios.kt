@@ -6,16 +6,21 @@ import app.deckard.player.BuiltInCores
 import app.deckard.tr
 import java.io.File
 
-/** A console's own file that a built-in emulator reads from the BIOS folder. It always has the same [size]. */
-class BiosFile(val name: String, val size: Long, val about: String, private val others: List<String> = emptyList()) {
+/** A console's own file that a built-in emulator reads from the BIOS folder. It always has the same [size], give or take a [header] some copies carry in front. */
+class BiosFile(val name: String, val size: Long, val about: String, private val others: List<String> = emptyList(), private val header: Long = 0) {
     enum class State { Found, Missing, Wrong }
 
     /** The file that's there: [name], or one of the other names its emulator takes. */
     fun file(dir: File): File? = (listOf(name) + others).map { File(dir, it) }.let { all ->
-        all.firstOrNull { it.length() == size } ?: all.firstOrNull { it.isFile }
+        all.firstOrNull { fits(it.length()) } ?: all.firstOrNull { it.isFile }
     }
 
-    fun state(dir: File): State = when (file(dir)?.length()) { null -> State.Missing; size -> State.Found; else -> State.Wrong }
+    fun fits(length: Long) = length == size || length == size + header
+
+    /** The most it can be. */
+    val most: Long get() = size + header
+
+    fun state(dir: File): State = file(dir).let { if (it == null) State.Missing else if (fits(it.length())) State.Found else State.Wrong }
 }
 
 /** The BIOS files the built-in emulators need or can use, and whether they're there. */
@@ -35,6 +40,12 @@ object Bios {
     private fun sega32x() = listOf("32X_G_BIOS.bin" to 256L, "32X_M_BIOS.bin" to 2 * KB, "32X_S_BIOS.bin" to 1 * KB)
         .map { (n, s) -> BiosFile(n, s, tr("32X games: they need all three")) }
 
+    private const val US_CARD = "syscard3u.pce"
+    private fun pceCd() = listOf(BiosFile("syscard3.pce", 256 * KB, tr("PC Engine CD games: the System Card 3"), listOf(US_CARD), header = 512))
+
+    /** The PC Engine's System Card there, as the emulator names it: the American one if it's the only one. */
+    fun systemCard(): String = if (pceCd()[0].file(dir)?.name == US_CARD) "System Card 3 US" else "System Card 3"
+
     /** Not the DSP-1, the most common one: the emulator has a stand-in for it. */
     private fun snesChips() = listOf(
         BiosFile("dsp2.rom", 8 * KB, "Dungeon Master"),
@@ -52,7 +63,7 @@ object Bios {
     )
 
     fun files(group: Group): List<BiosFile> = when (group) {
-        Group.Needed -> fds() + segaCd() + sega32x()
+        Group.Needed -> fds() + segaCd() + sega32x() + pceCd()
         Group.SnesChips -> snesChips()
         Group.Optional -> optional()
     }
@@ -61,6 +72,7 @@ object Bios {
         "fds" -> fds()
         "segacd" -> segaCd()
         "sega32x" -> sega32x()
+        "pcenginecd" -> pceCd()
         else -> emptyList()
     }
 
@@ -110,10 +122,10 @@ object Bios {
             val data = context.contentResolver.openInputStream(uri)?.use { input ->
                 val buf = java.io.ByteArrayOutputStream()
                 val b = ByteArray(16 * 1024)
-                while (buf.size() <= f.size) { val n = input.read(b); if (n < 0) break; buf.write(b, 0, n) }
+                while (buf.size() <= f.most) { val n = input.read(b); if (n < 0) break; buf.write(b, 0, n) }
                 buf.toByteArray()
             } ?: return tr("That file couldn't be read.")
-            if (data.size.toLong() != f.size) return tr("That isn't {0}: it should be {1} bytes. Unpack it first if it's in a .zip.", f.name, f.size)
+            if (!f.fits(data.size.toLong())) return tr("That isn't {0}: it should be {1} bytes. Unpack it first if it's in a .zip.", f.name, f.size)
             val to = f.file(dir) ?: File(dir, f.name)
             if (to.isFile) {
                 if (to.readBytes().contentEquals(data)) return null

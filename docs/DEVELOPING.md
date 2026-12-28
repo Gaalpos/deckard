@@ -19,7 +19,7 @@ builds are left unsigned.
 The cores are built from source with the NDK and ship inside the APK:
 
 ```bash
-native/build-cores.sh            # all cores; or name one: fceumm, mgba, mesens, melondsds, joey64, ppsspp, pcsx, dolphin, blastem
+native/build-cores.sh            # all cores; or name one: fceumm, mgba, mesens, melondsds, joey64, ppsspp, pcsx, dolphin, blastem, pcefast, ngp, wswan
 ```
 
 Each core's source is a git submodule in `native/cores/` at a pinned commit,

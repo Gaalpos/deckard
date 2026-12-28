@@ -37,6 +37,10 @@ object Bezels {
         "gamegear" to ("GameGear" to "Sega-Game-Gear"),
         "sg-1000" to ("SG-1000" to "Sega-SG-1000"),
         "segacd" to ("SegaCD" to "Sega-CD"),
+        "pcengine" to ("PCEngine" to "NEC-PC-Engine"),
+        "pcenginecd" to ("PCE-CD" to "NEC-PC-Engine-CD"),
+        "ngp" to ("NGP" to "SNK-Neo-Geo-Pocket"),
+        "ngpc" to ("NGPC" to "SNK-Neo-Geo-Pocket-Color"),
     )
 
     val dir: File get() = File(BuiltInCores.home, "bezels")

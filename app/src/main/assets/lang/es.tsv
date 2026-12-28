@@ -67,6 +67,7 @@
 1% low	1% mín.
 12 weeks ago	Hace 12 semanas
 1st: {0} · {1}	1.º: {0} · {1}
+2 or 6 buttons	2 o 6 botones
 30 days	30 días
 32X games: they need all three	Juegos de 32X: necesitan los tres
 7 days	7 días
@@ -911,6 +912,7 @@ Own settings	Ajustes propios
 Pass retroachievements.org's check below (tap the box if there is one). Deckard goes back by itself once the page opens.	Pasa la comprobación de retroachievements.org aquí abajo (toca la casilla si la hay). Deckard vuelve solo cuando se abre la página.
 Password	Contraseña
 Paused	En pausa
+PC Engine CD games: the System Card 3	Juegos de PC Engine CD: la System Card 3
 Performance overlay	Indicador de rendimiento
 Pick / Start	Elegir / Empezar
 Pick a system below	Elige un sistema abajo
@@ -1378,6 +1380,7 @@ This game's cartridge has an extra chip, and the emulator needs that chip's file
 This game's settings, copied from {0}	Los ajustes de este juego, copiados de {0}
 This game's, from libretro's collection on the internet	Los de este juego, de la colección de libretro en internet
 this handheld	esta portátil
+This is a SuperGrafx game, which {0} can't play. Choose another emulator in the game's options.	Es un juego de SuperGrafx, que {0} no puede ejecutar. Elige otro emulador en las opciones del juego.
 This isn't a Wasabi backup	Esto no es una copia de Wasabi
 this system	este sistema
 This version of the game has no achievements	Esta versión del juego no tiene logros
@@ -1410,6 +1413,7 @@ Triangle	Triángulo
 Try again	Reintentar
 Turn all off	Desactivar todos
 Turn off	Apagar
+Turn the screen	Girar la pantalla
 Turn them on	Activarlos
 Turning off…	Apagando…
 Turns the device off · hold A on it for 2 seconds	Apaga el dispositivo · mantén A sobre él 2 segundos

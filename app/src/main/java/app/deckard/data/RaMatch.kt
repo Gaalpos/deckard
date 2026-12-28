@@ -45,6 +45,8 @@ class RaMatcher(context: Context) {
         saved[game.path]?.let { s ->
             // From before discs had a hash (0.47): looked at again.
             if (system.raConsole in discConsoles && !s.has("disc")) return@let
+            // And PC Engine CDs (0.62).
+            if (system.raConsole == 76 && !s.has("cd")) return@let
             // From before .7z files had one (0.50).
             if (game.file.extension.lowercase() == "7z" && !s.has("7z")) return@let
             val id = s.optInt("id")
@@ -76,7 +78,7 @@ class RaMatcher(context: Context) {
     }
 
     private fun remember(path: String, m: RaMatch?) {
-        saved[path] = JSONObject().put("id", m?.gameId ?: 0).put("how", m?.how.orEmpty()).put("hash", m?.hash.orEmpty()).put("disc", 1).put("7z", 1)
+        saved[path] = JSONObject().put("id", m?.gameId ?: 0).put("how", m?.how.orEmpty()).put("hash", m?.hash.orEmpty()).put("disc", 1).put("cd", 1).put("7z", 1)
             .put("t", System.currentTimeMillis())
         write()
     }
@@ -125,8 +127,8 @@ class RaMatcher(context: Context) {
 
         private const val MAX = 64L * 1024 * 1024
 
-        /** PlayStation, GameCube and PSP: read by the player's own code. */
-        private val discConsoles = setOf(12, 16, 41)
+        /** PlayStation, GameCube, PSP and PC Engine CD: read by the player's own code. */
+        private val discConsoles = setOf(12, 16, 41, 76)
 
         /** Consoles hashed as whole files (with the header rules below). */
         private val cartConsoles = setOf(1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 13, 14, 15, 17, 24, 25, 28, 29, 33, 44, 45, 46, 50, 51, 53, 81)

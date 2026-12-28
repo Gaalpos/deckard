@@ -296,6 +296,9 @@ RewindRing rewindRing;
 std::vector<uint32_t> frame;    // RGBA8888
 unsigned frameW = 0, frameH = 0;
 unsigned hwW = 0, hwH = 0;   // a GL core's whole output; frameW x frameH is the part of it that's shown
+// Beetle NeoPop's: the cartridge's flash, whose size changes as games save, in place of the save memory other cores have
+const void *(*flashGet)(size_t *) = nullptr;
+bool (*flashSet)(const void *, size_t) = nullptr;
 int (*pictureTrim)(int *) = nullptr;   // Joey64's: the black border around the game's picture (see hwCopyFrame)
 
 // ---- a core that draws with OpenGL ES ----
@@ -860,6 +863,8 @@ bool sym(T &fn, const char *name) {
 
 bool loadSymbols() {
     pictureTrim = reinterpret_cast<int (*)(int *)>(dlsym(core.handle, "joey64_gl_trim"));   // that core only
+    flashGet = reinterpret_cast<const void *(*)(size_t *)>(dlsym(core.handle, "retro_deckard_flash_get"));   // and that one
+    flashSet = reinterpret_cast<bool (*)(const void *, size_t)>(dlsym(core.handle, "retro_deckard_flash_set"));
     return sym(core.init, "retro_init") && sym(core.deinit, "retro_deinit") &&
            sym(core.get_system_info, "retro_get_system_info") &&
            sym(core.get_system_av_info, "retro_get_system_av_info") &&
@@ -881,15 +886,16 @@ bool loadSymbols() {
 
 bool saveSram() {
     if (!loaded || sramPath.empty()) return false;
-    void *p = core.get_memory_data(RETRO_MEMORY_SAVE_RAM);
-    size_t n = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
+    size_t n = 0;
+    const void *p = flashGet ? flashGet(&n) : core.get_memory_data(RETRO_MEMORY_SAVE_RAM);
+    if (!flashGet) n = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
     if (!p || n == 0) return false;
     if (sramSaved.size() == n && memcmp(sramSaved.data(), p, n) == 0) return true;   // unchanged
     // Some cores have a save memory for every game (BlastEm's Master System): no file for one that never used it
     auto *b = static_cast<const uint8_t *>(p);
     if (sramSaved.empty() && (b[0] == 0 || b[0] == 0xFF) && std::all_of(b, b + n, [&](uint8_t v) { return v == b[0]; })) return true;
     if (!writeFile(sramPath, p, n)) { LOGE("couldn't write %s", sramPath.c_str()); return false; }
-    sramSaved.assign(static_cast<uint8_t *>(p), static_cast<uint8_t *>(p) + n);
+    sramSaved.assign(b, b + n);
     return true;
 }
 
@@ -921,6 +927,8 @@ void unload() {
     gl.reset();
     dropCoreContext();
     pictureTrim = nullptr;
+    flashGet = nullptr;
+    flashSet = nullptr;
     dlclose(core.handle);
     core = Core();
 }
@@ -1683,7 +1691,9 @@ Java_app_deckard_player_Native_load(JNIEnv *env, jclass, jstring coreLib, jstrin
     void *p = core.get_memory_data(RETRO_MEMORY_SAVE_RAM);
     size_t n = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
     sramSaved.clear();
-    if (p && n > 0 && readFile(sramPath, sramSaved)) {
+    if (flashSet) {
+        if (!readFile(sramPath, sramSaved) || !flashSet(sramSaved.data(), sramSaved.size())) sramSaved.clear();
+    } else if (p && n > 0 && readFile(sramPath, sramSaved)) {
         memcpy(p, sramSaved.data(), std::min(n, sramSaved.size()));
         if (sramSaved.size() != n) sramSaved.clear();
     }
@@ -1802,10 +1812,14 @@ JNIEXPORT jboolean JNICALL Java_app_deckard_player_Native_loadSram(JNIEnv *env, 
     bool ok = false;
     onGlThread([&] {
         if (!loaded) return;
-        void *p = core.get_memory_data(RETRO_MEMORY_SAVE_RAM);
-        size_t n = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
-        if (!p || n == 0) return;
-        memcpy(p, buf.data(), std::min(n, buf.size()));
+        if (flashSet) {
+            if (!flashSet(buf.data(), buf.size())) return;
+        } else {
+            void *p = core.get_memory_data(RETRO_MEMORY_SAVE_RAM);
+            size_t n = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
+            if (!p || n == 0) return;
+            memcpy(p, buf.data(), std::min(n, buf.size()));
+        }
         sramSaved.clear();   // written at the next save
         core.reset();
         ach::reset();

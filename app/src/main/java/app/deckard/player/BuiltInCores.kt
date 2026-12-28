@@ -28,20 +28,26 @@ object BuiltInCores {
     /** BlastEm: Sega's consoles from the SG-1000 to the 32X. The Sega CD and the 32X need their BIOS (see [app.deckard.data.Bios]). */
     val blastem = BuiltInCore("blastem", "BlastEm", "GPL-3.0", "Sega")
 
-    val all = listOf(fceumm, mgba, mesens, melondsds, joey64, ppsspp, pcsx, dolphin, blastem)
+    /** libretro's Beetle cores, from Mednafen. PC Engine CD games need the console's System Card (see [app.deckard.data.Bios]). */
+    val pcefast = BuiltInCore("pcefast", "Beetle PCE Fast", "GPL-2.0", "PC Engine")
+    val ngp = BuiltInCore("ngp", "Beetle NeoPop", "GPL-2.0", "Neo Geo Pocket")
+    val wswan = BuiltInCore("wswan", "Beetle Cygne", "GPL-2.0", "WonderSwan")
+
+    val all = listOf(fceumm, mgba, mesens, melondsds, joey64, ppsspp, pcsx, dolphin, blastem, pcefast, ngp, wswan)
 
     /** The systems that haven't been tried with real games yet: marked as beta wherever their emulator is named. */
-    private val beta = setOf("fds", "sg-1000", "mastersystem", "genesis", "megadrive", "gamegear", "segacd", "sega32x")
+    private val beta = setOf("fds", "sg-1000", "mastersystem", "genesis", "megadrive", "gamegear", "segacd", "sega32x",
+        "pcengine", "pcenginecd", "ngp", "ngpc", "wonderswan", "wonderswancolor")
     fun isBeta(systemId: String) = systemId in beta
 
     /** Whether every system [core] plays is one of those. */
-    fun isBeta(core: BuiltInCore) = core == blastem
+    fun isBeta(core: BuiltInCore) = core in setOf(blastem, pcefast, ngp, wswan)
 
     /** What goes in port 2 for a second player (a libretro device), or null: [core]'s [systemId] has one controller, or Deckard gives it one. */
     fun secondPort(core: String, systemId: String): Int? = when (core) {
         fceumm.id, mesens.id -> 0x101                                  // their plain pad, whatever they'd have picked for the game
         pcsx.id -> 0x205                                               // a DualShock, as in port 1
-        joey64.id, dolphin.id -> 1
+        joey64.id, dolphin.id, pcefast.id -> 1
         blastem.id -> if (systemId == "gamegear") null else 1
         else -> null
     }
