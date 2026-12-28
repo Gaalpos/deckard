@@ -102,6 +102,8 @@ object CoreOptions {
         "ppsspp_enable_wlan", "ppsspp_change_mac_address", "ppsspp_wlan_channel", "ppsspp_enable_builtin_pro_ad_hoc_server",
         "ppsspp_change_pro_ad_hoc_server_address", "ppsspp_pro_ad_hoc_server_address", "ppsspp_enable_upnp",
         "ppsspp_upnp_use_original_port", "ppsspp_port_offset", "ppsspp_minimum_timeout", "ppsspp_forced_first_connect",
+        // The Sega console a game is for, and its Sega CD save (one per game, kept like any other)
+        "blastem_system_type", "blastem_scd_system_bram",
     )
 
     /** Per core, the settings shown first; the rest are under Advanced. Cores not here show everything at once. */
@@ -184,6 +186,9 @@ object CoreOptions {
      */
     private val clock: Map<String, Map<String, String>> = mapOf("melondsds" to mapOf("melonds_start_time_mode" to "sync"))
 
+    /** A Sega CD backup cartridge for each game, instead of one that every game shares. */
+    private val saves: Map<String, Map<String, String>> = mapOf("blastem" to mapOf("blastem_scd_cart_bram" to "per game"))
+
     /**
      * The GameCube's own language is Deckard's: its games in several languages start in it. The DS and
      * the PSP follow it by themselves (see Native.setLanguage); the other consoles have no language.
@@ -202,7 +207,7 @@ object CoreOptions {
     }
 
     internal fun defaults(core: String, screen: Pair<Int, Int>): Map<String, String> =
-        sharper[core].orEmpty() + clock[core].orEmpty() + language(core) + resolutions[core].orEmpty().mapValues { (key, values) ->
+        sharper[core].orEmpty() + clock[core].orEmpty() + saves[core].orEmpty() + language(core) + resolutions[core].orEmpty().mapValues { (key, values) ->
             values.firstOrNull { fills(key, it, screen) } ?: values.last()
         }
 

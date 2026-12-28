@@ -351,6 +351,8 @@ class PlayerActivity : ComponentActivity() {
         Native.setOption("mupen64plus-rdp-plugin", "gliden64")
         // PSP: OpenGL ES too (the player gives cores no Vulkan), with its assets in place first.
         Native.setOption("ppsspp_backend", "opengl")
+        // Sega: which console, where the file alone could be mistaken for another's.
+        if (coreId == BuiltInCores.blastem.id) BuiltInCores.blastemSystem(system)?.let { Native.setOption("blastem_system_type", it) }
         // PS1: a DualShock in port 1 (RETRO_DEVICE_SUBCLASS(ANALOG, 1)): sticks for games that use them, buttons for the rest.
         Native.setPortDevice(if (coreId == app.deckard.player.BuiltInCores.pcsx.id) 0x205 else 1)
         if (coreId == app.deckard.player.BuiltInCores.ppsspp.id) app.deckard.player.BuiltInCores.ensurePpssppAssets(this)
@@ -904,7 +906,13 @@ class PlayerActivity : ComponentActivity() {
             File(rom.parentFile, "$base.sav").takeIf { it.isFile && it.length() > 0 }
                 ?.let { runCatching { it.copyTo(sram) } }
         }
-        return Native.load(core.lib, content.path, BuiltInCores.systemDir().path, saves.path, sram.path)
+        val failed = Native.load(core.lib, content.path, BuiltInCores.systemDir().path, saves.path, sram.path) ?: return null
+        val bios = if (core == BuiltInCores.blastem) BuiltInCores.missingBios(system) else emptyList()
+        return when {
+            bios.isEmpty() -> failed
+            system == "segacd" -> tr("Sega CD games need the console's BIOS. Put the one for your games' region in {0}: {1}", BuiltInCores.systemDir().path, bios.joinToString(", "))
+            else -> tr("32X games need the console's BIOS. Missing from {0}: {1}", BuiltInCores.systemDir().path, bios.joinToString(", "))
+        }
     }
 
     private var gamePath = ""

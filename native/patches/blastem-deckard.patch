@@ -1,0 +1,266 @@
+diff --git a/Makefile b/Makefile
+index 9bd3a12..fb6afe9 100644
+--- a/Makefile
++++ b/Makefile
+@@ -563,3 +563,9 @@ tmss.md : font.tiles
+ 
+ clean :
+ 	rm -rf $(ALL) trans ztestrun ztestgen *.o nuklear_ui/*.o zlib/*.o $(OBJDIR)
++
++#Deckard: the generated Z80 is one function of 110,000 lines that jumps through a table
++#7,500 times. Clang's -O2 spends many minutes on it; -O1 without the passes that copy or
++#move code across those jumps takes seconds.
++$(LIBOBJDIR)/z80.o : CFLAGS+= -O1 -mllvm -tail-dup-indirect-size=1 -mllvm -disable-early-taildup \
++	-mllvm -disable-tail-duplicate -mllvm -tail-dup-placement=false -mllvm -disable-machine-sink
+diff --git a/libblastem.c b/libblastem.c
+index df76337..e77920e 100644
+--- a/libblastem.c
++++ b/libblastem.c
+@@ -492,12 +492,12 @@ RETRO_API void retro_set_environment(retro_environment_t re)
+ 		{ pad_num, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_UP,    "D-Pad Up" }, \
+ 		{ pad_num, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_DOWN,  "D-Pad Down" }, \
+ 		{ pad_num, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_RIGHT, "D-Pad Right" }, \
+-		{ pad_num, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_B,     "A" }, \
+-		{ pad_num, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_A,     "B" }, \
++		{ pad_num, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_B,     "B / 1" }, \
++		{ pad_num, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_A,     "C / 2" }, \
+ 		{ pad_num, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_X,     "Y" }, \
+-		{ pad_num, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_Y,     "X" }, \
+-		{ pad_num, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_L,     "Z" }, \
+-		{ pad_num, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_R,     "C" }, \
++		{ pad_num, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_Y,     "A" }, \
++		{ pad_num, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_L,     "X" }, \
++		{ pad_num, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_R,     "Z" }, \
+ 		{ pad_num, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_SELECT,    "Mode" }, \
+ 		{ pad_num, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_START,    "Start" }, \
+ 
+@@ -882,6 +882,10 @@ RETRO_API void retro_reset(void)
+  * In this case, the video callback can take a NULL argument for data.
+  */
+ static uint8_t started;
++//Deckard: a state loaded before the first frame. Starting a system resets it, which
++//would undo the state, so it is kept here and put in once that frame has run.
++static uint8_t *early_state;
++static size_t early_state_size;
+ static void poll_input(void);
+ //cartridge SRAM in the layout the frontend sees, see sram_view_system() below
+ static uint8_t *sram_view;
+@@ -922,6 +926,11 @@ RETRO_API void retro_run(void)
+ 	} else {
+ 		current_system->start_context(current_system, NULL);
+ 		started = 1;
++		if (early_state) {
++			current_system->deserialize(current_system, early_state, early_state_size);
++			free(early_state);
++			early_state = NULL;
++		}
+ 	}
+ 	//A system that returned without presenting anything still owes the frontend
+ 	//a frame, so that it gets one per call and its pacing and audio sync have
+@@ -976,6 +985,16 @@ RETRO_API bool retro_serialize(void *data, size_t size)
+ RETRO_API bool retro_unserialize(const void *data, size_t size)
+ {
+ 	const size_t *buffer = data;
++	if (size < sizeof(size_t) || *buffer > size - sizeof(size_t)) {
++		return 0;
++	}
++	if (!started) {
++		free(early_state);
++		early_state_size = *buffer;
++		early_state = malloc(early_state_size);
++		memcpy(early_state, buffer + 1, early_state_size);
++		return 1;
++	}
+ 	current_system->deserialize(current_system, (uint8_t *)(buffer + 1), *buffer);
+ 	return 1;
+ }
+@@ -1380,6 +1399,27 @@ static void register_disk_control(retro_environment_t re)
+ 		re(RETRO_ENVIRONMENT_SET_DISK_CONTROL_INTERFACE, &basic);
+ 	}
+ }
++//Deckard: where RetroAchievements looks in a Sega CD game (Genesis Plus GX's addresses);
++//the other systems are found through retro_get_memory_data()
++static void set_memory_maps(void)
++{
++	if (stype != SYSTEM_SEGACD) {
++		return;
++	}
++	genesis_context *gen = (genesis_context *)current_system;
++	segacd_context *cd = gen->expansion;
++	if (!cd) {
++		return;
++	}
++	struct retro_memory_descriptor descriptors[] = {
++		{ .flags = RETRO_MEMDESC_SYSTEM_RAM, .ptr = gen->work_ram, .start = 0xFF0000, .len = RAM_WORDS * sizeof(uint16_t), .addrspace = "68KRAM" },
++		{ .flags = RETRO_MEMDESC_SYSTEM_RAM, .ptr = cd->prog_ram, .start = 0x80020000, .len = 512 * 1024, .addrspace = "PRGRAM" },
++		{ .flags = RETRO_MEMDESC_SYSTEM_RAM, .ptr = cd->word_ram, .start = 0x200000, .len = 256 * 1024, .addrspace = "WORDRAM" }
++	};
++	struct retro_memory_map map = { descriptors, sizeof(descriptors) / sizeof(*descriptors) };
++	retro_environment(RETRO_ENVIRONMENT_SET_MEMORY_MAPS, &map);
++}
++
+ RETRO_API bool retro_load_game(const struct retro_game_info *game)
+ {
+ 	last_warning[0] = 0;
+@@ -1513,6 +1553,7 @@ static bool load_game(const struct retro_game_info *game)
+ 	set_megawifi_storage();
+ 	sram_view_setup();
+ 	bram_setup();
++	set_memory_maps();
+ 	//only a disc can be swapped
+ 	if (stype != SYSTEM_SEGACD && stype != SYSTEM_32XCD) {
+ 		discs_clear();
+@@ -1557,6 +1598,8 @@ RETRO_API void retro_unload_game(void)
+ 	//the next system loaded has never run, so retro_run() must start it rather
+ 	//than resume it; resuming would enter the recompiler at a NULL resume_pc
+ 	started = 0;
++	free(early_state);
++	early_state = NULL;
+ }
+ 
+ //Cartridge SRAM as the frontend sees it, laid out the way Genesis Plus GX lays
+@@ -1573,7 +1616,7 @@ RETRO_API void retro_unload_game(void)
+ //the standalone emulator's save files are not touched.
+ static genesis_context *sram_view_system(void)
+ {
+-	if (stype != SYSTEM_GENESIS || !current_system) {
++	if ((stype != SYSTEM_GENESIS && stype != SYSTEM_32X) || !current_system) {
+ 		return NULL;
+ 	}
+ 	genesis_context *gen = (genesis_context *)current_system;
+@@ -1845,7 +1888,8 @@ static void bram_setup(void)
+ 		char region = !(gen->version_reg & 0x80) ? 'J' : (gen->version_reg & 0x40) ? 'E' : 'U';
+ 		snprintf(name, sizeof(name), "scd_%c.brm", region);
+ 	}
+-	bram_open(&bram_internal, cd->bram, BRAM_INTERNAL_SIZE, bram_path(name));
++	//Deckard: a disc game's is RETRO_MEMORY_SAVE_RAM instead of a file of the core's
++	bram_open(&bram_internal, cd->bram, BRAM_INTERNAL_SIZE, stype == SYSTEM_SEGACD ? NULL : bram_path(name));
+ 	if (cd->bram_cart && cd->bram_cart_id < 8) {
+ 		static const char *sizes[8] = { "64Kbit", "128Kbit", "256Kbit", "512Kbit", "1Mbit", "2Mbit", "4Mbit", "8Mbit" };
+ 		if (cart_per_game) {
+@@ -1886,12 +1930,16 @@ RETRO_API void *retro_get_memory_data(unsigned id)
+ 	switch (id) {
+ 	case RETRO_MEMORY_SYSTEM_RAM:
+ 		switch (stype) {
+-		case SYSTEM_GENESIS: {
++		case SYSTEM_GENESIS:
++		case SYSTEM_SEGACD:
++		case SYSTEM_32X: {
+ 			genesis_context *gen = (genesis_context *)current_system;
+ 			return (uint8_t *)gen->work_ram;
+ 		}
+ #ifndef NO_Z80
+-		case SYSTEM_SMS: {
++		case SYSTEM_SMS:
++		case SYSTEM_GAME_GEAR:
++		case SYSTEM_SG1000: {
+ 			sms_context *sms = (sms_context *)current_system;
+ 			return sms->ram;
+ 		}
+@@ -1902,7 +1950,16 @@ RETRO_API void *retro_get_memory_data(unsigned id)
+ 		if (sram_view) {
+ 			return sram_view;
+ 		}
+-		if (stype == SYSTEM_GENESIS) {
++		if (stype == SYSTEM_SEGACD) { //Deckard: the console's own backup RAM, kept per game by the frontend
++			segacd_context *cd = bram_system();
++			return cd ? cd->bram : NULL;
++		}
++#ifndef NO_Z80
++		if (stype == SYSTEM_SMS || stype == SYSTEM_GAME_GEAR) { //Deckard: these games' saves were never kept
++			return ((sms_context *)current_system)->cart_ram;
++		}
++#endif
++		if (stype == SYSTEM_GENESIS || stype == SYSTEM_32X) {
+ 			genesis_context *gen = (genesis_context *)current_system;
+ 			if (gen->save_type != SAVE_NONE)
+ 				return gen->save_storage;
+@@ -1920,9 +1977,13 @@ RETRO_API size_t retro_get_memory_size(unsigned id)
+ 	case RETRO_MEMORY_SYSTEM_RAM:
+ 		switch (stype) {
+ 		case SYSTEM_GENESIS:
++		case SYSTEM_SEGACD:
++		case SYSTEM_32X:
+ 			return RAM_WORDS * sizeof(uint16_t);
+ #ifndef NO_Z80
+ 		case SYSTEM_SMS:
++		case SYSTEM_GAME_GEAR:
++		case SYSTEM_SG1000:
+ 			return SMS_RAM_SIZE;
+ #endif
+ 		}
+@@ -1931,7 +1992,15 @@ RETRO_API size_t retro_get_memory_size(unsigned id)
+ 		if (sram_view) {
+ 			return sram_view_size;
+ 		}
+-		if (stype == SYSTEM_GENESIS) {
++		if (stype == SYSTEM_SEGACD) {
++			return bram_system() ? BRAM_INTERNAL_SIZE : 0;
++		}
++#ifndef NO_Z80
++		if (stype == SYSTEM_SMS || stype == SYSTEM_GAME_GEAR) {
++			return SMS_CART_RAM_SIZE;
++		}
++#endif
++		if (stype == SYSTEM_GENESIS || stype == SYSTEM_32X) {
+ 			genesis_context *gen = (genesis_context *)current_system;
+ 			if (gen->save_type != SAVE_NONE)
+ 				return gen->save_size;
+@@ -2048,12 +2117,20 @@ uint32_t render_overscan_bot()
+ //the discarded frame polled at - so the core would only ever poll during the
+ //frames the frontend feeds it stale input with, and the player's presses would
+ //never arrive.
++static uint8_t is_sms_family(void)
++{
++	return stype == SYSTEM_SMS || stype == SYSTEM_GAME_GEAR || stype == SYSTEM_SG1000 || stype == SYSTEM_SC3000;
++}
++
+ static void poll_input(void)
+ {
+ 	static int16_t prev_state[2][RETRO_DEVICE_ID_JOYPAD_L2];
++	//Deckard: the Mega Drive's A, B and C in a row on Y, B and A (Genesis Plus GX's
++	//layout), with X, Y and Z on L, X and R. The 8-bit consoles' 1 and 2 are wired as
++	//the Mega Drive's B and C, so they come out on B and A.
+ 	static const uint8_t map[] = {
+-		BUTTON_A, BUTTON_X, BUTTON_MODE, BUTTON_START, DPAD_UP, DPAD_DOWN,
+-		DPAD_LEFT, DPAD_RIGHT, BUTTON_B, BUTTON_Y, BUTTON_Z, BUTTON_C
++		BUTTON_B, BUTTON_A, BUTTON_MODE, BUTTON_START, DPAD_UP, DPAD_DOWN,
++		DPAD_LEFT, DPAD_RIGHT, BUTTON_C, BUTTON_Y, BUTTON_X, BUTTON_Z
+ 	};
+ 	//TODO: handle other input device types
+ 	//TODO: handle more than 2 ports when appropriate
+@@ -2064,7 +2141,12 @@ static void poll_input(void)
+ 		{
+ 			int16_t new_state = retro_input_state(port, RETRO_DEVICE_JOYPAD, 0, id);
+ 			if (new_state != prev_state[port][id]) {
+-				if (new_state) {
++				if (id == RETRO_DEVICE_ID_JOYPAD_START && is_sms_family() && stype != SYSTEM_GAME_GEAR) {
++					//Deckard: Pause is a button on the console itself, not on its pad
++					if (new_state) {
++						current_system->gamepad_down(current_system, GAMEPAD_MAIN_UNIT, MAIN_UNIT_PAUSE);
++					}
++				} else if (new_state) {
+ 					current_system->gamepad_down(current_system, port + 1, map[id]);
+ 				} else {
+ 					current_system->gamepad_up(current_system, port + 1, map[id]);
+diff --git a/z80.cpu b/z80.cpu
+index 980e35a..93eea5e 100644
+--- a/z80.cpu
++++ b/z80.cpu
+@@ -1692,6 +1692,16 @@ ed 01001101 reti
+ 	lsl pch 8 pch
+ 	or pch pc pc
+ 	
++ed 01NN0101 retn_usual
++	mov iff2 iff1
++	local pch 16
++	cycles 1
++	meta high pch
++	meta low pc
++	z80_pop
++	lsl pch 8 pch
++	or pch pc pc
++	
+ ed 01NN1101 retn
+ 	mov iff2 iff1
+ 	local pch 16

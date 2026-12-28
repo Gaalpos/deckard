@@ -153,13 +153,23 @@ enum class PlayerAction(
         else -> defaultKey
     }
 
-    /** The button's name on the console [core] plays: a PlayStation's shapes, a GameCube's L, R and Z. */
+    /** The button's name on the console [core] plays: a PlayStation's shapes, a GameCube's L, R and Z, a Mega Drive's six (and a Master System's 1 and 2). */
     fun labelOn(core: String?): String = if (core == "dolphin") when (this) {
         L2 -> "L"
         R2 -> "R"
         R -> "Z"
         L3 -> tr("L without its click")
         R3 -> tr("R without its click")
+        else -> label
+    } else if (core == "blastem") when (this) {
+        Y -> "A"
+        B -> "B / 1"
+        A -> "C / 2"
+        L -> "X"
+        X -> "Y"
+        R -> "Z"
+        Select -> "Mode"
+        Start -> tr("Start / Pause")
         else -> label
     } else if (core != "ppsspp" && core != "pcsx") label else when (this) {
         A -> tr("Circle")
@@ -175,6 +185,7 @@ enum class PlayerAction(
     fun usedBy(core: String?): Boolean = when (core) {
         "ppsspp" -> this !in setOf(L2, R2, L3, R3)
         "dolphin" -> this != L && this != Select
+        "blastem" -> this !in setOf(L2, R2, L3, R3)
         else -> true
     }
 

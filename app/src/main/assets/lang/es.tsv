@@ -68,6 +68,7 @@
 12 weeks ago	Hace 12 semanas
 1st: {0} · {1}	1.º: {0} · {1}
 30 days	30 días
+32X games need the console's BIOS. Missing from {0}: {1}	Los juegos de 32X necesitan la BIOS de la consola. Falta en {0}: {1}
 7 days	7 días
 8-bit chiptune blips and a power-up	Pitidos chiptune de 8 bits y un power-up
 90 days	90 días
@@ -1068,6 +1069,7 @@ Search games	Buscar juegos
 Search this list	Buscar en esta lista
 See achievements for your games	Ver los logros de tus juegos
 See it in Deckard's Screenshots	La verás en Capturas de Deckard
+Sega CD games need the console's BIOS. Put the one for your games' region in {0}: {1}	Los juegos de Mega-CD necesitan la BIOS de la consola. Pon la de la región de tus juegos en {0}: {1}
 Select	Elegir
 Selected	Seleccionado
 Sending…	Enviando…
@@ -1151,6 +1153,7 @@ Stacked	Apiladas
 Standalone app	App independiente
 Standalone app. Once, in {0}'s settings, add this system's folder ({1}) to its game folders.	App independiente. Una vez, en los ajustes de {0}, añade la carpeta de este sistema ({1}) a sus carpetas de juegos.
 Standard	Estándar
+Start / Pause	Start / Pausa
 Start a game on {0} once: its own options show here from then on.	Inicia un juego en {0} una vez: sus propias opciones aparecerán aquí desde entonces.
 Start again	Empezar de nuevo
 Start again from {0}	Empezar de nuevo desde {0}
@@ -1455,6 +1458,7 @@ Your third placement of the screens	Tu tercera colocación de las pantallas
 Your Want to Play list is empty. Add games to it on retroachievements.org and they show up here.	Tu lista Quiero jugar está vacía. Añade juegos en retroachievements.org y aparecerán aquí.
 Your Want to Play list is empty.\nAdd a game from its options: Start on the game.	Tu lista Quiero jugar está vacía.\nAñade un juego desde sus opciones: Start sobre el juego.
 {0} (Built-in)	{0} (integrado)
+{0} (Built-in, beta)	{0} (integrado, beta)
 {0} (default)	{0} (por defecto)
 {0} (you)	{0} (tú)
 {0} achievements	{0} logros

@@ -322,21 +322,27 @@ folder (e.g. `ROMs/psx`) added once in their own game-folder settings.
 ## Built-in player
 
 NES and Famicom Disk System, SNES, Game Boy, Game Boy Color, Game Boy
-Advance, Nintendo DS, Nintendo 64, PlayStation and PSP games can run inside Deckard, with no other app installed. Each of
+Advance, Nintendo DS, Nintendo 64, PlayStation, PSP, GameCube and Sega (Mega Drive,
+Sega CD, 32X, Master System, Game Gear, SG-1000) games can run inside Deckard, with no other app installed. Each of
 these systems offers a "(Built-in)" choice in its emulator list; it's the
 default unless you picked another emulator for that system in Deckard
 (ES-DE's choice doesn't override it).
 
 | Systems | Core | License |
 |---|---|---|
-| NES, FDS | [FCEUmm](https://github.com/libretro/libretro-fceumm) | GPL-2.0 |
+| NES, FDS (beta) | [FCEUmm](https://github.com/libretro/libretro-fceumm) | GPL-2.0 |
 | SNES | [Mesen-S](https://github.com/libretro/Mesen-S) | GPL-3.0 |
 | GB, GBC, GBA | [mGBA](https://github.com/libretro/mgba) | MPL-2.0 |
 | DS | [melonDS DS](https://github.com/JesseTG/melonds-ds), built from [melonDS ES3](https://github.com/Rodrigo14090/melonds-es3) for OpenGL ES rendering | GPL-3.0 |
 | N64 | [joey64-core](https://github.com/JoeysRetroHandhelds/joey64-core), Joey64's Mupen64Plus-Next fork, drawn with GLideN64 on OpenGL ES | GPL-2.0-or-later |
 | PSP | [PPSSPP](https://github.com/hrydgard/ppsspp), on OpenGL ES | GPL-2.0-or-later |
 | PS1 | [PCSX-ReARMed](https://github.com/libretro/pcsx_rearmed) | GPL-2.0-or-later |
-| GameCube (experimental) | [Dolphin](https://github.com/libretro/dolphin), libretro's build, on OpenGL ES 3.2 | GPL-2.0-or-later |
+| GameCube (beta) | [Dolphin](https://github.com/libretro/dolphin), libretro's build, on OpenGL ES 3.2 | GPL-2.0-or-later |
+| Mega Drive, Sega CD, 32X, Master System, Game Gear, SG-1000 (all beta) | [BlastEm](https://github.com/libretro/blastem), with [Deckard's changes](../native/patches/blastem-deckard.patch) | GPL-3.0 |
+
+**Beta** systems haven't been tried with real games yet; their emulator says
+"(Built-in, beta)" in Deckard. If a game doesn't work, choose another emulator
+for that system or that game.
 
 N64, PS1 and PSP games read the left stick as an analog stick (on systems whose
 controllers had none it works as the D-pad; Controls can turn that off, for every
@@ -351,12 +357,22 @@ DualShock (digital-only games still play on the D-pad) and need no BIOS: the
 core's own HLE BIOS runs them, and a real one in the BIOS folder
 (`scph5501.bin`, `scph1001.bin`, …) is used when it's there.
 
+<a id="sega"></a>
+**Sega:** a Mega Drive's A, B and C are Y, B and A, and its X, Y and Z are L, X
+and R; a Master System's and Game Gear's 1 and 2 are B and A, and Start is the
+Master System's Pause. Sega CD and 32X games need the console's own files in
+the BIOS folder: one of `bios_CD_U.bin`, `bios_CD_E.bin` and `bios_CD_J.bin`
+(the one for the game's region), and `32X_G_BIOS.bin`, `32X_M_BIOS.bin` and
+`32X_S_BIOS.bin`. Until they're there, those two systems open in another
+emulator when one is installed. A game played in RetroArch before keeps its
+save there: Load a save, in the game's options, brings it over.
+
 **Rumble** (on by default, in each emulator's Controls): GameCube and PS1 games
 shake the controller, or the handheld itself when the controller has no motor;
 so do N64 games with a Rumble Pak chosen in the emulator's settings, and Game Boy cartridges
 that had a motor.
 
-**Games on several discs** (PS1, GameCube): put them in one `.m3u`, a text file
+**Games on several discs** (PS1, GameCube, Sega CD): put them in one `.m3u`, a text file
 with one disc's file name per line. The game's menu then has **Change disc**,
 which puts in the next one. A save state remembers which disc was in.
 

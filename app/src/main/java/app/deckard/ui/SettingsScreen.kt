@@ -609,7 +609,7 @@ private fun EmulationSystems(vm: AppViewModel, first: FocusRequester, req: (Scre
         val known = remember(core.id, vm.player) { vm.coreOptionList(core.id) != null }
         OptionCard(
             title = core.name,
-            subtitle = core.plays + tr(" · emulator, screen, speed, controls") + if (known) tr(" and its own options") else "",
+            subtitle = core.plays + (if (app.deckard.player.BuiltInCores.isBeta(core)) " (beta)" else "") + tr(" · emulator, screen, speed, controls") + if (known) tr(" and its own options") else "",
             icon = Icons.Rounded.Tune, showCheck = false,
             requester = req(Screen.CoreOptions(core.id)) ?: if (systems.isEmpty() && i == 0) first else null,
             onClick = { vm.corePageReturn = null; go(Screen.CoreOptions(core.id)) },

@@ -865,6 +865,9 @@ bool saveSram() {
     size_t n = core.get_memory_size(RETRO_MEMORY_SAVE_RAM);
     if (!p || n == 0) return false;
     if (sramSaved.size() == n && memcmp(sramSaved.data(), p, n) == 0) return true;   // unchanged
+    // Some cores have a save memory for every game (BlastEm's Master System): no file for one that never used it
+    auto *b = static_cast<const uint8_t *>(p);
+    if (sramSaved.empty() && (b[0] == 0 || b[0] == 0xFF) && std::all_of(b, b + n, [&](uint8_t v) { return v == b[0]; })) return true;
     if (!writeFile(sramPath, p, n)) { LOGE("couldn't write %s", sramPath.c_str()); return false; }
     sramSaved.assign(static_cast<uint8_t *>(p), static_cast<uint8_t *>(p) + n);
     return true;

@@ -19,7 +19,7 @@ builds are left unsigned.
 The cores are built from source with the NDK and ship inside the APK:
 
 ```bash
-native/build-cores.sh            # all cores; or name one: fceumm, mgba, mesens, melondsds, joey64, ppsspp, pcsx, dolphin
+native/build-cores.sh            # all cores; or name one: fceumm, mgba, mesens, melondsds, joey64, ppsspp, pcsx, dolphin, blastem
 ```
 
 Each core's source is a git submodule in `native/cores/` at a pinned commit,
@@ -28,7 +28,8 @@ and so are the libraries melonDS DS would otherwise download while configuring
 `git clone --recurse-submodules` (the script also checks out missing ones). It
 copies the stripped libraries to
 `app/src/main/jniLibs/arm64-v8a/libcore_<name>.so`. It needs the Android NDK
-and the SDK's CMake.
+and the SDK's CMake, and Python 3 for BlastEm: it generates its CPU cores while
+building, in files so large that this one takes about five minutes.
 
 ## Layout
 

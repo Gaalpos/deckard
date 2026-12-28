@@ -106,6 +106,12 @@ object Emulators {
     private fun builtIn(core: app.deckard.player.BuiltInCore) =
         LaunchOption("builtin.${core.id}", tr("{0} (Built-in)", core.name), deckard, builtIn = core.id)
 
+    /** [o] as [systemId] offers it: a built-in emulator not yet tried with that system's games says so. */
+    private fun marked(systemId: String, o: LaunchOption): LaunchOption {
+        val core = app.deckard.player.BuiltInCores.byId(o.builtIn)
+        return if (core == null || !app.deckard.player.BuiltInCores.isBeta(systemId)) o else o.copy(label = tr("{0} (Built-in, beta)", core.name))
+    }
+
     private fun ra(label: String, core: String) =
         LaunchOption("ra.$core", "$label (RetroArch)", retroArch, core = core)
 
@@ -115,7 +121,8 @@ object Emulators {
     private val nesCores = listOf(builtIn(app.deckard.player.BuiltInCores.fceumm), ra("Mesen", "mesen"), ra("Nestopia UE", "nestopia"), ra("FCEUmm", "fceumm"), ra("QuickNES", "quicknes"))
     private val snesCores = listOf(builtIn(app.deckard.player.BuiltInCores.mesens), ra("Snes9x", "snes9x"), ra("Snes9x 2010", "snes9x2010"), ra("bsnes", "bsnes"), ra("Mesen-S", "mesen-s"))
     private val gbCores = listOf(builtIn(app.deckard.player.BuiltInCores.mgba), ra("Gambatte", "gambatte"), ra("SameBoy", "sameboy"), ra("mGBA", "mgba"), ra("Gearboy", "gearboy"))
-    private val segaCores = listOf(ra("Genesis Plus GX", "genesis_plus_gx"), ra("PicoDrive", "picodrive"))
+    private val blastem = builtIn(app.deckard.player.BuiltInCores.blastem)
+    private val segaCores = listOf(blastem, ra("Genesis Plus GX", "genesis_plus_gx"), ra("PicoDrive", "picodrive"))
     private val arcadeCores = listOf(ra("FinalBurn Neo", "fbneo"), ra("MAME 2003-Plus", "mame2003_plus"), ra("MAME", "mamearcade"))
     private val pceCores = listOf(ra("Beetle PCE FAST", "mednafen_pce_fast"), ra("Beetle PCE", "mednafen_pce"))
 
@@ -161,13 +168,13 @@ object Emulators {
         "virtualboy" to listOf(ra("Beetle VB", "mednafen_vb")),
         "pokemini" to listOf(ra("PokeMini", "pokemini")),
         "gw" to listOf(ra("Handheld Electronic", "gw")),
-        "sg-1000" to listOf(ra("Genesis Plus GX", "genesis_plus_gx"), ra("Gearsystem", "gearsystem")),
-        "mastersystem" to listOf(ra("Genesis Plus GX", "genesis_plus_gx"), ra("Gearsystem", "gearsystem"), ra("PicoDrive", "picodrive")),
+        "sg-1000" to listOf(blastem, ra("Genesis Plus GX", "genesis_plus_gx"), ra("Gearsystem", "gearsystem")),
+        "mastersystem" to listOf(blastem, ra("Genesis Plus GX", "genesis_plus_gx"), ra("Gearsystem", "gearsystem"), ra("PicoDrive", "picodrive")),
         "genesis" to segaCores,
         "megadrive" to segaCores,
-        "gamegear" to listOf(ra("Genesis Plus GX", "genesis_plus_gx"), ra("Gearsystem", "gearsystem")),
+        "gamegear" to listOf(blastem, ra("Genesis Plus GX", "genesis_plus_gx"), ra("Gearsystem", "gearsystem")),
         "segacd" to segaCores,
-        "sega32x" to listOf(ra("PicoDrive", "picodrive")),
+        "sega32x" to listOf(blastem, ra("PicoDrive", "picodrive")),
         "saturn" to listOf(
             ra("Beetle Saturn", "mednafen_saturn"), ra("YabaSanshiro", "yabasanshiro"),
             standalone(yaba2, Arg.Action(VIEW), Arg.Extra("org.uoyabause.android.FileNameUri", RomRef.Saf), clear = true),
@@ -211,7 +218,7 @@ object Emulators {
         "amiga" to listOf(ra("PUAE", "puae")),
         "dos" to listOf(ra("DOSBox Pure", "dosbox_pure")),
         "pico8" to listOf(ra("fake-08", "fake08")),
-    )
+    ).mapValues { (system, options) -> options.map { marked(system, it) } }
 
     /** The built-in emulator that plays [systemId], if one does. */
     fun coreOf(systemId: String): String? = options(systemId).firstNotNullOfOrNull { it.builtIn }
@@ -242,9 +249,11 @@ object Emulators {
         val all = options(systemId)
         return all.firstOrNull { it.id == savedId && isInstalled(context, it) }
             // Deckard's own player first, before ES-DE's pick: achievements and the menu button work there.
-            ?: all.firstOrNull { it.builtIn != null }
+            // Not without the BIOS it needs, though: another emulator may do without (PicoDrive plays the 32X that way).
+            ?: all.firstOrNull { it.builtIn != null && app.deckard.player.BuiltInCores.missingBios(systemId).isEmpty() }
             ?: esDeLabel?.let { l -> all.firstOrNull { it.matchesEsDe(l) && isInstalled(context, it) } }
-            ?: all.firstOrNull { isInstalled(context, it) }
+            ?: all.firstOrNull { it.builtIn == null && isInstalled(context, it) }
+            ?: all.firstOrNull { it.builtIn != null }
     }
 
     /** "FCEUmm" matches "FCEUmm (RetroArch)"; "DuckStation (Standalone)" matches DuckStation. */

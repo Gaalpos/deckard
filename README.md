@@ -63,14 +63,18 @@ The [full guide](docs/GUIDE.md) explains each one, and every setting.
 
 | Systems | Emulator | License |
 |---|---|---|
-| NES, Famicom Disk System | [FCEUmm](https://github.com/libretro/libretro-fceumm) | GPL-2.0 |
+| NES, Famicom Disk System (beta) | [FCEUmm](https://github.com/libretro/libretro-fceumm) | GPL-2.0 |
 | SNES | [Mesen-S](https://github.com/libretro/Mesen-S) | GPL-3.0 |
 | Game Boy, Color, Advance | [mGBA](https://github.com/libretro/mgba) | MPL-2.0 |
 | Nintendo DS | [melonDS DS](https://github.com/JesseTG/melonds-ds), from [melonDS ES3](https://github.com/Rodrigo14090/melonds-es3) | GPL-3.0 |
 | Nintendo 64 | [joey64-core](https://github.com/JoeysRetroHandhelds/joey64-core) | GPL-2.0-or-later |
 | PlayStation | [PCSX-ReARMed](https://github.com/libretro/pcsx_rearmed) | GPL-2.0-or-later |
 | PSP | [PPSSPP](https://github.com/hrydgard/ppsspp) | GPL-2.0-or-later |
-| GameCube (experimental) | [Dolphin](https://github.com/libretro/dolphin) | GPL-2.0-or-later |
+| GameCube (beta) | [Dolphin](https://github.com/libretro/dolphin) | GPL-2.0-or-later |
+| Mega Drive, Sega CD, 32X, Master System, Game Gear, SG-1000 (all beta) | [BlastEm](https://github.com/libretro/blastem) | GPL-3.0 |
+
+**Beta** means it hasn't been tried with real games of that system yet. Sega CD and 32X games
+need the console's [BIOS files](docs/GUIDE.md#sega).
 
 Other systems open in RetroArch or their own app.
 
