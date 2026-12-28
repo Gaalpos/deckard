@@ -326,6 +326,7 @@ Dark lines only, with no color mask	Solo líneas oscuras, sin máscara de color
 Date unlocked	Fecha de desbloqueo
 Deckard and your emulators open games straight from your ROM folder, so Android needs to let Deckard read your files. On the next page, turn on "Allow access to manage all files", then press B to come back.	Deckard y tus emuladores abren los juegos directamente desde tu carpeta de ROMs, así que Android tiene que dejar que Deckard lea tus archivos. En la página siguiente, activa "Permitir acceso para gestionar todos los archivos" y pulsa B para volver.
 Deckard can read your games.	Deckard puede leer tus juegos.
+Deckard couldn't identify this file	Deckard no pudo identificar este archivo
 Deckard doesn't know an emulator for this system yet.	Deckard aún no conoce ningún emulador para este sistema.
 Deckard is the home app: the Home button opens it · A to change	Deckard es la app de inicio: el botón Inicio la abre · A para cambiar
 Deckard is up to date.	Deckard está al día.
@@ -1039,6 +1040,7 @@ RetroAchievements doesn't cover {0}.	RetroAchievements no incluye {0}.
 RetroAchievements doesn't know this version of the game	RetroAchievements no conoce esta versión del juego
 RetroAchievements doesn't list a series for this game.	RetroAchievements no indica ninguna serie para este juego.
 RetroAchievements doesn't list similar games for this one yet.	RetroAchievements aún no indica juegos parecidos a este.
+RetroAchievements doesn't support this version of the game	RetroAchievements no admite esta versión del juego
 RetroAchievements hasn't approved Deckard for hardcore	RetroAchievements no ha aprobado Deckard para hardcore
 RetroAchievements returned an error ({0}).	RetroAchievements devolvió un error ({0}).
 RetroAchievements sent no token.	RetroAchievements no envió el token.

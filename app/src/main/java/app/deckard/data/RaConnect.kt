@@ -185,14 +185,25 @@ class RaConnect(context: Context) {
         noteRom(hash, path)
         val key = "achievementsets_${safe(hash)}"
         val file = File(dir, "$key.json")
-        val week = 7L * 24 * 3600 * 1000
-        if (!file.isFile || System.currentTimeMillis() - file.lastModified() > week) {
+        val unknown = File(dir, "$UNKNOWN${safe(hash)}.txt")
+        fun old(f: File) = !f.isFile || System.currentTimeMillis() - f.lastModified() > 7L * 24 * 3600 * 1000
+        if (old(file) && old(unknown)) {
             val r = post(DOREQUEST, "r=achievementsets&u=${enc(user)}&t=${enc(token)}&m=${enc(hash)}")
             if (r.status in 200..299 && r.body != null &&
-                runCatching { JSONObject(r.body).optBoolean("Success") }.getOrDefault(false)) cache(key, r.body)
+                runCatching { JSONObject(r.body).optBoolean("Success") }.getOrDefault(false)) {
+                cache(key, r.body)
+                unknown.delete()
+            }
+            // Not a ROM RetroAchievements knows: asked again in a week.
+            else if (runCatching { JSONObject(r.body.orEmpty()).optString("Code") }.getOrNull() == "not_found") {
+                runCatching { unknown.writeText("") }
+            }
         }
-        return cached(key)?.let { runCatching { JSONObject(it).optInt("GameId") }.getOrNull() }?.takeIf { it > 0 }
+        return cached(key)?.let { runCatching { JSONObject(it).optInt("GameId") }.getOrNull() }?.takeIf { it in 1 until UNSUPPORTED }
     }
+
+    /** Whether RetroAchievements has said what the ROM with [hash] is, or that it doesn't know it. */
+    fun answered(hash: String) = File(dir, "$SETS${safe(hash)}.json").isFile || File(dir, "$UNKNOWN${safe(hash)}.txt").isFile
 
     /**
      * The session an offline start answers with for [gameId]: [unlocks] and
@@ -225,7 +236,7 @@ class RaConnect(context: Context) {
     /** A ROM RetroAchievements was asked about; its answer is kept on the device. */
     class KeptGame(
         val hash: String,
-        /** 0: RetroAchievements doesn't know this ROM. */
+        /** 0: RetroAchievements doesn't know this ROM. From [UNSUPPORTED] up: it does, but its achievements aren't for it. */
         val id: Int,
         val title: String, val consoleId: Int, val iconUrl: String?,
         /** The ROM's path; null when it was kept before Deckard wrote it down. */
@@ -239,7 +250,12 @@ class RaConnect(context: Context) {
     fun offlineGames(user: String): List<KeptGame> {
         val login = File(dir, "login_${user.lowercase()}.json").isFile
         val queued = queue().filter { it.optString("u").equals(user, ignoreCase = true) }.groupBy({ it.optString("g") }, { it.optInt("a") })
-        return dir.listFiles { f -> f.name.startsWith(SETS) && f.name.endsWith(".json") }.orEmpty().mapNotNull { f ->
+        fun rom(hash: String) = File(dir, "rom_$hash.txt").takeIf { it.isFile }?.readText()
+        val unknown = dir.listFiles { f -> f.name.startsWith(UNKNOWN) }.orEmpty().map { f ->
+            val hash = f.name.removePrefix(UNKNOWN).removeSuffix(".txt")
+            KeptGame(hash, 0, "", 0, null, rom(hash), 0, 0, 0, false)
+        }
+        return unknown + dir.listFiles { f -> f.name.startsWith(SETS) && f.name.endsWith(".json") }.orEmpty().mapNotNull { f ->
             runCatching {
                 val hash = f.name.removePrefix(SETS).removeSuffix(".json")
                 val j = JSONObject(f.readText())
@@ -253,8 +269,8 @@ class RaConnect(context: Context) {
                 }.filter { it in ids }.toSet() + waiting
                 KeptGame(
                     hash, id, j.optString("Title"), j.optInt("ConsoleId"), j.optString("ImageIconUrl").ifBlank { null },
-                    File(dir, "rom_$hash.txt").takeIf { it.isFile }?.readText(),
-                    ids.size, earned.size, waiting.size, login && id > 0 && session != null && ids.isNotEmpty(),
+                    rom(hash),
+                    ids.size, earned.size, waiting.size, login && id in 1 until UNSUPPORTED && session != null && ids.isNotEmpty(),
                 )
             }.getOrNull()
         }
@@ -391,6 +407,9 @@ class RaConnect(context: Context) {
     companion object {
         const val DOREQUEST = "https://retroachievements.org/dorequest.php"
         private const val SETS = "achievementsets_"
+        private const val UNKNOWN = "unknown_"
+        /** The site's made-up game ids for versions its achievements don't work with, aren't tested with, or need a patch for. */
+        const val UNSUPPORTED = 1_000_000_000
 
         private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
         private fun safe(s: String) = s.replace(Regex("[^A-Za-z0-9_.-]"), "_")

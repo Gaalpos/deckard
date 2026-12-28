@@ -225,7 +225,8 @@ RetroAchievements companion app, inside Deckard, with your Deckard sign-in
   progress and any unlocks waiting to be sent, and the games in Favorites and
   Want to Play that aren't ready, with the reason. "Get Favorites and Want to
   Play ready now" does it on the spot. Also in Settings → RetroAchievements →
-  Games ready offline
+  Games ready offline. RetroAchievements' sets are made for particular versions
+  of a game, often the American one: another region's may not be supported
 - **Following**: players you follow or (Y) your followers, with their games and progress
 - **Browse**: search every game with achievements, the most played games, hacks
   and every system (Y sorts, favorites a system)

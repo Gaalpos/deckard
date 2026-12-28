@@ -2190,6 +2190,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private var offlineCaching = false
     private var offlineAgain = false
+    /** Games that couldn't be made ready, not tried again until all are; true: the ROM couldn't be identified. */
+    private val offlineNo = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
 
     /**
      * Gets Favorites and Want to Play ready to start with achievements
@@ -2206,7 +2208,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val games = offlineWanted()
         val due = now || System.currentTimeMillis() - prefs.raOfflineAt > 12 * 60 * 60_000L
         val done = prefs.raOfflinePaths
-        val todo = if (due) games else games.filter { it.first.path !in done }
+        if (due) offlineNo.clear()
+        val todo = if (due) games else games.filter { it.first.path !in done && !offlineNo.containsKey(it.first.path) }
         if (todo.isEmpty()) return
         offlineCaching = true
         OfflineGames.preparing = true
@@ -2216,8 +2219,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val ok = mutableSetOf<String>()
                 var ready = 0   // the ones with something to earn
                 for ((g, console) in todo) {
-                    val hash = runCatching { RaMatcher.hashFor(g.file, console) }.getOrNull() ?: continue
-                    val id = raConnect.cacheGame(user, token, hash, g.path) ?: continue
+                    val hash = runCatching { RaMatcher.hashFor(g.file, console) }.getOrNull()
+                    if (hash == null) { offlineNo[g.path] = true; continue }
+                    val id = raConnect.cacheGame(user, token, hash, g.path)
+                    if (id == null) { if (raConnect.answered(hash)) offlineNo[g.path] = false; continue }
                     val info = runCatching { a.game(id) }.getOrNull() ?: continue
                     val hard = info.achievements.mapNotNull { x -> raTime(x.earnedHcAt)?.let { x.id to it } }.toMap()
                     val soft = info.achievements.mapNotNull { x -> raTime(x.earnedAt)?.let { x.id to it } }.toMap()
@@ -2267,8 +2272,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val missing = if (user == null) emptyList() else wanted.map { it.first }.filter { it.path !in have }.map { g ->
                 val k = byPath[g.path]
                 OfflineGames.NotReady(g.path, g.title, systemOf(g)?.name.orEmpty(), when {
-                    k == null -> tr("Not ready yet")
+                    k == null -> if (offlineNo[g.path] == true) tr("Deckard couldn't identify this file") else tr("Not ready yet")
                     k.id == 0 -> tr("RetroAchievements doesn't know this version of the game")
+                    k.id >= app.deckard.data.RaConnect.UNSUPPORTED -> tr("RetroAchievements doesn't support this version of the game")
                     k.total == 0 -> tr("No achievements yet")
                     else -> tr("Not ready yet")
                 })
