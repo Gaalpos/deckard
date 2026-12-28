@@ -75,7 +75,7 @@ any custom collection or All games.
 
 Settings opens on a list of sections, each with a line on what's inside:
 Library, Emulation, Look and feel, Left panel, Right panel, Game menu, Artwork, RetroAchievements,
-Sync, Your data and Deckard (updates, the home app, setup and links). A opens one, B
+Sync, Your data and Deckard (updates, the home app, setup, crash reports and links). A opens one, B
 comes back to the list with the same section focused.
 
 **Emulation** has everything about running games, on one page:
@@ -779,6 +779,16 @@ to allow Deckard to install apps.
 
 Settings → Deckard links here (Source code), along with the maker's website,
 Bluesky, Codeberg and Ko-fi.
+
+## Crash reports
+
+When Deckard or a game closes by an error, or stops answering, Deckard says so
+the next time it's on the screen and keeps a report in Settings → Deckard →
+Crash reports: the version, the device, the game and its emulator, and where
+it went wrong. Nothing is sent anywhere. Open one to read it, then Share or
+Copy it into an [issue](https://github.com/Gaalpos/deckard/issues) if you want
+it looked at. The last 10 stay on the device; what crashed inside an emulator
+is only told by Android 12 and up.
 
 ## Artwork
 

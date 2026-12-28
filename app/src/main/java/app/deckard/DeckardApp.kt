@@ -7,11 +7,16 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Process
 
-/** Runs before anything else in each of Deckard's processes: the language, which every text needs. */
+/** Runs before anything else in each of Deckard's processes: the language, which every text needs, and the crash reports. */
 class DeckardApp : Application() {
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
         Lang.load(base)
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        app.deckard.data.Crashes.watch(this)
     }
 }
 

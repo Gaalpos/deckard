@@ -438,6 +438,7 @@ class PlayerActivity : ComponentActivity() {
 
     /** Loads the game from [content] (the game's file, or what was in its archive) and gets everything around it going. */
     private fun begin(content: File) {
+        app.deckard.data.Crashes.playing(this, coreId, system, title)
         loadError = start(content)
         Native.setRewindEnabled(loadError == null && settings.rewind && !playingTogether)
         if (loadError == null && !playingTogether) resume()

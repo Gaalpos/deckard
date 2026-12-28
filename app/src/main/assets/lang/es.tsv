@@ -74,6 +74,7 @@
 90 days	90 días
 A .srm or .sav from another emulator, or a .state of this one	Un .srm o .sav de otro emulador, o un .state de este
 A again	A otra vez
+A again deletes it	A otra vez lo borra
 A and B, X and Y swapped, in Deckard and its games	A y B, X e Y intercambiados, en Deckard y sus juegos
 A frame around the picture	Un marco alrededor de la imagen
 A grid of systems, like Onion OS	Una cuadrícula de sistemas, como Onion OS
@@ -240,6 +241,8 @@ Clear	Borrar
 Close	Cerrar
 Close the keyboard	Cerrar el teclado
 Close to mastering	Cerca de dominarlos
+Closed by an error	Cerrado por un error
+Closed by Android: out of memory	Cerrado por Android: falta de memoria
 Closing a game keeps its place · not in hardcore	Al cerrar un juego se conserva por dónde ibas · no en hardcore
 Club game	Juego del club
 Clubs	Clubes
@@ -262,6 +265,8 @@ Controllers swapped	Mandos intercambiados
 Controls	Controles
 Controls and screen	Controles y pantalla
 Controls and shortcuts	Controles y atajos
+Copied	Copiado
+Copy	Copiar
 Coral	Coral
 Core: {0}. RetroArch must have this core downloaded.	Núcleo: {0}. RetroArch debe tener este núcleo descargado.
 Couldn't change it	No se pudo cambiar
@@ -309,6 +314,7 @@ Counted from when a game starts until Deckard is back on screen.	Cuenta desde qu
 Counting 	Contando 
 Cover	Carátula
 Covers from the free libretro-thumbnails collection, matched by file name; no account needed	Carátulas de la colección libre libretro-thumbnails, según el nombre del archivo; no hace falta cuenta
+Crash reports	Informes de fallos
 Create	Crear
 Crisp pixels, evenly sized	Píxeles definidos, de tamaño uniforme
 Crisp pixels, richer color	Píxeles definidos y colores más ricos
@@ -699,6 +705,7 @@ Needs a 120 Hz screen	Necesita una pantalla de 120 Hz
 Needs Syncthing's API key, copied once from its web GUI	Necesita la clave de API de Syncthing, copiada una vez desde su interfaz web
 Neither this file nor its title is in RetroAchievements' list. Hacks, translations and homebrew often aren't.	Ni este archivo ni su título están en la lista de RetroAchievements. Los hacks, las traducciones y los juegos caseros no suelen estar.
 Network error: {0}	Error de red: {0}
+New	Nuevo
 New achievement sets being made right now	Nuevos conjuntos de logros en preparación
 New collection	Nueva colección
 New collection…	Nueva colección…
@@ -777,6 +784,7 @@ None installed: A to see the choices	Ninguno instalado: A para ver las opciones
 None yet	Aún ninguno
 None yet · in a game, turn on Game profile in the quick settings (menu button + Y)	Aún ninguno · en un juego, activa Perfil del juego en los ajustes rápidos (botón de menú + Y)
 None yet. The ones you take show up here.	Aún ninguna. Las que hagas aparecerán aquí.
+None: nothing has crashed.	Ninguno: no ha fallado nada.
 Normal	Normal
 Not a Deckard backup.	No es una copia de Deckard.
 Not added	Sin añadir
@@ -1230,6 +1238,7 @@ Stick lights	Luces de los sticks
 Stop	Parar
 Stop sending play time from this handheld	Dejar de enviar el tiempo de juego de esta portátil
 Stop using the one you picked: back to ES-DE's or the downloaded one	Dejar de usar la que elegiste: vuelve la de ES-DE o la descargada
+Stopped answering	Dejó de responder
 Storage	Almacenamiento
 Storage access	Acceso al almacenamiento
 Storage, ROM folder, artwork, achievements and home screen	Almacenamiento, carpeta de ROMs, carátulas, logros y pantalla de inicio
@@ -1465,6 +1474,7 @@ Website	Sitio web
 Welcome	Bienvenida
 What each button does	Qué hace cada botón
 What each button does, along the bottom · here and in the menus in games	Qué hace cada botón, en la parte de abajo · aquí y en los menús de los juegos
+What happened when Deckard or a game closed by an error	Qué pasó cuando Deckard o un juego se cerró por un error
 What it does	Qué hace
 What it shows	Qué muestra
 What it shows and in which order: 	Qué muestra y en qué orden: 
@@ -1472,6 +1482,7 @@ What people are playing together now.	A qué juega la gente en grupo ahora.
 What runs {0} games: built in, RetroArch's cores or another app	Qué ejecuta los juegos de {0}: el integrado, los núcleos de RetroArch u otra app
 When a game asks for it	Cuando un juego la pide
 When a game asks for it: GameCube, PlayStation, N64, Game Boy	Cuando un juego la pide: GameCube, PlayStation, N64, Game Boy
+When Deckard or a game closes by an error, what happened is kept here. Nothing is sent anywhere: open one to read it, and share it if you want it looked at.	Cuando Deckard o un juego se cierra por un error, lo ocurrido se guarda aquí. No se envía nada a ningún sitio: abre uno para leerlo y compártelo si quieres que alguien lo mire.
 When the game asks for it	Cuando el juego la pide
 Where are your games?	¿Dónde están tus juegos?
 Where covers come from, and downloading missing ones	De dónde salen las carátulas, y descargar las que faltan
@@ -1544,6 +1555,7 @@ Your Want to Play list is empty.\nAdd a game from its options: Start on the game
 {0} awards	{0} premios
 {0} can't take that save while it runs.	{0} no puede tomar esa partida mientras está en marcha.
 {0} changed	{0} cambiadas
+{0} closed by an error: see Settings → Deckard	{0} se cerró por un error: mira Ajustes → Deckard
 {0} couldn't be opened.	No se pudo abrir {0}.
 {0} couldn't be started: {1}	No se pudo iniciar {0}: {1}
 {0} days	{0} días
@@ -1581,6 +1593,7 @@ Your Want to Play list is empty.\nAdd a game from its options: Start on the game
 {0} missable	{0} que se pueden perder
 {0} missing	faltan {0}
 {0} more: accuracy, timing, textures, controllers	{0} más: precisión, sincronización, texturas, mandos
+{0} new	{0} nuevos
 {0} of {1}	{0} de {1}
 {0} of {1} achievements earned	{0} de {1} logros conseguidos
 {0} of {1} folders syncing	{0} de {1} carpetas sincronizando

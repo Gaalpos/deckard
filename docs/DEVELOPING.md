@@ -69,6 +69,9 @@ app/src/main/java/app/deckard/
   data/SaveConflicts.kt  finds .sync-conflict saves, keeps the chosen one
   data/PlayerSettings.kt player speed, rewind, controls, shortcuts, shader, scaling and bezel per system, emulators' own settings
   data/Updates.kt        GitHub releases: newest version, APK download and checks
+  data/Crashes.kt        Crash reports, from Android's record of why each process ended. A release's line
+                         numbers: retrace app/build/outputs/mapping/release/mapping.txt report.txt
+                         (the same commit's build makes the same mapping)
   data/Backup.kt         backup files: write, list, restore, other devices' play time
   ui/Theme.kt            palette, motion, shapes, type
   ui/Components.kt       focus cards, pill buttons, wavy progress, loading, hint bar

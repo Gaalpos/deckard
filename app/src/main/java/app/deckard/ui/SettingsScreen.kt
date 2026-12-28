@@ -3,6 +3,7 @@ package app.deckard.ui
 import app.deckard.data.panelOrder
 import app.deckard.data.isHidden
 
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lightbulb
@@ -569,6 +570,15 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     subtitle = tr("Storage, ROM folder, artwork, achievements and home screen"),
                     icon = Icons.Rounded.RestartAlt, showCheck = false,
                     onClick = { vm.restartSetup() },
+                )
+                val newCrashes = vm.crashes.count { it.unread }
+                OptionCard(
+                    title = tr("Crash reports"),
+                    subtitle = if (vm.crashes.isEmpty()) tr("None: nothing has crashed.") else tr("What happened when Deckard or a game closed by an error"),
+                    icon = Icons.Rounded.BugReport, showCheck = false,
+                    onClick = { go(Screen.Crashes) },
+                    requester = req(Screen.Crashes),
+                    trailing = if (newCrashes > 0) { { Tag(tr("{0} new", newCrashes)) } } else null,
                 )
                 Section(tr("About"))
                 AboutSection(last = last, first = first)

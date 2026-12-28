@@ -122,6 +122,9 @@ sealed interface Screen {
     data object GameProfiles : Screen
     /** Settings → Emulation → BIOS files. */
     data object BiosFiles : Screen
+    /** What happened when Deckard or a game crashed, and one of them. */
+    data object Crashes : Screen
+    data class CrashReport(val name: String) : Screen
     /** Settings → Left panel, Right panel and Game menu: look, how each opens, order and what shows. */
     data object MenuOptions : Screen
     data object PanelOptions : Screen
@@ -369,7 +372,31 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (prefs.updateAuto) checkUpdate(quiet = true)
     }
 
+    /** The crash reports on this device, newest first. */
+    var crashes by mutableStateOf<List<app.deckard.data.Crashes.Report>>(emptyList())
+        private set
+    /** The one last opened, for its place in the list. */
+    var crashReturn: String? = null
+
+    fun refreshCrashes() { crashes = app.deckard.data.Crashes.all(getApplication()) }
+
+    /** New reports, said once. Looked at again a while later: Android takes a moment to write its record of a crash. */
+    private fun lookForCrashes() {
+        val ctx = getApplication<Application>()
+        viewModelScope.launch {
+            for (wait in longArrayOf(0, 4_000, 14_000)) {
+                delay(wait)
+                val new = withContext(Dispatchers.IO) { app.deckard.data.Crashes.collect(ctx) }
+                crashes = withContext(Dispatchers.IO) { app.deckard.data.Crashes.all(ctx) }
+                new.firstOrNull()?.let {
+                    android.widget.Toast.makeText(ctx, tr("{0} closed by an error: see Settings → Deckard", it.title), android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
     fun onResume() {
+        lookForCrashes()
         player = PlayerSettings.load(getApplication())
         refreshRunning()
         endSession()

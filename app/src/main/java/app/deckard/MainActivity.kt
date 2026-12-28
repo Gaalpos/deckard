@@ -560,6 +560,8 @@ private fun App(vm: AppViewModel, wasabi: app.deckard.wasabi.ui.AppViewModel) {
                 Screen.ScreenOptions -> ScreenOptionsScreen(vm)
                 Screen.GameProfiles -> app.deckard.ui.GameProfilesScreen(vm)
                 Screen.BiosFiles -> app.deckard.ui.BiosScreen(vm)
+                Screen.Crashes -> app.deckard.ui.CrashesScreen(vm)
+                is Screen.CrashReport -> app.deckard.ui.CrashReportScreen(vm, s.name)
                 Screen.Update -> UpdateScreen(vm)
                 Screen.MenuOptions -> MenuOptionsScreen(vm)
                 Screen.PanelOptions -> app.deckard.ui.PanelOptionsScreen(vm)
