@@ -31,6 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Tune
@@ -494,6 +495,12 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                         onClick = { vm.cycleRaMode() },
                         onDefault = { vm.chooseRaMode(RaMode.Casual) },
                         trailing = { Tag(vm.raMode.label, default = vm.raMode == RaMode.Casual) },
+                    )
+                    if (vm.raUser != null) OptionCard(
+                        title = tr("Games ready offline"),
+                        subtitle = tr("The ones that earn achievements without a connection"),
+                        icon = Icons.Rounded.CloudOff, showCheck = false,
+                        onClick = { vm.openOfflineGames() },
                     )
                     if (vm.raWaiting > 0 || vm.raSendResult != null) {
                         OptionCard(

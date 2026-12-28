@@ -104,6 +104,7 @@ Access allowed	Acceso permitido
 Achievement of the Week	Logro de la semana
 Achievement unlocked	Logro desbloqueado
 Achievements	Logros
+Achievements are off: choose Casual in Settings → RetroAchievements → Mode.	Los logros están desactivados: elige Casual en Ajustes → RetroAchievements → Modo.
 Achievements, Play time and All games	Logros, Tiempo de juego y Todos los juegos
 Add	Añadir
 Add / remove	Añadir / quitar
@@ -180,6 +181,7 @@ Battery	Batería
 Beaten	Terminado
 Beaten (softcore)	Terminado (softcore)
 beaten by {0}	terminado por {0}
+Before a trip, say. Otherwise it's done twice a day	Antes de un viaje, por ejemplo. Si no, se hace dos veces al día
 Best streak	Mejor racha
 Between your games and the second row	Entre tus juegos y la segunda fila
 Bezel	Marco
@@ -355,6 +357,7 @@ Disc {0} of {1}	Disco {0} de {1}
 Disc {0} of {1} is in	Está puesto el disco {0} de {1}
 Disc {0} of {1} is in · A puts in disc {2}	Está puesto el disco {0} de {1} · A pone el disco {2}
 Done	Hecho
+Done: {0} of {1} ready	Hecho: {0} de {1} preparados
 Dot matrix	Matriz de puntos
 Down: games	Abajo: juegos
 Download and install	Descargar e instalar
@@ -498,13 +501,16 @@ Games in the built-in player unlock achievements on your RetroAchievements accou
 games on {0} systems	juegos en {0} sistemas
 Games people you follow played recently	Juegos recientes de la gente que sigues
 Games played together now	Juegos que se juegan en grupo ahora
+Games ready offline	Juegos preparados sin conexión
 Games you play from now on are sent when you're back in Deckard	Lo que juegues desde ahora se envía cuando vuelves a Deckard
 Games you play show up here.	Los juegos a los que juegues aparecerán aquí.
 Games you removed from the Playing tab	Juegos que quitaste de la pestaña Jugando
 Genre	Género
+Get Favorites and Want to Play ready now	Preparar ahora Favoritos y Quiero jugar
 Get started	Empezar
 Get Syncthing-Fork	Conseguir Syncthing-Fork
 Getting the artwork…	Obteniendo la ilustración…
+Getting them ready…	Preparándolos…
 Give Screenshot a button in Settings → Emulation → Controls and shortcuts.	Dale un botón a Captura en Ajustes → Emulación → Controles y atajos.
 Give the shortcut a button first	Dale antes un botón al atajo
 Gives a game its own settings, shown only while it's on	Da a un juego sus propios ajustes, usados solo mientras está activado
@@ -722,6 +728,7 @@ No connection to {0}	Sin conexión con {0}
 No connection. Check the Wi-Fi.	Sin conexión. Revisa el Wi-Fi.
 No connection. Check Wi-Fi.	Sin conexión. Revisa el Wi-Fi.
 No connection. They'll be sent later.	Sin conexión. Se enviarán más tarde.
+No connection. Try again when there's one.	Sin conexión. Inténtalo cuando la haya.
 No emulator	Sin emulador
 No emulator for {0} is installed. Install RetroArch or a standalone emulator.	No hay ningún emulador de {0} instalado. Instala RetroArch o un emulador independiente.
 No emulator installed	Ningún emulador instalado
@@ -785,6 +792,8 @@ Not on RetroAchievements	No está en RetroAchievements
 Not part of a series	No forma parte de una serie
 Not placed yet	Aún sin colocar
 Not placed yet: as Stacked until it is	Aún sin colocar: como Apiladas hasta entonces
+Not ready yet	Aún no está preparado
+Not ready, from Favorites and Want to Play	Sin preparar, de Favoritos y Quiero jugar
 Not set	Sin asignar
 Not shared yet: {0}	Aún sin compartir: {0}
 Not signed in	Sin sesión iniciada
@@ -992,6 +1001,7 @@ Random picks; refresh with X for others	Elegidos al azar; actualiza con X para v
 Rank	Puesto
 rated {0}	valorado con {0}
 Reading the game's page on retroachievements.org…	Leyendo la página del juego en retroachievements.org…
+Ready offline	Preparados sin conexión
 Recent	Recientes
 Recent masteries	Dominados hace poco
 Recent unlocks	Desbloqueos recientes
@@ -1026,6 +1036,7 @@ Resume where you left off	Seguir donde lo dejaste
 Resume, Save state…: look and how it opens	Seguir, Guardar estado…: aspecto y cómo se abre
 RetroAchievements answered {0}. Try again in a moment.	RetroAchievements respondió {0}. Inténtalo de nuevo en un momento.
 RetroAchievements doesn't cover {0}.	RetroAchievements no incluye {0}.
+RetroAchievements doesn't know this version of the game	RetroAchievements no conoce esta versión del juego
 RetroAchievements doesn't list a series for this game.	RetroAchievements no indica ninguna serie para este juego.
 RetroAchievements doesn't list similar games for this one yet.	RetroAchievements aún no indica juegos parecidos a este.
 RetroAchievements hasn't approved Deckard for hardcore	RetroAchievements no ha aprobado Deckard para hardcore
@@ -1143,6 +1154,7 @@ Shown	Visible
 Shown in a corner while you play	Se ve en una esquina mientras juegas
 Side by side	Lado a lado
 Sign in	Iniciar sesión
+Sign in in Settings → RetroAchievements → Earn achievements in Deckard to earn them offline.	Inicia sesión en Ajustes → RetroAchievements → Conseguir logros en Deckard para ganarlos sin conexión.
 Sign in to RetroAchievements	Inicia sesión en RetroAchievements
 Sign in to RetroAchievements in Settings to see your Want to Play list.	Inicia sesión en RetroAchievements, en Ajustes, para ver tu lista Quiero jugar.
 Sign in to RetroAchievements to see its pictures	Inicia sesión en RetroAchievements para ver sus imágenes
@@ -1302,6 +1314,7 @@ The menu in a game: Resume, Save state, Load state, Emulator settings, Reset, Qu
 The newest is from {0}	El más reciente es de {0}
 The nickname PSP games show you as, and other players see	El apodo con el que te muestran los juegos de PSP y que ven los demás jugadores
 The nickname PSP games show · from the next start	El apodo que muestran los juegos de PSP · desde el próximo inicio
+The ones that earn achievements without a connection	Los que consiguen logros sin conexión
 The ones you took in games	Las que hiciste en los juegos
 The original Game Boy's green dots	Los puntos verdes de la Game Boy original
 The picture's filter	El filtro de la imagen
@@ -1329,6 +1342,7 @@ The yellow cable: smeared color, blended dithering	El cable amarillo: colores co
 Then press Start on games to add them	Luego pulsa Start en los juegos para añadirlos
 There isn't enough free space on the device to unpack this game.	No hay suficiente espacio libre en el dispositivo para descomprimir este juego.
 There's no game inside this {0}.	No hay ningún juego dentro de este {0}.
+These games earn achievements without a connection, in casual, in the built-in emulators; they're sent once there's one. A game is ready after playing it online once. Favorites and Want to Play get ready by themselves.	Estos juegos consiguen logros sin conexión, en casual, en los emuladores integrados; se envían cuando la haya. Un juego queda preparado tras jugarlo una vez con conexión. Favoritos y Quiero jugar se preparan solos.
 This {0} has a password. Deckard can only open archives without one.	Este {0} tiene contraseña. Deckard solo puede abrir archivos comprimidos sin ella.
 This {0} is damaged or incomplete. Copy the game to the device again.	Este {0} está dañado o incompleto. Vuelve a copiar el juego al dispositivo.
 This {0} is packed in a way Deckard can't read. Pack the game again with 7-Zip's normal settings, or as a .zip.	Este {0} está comprimido de una forma que Deckard no puede leer. Vuelve a comprimir el juego con los ajustes normales de 7-Zip, o como .zip.
@@ -1586,6 +1600,7 @@ Your Want to Play list is empty.\nAdd a game from its options: Start on the game
 {0} unlocks sent.	{0} logros enviados.
 {0} unlocks waiting to be sent	{0} logros por enviar
 {0} waiting	{0} por enviar
+{0} waiting to be sent	{0} por enviar
 {0} waiting to be sent · A sends them now	{0} por enviar · A lo envía ahora
 {0} without a cover	{0} sin carátula
 {0} {1} games still without one.	Aún hay {0} {1} sin carátula.

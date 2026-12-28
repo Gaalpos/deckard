@@ -35,6 +35,7 @@ import app.deckard.data.Game
 import app.deckard.data.HomeLayout
 import app.deckard.data.LaunchOption
 import app.deckard.tr
+import app.deckard.wasabi.OfflineGames
 import java.io.File
 import app.deckard.data.Library
 import app.deckard.data.MediaSource
@@ -1555,7 +1556,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 raWant = it
                 wantLoaded = System.currentTimeMillis()
                 withContext(Dispatchers.IO) { writeWant(it) }
-                cacheForOffline()
             }
             wantLoading = false
         }
@@ -1585,6 +1585,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }.toMap()
             }
             wantMatched = true
+            // Only now are the library and the list both known: at a start, or after a change to either.
+            cacheForOffline()
         }
     }
 
@@ -2160,6 +2162,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         raWaiting = 0
         prefs.raOfflinePaths = emptySet()
         prefs.raOfflineAt = 0
+        OfflineGames.lists = null
         viewModelScope.launch(Dispatchers.IO) { raConnect.forget() }
     }
 
@@ -2186,6 +2189,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private var offlineCaching = false
+    private var offlineAgain = false
 
     /**
      * Gets Favorites and Want to Play ready to start with achievements
@@ -2193,38 +2197,90 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * player's offline cache. All of them twice a day; a game new to either
      * list on the next return to Deckard. Signed in for the player, online only.
      */
-    fun cacheForOffline() {
-        if (raMode == RaMode.Off || offlineCaching) return
+    fun cacheForOffline(now: Boolean = false) {
+        if (raMode == RaMode.Off) return
+        if (offlineCaching) { offlineAgain = true; return }   // what's new is looked at when this one ends
         val user = prefs.raPlayUser ?: return
         val token = prefs.raToken ?: return
         val a = api ?: return
-        val games = (collections.favorites.mapNotNull(::gameAt) + wantGames).distinctBy { it.path }
-            .mapNotNull { g -> systemOf(g)?.raConsole?.takeIf { it != 0 }?.let { g to it } }
-        val due = System.currentTimeMillis() - prefs.raOfflineAt > 12 * 60 * 60_000L
+        val games = offlineWanted()
+        val due = now || System.currentTimeMillis() - prefs.raOfflineAt > 12 * 60 * 60_000L
         val done = prefs.raOfflinePaths
         val todo = if (due) games else games.filter { it.first.path !in done }
         if (todo.isEmpty()) return
         offlineCaching = true
+        OfflineGames.preparing = true
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                if (!raConnect.online()) return@launch
+                if (!raConnect.online()) { if (now) OfflineGames.note = tr("No connection. Try again when there's one."); return@launch }
                 val ok = mutableSetOf<String>()
+                var ready = 0   // the ones with something to earn
                 for ((g, console) in todo) {
                     val hash = runCatching { RaMatcher.hashFor(g.file, console) }.getOrNull() ?: continue
-                    val id = raConnect.cacheGame(user, token, hash) ?: continue
+                    val id = raConnect.cacheGame(user, token, hash, g.path) ?: continue
                     val info = runCatching { a.game(id) }.getOrNull() ?: continue
                     val hard = info.achievements.mapNotNull { x -> raTime(x.earnedHcAt)?.let { x.id to it } }.toMap()
                     val soft = info.achievements.mapNotNull { x -> raTime(x.earnedAt)?.let { x.id to it } }.toMap()
                     raConnect.cacheSession(user, id, hash, soft, hard)
                     ok += g.path
+                    if (info.achievements.isNotEmpty()) ready++
                 }
                 prefs.raOfflinePaths = (if (due) emptySet() else done) + ok
                 if (due) prefs.raOfflineAt = System.currentTimeMillis()
+                if (now) OfflineGames.note = tr("Done: {0} of {1} ready", ready, todo.size)
             } finally {
                 offlineCaching = false
+                withContext(kotlinx.coroutines.NonCancellable + Dispatchers.Main) {
+                    OfflineGames.preparing = false
+                    if (OfflineGames.lists != null) loadOfflineGames()
+                    if (offlineAgain) { offlineAgain = false; cacheForOffline() }
+                }
             }
         }
     }
+
+    /** Favorites and Want to Play that a built-in emulator plays and RetroAchievements covers, with their console there. */
+    private fun offlineWanted(): List<Pair<Game, Int>> = (collections.favorites.mapNotNull(::gameAt) + wantGames).distinctBy { it.path }
+        .mapNotNull { g -> systemOf(g)?.raConsole?.takeIf { it != 0 && playsBuiltIn(g.systemId) }?.let { g to it } }
+
+    private fun playsBuiltIn(systemId: String) = Emulators.options(systemId).any { it.builtIn != null }
+
+    /** The Achievements page's Offline tab: what's kept for the player, and the wanted games that aren't. */
+    fun loadOfflineGames(onDone: () -> Unit = {}) {
+        val user = prefs.raPlayUser?.takeIf { prefs.raToken != null }
+        val wanted = offlineWanted()
+        val problem = when {
+            user == null -> tr("Sign in in Settings → RetroAchievements → Earn achievements in Deckard to earn them offline.")
+            raMode == RaMode.Off -> tr("Achievements are off: choose Casual in Settings → RetroAchievements → Mode.")
+            else -> null
+        }
+        viewModelScope.launch {
+            val kept = withContext(Dispatchers.IO) { user?.let { raConnect.offlineGames(it) }.orEmpty() }
+            // Kept before the ROM was written down: found by the game's name.
+            val local = kept.filter { it.id > 0 }.associate { k -> k.hash to (k.path?.let(::gameAt) ?: if (k.path == null) localForRa(k.id, k.title, k.consoleId) else null) }
+            val ready = kept.filter { it.ready }.mapNotNull { k ->
+                val g = local[k.hash]?.takeIf { playsBuiltIn(it.systemId) } ?: return@mapNotNull null   // no ROM here, nothing to play
+                g.path to OfflineGames.Ready(k.hash, k.id, k.title.ifBlank { g.title }, systemOf(g)?.name.orEmpty(), k.iconUrl, k.total, k.earned, k.waiting)
+            }.distinctBy { it.first }
+            val have = ready.map { it.first }.toSet()
+            val byPath = kept.filter { it.path != null }.associateBy { it.path }
+            val missing = if (user == null) emptyList() else wanted.map { it.first }.filter { it.path !in have }.map { g ->
+                val k = byPath[g.path]
+                OfflineGames.NotReady(g.path, g.title, systemOf(g)?.name.orEmpty(), when {
+                    k == null -> tr("Not ready yet")
+                    k.id == 0 -> tr("RetroAchievements doesn't know this version of the game")
+                    k.total == 0 -> tr("No achievements yet")
+                    else -> tr("Not ready yet")
+                })
+            }
+            OfflineGames.lists = OfflineGames.Lists(ready.map { it.second }.sortedBy { it.title.lowercase() }, missing.sortedBy { it.title.lowercase() },
+                problem, canPrepare = problem == null && wanted.isNotEmpty() && raUser != null)
+            onDone()
+        }
+    }
+
+    /** Settings → RetroAchievements → Games ready offline. */
+    fun openOfflineGames() { OfflineGames.show = true; open(Screen.Achievements) }
 
     /** "2024-11-01 12:34:56" (the Web API's UTC time) in seconds. */
     private fun raTime(s: String?): Long? = s?.let {

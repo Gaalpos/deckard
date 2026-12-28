@@ -61,6 +61,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.deckard.tr
+import app.deckard.wasabi.OfflineGames
 import app.deckard.wasabi.data.GameProgress
 import app.deckard.wasabi.data.Profile
 import app.deckard.wasabi.data.WantGame
@@ -91,12 +92,14 @@ fun HomeScreen(vm: AppViewModel) {
                     HomeTab.Browse -> BrowseTab(vm)
                     HomeTab.Library -> LibraryTab(vm)
                     HomeTab.Unlocks -> UnlocksTab(vm)
+                    HomeTab.Offline -> OfflineTab(vm)
                     HomeTab.Profile -> ProfileTab(vm, wide)
                     HomeTab.Settings -> SettingsTab(vm)
                 }
             }
             when (vm.tab) {
                 HomeTab.Library -> HintBar("A" to tr("Open"), "X" to tr("Want to Play"), "Y" to tr("Sort"), "L1/R1" to tr("Tabs"), REFRESH to tr("Refresh"))
+                HomeTab.Offline -> HintBar("A" to tr("Open"), "L1/R1" to tr("Tabs"), REFRESH to tr("Refresh"))
                 HomeTab.Profile -> HintBar(REFRESH to tr("Refresh"), "L1/R1" to tr("Tabs"), "Start" to tr("Settings"))
                 HomeTab.Settings -> HintBar("A" to tr("Change"), "Y" to tr("Move tab up"), "L1/R1" to tr("Tabs"), REFRESH to tr("Check for updates"))
                 HomeTab.Browse -> if (vm.searchQuery.isNotBlank()) {
@@ -448,6 +451,66 @@ private fun UnlocksTab(vm: AppViewModel) {
             }
         }
     }
+}
+
+@Composable
+private fun OfflineTab(vm: AppViewModel) {
+    val l = OfflineGames.lists ?: return LoadingView()
+    CardGrid(vm.listState(HomeTab.Offline)) {
+        fullWidthItem("about") {
+            Text(
+                l.problem ?: tr("These games earn achievements without a connection, in casual, in the built-in emulators; they're sent once there's one. A game is ready after playing it online once. Favorites and Want to Play get ready by themselves."),
+                color = if (l.problem != null) Palette.Text else Palette.Dim, fontSize = 12.sp,
+                modifier = Modifier.padding(start = 2.dp, top = 2.dp, bottom = 2.dp),
+            )
+        }
+        if (l.canPrepare) fullWidthItem("prepare") {
+            FocusRow("o:prepare", vm, onClick = { OfflineGames.note = null; OfflineGames.prepare?.invoke() }) {
+                Column(Modifier.weight(1f)) {
+                    Text(tr("Get Favorites and Want to Play ready now"), color = Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (OfflineGames.preparing) tr("Getting them ready…") else OfflineGames.note ?: tr("Before a trip, say. Otherwise it's done twice a day"),
+                        color = if (OfflineGames.preparing || OfflineGames.note != null) Palette.Accent else Palette.Dim, fontSize = 11.sp,
+                    )
+                }
+            }
+        }
+        fullWidthItem("ready") { OfflineHeader(tr("Ready offline"), l.ready.size) }
+        if (l.ready.isEmpty()) fullWidthItem("none") {
+            Text(tr("None yet"), color = Palette.Dim, fontSize = 12.sp, modifier = Modifier.padding(start = 2.dp))
+        }
+        items(l.ready, key = { it.hash }) { g ->
+            FocusRow("o:${g.hash}", vm, onClick = { vm.openGame(g.id, g.title) }) {
+                Thumb(g.iconUrl, 44.dp)
+                Column(Modifier.weight(1f)) {
+                    Text(g.title, color = Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(g.system, color = Palette.Dim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        tr("{0} of {1} achievements earned", g.earned, g.total) +
+                            if (g.waiting > 0) " · " + tr("{0} waiting to be sent", g.waiting) else "",
+                        color = Palette.Accent, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+        if (l.notReady.isNotEmpty()) {
+            fullWidthItem("missing") { OfflineHeader(tr("Not ready, from Favorites and Want to Play"), l.notReady.size) }
+            items(l.notReady, key = { "n:" + it.path }) { g ->
+                FocusRow("on:${g.path}", vm, onClick = { OfflineGames.openDetails?.invoke(g.path) }) {
+                    Column(Modifier.weight(1f)) {
+                        Text(g.title, color = Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(g.system, color = Palette.Dim, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(g.why, color = Palette.Soft, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OfflineHeader(text: String, count: Int) {
+    Text("$text · $count", color = Palette.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 2.dp, top = 8.dp, bottom = 2.dp))
 }
 
 @Composable

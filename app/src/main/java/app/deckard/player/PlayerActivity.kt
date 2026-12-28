@@ -1019,7 +1019,10 @@ class PlayerActivity : ComponentActivity() {
             if (prefs.raUser != null && !prefs.raPlayLeft) remindToSignIn()
             return
         }
-        val connect = RaConnect(this).apply { clientClause = Native.raUserAgentClause() }
+        val connect = RaConnect(this).apply {
+            clientClause = Native.raUserAgentClause()
+            romPath = intent.getStringExtra(EXTRA_ROM)
+        }
         RaBridge.connect = connect
         RaBridge.listener = ::onRaEvent
         io.execute {

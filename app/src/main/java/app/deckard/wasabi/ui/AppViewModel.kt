@@ -1,6 +1,7 @@
 package app.deckard.wasabi.ui
 
 import app.deckard.tr
+import app.deckard.wasabi.OfflineGames
 import kotlinx.coroutines.sync.withPermit
 import android.app.Application
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -77,12 +78,17 @@ sealed interface Load<out T> {
     data class Err(val message: String) : Load<Nothing>
 }
 
+/** Kept with the chosen tabs, to tell that they were chosen with the Offline one there. */
+private const val TABS_WITH_OFFLINE = "+offline"
+
 enum class HomeTab(val label: String) {
     Playing(tr("Playing")),
     ForYou(tr("For You")),
     WantToPlay(tr("Want to Play")),
     Library(tr("Library")),
     Unlocks(tr("Unlocks")),
+    /** Games whose achievements are kept on the device: see [OfflineGames]. */
+    Offline(tr("Offline")),
     Following(tr("Following")),
     Browse(tr("Browse")),
     Profile(tr("Profile")),
@@ -391,6 +397,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         ensureTab(t)
     }
 
+    /** Deckard's settings opened the page for its Offline tab. */
+    fun showOfflineIfAsked() {
+        if (!OfflineGames.show) return
+        OfflineGames.show = false
+        if (screen == Screen.Login) return
+        while (stack.size > 1) back()
+        if (HomeTab.Offline !in enabledTabs) toggleTab(HomeTab.Offline)
+        if (tab == HomeTab.Offline) ensureTab(tab) else selectTab(HomeTab.Offline)
+    }
+
     fun cycleTab(delta: Int) {
         val s = screen
         if (s is Screen.Game) {
@@ -492,6 +508,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         enabledTabs = prefs.tabs
             ?.split(',')?.mapNotNull { n -> HomeTab.entries.find { it.name == n } }?.toSet()
             ?.takeIf { s -> s.any { it != HomeTab.Settings } }
+            // Tabs chosen before there was an Offline one: it starts on.
+            ?.let { if (TABS_WITH_OFFLINE in prefs.tabs.orEmpty()) it else it + HomeTab.Offline }
             ?: HomeTab.entries.toSet()
         val default = HomeTab.entries.filter { it != HomeTab.Settings }
         val order = prefs.tabOrder.orEmpty().split(',')
@@ -547,7 +565,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val next = if (t in enabledTabs) enabledTabs - t else enabledTabs + t
         if (next.none { it != HomeTab.Settings }) return
         enabledTabs = next
-        prefs.tabs = HomeTab.entries.filter { it in next }.joinToString(",") { it.name }
+        prefs.tabs = HomeTab.entries.filter { it in next }.joinToString(",") { it.name } + "," + TABS_WITH_OFFLINE
         if (tab !in next) {
             tab = visibleTabs.first()
             ensureTab(tab)
@@ -1259,6 +1277,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         HomeTab.WantToPlay -> (wantToPlay as? Load.Ok)?.data.orEmpty().map { "w:${it.id}" }
         HomeTab.Library -> sortedLibrary().map { "g:${it.id}" }
         HomeTab.Unlocks -> (unlocks as? Load.Ok)?.data.orEmpty().map { "u:${it.achievementId}:${it.date}" }
+        HomeTab.Offline -> OfflineGames.lists?.let { l ->
+            (if (l.canPrepare) listOf("o:prepare") else emptyList()) + l.ready.map { "o:${it.hash}" } + l.notReady.map { "on:${it.path}" }
+        }.orEmpty()
         HomeTab.Following -> listOf("fmode") + (if (followMode == FollowMode.Following) following else followers)
             .let { (it as? Load.Ok)?.data.orEmpty().map { u -> "f:${u.user}" } }
         HomeTab.Browse -> if (searchQuery.isNotBlank()) searchResults().map { "sg:${it.id}" }
@@ -1322,6 +1343,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             HomeTab.WantToPlay -> wantToPlay
             HomeTab.Library -> library
             HomeTab.Unlocks -> unlocks
+            HomeTab.Offline -> { loadTab(t); return }   // from the device: always read again
             HomeTab.Following -> following
             HomeTab.Browse -> consoles
             HomeTab.Profile -> profile
@@ -1345,6 +1367,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         HomeTab.WantToPlay -> launchLoad("want", { wantToPlay = it }, { restoreFocus(t) }) { wantToPlay() }
         HomeTab.Library -> launchLoad("library", { library = it }, { restoreFocus(t) }) { library() }
         HomeTab.Unlocks -> launchLoad("unlocks", { unlocks = it }, { restoreFocus(t) }) { recentUnlocks() }
+        HomeTab.Offline -> OfflineGames.load?.invoke { restoreFocus(t) } ?: Unit
         HomeTab.Following -> launchLoad("following", { following = it }, { list ->
             prefs.followingNames = list.map { it.user.lowercase() }.toSet()   // for mastery notifications
             restoreFocus(t)

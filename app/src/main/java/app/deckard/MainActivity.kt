@@ -578,7 +578,11 @@ private fun App(vm: AppViewModel, wasabi: app.deckard.wasabi.ui.AppViewModel) {
                         app.deckard.wasabi.WasabiHost.findLocal = { id, title, console -> vm.localForRa(id, title, console)?.path }
                         app.deckard.wasabi.WasabiHost.play = { path -> vm.gameAt(path)?.let(vm::play) }
                         wasabi.followWebSignIn(vm.webSignedIn)
+                        app.deckard.wasabi.OfflineGames.load = { done -> vm.loadOfflineGames(done) }
+                        app.deckard.wasabi.OfflineGames.prepare = { vm.cacheForOffline(now = true) }
+                        app.deckard.wasabi.OfflineGames.openDetails = { path -> vm.gameAt(path)?.let(vm::openDetails) }
                         wasabi.start(vm.raUser, vm.raKey)
+                        wasabi.showOfflineIfAsked()
                     }
                     app.deckard.wasabi.WasabiApp(wasabi, Palette.Accent, backEnabled = !vm.homeMenu && !vm.homePanel, onExit = { vm.back() })
                 }

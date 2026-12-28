@@ -46,6 +46,9 @@ class RaConnect(context: Context) {
     val userAgent: String
         get() = "Deckard/$appVersion (Android ${Build.VERSION.RELEASE})" + (clientClause?.let { " $it" } ?: "")
 
+    /** The ROM the player has open, to know later which one a game's kept achievements are for. */
+    var romPath: String? = null
+
     /** The answer to one request. [status] < 0: no answer (no connection). */
     class Reply(val status: Int, val body: String?)
 
@@ -91,6 +94,7 @@ class RaConnect(context: Context) {
             val key = cacheKey(api, user, p)
             if (key != null && runCatching { JSONObject(reply.body!!).optBoolean("Success") }.getOrDefault(false)) {
                 cache(key, reply.body)
+                if (api == "achievementsets") p["m"]?.let { m -> romPath?.let { noteRom(m, it) } }
                 if (api == "startsession") lastGame = p["g"]
             }
             return reply
@@ -174,9 +178,11 @@ class RaConnect(context: Context) {
      * achievements (fetched again after a week) and its RA game id, or null
      * when RetroAchievements doesn't know the hash or can't be reached.
      * The same request rcheevos sends at a game's start, without starting a
-     * session, so the site doesn't show the game as being played.
+     * session, so the site doesn't show the game as being played. [path] is
+     * the ROM's, for [offlineGames].
      */
-    fun cacheGame(user: String, token: String, hash: String): Int? {
+    fun cacheGame(user: String, token: String, hash: String, path: String): Int? {
+        noteRom(hash, path)
         val key = "achievementsets_${safe(hash)}"
         val file = File(dir, "$key.json")
         val week = 7L * 24 * 3600 * 1000
@@ -213,6 +219,60 @@ class RaConnect(context: Context) {
             val j = JSONObject().put("Success", true).put("ServerNow", now)
                 .put("HardcoreUnlocks", arr(hard)).put("Unlocks", arr(soft))
             cache(key, j.toString())
+        }
+    }
+
+    /** A ROM RetroAchievements was asked about; its answer is kept on the device. */
+    class KeptGame(
+        val hash: String,
+        /** 0: RetroAchievements doesn't know this ROM. */
+        val id: Int,
+        val title: String, val consoleId: Int, val iconUrl: String?,
+        /** The ROM's path; null when it was kept before Deckard wrote it down. */
+        val path: String?,
+        val total: Int, val earned: Int, val waiting: Int,
+        /** Everything an offline start asks for is here. */
+        val ready: Boolean,
+    )
+
+    /** What's kept for [user], read from the same files an offline start uses. */
+    fun offlineGames(user: String): List<KeptGame> {
+        val login = File(dir, "login_${user.lowercase()}.json").isFile
+        val queued = queue().filter { it.optString("u").equals(user, ignoreCase = true) }.groupBy({ it.optString("g") }, { it.optInt("a") })
+        return dir.listFiles { f -> f.name.startsWith(SETS) && f.name.endsWith(".json") }.orEmpty().mapNotNull { f ->
+            runCatching {
+                val hash = f.name.removePrefix(SETS).removeSuffix(".json")
+                val j = JSONObject(f.readText())
+                val id = j.optInt("GameId")
+                val ids = officialIds(j)
+                val session = cached("session_${safe(user.lowercase())}_$id")?.let { JSONObject(it) }
+                val waiting = queued["$id"].orEmpty().filter { it in ids }.toSet()
+                val earned = listOf("Unlocks", "HardcoreUnlocks").flatMap { n ->
+                    val a = session?.optJSONArray(n) ?: JSONArray()
+                    (0 until a.length()).map { a.getJSONObject(it).optInt("ID") }
+                }.filter { it in ids }.toSet() + waiting
+                KeptGame(
+                    hash, id, j.optString("Title"), j.optInt("ConsoleId"), j.optString("ImageIconUrl").ifBlank { null },
+                    File(dir, "rom_$hash.txt").takeIf { it.isFile }?.readText(),
+                    ids.size, earned.size, waiting.size, login && id > 0 && session != null && ids.isNotEmpty(),
+                )
+            }.getOrNull()
+        }
+    }
+
+    /** The published achievements in an answer: not the unofficial ones, nor the server's own warnings. */
+    private fun officialIds(j: JSONObject): Set<Int> {
+        val sets = j.optJSONArray("Sets") ?: return emptySet()
+        return (0 until sets.length()).flatMap { i ->
+            val a = sets.getJSONObject(i).optJSONArray("Achievements") ?: JSONArray()
+            (0 until a.length()).map { a.getJSONObject(it) }.filter { it.optInt("Flags", 3) == 3 }.map { it.optInt("ID") }
+        }.filter { it in 1 until 101_000_000 }.toSet()
+    }
+
+    private fun noteRom(hash: String, path: String) {
+        runCatching {
+            val f = File(dir, "rom_${safe(hash)}.txt")
+            if (!f.isFile || f.readText() != path) f.writeText(path)
         }
     }
 
@@ -330,6 +390,7 @@ class RaConnect(context: Context) {
 
     companion object {
         const val DOREQUEST = "https://retroachievements.org/dorequest.php"
+        private const val SETS = "achievementsets_"
 
         private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
         private fun safe(s: String) = s.replace(Regex("[^A-Za-z0-9_.-]"), "_")

@@ -90,7 +90,7 @@ app/src/main/java/app/deckard/
   ui/SettingsScreen.kt   settings, emulators per system, RetroAchievements sign-in
   ui/SyncScreens.kt      Settings → Sync, API key, save conflict picker
   ui/RetroShelfScreen.kt Settings → Your data → RetroShelf: the code, QR code and link
-  wasabi/                the Achievements page: Wasabi (screens, view model, RA client), hosted by WasabiHost.kt
+  wasabi/                the Achievements page: Wasabi (screens, view model, RA client), hosted by WasabiHost.kt; OfflineGames.kt is its Offline tab, filled in by Deckard
   ui/PlayerScreens.kt    Settings → Emulation, Controls (remapping, menu-button shortcuts), Screen,
                          games with their own settings
   ui/ClubsScreen.kt      Clubs: what people are playing together now

@@ -221,6 +221,11 @@ RetroAchievements companion app, inside Deckard, with your Deckard sign-in
 - **For You**: the Achievement of the Week, games you're close to mastering,
   what people you follow are playing and picks from Want to Play
 - **Want to Play**, **Library** (sort with Y) and **Unlocks** (the last 30 days)
+- **Offline**: the games that earn achievements without a connection, with your
+  progress and any unlocks waiting to be sent, and the games in Favorites and
+  Want to Play that aren't ready, with the reason. "Get Favorites and Want to
+  Play ready now" does it on the spot. Also in Settings → RetroAchievements →
+  Games ready offline
 - **Following**: players you follow or (Y) your followers, with their games and progress
 - **Browse**: search every game with achievements, the most played games, hacks
   and every system (Y sorts, favorites a system)
@@ -712,7 +717,8 @@ you signed out yourself. Then pick a mode:
   you play a game online, its achievements are kept on the device. Games in
   Favorites and Want to Play don't wait for that: while online, Deckard
   keeps their achievements and your unlocks ready (twice a day, and right
-  away for a game newly added to either list), without showing them as
+  away for a game newly added to either list; the Achievements page's Offline
+  tab shows which are), without showing them as
   played on the site. Offline
   unlocks wait in a queue and are sent with their real unlock time once
   there's a connection (on the next game start, when Deckard comes back to
