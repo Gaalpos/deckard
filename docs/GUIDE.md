@@ -708,8 +708,9 @@ process and both processes write to the file, so it's read fresh each time.
 
 ### Achievements in the built-in player
 
-Settings → RetroAchievements → Earn achievements in Deckard signs in with
-your password once; Deckard keeps only the token RetroAchievements sends
+Setup asks for it after the profile sign-in, and Settings → RetroAchievements
+→ Earn achievements in Deckard does the same: it signs in with your password
+once; Deckard keeps only the token RetroAchievements sends
 back. It's separate from the profile sign-in, and reinstalling Deckard loses
 it: with a profile but without this, the player says so once a day, unless
 you signed out yourself. Then pick a mode:

@@ -86,9 +86,9 @@ icons, by the libretro team and contributors, under
 
 ## Achievements
 
-Sign in with your [RetroAchievements](https://retroachievements.org) account in
-Settings → RetroAchievements → **Earn achievements in Deckard**. They then unlock while
-you play in the built-in emulators, and what you earn offline is sent later.
+Sign in with your [RetroAchievements](https://retroachievements.org) account during
+setup, or in Settings → RetroAchievements → **Earn achievements in Deckard**. They then
+unlock while you play in the built-in emulators, and what you earn offline is sent later.
 
 No achievements in a game? RetroAchievements only knows some versions of each one, so
 another region's may work.

@@ -88,6 +88,7 @@ A pond at dusk: ribbits, tiny peepers, water drops and a splash	Un estanque al a
 A press of the round menu button opens the game's menu. Hold it and press another button for these. X on a row turns it off.	Una pulsación del botón redondo de menú abre el menú del juego. Mantenlo y pulsa otro botón para estos. X sobre una fila lo desactiva.
 A PSP game's own saves are folders in Deckard/saves/psp/SAVEDATA: put one there and load it from the game's menu.	Las partidas propias de un juego de PSP son carpetas en Deckard/saves/psp/SAVEDATA: pon una ahí y cárgala desde el menú del juego.
 A PSP game's own saves load from the game's menu (Deckard/saves/psp/SAVEDATA).	Las partidas propias de un juego de PSP se cargan desde el menú del juego (Deckard/saves/psp/SAVEDATA).
+A separate sign-in, so games in the built-in emulators unlock achievements on your RetroAchievements account. This one takes your password, once: Deckard doesn't keep it, only the sign-in token RetroAchievements sends back. You can skip this.	Es otra sesión, para que los juegos de los emuladores integrados desbloqueen logros en tu cuenta de RetroAchievements. Esta pide tu contraseña, una sola vez: Deckard no la guarda, solo el token de sesión que devuelve RetroAchievements. Puedes omitirlo.
 A shows a code to approve on your phone or computer · no password on the handheld	A muestra un código para aprobar en tu móvil u ordenador · sin contraseña en la portátil
 A soft kalimba, a breathy flute and a breeze that blooms	Una kalimba suave, una flauta susurrante y una brisa que florece
 A to change what it does · X to forget it	A para cambiar lo que hace · X para olvidarlo
@@ -379,6 +380,7 @@ Each square is a day; brighter means more unlocks	Cada cuadrado es un día; más
 Earn achievements in Deckard	Conseguir logros en Deckard
 Earned	Conseguido
 Earned offline · press A to send now	Conseguido sin conexión · pulsa A para enviar ahora
+Earning achievements	Conseguir logros
 Earning as {0}	Consigues logros como {0}
 Easy to find and copy off	Fácil de encontrar y copiar
 Edit pins	Editar fijados
@@ -1119,6 +1121,7 @@ Search this list	Buscar en esta lista
 Second controller	Segundo mando
 See achievements for your games	Ver los logros de tus juegos
 See it in Deckard's Screenshots	La verás en Capturas de Deckard
+See your achievements	Ver tus logros
 Sega CD games from America	Juegos de Sega CD de América
 Sega CD games from Europe	Juegos de Sega CD de Europa
 Sega CD games from Japan	Juegos de Sega CD de Japón
@@ -1160,9 +1163,9 @@ Sign in in Settings → RetroAchievements → Earn achievements in Deckard to ea
 Sign in to RetroAchievements	Inicia sesión en RetroAchievements
 Sign in to RetroAchievements in Settings to see your Want to Play list.	Inicia sesión en RetroAchievements, en Ajustes, para ver tu lista Quiero jugar.
 Sign in to RetroAchievements to see its pictures	Inicia sesión en RetroAchievements para ver sus imágenes
+Sign in to RetroAchievements to see the achievements of your games. You need your username and your Web API key (retroachievements.org → Settings → Authentication), not your password. You can skip this.	Inicia sesión en RetroAchievements para ver los logros de tus juegos. Necesitas tu nombre de usuario y tu clave de API web (retroachievements.org → Settings → Authentication), no tu contraseña. Puedes omitirlo.
 Sign in to RetroAchievements to see this game's achievements and your progress.	Inicia sesión en RetroAchievements para ver los logros de este juego y tu progreso.
 Sign in to retroachievements.org	Inicia sesión en retroachievements.org
-Sign in to see achievements for your games. You need your username and your Web API key (retroachievements.org → Settings → Authentication), not your password. You can skip this.	Inicia sesión para ver los logros de tus juegos. Necesitas tu nombre de usuario y tu clave de API web (retroachievements.org → Settings → Authentication), no tu contraseña. Puedes omitirlo.
 Sign out	Cerrar sesión
 Sign out of retroachievements.org?	¿Cerrar sesión en retroachievements.org?
 Sign out of Wasabi?	¿Cerrar sesión en Wasabi?
@@ -1171,6 +1174,7 @@ Signed in	Sesión iniciada
 Signed in on retroachievements.org · games can be added from their options (Start)	Sesión iniciada en retroachievements.org · los juegos se añaden desde sus opciones (Start)
 Signed in · details pages and achievement lists	Sesión iniciada · páginas de detalles y listas de logros
 Signed in · unlocks from the built-in player	Sesión iniciada · logros del reproductor integrado
+Signed in. Games in the built-in emulators unlock achievements on your account, offline too.	Sesión iniciada. Los juegos de los emuladores integrados desbloquean logros en tu cuenta, también sin conexión.
 Signed in. Press Y on any game to see its achievements.	Sesión iniciada. Pulsa Y en cualquier juego para ver sus logros.
 Signing in…	Iniciando sesión…
 Similar	Parecidos

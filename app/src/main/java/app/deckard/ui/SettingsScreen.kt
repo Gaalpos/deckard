@@ -683,6 +683,27 @@ fun RaSignInScreen(vm: AppViewModel) {
 /** Settings → earn achievements in the built-in player: username and password, traded once for a token. */
 @Composable
 fun RaPlaySignInScreen(vm: AppViewModel) {
+    Column(Modifier.fillMaxSize().background(Palette.Bg)) {
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Column(
+                Modifier.widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(tr("Earn achievements in Deckard"), style = Type.headline, color = Palette.Text)
+                Text(
+                    tr("Games in the built-in player unlock achievements on your RetroAchievements account. Sign in with your password once: Deckard keeps only the sign-in token RetroAchievements sends back, never the password."),
+                    style = Type.body, color = Palette.Dim,
+                )
+                RaPlayFields(vm, onDone = { vm.back() })
+            }
+        }
+        HintBar("DPad" to tr("Move"), "A" to tr("Select"), "B" to tr("Back"))
+    }
+}
+
+/** Username, password and the button that trades them for the player's token: in Settings and in setup. */
+@Composable
+internal fun RaPlayFields(vm: AppViewModel, onDone: () -> Unit) {
     var user by rememberSaveable { mutableStateOf(vm.raPlayUser ?: vm.raUser.orEmpty()) }
     var password by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { vm.clearRaError() }
@@ -695,45 +716,33 @@ fun RaPlaySignInScreen(vm: AppViewModel) {
         focusedTextColor = Palette.Text,
         unfocusedTextColor = Palette.Text,
     )
-    Column(Modifier.fillMaxSize().background(Palette.Bg)) {
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Column(
-                Modifier.widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(tr("Earn achievements in Deckard"), style = Type.headline, color = Palette.Text)
-                Text(
-                    tr("Games in the built-in player unlock achievements on your RetroAchievements account. Sign in with your password once: Deckard keeps only the sign-in token RetroAchievements sends back, never the password."),
-                    style = Type.body, color = Palette.Dim,
-                )
-                OutlinedTextField(
-                    value = user, onValueChange = { user = it },
-                    label = { Text(tr("Username")) }, singleLine = true,
-                    shape = RoundedCornerShape(18.dp), colors = fieldColors,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = password, onValueChange = { password = it },
-                    label = { Text(tr("Password")) }, singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    shape = RoundedCornerShape(18.dp), colors = fieldColors,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                vm.raError?.let { Text(it, style = Type.body, color = Palette.Error) }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    PillButton(
-                        if (vm.raBusy) tr("Signing in…") else tr("Sign in"),
-                        { vm.signInPlay(user, password) { password = ""; vm.back() } },
-                        icon = Icons.Rounded.EmojiEvents,
-                        primary = true,
-                        enabled = !vm.raBusy && user.isNotBlank() && password.isNotEmpty(),
-                    )
-                    if (vm.raBusy) ExpressiveLoading(32.dp)
-                }
-            }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedTextField(
+            value = user, onValueChange = { user = it },
+            label = { Text(tr("Username")) }, singleLine = true,
+            shape = RoundedCornerShape(18.dp), colors = fieldColors,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = password, onValueChange = { password = it },
+            label = { Text(tr("Password")) }, singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            shape = RoundedCornerShape(18.dp), colors = fieldColors,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        vm.raError?.let { Text(it, style = Type.body, color = Palette.Error) }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            PillButton(
+                if (vm.raBusy) tr("Signing in…") else tr("Sign in"),
+                { vm.signInPlay(user, password) { password = ""; onDone() } },
+                icon = Icons.Rounded.EmojiEvents,
+                primary = true,
+                // Stays on while it checks: turned off, it would lose the focus to a field, and the keyboard would cover the error.
+                enabled = user.isNotBlank() && password.isNotEmpty(),
+            )
+            if (vm.raBusy) ExpressiveLoading(32.dp)
         }
-        HintBar("DPad" to tr("Move"), "A" to tr("Select"), "B" to tr("Back"))
     }
 }

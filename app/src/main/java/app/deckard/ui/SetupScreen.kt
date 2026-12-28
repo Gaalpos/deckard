@@ -86,6 +86,7 @@ private enum class Step(val title: String) {
     Folder(tr("ROM folder")),
     Artwork(tr("Artwork")),
     Achievements(tr("Achievements")),
+    Earning(tr("Earning achievements")),
     Layout(tr("Home screen")),
     Shortcuts(tr("Shortcuts")),
     Scan(tr("Library")),
@@ -93,8 +94,8 @@ private enum class Step(val title: String) {
 
 /**
  * First-run setup: storage access → ROM folder → artwork → RetroAchievements
- * → home layout → shortcuts in games → scan. B goes back a step; every choice can be changed
- * later in Settings.
+ * (seeing achievements, then earning them) → home layout → shortcuts in games
+ * → scan. B goes back a step; every choice can be changed later in Settings.
  */
 @Composable
 fun SetupScreen(vm: AppViewModel) {
@@ -136,6 +137,7 @@ fun SetupScreen(vm: AppViewModel) {
                 Step.Folder -> FolderStep(vm, esde, ::next)
                 Step.Artwork -> ArtworkStep(vm, esde, ::next)
                 Step.Achievements -> AchievementsStep(vm, ::next)
+                Step.Earning -> EarningStep(vm, ::next)
                 Step.Layout -> LayoutStep(vm, ::next)
                 Step.Shortcuts -> ShortcutsStep(vm, ::next)
                 Step.Scan -> ScanStep(vm)
@@ -157,7 +159,8 @@ private fun StepFrame(
     content: @Composable () -> Unit,
 ) {
     val nextFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { requestFocusWhenReady(firstFocus ?: nextFocus) }
+    // Again when Skip becomes Next: signing in took away the field that had the focus.
+    LaunchedEffect(nextLabel) { requestFocusWhenReady(firstFocus ?: nextFocus) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth > maxHeight * 1.2f
         val column = Modifier.widthIn(max = if (wide) 720.dp else 560.dp).fillMaxWidth()
@@ -374,9 +377,9 @@ fun AchievementsStep(vm: AppViewModel, onNext: () -> Unit) {
     val signedIn = vm.raUser != null
     LaunchedEffect(Unit) { vm.clearRaError() }
     StepFrame(
-        title = "RetroAchievements",
+        title = tr("See your achievements"),
         body = if (signedIn) tr("Signed in. Press Y on any game to see its achievements.")
-        else tr("Sign in to see achievements for your games. You need your username and your Web API key (retroachievements.org → Settings → Authentication), not your password. You can skip this."),
+        else tr("Sign in to RetroAchievements to see the achievements of your games. You need your username and your Web API key (retroachievements.org → Settings → Authentication), not your password. You can skip this."),
         nextLabel = if (signedIn) tr("Next") else tr("Skip"),
         onNext = onNext,
         firstFocus = null,   // focus Skip/Next, so the keyboard doesn't pop up on its own
@@ -425,11 +428,38 @@ fun AchievementsStep(vm: AppViewModel, onNext: () -> Unit) {
                     { vm.signInRa(user, key) },
                     icon = Icons.Rounded.EmojiEvents,
                     primary = true,
-                    enabled = !vm.raBusy && user.isNotBlank() && key.isNotBlank(),
+                    // Stays on while it checks: turned off, it would lose the focus to a field, and the keyboard would cover the error.
+                    enabled = user.isNotBlank() && key.isNotBlank(),
                 )
                 if (vm.raBusy) ExpressiveLoading(32.dp)
             }
         }
+    }
+}
+
+/** The other sign-in: with the password, for the achievements to unlock in the built-in emulators. */
+@Composable
+private fun EarningStep(vm: AppViewModel, onNext: () -> Unit) {
+    val signedIn = vm.raPlayUser != null
+    StepFrame(
+        title = tr("Earn achievements in Deckard"),
+        body = if (signedIn) tr("Signed in. Games in the built-in emulators unlock achievements on your account, offline too.")
+        else tr("A separate sign-in, so games in the built-in emulators unlock achievements on your RetroAchievements account. This one takes your password, once: Deckard doesn't keep it, only the sign-in token RetroAchievements sends back. You can skip this."),
+        nextLabel = if (signedIn) tr("Next") else tr("Skip"),
+        onNext = onNext,
+        firstFocus = null,   // focus Skip/Next, so the keyboard doesn't pop up on its own
+    ) {
+        if (signedIn) {
+            OptionCard(
+                title = tr("Earning as {0}", vm.raPlayUser.orEmpty()),
+                subtitle = tr("Signed in · unlocks from the built-in player"),
+                icon = Icons.Rounded.SportsEsports,
+                selected = true,
+                onClick = {},
+            )
+            Spacer(Modifier.height(10.dp))
+            PillButton(tr("Sign out"), { vm.signOutPlay() })
+        } else RaPlayFields(vm, onDone = {})
     }
 }
 
