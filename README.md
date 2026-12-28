@@ -70,7 +70,7 @@ The [full guide](docs/GUIDE.md) explains each one, and every setting.
 | Nintendo 64 | [joey64-core](https://github.com/JoeysRetroHandhelds/joey64-core) | GPL-2.0-or-later |
 | PlayStation | [PCSX-ReARMed](https://github.com/libretro/pcsx_rearmed) | GPL-2.0-or-later |
 | PSP | [PPSSPP](https://github.com/hrydgard/ppsspp) | GPL-2.0-or-later |
-| GameCube (beta) | [Dolphin](https://github.com/libretro/dolphin) | GPL-2.0-or-later |
+| GameCube (experimental) | [Dolphin](https://github.com/libretro/dolphin) | GPL-2.0-or-later |
 | Mega Drive, Sega CD, 32X, Master System, Game Gear, SG-1000 (all beta) | [BlastEm](https://github.com/libretro/blastem) | GPL-3.0 |
 
 **Beta** means it hasn't been tried with real games of that system yet. Sega CD and 32X games

@@ -337,7 +337,7 @@ default unless you picked another emulator for that system in Deckard
 | N64 | [joey64-core](https://github.com/JoeysRetroHandhelds/joey64-core), Joey64's Mupen64Plus-Next fork, drawn with GLideN64 on OpenGL ES | GPL-2.0-or-later |
 | PSP | [PPSSPP](https://github.com/hrydgard/ppsspp), on OpenGL ES | GPL-2.0-or-later |
 | PS1 | [PCSX-ReARMed](https://github.com/libretro/pcsx_rearmed) | GPL-2.0-or-later |
-| GameCube (beta) | [Dolphin](https://github.com/libretro/dolphin), libretro's build, on OpenGL ES 3.2 | GPL-2.0-or-later |
+| GameCube (experimental) | [Dolphin](https://github.com/libretro/dolphin), libretro's build, on OpenGL ES 3.2 | GPL-2.0-or-later |
 | Mega Drive, Sega CD, 32X, Master System, Game Gear, SG-1000 (all beta) | [BlastEm](https://github.com/libretro/blastem), with [Deckard's changes](../native/patches/blastem-deckard.patch) | GPL-3.0 |
 
 **Beta** systems haven't been tried with real games yet; their emulator says

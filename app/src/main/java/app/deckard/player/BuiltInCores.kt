@@ -31,11 +31,11 @@ object BuiltInCores {
     val all = listOf(fceumm, mgba, mesens, melondsds, joey64, ppsspp, pcsx, dolphin, blastem)
 
     /** The systems that haven't been tried with real games yet: marked as beta wherever their emulator is named. */
-    private val beta = setOf("fds", "gc", "sg-1000", "mastersystem", "genesis", "megadrive", "gamegear", "segacd", "sega32x")
+    private val beta = setOf("fds", "sg-1000", "mastersystem", "genesis", "megadrive", "gamegear", "segacd", "sega32x")
     fun isBeta(systemId: String) = systemId in beta
 
     /** Whether every system [core] plays is one of those. */
-    fun isBeta(core: BuiltInCore) = core == dolphin || core == blastem
+    fun isBeta(core: BuiltInCore) = core == blastem
 
     /** The BIOS files [systemId]'s games can't start without in BlastEm and that aren't in the BIOS folder: none, all of them, or any one of the Sega CD's. */
     fun missingBios(systemId: String): List<String> = when (systemId) {
