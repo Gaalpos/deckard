@@ -257,9 +257,26 @@ class PlayerActivity : ComponentActivity() {
         /** When [stickMask] last changed, for the same. */
         var stickAt = 0L
 
-        fun release() {
+        /** Buttons held now that are part of a custom shortcut of several, whether it's on or not. */
+        val down = mutableSetOf<Int>()
+        /** The held ones that went into such a shortcut: they do nothing else until let go. */
+        val spent = mutableSetOf<Int>()
+        /** The shortcuts on now, and the joypad bits each presses. */
+        val combos = mutableMapOf<List<Int>, Int>()
+        /** The one that's rewinding. */
+        var rewinding: List<Int>? = null
+
+        fun releaseKeys() {
             keyMask = 0
             keysHeld.clear()
+            down.clear()
+            spent.clear()
+            combos.clear()
+            rewinding = null
+        }
+
+        fun release() {
+            releaseKeys()
             stickMask = 0
         }
     }
@@ -315,6 +332,43 @@ class PlayerActivity : ComponentActivity() {
     /** The button chosen is added to [capturing]'s, instead of taking its button's place. */
     internal var capturingMore by mutableStateOf(false)
     private var captureAsked = 0L
+
+    /** The panel's Custom shortcuts page, over the page it was opened from. */
+    internal var panelCustom by mutableStateOf(false)
+    /** The shortcut whose page is open, by its buttons; null: the list. */
+    internal var customKeys by mutableStateOf<List<Int>?>(null)
+    /** A new shortcut waits for its buttons: the ones held together until the first is let go. */
+    internal var capturingCustom by mutableStateOf(false)
+    internal var customHeld by mutableStateOf<List<Int>>(emptyList())
+    /** Buttons just chosen for it and still down: their release mustn't reach the panel. */
+    private val customSwallow = mutableSetOf<Int>()
+
+    internal fun captureCustom() {
+        capturing = null
+        capturingShortcut = null
+        captureAsked = android.os.SystemClock.uptimeMillis()
+        customHeld = emptyList()
+        capturingCustom = true
+    }
+
+    /** A page of the panel waits for a button. */
+    private val waitingForButton get() = capturing != null || capturingShortcut != null || capturingCustom
+
+    private fun stopWaiting() {
+        capturing = null
+        capturingShortcut = null
+        capturingCustom = false
+        customHeld = emptyList()
+    }
+
+    /** What a custom shortcut's buttons do: null for nothing at all. */
+    internal fun setCustom(keys: List<Int>, t: app.deckard.data.BackTarget?) = changeControls { it.copy(custom = it.custom + (keys to t)) }
+    internal fun forgetCustom(keys: List<Int>) = changeControls { it.copy(custom = it.custom - setOf(keys)) }
+
+    internal fun openCustom() {
+        customKeys = null
+        panelCustom = true
+    }
 
     /** The next button pressed is [act]'s, or with [more] one more of its. */
     internal fun capture(act: PlayerAction, more: Boolean = false) {
@@ -455,9 +509,11 @@ class PlayerActivity : ComponentActivity() {
     private fun back() {
         when {
             loadError != null -> quit()
-            capturing != null || capturingShortcut != null -> { capturing = null; capturingShortcut = null }
+            waitingForButton -> stopWaiting()
             editingScreens -> finishEditingScreens()
-            panelOpen && panelControls -> panelControls = false
+            panelOpen && panelCustom && customKeys != null -> customKeys = null
+            panelOpen && panelCustom -> { startSide = 1; panelCustom = false }
+            panelOpen && panelControls -> { startSide = 1; panelControls = false }
             panelOpen && panelCore && panelCoreAdvanced -> panelCoreAdvanced = false
             panelOpen && panelCore -> { panelCore = false; if (menuOpen) menuFirst?.let { runCatching { it.requestFocus() } } }
             panelOpen && cheats.page == GameCheats.Page.Found -> { cheats.note = null; cheats.page = GameCheats.Page.Mine }
@@ -524,11 +580,24 @@ class PlayerActivity : ComponentActivity() {
         if (requestedOrientation != android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         if (isDs && !editingScreens) applyDsLayout()
         applyBezel()
+        applyLights()
     }
+
+    /** The joystick lights as this game has them, when it does. */
+    private fun applyLights() {
+        app.deckard.data.StickLights.own = profileOn
+        app.deckard.data.StickLights.wear(settings.lights)
+    }
+
+    /** Buttons with something of their own to do, and shortcuts of several buttons held together ([PlayerSettings.custom]). */
+    private var ownButtons: Map<Int, app.deckard.data.BackTarget?> = emptyMap()
+    private var combos: Map<List<Int>, app.deckard.data.BackTarget?> = emptyMap()
 
     /** What each button does: a back button's own comes before anything else on it. */
     private fun readKeys() {
-        val back = settings.backButtons
+        val back = settings.ownButtons
+        ownButtons = back
+        combos = settings.custom.filterKeys { it.size > 1 }
         keyMasks = (dpadBits + settings.keyBits().filterKeys { it !in back }).mapValues { 1 shl it.value } +
             back.mapNotNull { (c, t) -> (t as? app.deckard.data.BackTarget.Buttons)?.let { c to it.mask } }
     }
@@ -745,7 +814,7 @@ class PlayerActivity : ComponentActivity() {
     internal fun openCoreOptions() {
         coreFromControls = false
         readCoreOptions()
-        panelControls = false; panelSlots = null; cheats.page = null
+        panelControls = false; panelCustom = false; panelSlots = null; cheats.page = null
         panelCore = true; panelCoreAdvanced = false
         if (!panelOpen) openPanel(core = true) else panelFirst?.let { runCatching { it.requestFocus() } }
     }
@@ -767,7 +836,7 @@ class PlayerActivity : ComponentActivity() {
             val list = app.deckard.data.GameSaves.list(rom, sys).filter { !it.inUse }
             runOnUiThread {
                 saves = list
-                panelControls = false; panelCore = false; panelAch = false; panelLights = false
+                panelControls = false; panelCustom = false; panelCore = false; panelAch = false; panelLights = false
                 panelSaves = true; panelSlots = null; cheats.page = null
                 if (!panelOpen) openPanel()
             }
@@ -805,7 +874,7 @@ class PlayerActivity : ComponentActivity() {
     /** The quick settings on the Achievements page. */
     internal fun openAchievements() {
         readAchievements()
-        panelControls = false
+        panelControls = false; panelCustom = false
         panelCore = false
         panelAch = true; panelSaves = false; panelSlots = null; cheats.page = null
         if (!panelOpen) openPanel(ach = true) else panelFirst?.let { runCatching { it.requestFocus() } }
@@ -1203,6 +1272,8 @@ class PlayerActivity : ComponentActivity() {
         rotationKeeper.start()
         app.deckard.data.ControllerStyle.read(this)
         app.deckard.data.StickLights.start(this)
+        app.deckard.data.StickLights.onOwn = { l -> if (profileOn) change { it.copy(lights = l) } }
+        applyLights()
         // Deckard's Settings may have been used meanwhile, with the game waiting (loading also sets the button guide).
         val now = PlayerSettings.load(this)
         raw = raw.copy(gameMenuTiles = now.gameMenuTiles, holdForMenu = now.holdForMenu, backButtons = now.backButtons)
@@ -1376,7 +1447,7 @@ class PlayerActivity : ComponentActivity() {
         note = null
         if (together) {
             startSide = side
-            panelControls = false
+            panelControls = false; panelCustom = false
             panelCore = false
             panelAch = false; panelSaves = false; panelLights = false; panelSlots = null; cheats.page = null
             readDevice()
@@ -1402,7 +1473,7 @@ class PlayerActivity : ComponentActivity() {
             return
         }
         menuOpen = false
-        panelControls = false
+        panelControls = false; panelCustom = false
         readDevice()
         panelOpen = true
         pauseGame()
@@ -1413,8 +1484,8 @@ class PlayerActivity : ComponentActivity() {
         panelCore = false
         panelAch = false; panelSaves = false; panelLights = false; panelSlots = null; cheats.page = null
         menuOpen = false
-        capturing = null
-        capturingShortcut = null
+        panelCustom = false
+        stopWaiting()
         resumeGame()
     }
 
@@ -1572,13 +1643,15 @@ class PlayerActivity : ComponentActivity() {
             hotkey(BIT_REWIND, false)
             return true
         }
+        if (event.action == KeyEvent.ACTION_UP && customSwallow.remove(code)) return true
+        if (capturingCustom && captureCustomKey(event, code)) return true
         if (swallowUp != 0 && event.keyCode == swallowUp && event.action == KeyEvent.ACTION_UP) {
             swallowUp = 0
             return true
         }
         // The panel's Controls page is waiting for a button: this one.
         if ((capturing != null || capturingShortcut != null) && event.action == KeyEvent.ACTION_DOWN &&
-            event.repeatCount == 0 && KeyEvent.isGamepadButton(event.keyCode) && code !in settings.backButtons
+            event.repeatCount == 0 && KeyEvent.isGamepadButton(event.keyCode) && code !in ownButtons
         ) {
             // Start, which asked for it, reported a second time.
             if (capturing != null && capturingMore && code == KeyEvent.KEYCODE_BUTTON_START && event.eventTime - captureAsked < 150) return true
@@ -1593,7 +1666,7 @@ class PlayerActivity : ComponentActivity() {
         // Side by side: L1 and R1 go from the menu to the quick settings and back.
         if (menuOpen && panelOpen && (event.keyCode == KeyEvent.KEYCODE_BUTTON_L1 || event.keyCode == KeyEvent.KEYCODE_BUTTON_R1)) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
-                if (event.keyCode == KeyEvent.KEYCODE_BUTTON_L1) { panelControls = false; menuFirst?.let { runCatching { it.requestFocus() } } }
+                if (event.keyCode == KeyEvent.KEYCODE_BUTTON_L1) { panelControls = false; panelCustom = false; menuFirst?.let { runCatching { it.requestFocus() } } }
                 else panelFirst?.let { runCatching { it.requestFocus() } }
             }
             return true
@@ -1608,8 +1681,9 @@ class PlayerActivity : ComponentActivity() {
         val player = playerOf(event, press) { one -> code == one.lastKey && event.eventTime - one.lastKeyAt < 150 }
         val pad = pads[player]
         if (press) { pad.lastKey = code; pad.lastKeyAt = event.eventTime }
-        // A back button with a shortcut of its own: no menu button needed.
-        (settings.backButtons[code] as? app.deckard.data.BackTarget.Direct)?.let { t ->
+        if (!menuHeld && comboKey(event, code, pad, player)) return true
+        // A button with a shortcut of its own: no menu button needed.
+        (ownButtons[code] as? app.deckard.data.BackTarget.Direct)?.let { t ->
             if (player != 0) return true
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
                 val duplicate = code == lastHotkey && event.eventTime - lastHotkeyTime < 150
@@ -1631,6 +1705,8 @@ class PlayerActivity : ComponentActivity() {
             }
             return true
         }
+        // Made to do nothing: Android mustn't turn it into something else (B into Back).
+        if (code in ownButtons && ownButtons[code] == null) return true
         val mask = keyMasks[code] ?: return super.dispatchKeyEvent(event)   // volume etc. stay Android's
         if (event.action == KeyEvent.ACTION_DOWN) pad.keysHeld.add(code)
         else if (event.action == KeyEvent.ACTION_UP) pad.keysHeld.remove(code)
@@ -1646,14 +1722,75 @@ class PlayerActivity : ComponentActivity() {
             return true
         }
         // Everything held, so letting go of a combination leaves what another button still presses.
-        pad.keyMask = pad.keysHeld.fold(0) { m, k -> m or (keyMasks[k] ?: 0) } and 0xFFFF
+        val keys = heldMask(pad)
+        pad.keyMask = keys or comboMask(pad)
         // Select + Start together: the menu (the game doesn't see the pair), unless one button was made to press both.
         val pair = (1 shl SELECT) or (1 shl START)
-        if (pad.keyMask and pair == pair && pad.keysHeld.none { (keyMasks[it] ?: 0) and pair == pair }) {
+        if (keys and pair == pair && pad.keysHeld.none { (keyMasks[it] ?: 0) and pair == pair }) {
             openMenu()
             return true
         }
         Native.setButtons(player, pad.keyMask or pad.stickMask)
+        return true
+    }
+
+    private fun heldMask(pad: Pad) = pad.keysHeld.fold(0) { m, k -> m or (keyMasks[k] ?: 0) } and 0xFFFF
+    private fun comboMask(pad: Pad) = pad.combos.values.fold(0) { m, x -> m or x }
+
+    /**
+     * The custom shortcuts of several buttons: on when the last of them goes down, off when any is let go.
+     * True when this button is busy with one, so nothing else sees it. The first one pressed does its usual
+     * thing until the others join: waiting for them would delay every press.
+     */
+    private fun comboKey(event: KeyEvent, code: Int, pad: Pad, player: Int): Boolean {
+        if (event.action == KeyEvent.ACTION_UP) {
+            pad.down.remove(code)
+            if (!pad.spent.remove(code)) return false
+            pad.combos.keys.removeAll { code in it }
+            if (pad.rewinding?.contains(code) == true) { pad.rewinding = null; hotkey(BIT_REWIND, false) }
+        } else {
+            if (event.action != KeyEvent.ACTION_DOWN) return false
+            if (code in pad.spent) return true
+            if (event.repeatCount > 0 || combos.none { code in it.key }) return false
+            pad.down.add(code)
+            val (keys, does) = combos.entries.filter { code in it.key && pad.down.containsAll(it.key) }.maxByOrNull { it.key.size } ?: return false
+            keys.forEach { k ->
+                // A hotkey that was one of them: as if let go.
+                if (pad.keysHeld.remove(k)) keyMasks[k]?.takeIf { it >= 1 shl 16 && player == 0 }?.let { hotkey(Integer.numberOfTrailingZeros(it), false) }
+            }
+            pad.spent.addAll(keys)
+            pad.combos.keys.removeAll { keys.containsAll(it) }   // a longer one takes over
+            when (does) {
+                is app.deckard.data.BackTarget.Buttons -> pad.combos[keys] = does.mask
+                is app.deckard.data.BackTarget.Direct -> if (player == 0) {
+                    pad.keyMask = heldMask(pad) or comboMask(pad)
+                    Native.setButtons(player, pad.keyMask or pad.stickMask)
+                    if (does.shortcut == Shortcut.Rewind) { pad.rewinding = keys; hotkey(BIT_REWIND, true) }
+                    else shortcut(does.shortcut, code)
+                    return true
+                }
+                null -> {}
+            }
+        }
+        pad.keyMask = heldMask(pad) or comboMask(pad)
+        Native.setButtons(player, pad.keyMask or pad.stickMask)
+        return true
+    }
+
+    /** A new custom shortcut's buttons: every one held when the first is let go. True when it took [event]. */
+    private fun captureCustomKey(event: KeyEvent, code: Int): Boolean {
+        val button = KeyEvent.isGamepadButton(event.keyCode) || app.deckard.data.BackButtons.code(event) != null
+        if (!button) return false
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            // A, which asked for it, reported a second time.
+            if (event.repeatCount == 0 && event.eventTime - captureAsked > 150 && code !in customHeld && customHeld.size < 4) customHeld = customHeld + code
+            return true
+        }
+        if (event.action != KeyEvent.ACTION_UP || code !in customHeld) return true
+        val keys = customHeld.sorted()
+        customSwallow.addAll(customHeld - code)
+        stopWaiting()
+        customKeys = keys
         return true
     }
 
@@ -1666,10 +1803,10 @@ class PlayerActivity : ComponentActivity() {
                 menuHeld = true
                 menuPlayer = player
                 comboUsed = false
-                pads[player].keyMask = 0
-                pads[player].keysHeld.clear()
+                if (pads[player].rewinding != null) hotkey(BIT_REWIND, false)
+                pads[player].releaseKeys()
                 Native.setButtons(player, pads[player].stickMask)
-                if (!twoButtons && raw.holdForMenu && loadError == null && !editingScreens && capturing == null && capturingShortcut == null) {
+                if (!twoButtons && raw.holdForMenu && loadError == null && !editingScreens && !waitingForButton) {
                     handler.postDelayed(menuHold, app.deckard.data.MenuButtons.HOLD_MS)
                 }
             }
@@ -1682,7 +1819,7 @@ class PlayerActivity : ComponentActivity() {
                 if (comboUsed) return
                 when {
                     loadError != null -> quit()
-                    capturing != null || capturingShortcut != null -> { capturing = null; capturingShortcut = null }
+                    waitingForButton -> stopWaiting()
                     editingScreens -> finishEditingScreens()
                     panelOpen -> closePanel()
                     menuOpen -> closeMenu()
@@ -1752,7 +1889,7 @@ class PlayerActivity : ComponentActivity() {
         if (raHardcore) return
         savesNote = null
         note = null
-        panelControls = false; panelCore = false; panelAch = false; panelLights = false; panelSaves = false
+        panelControls = false; panelCustom = false; panelCore = false; panelAch = false; panelLights = false; panelSaves = false
         panelSlots = save; cheats.page = null
         if (!panelOpen) openPanel()
     }
@@ -1768,7 +1905,7 @@ class PlayerActivity : ComponentActivity() {
         if (cheatsOff) return
         note = null
         cheats.note = null
-        panelControls = false; panelCore = false; panelAch = false; panelLights = false; panelSaves = false; panelSlots = null
+        panelControls = false; panelCustom = false; panelCore = false; panelAch = false; panelLights = false; panelSaves = false; panelSlots = null
         cheats.page = GameCheats.Page.Mine
         if (!panelOpen) openPanel()
     }
@@ -1964,7 +2101,7 @@ class PlayerActivity : ComponentActivity() {
         if (system == "gc") {
             // Pads name their triggers' axes one way or the other. With the menu button held they're a shortcut's.
             fun axis(a: Int, b: Int) = if (menuHeld && player == menuPlayer) 0f else maxOf(event.getAxisValue(a), event.getAxisValue(b))
-            fun travel(a: PlayerAction) = settings.keysFor(a).filter { it !in settings.backButtons }.maxOfOrNull {
+            fun travel(a: PlayerAction) = settings.keysFor(a).filter { it !in ownButtons && it !in pads[player].spent }.maxOfOrNull {
                 when (it) {
                     KeyEvent.KEYCODE_BUTTON_L2 -> axis(MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_BRAKE)
                     KeyEvent.KEYCODE_BUTTON_R2 -> axis(MotionEvent.AXIS_RTRIGGER, MotionEvent.AXIS_GAS)

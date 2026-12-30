@@ -28,6 +28,9 @@ object BackButtons {
     private fun isPad(e: KeyEvent) =
         e.device?.let { !it.isVirtual && it.sources and InputDevice.SOURCE_GAMEPAD == InputDevice.SOURCE_GAMEPAD } == true
 
+    /** The buttons of a shortcut someone made: "L1 + X". */
+    fun names(codes: List<Int>): String = codes.joinToString(" + ") { if (it < 0) name(it) else keyName(it) }
+
     fun name(code: Int): String = if (code < 0) tr("Button {0}", -code) else tr("Button {0}", keyName(code))
 }
 
@@ -44,6 +47,9 @@ sealed interface BackTarget {
     data class Direct(val shortcut: Shortcut) : BackTarget { override val id get() = "shortcut:${shortcut.name}" }
 
     val label: String get() = when (this) { is Buttons -> actions.joinToString(" + ") { it.label }; is Direct -> shortcut.label }
+
+    /** [label] with [core]'s names for its buttons. */
+    fun labelOn(core: String?): String = if (this is Buttons) actions.joinToString(" + ") { it.labelOn(core) } else label
 
     companion object {
         fun buttons(actions: Collection<PlayerAction>): BackTarget? =

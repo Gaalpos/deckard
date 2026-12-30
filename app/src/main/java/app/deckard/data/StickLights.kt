@@ -50,6 +50,21 @@ object StickLights {
         fun color(side: Side) = if (side == Side.Right) right else left
     }
 
+    /** Everything about them, as a game's own settings keep it ([PlayerSettings.lights]). */
+    data class Look(val on: Boolean, val left: Int, val right: Int, val level: Float, val effect: Effect, val split: Boolean, val speed: Float) {
+        fun toJson(): org.json.JSONObject = org.json.JSONObject().put("on", on).put("left", left).put("right", right)
+            .put("level", level.toDouble()).put("effect", effect.name).put("split", split).put("speed", speed.toDouble())
+
+        companion object {
+            fun from(o: org.json.JSONObject) = Look(
+                o.optBoolean("on"), o.optInt("left", 0xFFFFFF) and 0xFFFFFF, o.optInt("right", 0xFFFFFF) and 0xFFFFFF,
+                o.optDouble("level", 1.0).toFloat().coerceIn(0.01f, 1f),
+                Effect.entries.firstOrNull { it.name == o.optString("effect") } ?: Effect.Steady,
+                o.optBoolean("split"), o.optDouble("speed", 0.5).toFloat().coerceIn(0f, 1f),
+            )
+        }
+    }
+
     /** The device has them, and the service that changes them. */
     var available by mutableStateOf(false)
         private set
@@ -79,11 +94,90 @@ object StickLights {
         state = now
     }
 
+    // ---- a game's own ----
+
+    /** The usual lights, while a game's own are on the joysticks; also in a file, in case the game's process ends without a goodbye. */
+    private var usual: Look? = null
+    /** The game's own as last put on or changed. */
+    private var worn: Look? = null
+    /** The player's: a change goes to the game's own settings, through [onOwn], and the usual ones stay as they are. */
+    var own = false
+    var onOwn: ((Look) -> Unit)? = null
+
+    private fun look() = Look(state.on, state.left, state.right, state.level, effect, split, speed)
+
+    /** [l] on the joysticks while the game is on the screen; null: the usual ones again. */
+    fun wear(l: Look?) {
+        if (!showing || !available) return
+        if (l == null) { takeOff(); return }
+        if (l == worn) return
+        keepUsual()
+        worn = l
+        show(l)
+    }
+
+    private fun takeOff() {
+        val u = usual ?: return
+        usual = null
+        worn = null
+        show(u)
+        forgetUsual()
+    }
+
+    /** About to change something: in a game with its own settings, the usual lights are put aside first. */
+    private fun changing() { if (own && showing) keepUsual() }
+
+    private fun changed() {
+        if (usual == null) return
+        val l = look()
+        worn = l
+        onOwn?.invoke(l)
+    }
+
+    private fun show(l: Look) {
+        effect = l.effect
+        speed = l.speed
+        split = l.split
+        state = State(l.on, l.left, l.right, l.level)
+        put(LEVEL, "${l.level}")
+        putColors(l.left, l.right)
+        put(ON, if (l.on) "1,1" else "0,0")
+        animate()
+    }
+
+    private fun usualFile(c: Context) = java.io.File(c.filesDir, "stick-lights-usual.json")
+
+    private fun keepUsual() {
+        if (usual != null) return
+        val c = app ?: return
+        val u = look()
+        usual = u
+        RetroidService.io.execute { runCatching { usualFile(c).writeText(u.toJson().toString()) } }
+    }
+
+    /** After the lights are back: what puts them there is on its way before this. */
+    private fun forgetUsual() {
+        val c = app ?: return
+        RetroidService.io.execute { usualFile(c).delete() }
+    }
+
+    /** A game's lights left behind by a process that ended: the usual ones back. */
+    private fun recover() {
+        val c = app ?: return
+        if (usual != null || !available) return
+        val f = usualFile(c)
+        if (!f.exists()) return
+        runCatching { Look.from(org.json.JSONObject(f.readText())) }.getOrNull()?.let(::show)
+        forgetUsual()
+    }
+
     fun toggle() {
+        changing()
         val on = !state.on
         state = state.copy(on = on)
         put(ON, if (on) "1,1" else "0,0")
         if (on) animate() else if (effect != Effect.Steady) putColors(state.left, state.right)
+        changed()
     }
 
     // ---- effects ----
@@ -98,6 +192,7 @@ object StickLights {
     val speedFactor: Float get() = Math.pow(4.0, speed * 2.0 - 1.0).toFloat()
 
     fun changeSpeed(v: Float) {
+        changing()
         speed = (Math.round(v.coerceIn(0f, 1f) * 20) / 20f)
         keep()
     }
@@ -113,6 +208,7 @@ object StickLights {
 
     /** The next effect. Choosing one shows it: the lights go on. */
     fun nextEffect() {
+        changing()
         effect = Effect.entries[(effect.ordinal + 1) % Effect.entries.size]
         keep()
         if (effect == Effect.Steady) putColors(state.left, state.right)
@@ -125,6 +221,7 @@ object StickLights {
         load()
         read(c)
         showing = true
+        recover()
         animate()
     }
 
@@ -132,6 +229,7 @@ object StickLights {
     fun stop() {
         showing = false
         main.removeCallbacks(frame)
+        takeOff()
         if (available && effect != Effect.Steady && state.on) putColors(state.left, state.right)
     }
 
@@ -185,6 +283,7 @@ object StickLights {
 
     /** The effect and the chosen colors, for the other process and the next start. */
     private fun keep() {
+        if (usual != null) { changed(); return }   // a game's own, kept with its settings
         val c = app ?: return
         val text = org.json.JSONObject().put("effect", effect.name)
             .put("left", state.left).put("right", state.right).put("split", split).put("speed", speed.toDouble()).toString()
@@ -216,6 +315,7 @@ object StickLights {
 
     /** Both the same (the right one takes the left's color), or each its own. */
     fun toggleSplit() {
+        changing()
         if (split) {
             rightBefore = state.right
             split = false
@@ -228,6 +328,7 @@ object StickLights {
 
     /** [side]'s color, 0xRRGGBB. Choosing one shows it: the lights go on. */
     fun setColor(side: Side, rgb: Int) {
+        changing()
         setColors(if (side == Side.Right) state.left else rgb, if (side == Side.Left) state.right else rgb)
         if (!state.on) toggle()
     }
@@ -252,9 +353,11 @@ object StickLights {
 
     /** The lights' own brightness, 0..1; never quite dark (turning them off is for that). */
     fun setLevel(v: Float) {
+        changing()
         val percent = Math.round(v.coerceIn(0.01f, 1f) * 100)
         state = state.copy(level = percent / 100f)
         put(LEVEL, "${percent / 100f}")
+        changed()
     }
 
     private fun put(key: String, value: String) = RetroidService.put(key, value)

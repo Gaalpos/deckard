@@ -48,8 +48,8 @@ quick settings, quit.
   You choose for each system.
 - **Remembers your place:** close a game and it continues from there next time.
 - **Shaders, bezels, fast-forward and rewind**, for every game, one system or just one game.
-- **Your buttons:** change any of them, use the ones on the back, or make one button press
-  several, like L + R.
+- **Your buttons:** change any of them, use the ones on the back, or make your own
+  shortcuts: one button that presses L + R, or two held together that save the state.
 - **Screenshots:** take them while you play and look through them in Deckard.
 - **Achievements:** earn RetroAchievements in the built-in emulators, offline too.
 - **Covers and play time** for every game.

@@ -25,6 +25,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.AspectRatio
@@ -125,6 +128,7 @@ internal fun QuickPanel(a: PlayerActivity) {
                     (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / 2 < 400),
             ) {
                 when {
+                    a.panelCustom -> a.customKeys?.let { CustomPickPage(a, it) } ?: CustomPage(a)
                     a.panelControls -> ControlsPage(a)
                     a.panelCore -> CorePage(a)
                     a.cheats.page != null -> CheatsPage(a)
@@ -226,8 +230,9 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
     val lights = PanelItem(
         tr("Joystick lights"), tr("Stick lights"),
         if (!sticks.state.on) tr("Off") else if (sticks.effect == app.deckard.data.StickLights.Effect.Steady) sticks.state.colorName else sticks.effect.label,
-        tr("On or off, effect, brightness and colors"),
+        if (s.lights != null) tr("Only for this game") else tr("On or off, effect, brightness and colors"),
         Icons.Rounded.Lightbulb, { a.panelLights = true }, lit = sticks.state.on, dim = !sticks.state.on,
+        onDefault = if (s.lights == null) null else { { a.change { it.copy(lights = null) } } },
     )
     // The emulator's own, so for every game on it: with or without a game profile.
     LaunchedEffect(Unit) { a.readCoreOptions() }
@@ -287,6 +292,7 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
             isDefault = s.rewind, onDefault = { if (!s.rewind) a.toggleRewind() },
         ))
         if (!s.isHidden(app.deckard.data.GameRow.Controls)) add(PanelItem(tr("Controls and shortcuts"), tr("Controls"), "", tr("Which button does what in this game"), Icons.Rounded.Gamepad, { a.panelControls = true }))
+        if (!s.isHidden(app.deckard.data.GameRow.Controls)) add(customItem(a))
         // Start again: copied from the settings it would play with without a profile.
         val from = if (a.coreProfileOn) tr("{0} games'", a.coreName) else tr("every game's")
         add(PanelItem(
@@ -398,12 +404,20 @@ private fun ColumnScope.LightsPage(a: PlayerActivity) {
         onDispose { if (a.panelFirst === first) a.panelFirst = null }
     }
     val sticks = app.deckard.data.rememberStickLights()
-    PanelHeader(tr("Joystick lights"), tr("The joysticks show each change as you make it"))
+    PanelHeader(tr("Joystick lights"), if (a.profileOn) tr("Game profile · only for this game") else tr("The joysticks show each change as you make it"))
     Column(
         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         app.deckard.ui.StickLightRows(sticks, first, roomy = false)
+        if (a.profileOn) {
+            val mine = a.settings.lights != null
+            OptionCard(
+                tr("As in every game"), { a.change { it.copy(lights = null) } },
+                subtitle = if (mine) tr("Back to your usual lights: this game has its own") else tr("Your usual lights. Change anything above and this game keeps its own"),
+                icon = Icons.Rounded.RestartAlt, compact = true, selected = !mine,
+            )
+        }
         Spacer(Modifier.height(8.dp))
     }
     HintBar("A" to tr("Choose"), "←→" to tr("Adjust"), "B" to tr("Back"))
@@ -514,6 +528,100 @@ internal fun PanelRows(
     }
 }
 
+/** The panel's button for [CustomPage]. */
+private fun customItem(a: PlayerActivity, before: () -> Unit = {}): PanelItem {
+    val n = a.settings.custom.size
+    return PanelItem(
+        tr("Custom shortcuts"), tr("Custom shortcuts"), if (n == 0) "" else "$n",
+        tr("Any button, or several held together, does what you choose"),
+        Icons.Rounded.Bolt, { before(); a.openCustom() }, lit = n > 0,
+    )
+}
+
+private fun customScope(a: PlayerActivity) = if (a.profileOn) tr("Game profile · only for this game") else tr("For {0} games", a.coreName)
+
+/** The shortcuts someone made: a button, or several held together, and what it does instead. */
+@Composable
+private fun ColumnScope.CustomPage(a: PlayerActivity) {
+    val first = remember { FocusRequester() }
+    val custom = a.settings.custom
+    LaunchedEffect(custom.size) { requestFocusWhenReady(first) }
+    PanelHeader(tr("Custom shortcuts"), customScope(a))
+    Column(
+        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        OptionCard(
+            tr("New shortcut"), { a.captureCustom() },
+            subtitle = when {
+                !a.capturingCustom -> tr("A, then press a button, or hold several together")
+                a.customHeld.isEmpty() -> tr("Press it now, or hold several together…")
+                else -> tr("{0} · let go to choose what it does", app.deckard.data.BackButtons.names(a.customHeld))
+            },
+            icon = Icons.Rounded.Add, showCheck = false, compact = true, requester = first,
+        )
+        custom.forEach { (keys, does) ->
+            androidx.compose.runtime.key(keys) {
+                OptionCard(
+                    app.deckard.data.BackButtons.names(keys), { a.customKeys = keys },
+                    icon = Icons.Rounded.Bolt, showCheck = false, compact = true,
+                    modifier = Modifier.onX { a.forgetCustom(keys) },
+                    trailing = { if (does == null) Tag(tr("Nothing"), Palette.Dim) else Tag(does.labelOn(a.coreId)) },
+                )
+            }
+        }
+        if (custom.isEmpty()) Text(
+            tr("Say, R2 presses L + R, or Select + X saves the state. While you play, the buttons then do only that."),
+            style = Type.body, color = Palette.Dim, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+        )
+        Spacer(Modifier.height(8.dp))
+    }
+    if (custom.isEmpty()) HintBar("A" to tr("Choose"), "B" to tr("Back"))
+    else HintBar("A" to tr("Change"), "X" to tr("Remove"), "B" to tr("Back"))
+}
+
+/** What the shortcut on [keys] does: game buttons, all pressed together, or one of the player's actions. Kept once something is chosen. */
+@Composable
+private fun ColumnScope.CustomPickPage(a: PlayerActivity, keys: List<Int>) {
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { requestFocusWhenReady(first) }
+    val exists = keys in a.settings.custom
+    val now = a.settings.custom[keys]
+    PanelHeader(app.deckard.data.BackButtons.names(keys), now?.let { tr("Does: {0}", it.labelOn(a.coreId)) } ?: if (exists) tr("Does nothing") else tr("Choose what it does"))
+    Column(
+        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        PanelLabel(tr("Game buttons, pressed together"))
+        PlayerAction.entries.filter { !it.hotkey && it.usedBy(a.coreId) }.forEachIndexed { i, act ->
+            OptionCard(
+                act.labelOn(a.coreId), {
+                    val next = app.deckard.data.BackTarget.toggled(now, act)
+                    // The last one taken off: no shortcut, rather than one that does nothing.
+                    if (next == null) a.forgetCustom(keys) else a.setCustom(keys, next)
+                },
+                icon = Icons.Rounded.SportsEsports, compact = true, requester = if (i == 0) first else null,
+                selected = act in (now as? app.deckard.data.BackTarget.Buttons)?.actions.orEmpty(),
+            )
+        }
+        PanelLabel(tr("Or an action"))
+        Shortcut.entries.filter { a.isDs || (it != Shortcut.SwapScreens && it != Shortcut.NextLayout) }.forEach { sc ->
+            val t = app.deckard.data.BackTarget.Direct(sc)
+            OptionCard(
+                sc.label, { a.setCustom(keys, t); a.customKeys = null },
+                subtitle = if (sc == Shortcut.Rewind) tr("While it's held") else sc.about,
+                icon = Icons.Rounded.RadioButtonChecked, compact = true, selected = now == t,
+            )
+        }
+        OptionCard(
+            tr("Nothing"), { a.setCustom(keys, null); a.customKeys = null }, subtitle = tr("The game never sees it"),
+            icon = Icons.Rounded.Block, compact = true, selected = exists && now == null,
+        )
+        Spacer(Modifier.height(8.dp))
+    }
+    HintBar("A" to tr("Choose"), "B" to tr("Done"))
+}
+
 /** The panel's Controls page: A on a row, then the button for it. X turns a hotkey or shortcut off. */
 @Composable
 private fun ColumnScope.ControlsPage(a: PlayerActivity) {
@@ -530,7 +638,7 @@ private fun ColumnScope.ControlsPage(a: PlayerActivity) {
             val waiting = a.capturing == act
             OptionCard(
                 act.labelOn(a.coreId), { a.capture(act) },
-                subtitle = if (waiting) tr("Press {0} button for {1}…", if (a.capturingMore) tr("another") else tr("the"), act.labelOn(a.coreId)) else s.replaced(act),
+                subtitle = if (waiting) tr("Press {0} button for {1}…", if (a.capturingMore) tr("another") else tr("the"), act.labelOn(a.coreId)) else s.replaced(act, a.coreId),
                 icon = Icons.Rounded.SportsEsports, showCheck = false, compact = true,
                 requester = if (i == 0) first else null,
                 modifier = Modifier.onX { a.changeControls { it.removeKey(act) } }.onY { a.changeControls { it.assignDefault(act, a.coreId) } }.onStart { a.capture(act, more = true) },
@@ -578,7 +686,7 @@ private fun ColumnScope.ControlsPage(a: PlayerActivity) {
                 subtitle = when {
                     waiting -> tr("Press {0} button for {1}…", if (a.capturingMore) tr("another") else tr("the"), act.label)
                     key == null -> tr("Off · A to give it a button")
-                    s.replaced(act) != null -> s.replaced(act)
+                    s.replaced(act, a.coreId) != null -> s.replaced(act, a.coreId)
                     s.keysFor(act).size > 1 -> tr("X takes the last one off")
                     else -> tr("X turns it off")
                 },
@@ -671,6 +779,7 @@ private fun ColumnScope.CorePage(a: PlayerActivity) {
                 tr("Controls and shortcuts"), tr("Controls"), "", tr("Which button does what"),
                 Icons.Rounded.Gamepad, { a.coreFromControls = true; a.panelControls = true },
             ), if (back) first else null)
+            ListRow(customItem(a) { a.coreFromControls = true })
             PanelLabel(a.coreName)
         }
         if (a.coreId == "ppsspp" && !a.panelCoreAdvanced) {

@@ -96,6 +96,7 @@ A soft kalimba, a breathy flute and a breeze that blooms	Una kalimba suave, una 
 A to change what it does · X to forget it	A para cambiar lo que hace · X para olvidarlo
 A to look for other words (another title, or its name in another region)	A para buscar otras palabras (otro título, o su nombre en otra región)
 A turns a tab on or off (at least one stays on). Y moves it up, or use the arrows.	A muestra u oculta una pestaña (al menos una queda visible). Y la sube, o usa las flechas.
+A, then press a button, or hold several together	A y luego pulsa un botón, o mantén varios a la vez
 A: pick every system	A: elegir todos los sistemas
 A: pick none, then the ones you want	A: quitar todos y elegir los que quieras
 About	Acerca de
@@ -153,6 +154,7 @@ another	otro
 Another device	Otro dispositivo
 Another file	Otro archivo
 Another SNES emulator, such as Snes9x, may play it without the file: choose it in the game's options.	Otro emulador de SNES, como Snes9x, puede abrirlo sin el archivo: elígelo en las opciones del juego.
+Any button, or several held together, does what you choose	Cualquier botón, o varios a la vez, hace lo que elijas
 Any of them · X takes the last one off	Cualquiera de ellos · X quita el último
 App info	Información de la app
 Apps	Apps
@@ -161,6 +163,7 @@ Around the color wheel	Por toda la rueda de color
 Artwork	Carátulas
 Artwork for this game, or the console's	Ilustración de este juego, o la de la consola
 As big as it gets, in the game's shape	Lo más grande posible, con la forma del juego
+As in every game	Como en todos los juegos
 As the device sends them	Tal como los envía el dispositivo
 Automatic backups	Copias automáticas
 Automatic cover	Carátula automática
@@ -174,6 +177,7 @@ Back to Deckard	Volver a Deckard
 Back to the defaults	Volver a los valores por defecto
 Back to the saved state	Vuelve al estado guardado
 Back to the usual buttons	Volver a los botones de siempre
+Back to your usual lights: this game has its own	Vuelve a tus luces de siempre: este juego tiene las suyas
 Back up now	Hacer copia ahora
 Backing up	Haciendo la copia
 Backups	Copias de seguridad
@@ -234,6 +238,7 @@ Choose	Elegir
 Choose a file	Elegir un archivo
 Choose a file…	Elegir un archivo…
 Choose another folder	Elegir otra carpeta
+Choose what it does	Elige qué hace
 Choose which community lists appear in Browse	Elige qué listas de la comunidad aparecen en Explorar
 Chosen folder	Carpeta elegida
 Circle	Círculo
@@ -328,6 +333,7 @@ Custom 1	Personalizada 1
 Custom 1, 2 and 3 in turn	Personalizada 1, 2 y 3 por turnos
 Custom 2	Personalizada 2
 Custom 3	Personalizada 3
+Custom shortcuts	Atajos personalizados
 Cyan	Cian
 D-pad keyboard on Search	Teclado para la cruceta en Buscar
 Dark lines only, with no color mask	Solo líneas oscuras, sin máscara de color
@@ -365,6 +371,8 @@ Different	Distintos
 Disc {0} of {1}	Disco {0} de {1}
 Disc {0} of {1} is in	Está puesto el disco {0} de {1}
 Disc {0} of {1} is in · A puts in disc {2}	Está puesto el disco {0} de {1} · A pone el disco {2}
+Does nothing	No hace nada
+Does: {0}	Hace: {0}
 Done	Hecho
 Done: {0} of {1} ready	Hecho: {0} de {1} preparados
 Dot matrix	Matriz de puntos
@@ -497,6 +505,7 @@ Game Boy, Game Boy Color and GBA	Game Boy, Game Boy Color y GBA
 Game Boy: the console's own, in place of the emulator's	Game Boy: la de la consola, en lugar de la del emulador
 Game buttons	Botones del juego
 GAME BUTTONS	BOTONES DEL JUEGO
+Game buttons, pressed together	Botones del juego, pulsados a la vez
 game menu	menú del juego
 Game menu	Menú del juego
 Game profile	Perfil del juego
@@ -711,6 +720,7 @@ New achievement sets being made right now	Nuevos conjuntos de logros en preparac
 New collection	Nueva colección
 New collection…	Nueva colección…
 New ones	Nuevos
+New shortcut	Nuevo atajo
 Next	Siguiente
 Next custom DS layout	Siguiente disposición de DS personalizada
 Next shader	Siguiente shader
@@ -877,6 +887,7 @@ one	uno
 One press opens both, side by side · L1 R1 or the D-pad switch	Una pulsación abre los dos, lado a lado · L1 R1 o la cruceta cambian de uno a otro
 One quick check first	Antes, una comprobación rápida
 One: the menu button opens the left panel, or the game menu in a game	Uno: el botón de menú abre el panel izquierdo, o el menú del juego dentro de un juego
+Only for this game	Solo para este juego
 only games without a cover	solo juegos sin carátula
 ONLY IN GAMES	SOLO EN LOS JUEGOS
 Only the ones without a cover	Solo los que no tienen carátula
@@ -899,6 +910,7 @@ Opens Android's Wi-Fi	Abre el Wi-Fi de Android
 Opens the left panel over the game, which waits · a press still opens the game menu	Abre el panel izquierdo sobre el juego, que espera · una pulsación sigue abriendo el menú del juego
 Optional	Opcionales
 Options	Opciones
+Or an action	O una acción
 Orange	Naranja
 Other	Otra
 Other device	Otro dispositivo
@@ -989,6 +1001,7 @@ Press A to sign out of the website	Pulsa A para cerrar sesión en el sitio web
 Press again to delete	Pulsa otra vez para eliminar
 Press B again to exit	Pulsa B otra vez para salir
 Press any button on it while playing	Pulsa cualquier botón en él mientras juegas
+Press it now, or hold several together…	Púlsalo ahora, o mantén varios a la vez…
 Press it now…	Púlsalo ahora…
 Press once to start, again to stop	Pulsa una vez para empezar y otra para parar
 Press the button to hold with the menu button…	Pulsa el botón que irá junto con el de menú…
@@ -1104,6 +1117,7 @@ Saves exactly where you are, in one of {0} slots	Guarda justo donde estás, en u
 Saves the game's picture: see it in Deckard's Screenshots	Guarda la imagen del juego: la verás en Capturas de Deckard
 Saving on retroachievements.org…	Guardando en retroachievements.org…
 Saving…	Guardando…
+Say, R2 presses L + R, or Select + X saves the state. While you play, the buttons then do only that.	Por ejemplo, R2 pulsa L + R, o Select + X guarda el estado. Mientras juegas, esos botones harán solo eso.
 Scaling	Escalado
 Scanlines	Líneas de barrido
 Scanlines on a curved tube, darker at the corners	Líneas de barrido en un tubo curvo, más oscuro en las esquinas
@@ -1308,6 +1322,7 @@ The Game Boy Color's softer colors and grid	Los colores más suaves y la rejilla
 The Game Boy Pocket's gray dots	Los puntos grises de la Game Boy Pocket
 The first one used in a game is player 1, the next is player 2: NES, SNES, N64, GameCube, PlayStation and Sega	El primero que se usa en un juego es el jugador 1 y el siguiente, el 2: NES, SNES, N64, GameCube, PlayStation y Sega
 The game file isn't there anymore:\n{0}	El archivo del juego ya no está:\n{0}
+The game never sees it	El juego no lo recibe
 The game's own save is kept	La partida propia del juego se conserva
 The games in the shelf's row	Los juegos de la fila del estante
 The games stay; only the collection goes.	Los juegos se quedan; solo desaparece la colección.
@@ -1545,6 +1560,7 @@ Your playtime	Tu tiempo de juego
 Your RetroAchievements username or Web API key wasn't accepted.	No se aceptó tu nombre de usuario o clave de API web de RetroAchievements.
 Your second placement of the screens	Tu segunda colocación de las pantallas
 Your third placement of the screens	Tu tercera colocación de las pantallas
+Your usual lights. Change anything above and this game keeps its own	Tus luces de siempre. Cambia algo arriba y este juego guardará las suyas
 Your Want to Play list is empty. Add games to it on retroachievements.org and they show up here.	Tu lista Quiero jugar está vacía. Añade juegos en retroachievements.org y aparecerán aquí.
 Your Want to Play list is empty.\nAdd a game from its options: Start on the game.	Tu lista Quiero jugar está vacía.\nAñade un juego desde sus opciones: Start sobre el juego.
 {0} (Built-in)	{0} (integrado)
@@ -1568,6 +1584,7 @@ Your Want to Play list is empty.\nAdd a game from its options: Start on the game
 {0} didn't allow Deckard to start it.	{0} no permitió que Deckard lo iniciara.
 {0} didn't answer	{0} no respondió
 {0} does {1} instead (Back buttons)	{0} hace {1} en su lugar (Botones traseros)
+{0} does {1} instead (Custom shortcuts)	{0} hace {1} en su lugar (Atajos personalizados)
 {0} emulators	{0} emuladores
 {0} finished	{0} lo han terminado
 {0} followers	{0} seguidores
@@ -1637,6 +1654,7 @@ Your Want to Play list is empty.\nAdd a game from its options: Start on the game
 {0} · hosted by {1} · full	{0} · abierto por {1} · lleno
 {0} · hosted by {1} · you don't have this game	{0} · abierto por {1} · no tienes este juego
 {0} · hosted by {1} · {2}/{3} players	{0} · abierto por {1} · {2}/{3} jugadores
+{0} · let go to choose what it does	{0} · suelta para elegir qué hace
 {0} · screen, speed and controls: only this game (its profile is on)	{0} · pantalla, velocidad y controles: solo este juego (su perfil está activado)
 {0} · {1} games so far	{0} · {1} juegos hasta ahora
 {0} · {1} of {2}	{0} · {1} de {2}

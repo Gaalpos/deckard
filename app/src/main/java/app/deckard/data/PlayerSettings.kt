@@ -330,6 +330,13 @@ data class PlayerSettings(
     val secondPlayer: Boolean = true,
     /** Buttons on the back, by [BackButtons.code], and what each does (null: nothing). Every game's, never a game's own. */
     val backButtons: Map<Int, BackTarget?> = emptyMap(),
+    /**
+     * Shortcuts someone made: a button, or several held together (sorted, by [BackButtons.code] or key code),
+     * and what it does instead (null: nothing). A game's own or its emulator's, before [backButtons].
+     */
+    val custom: Map<List<Int>, BackTarget?> = emptyMap(),
+    /** The joystick lights while the game plays: only ever a game's own; null follows the usual ones. */
+    val lights: StickLights.Look? = null,
     val filters: Map<String, ScreenFilter> = emptyMap(),
     val scalings: Map<String, Scaling> = emptyMap(),
     /** Artwork around the picture, by system. */
@@ -411,7 +418,7 @@ data class PlayerSettings(
         val p = core?.let { coreProfiles[it] }?.takeIf { it.on }?.s?.keysOn(core) ?: return keysFromAll(core)
         return copy(
             fastForward = p.fastForward, fastForwardSpeed = p.fastForwardSpeed, fastForwardToggle = p.fastForwardToggle,
-            rewind = p.rewind, keys = p.keys, extraKeys = p.extraKeys, rightStickDpad = p.rightStickDpad, leftStickDpad = p.leftStickDpad, rumble = p.rumble, shortcuts = p.shortcuts,
+            rewind = p.rewind, keys = p.keys, extraKeys = p.extraKeys, rightStickDpad = p.rightStickDpad, leftStickDpad = p.leftStickDpad, rumble = p.rumble, shortcuts = p.shortcuts, custom = p.custom,
             // A core plays several systems (mGBA: Game Boy and GBA): each keeps its own.
             filters = filters + p.filters, scalings = scalings + p.scalings, bezels = bezels + p.bezels,
             dsLayout = p.dsLayout, dsScreens = p.dsScreens, dsScreensTall = p.dsScreensTall, dsMore = p.dsMore,
@@ -455,7 +462,7 @@ data class PlayerSettings(
         val p = profiles[game]?.takeIf { it.on }?.s?.keysOn(core) ?: return base
         return base.copy(
             fastForward = p.fastForward, fastForwardSpeed = p.fastForwardSpeed, fastForwardToggle = p.fastForwardToggle,
-            rewind = p.rewind, keys = p.keys, extraKeys = p.extraKeys, rightStickDpad = p.rightStickDpad, leftStickDpad = p.leftStickDpad, rumble = p.rumble, shortcuts = p.shortcuts,
+            rewind = p.rewind, keys = p.keys, extraKeys = p.extraKeys, rightStickDpad = p.rightStickDpad, leftStickDpad = p.leftStickDpad, rumble = p.rumble, shortcuts = p.shortcuts, custom = p.custom, lights = p.lights,
             filters = base.filters + (system to p.filter(system)), scalings = base.scalings + (system to p.scaling(system)),
             bezels = base.bezels + (system to p.bezel(system)),
             dsLayout = p.dsLayout, dsScreens = p.dsScreens, dsScreensTall = p.dsScreensTall, dsMore = p.dsMore,
@@ -609,9 +616,15 @@ data class PlayerSettings(
         .filter { it != PlayerAction.FastForward || fastForward }
         .flatMap { a -> keysFor(a).map { it to a.bit } }.toMap()
 
-    /** What one of [a]'s buttons does instead, when it was given something of its own ([backButtons]). */
-    fun replaced(a: PlayerAction): String? = keysFor(a).firstOrNull { it in backButtons }
-        ?.let { tr("{0} does {1} instead (Back buttons)", keyName(it), backButtons[it]?.label ?: "nothing") }
+    /** What single buttons do on their own terms: the shortcuts made for this game or emulator, then every game's back buttons. */
+    val ownButtons: Map<Int, BackTarget?> get() = backButtons + custom.filterKeys { it.size == 1 }.mapKeys { it.key.first() }
+
+    /** What one of [a]'s buttons does instead, when it was given something of its own ([ownButtons]). */
+    fun replaced(a: PlayerAction, core: String? = null): String? =
+        keysFor(a).firstOrNull { listOf(it) in custom }
+            ?.let { tr("{0} does {1} instead (Custom shortcuts)", keyName(it), custom[listOf(it)]?.labelOn(core) ?: tr("nothing")) }
+            ?: keysFor(a).firstOrNull { it in backButtons }
+                ?.let { tr("{0} does {1} instead (Back buttons)", keyName(it), backButtons[it]?.label ?: tr("nothing")) }
 
     fun filter(system: String) = filters[system] ?: ScreenFilter.Sharp
     fun scaling(system: String) = scalings[system] ?: Scaling.Fit
@@ -705,6 +718,8 @@ data class PlayerSettings(
         .put("leftStickDpad", leftStickDpad)
         .put("rumble", rumble)
         .put("backButtons", JSONObject().apply { backButtons.forEach { (c, t) -> put("$c", t?.id ?: "") } })
+        .put("custom", JSONObject().apply { custom.forEach { (k, t) -> put(k.joinToString(","), t?.id ?: "") } })
+        .apply { lights?.let { put("lights", it.toJson()) } }
         // Shortcuts are off unless given a button; a file without this is from when they were on.
         .put("shortcutsOptIn", true)
         .put("filters", JSONObject().apply { filters.forEach { (s, f) -> put(s, f.name) } })
@@ -778,6 +793,11 @@ data class PlayerSettings(
                 backButtons = j.optJSONObject("backButtons")?.let { o ->
                     o.keys().asSequence().mapNotNull { c -> c.toIntOrNull()?.let { it to BackTarget.from(o.optString(c)) } }.toMap()
                 } ?: emptyMap(),
+                custom = j.optJSONObject("custom")?.let { o ->
+                    o.keys().asSequence().map { k -> k.split(',').mapNotNull { it.toIntOrNull() }.sorted() to BackTarget.from(o.optString(k)) }
+                        .filter { it.first.isNotEmpty() }.toMap()
+                } ?: emptyMap(),
+                lights = j.optJSONObject("lights")?.let { StickLights.Look.from(it) },
                 filters = enumMap(j.optJSONObject("filters")) { n -> ScreenFilter.entries.firstOrNull { it.name == n } },
                 scalings = enumMap(j.optJSONObject("scalings")) { n -> Scaling.entries.firstOrNull { it.name == n } },
                 bezels = enumMap(j.optJSONObject("bezels")) { n -> Bezel.entries.firstOrNull { it.name == n } },

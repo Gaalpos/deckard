@@ -528,7 +528,9 @@ the paused game, like SteamOS's quick access menu:
   asks Retroid's own system service, which runs as root; it's only ever sent
   the lights' three settings, the controller style's three and turning
   the device off (see `data/RetroidService.kt`). An effect changes
-  the color setting several times a second.
+  the color setting several times a second. With the Game profile on,
+  what you change here is that game's own: your usual lights come back when
+  you leave it. "As in every game", or X on the button, drops them.
 - **Resolution** (3D consoles): how big the emulator draws the picture, for
   every game on it. A picks the next one, X goes back to the default (the one
   that fills the screen), marked "(default)". An N64 game takes it from its
@@ -537,8 +539,8 @@ the paused game, like SteamOS's quick access menu:
   On, it has its own settings, shown right under the switch with a note
   saying they're only for this game (they start as a copy of the ones it
   plays with and are kept if it's turned off again): the DS's screen layout
-  and screens, shader, scaling, bezel, fast-forward, rewind, and **controls
-  and shortcuts**. The rest of the panel stays as it is: brightness and
+  and screens, shader, scaling, bezel, fast-forward, rewind, **controls
+  and shortcuts**, custom shortcuts and, once changed, the joystick lights. The rest of the panel stays as it is: brightness and
   volume are the same for every game. The settings for every game are in
   Settings → Emulation.
 
@@ -687,6 +689,13 @@ A turns one on or off, X forgets it (a game's own still come first).
   while playing (menus aren't affected), until X forgets it. A back button has to reach Android as one of its
   own; one the device's own software already turned into A, L1 and so on
   can't be told apart from it, and Deckard says so.
+- **Custom shortcuts** (in a game: right panel, under Controls and shortcuts; it's also in the
+  game menu's Emulator settings): make your own. New shortcut, then press any button, or hold
+  several together and let go, and choose what it does: a game button, several pressed
+  together (R2 as L + R), an action (Select + X to save the state) or nothing. A changes one, X removes
+  it. They're the game's own with its Game profile on, otherwise for every game of that
+  emulator, and come before Back buttons. With several buttons, the first one you
+  press still does its usual thing until the others join it.
 - **Screenshots** (left panel, or pinned) shows the ones you took, newest
   first: A opens one (left and right for the next), Y shares it, X twice
   deletes it. They're PNGs in `Pictures/Deckard`, named after the game, with
