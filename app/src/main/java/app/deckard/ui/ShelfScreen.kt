@@ -642,7 +642,6 @@ fun ShelfMenu(vm: AppViewModel) {
                         val subtitle = when (item) {
                             MenuItem.Library -> gameCount(vm.totalGames)
                             MenuItem.Achievements -> vm.raUser ?: tr("Sign in to RetroAchievements")
-                            MenuItem.Together -> tr("Join a game hosted on this Wi-Fi")
                             MenuItem.Profile -> vm.profile.shownName
                             MenuItem.PlayTime -> if (vm.totalPlaySeconds > 0) playtime(vm.totalPlaySeconds) + tr(" in all") else null
                             MenuItem.Settings -> vm.newRelease?.let { tr("Deckard {0} is out", it.version) }
