@@ -9,6 +9,7 @@ Everything Deckard does, in detail. New here? Start with the [README](../README.
 - [Apps and the home app](#apps-and-the-home-app)
 - [Search](#search)
 - [Play time and backups](#play-time-and-backups)
+  - [Profile](#profile)
 - [Achievements](#achievements)
 - [Play together (beta)](#play-together-beta)
 - [Clubs](#clubs)
@@ -180,6 +181,21 @@ play time (Start again). This covers time counted from other devices so
 far too. What they play later still counts, and the games stay in
 Recently played.
 
+L1 and R1 go between Play time's three pages:
+
+- **Games**: the total for each one.
+- **Sessions**: each time you played, by day, with when it began and ended. Two
+  plays on the same day are two sessions; back in the same game within 10 minutes, it's
+  still the same one. A game's own are in its details page and its options (Start).
+- **Stats**: the hours of the day, days of the week and days you play most, how long
+  each session is, and your most played games and genres. Y picks the last 7 or 30 days,
+  the last year or all of it. Genres come from ES-DE's game lists and, when you're
+  signed in, RetroAchievements.
+
+Sessions are kept from version 0.66 on: what was played before only has a total. They're
+in the backups, so other devices' are here too, marked as theirs. In the built-in
+emulators the time with the device asleep doesn't count.
+
 Settings → Your data → Backups writes one JSON file
 (`deckard-<device>-<id>-<date>.json`) with the settings, collections,
 player settings and this device's play history. Automatic backups run
@@ -192,6 +208,19 @@ syncs: every device writes only its own history and adds up the newest
 backup of each other device, so nothing counts twice. Game paths under the
 ROM folder are stored relative to it, so devices with their games in
 different places still match.
+
+### Profile
+Side menu → Profile (or pin it): your name, a line about you, a picture and shelves of
+what you choose. A or Start edits it: A shows or hides a shelf, Y picks it up to move it.
+The shelves:
+
+- **Favorite games** and up to five more of your own, each with its name and games.
+- **Recently played**, **Most played** and **How I play** (your stats in short).
+- From RetroAchievements, signed in: the **latest achievements**, the games you've
+  **mastered and beaten**, and the **people you follow** there.
+
+It's only on this device and in its backups: Deckard has no accounts, and nobody else
+sees it.
 
 ### RetroShelf
 
@@ -421,9 +450,16 @@ melonDS DS's settings has the other ways.
 
 **Language**: Deckard is in English and Spanish. It starts in the device's
 language when it has it; choose the other on the first page of setup, or in
-Settings → Look and feel → Language (Deckard starts over). GameCube, DS and PSP
-games that come in several languages start in it too. Emulators' own advanced
+Settings → Look and feel → Language (Deckard starts over). Emulators' own advanced
 options stay in English where the emulator has no translation.
+
+**Games' language and region** (Settings → Emulation) are apart from Deckard's. The
+language is Deckard's until you choose another, for games that come in several on
+DS, PSP and GameCube, and Japanese on Neo Geo Pocket and WonderSwan; it counts from
+the game's next start. The region (Automatic by default) is for Sega games that run on
+several consoles, and for NES games whose name doesn't say theirs, where Europe means
+50 Hz. Everything else runs as where it's from. An emulator's own option, changed on its
+page, goes first.
 
 In a game, the menu button (the round button under a Retroid Pocket
 Classic's screen, or a pad's Home button) or Select + Start opens the menu: Resume, Save
@@ -515,7 +551,10 @@ the paused game, like SteamOS's quick access menu:
   the Bluetooth settings (Back comes back to the game).
 - **Brightness** while playing (the system's until it's changed; A goes
   back to the system's) and **volume** (the device's, for every app):
-  left and right change them, or touch the bar.
+  left and right change them, or touch the bar. With the Game profile on, a change is
+  only for that game, and your usual levels come back when you leave it. A or X goes back
+  to every game's. A game's own volume is for the device's speaker: with headphones,
+  Bluetooth or a TV connected, the volume isn't touched.
 - **Rotation**: Android's own auto-rotate, the same switch as in its
   quick settings (on: the screen turns with the device, and portrait suits
   the DS's stacked screens).
@@ -546,8 +585,8 @@ the paused game, like SteamOS's quick access menu:
   saying they're only for this game (they start as a copy of the ones it
   plays with and are kept if it's turned off again): the DS's screen layout
   and screens, shader, scaling, bezel, fast-forward, rewind, controls and
-  shortcuts (on their own page) and, once changed, the joystick lights. The rest of the panel stays as it is: brightness and
-  volume are the same for every game. The settings for every game are in
+  shortcuts (on their own page) and, once changed, the brightness, the volume and the
+  joystick lights. The switch always shows: it can be moved, not hidden. The settings for every game are in
   Settings → Emulation.
 
 **Liquid glass** (Settings → Look and feel, off by default) makes the whole interface see-through:

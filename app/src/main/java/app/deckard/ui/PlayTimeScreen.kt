@@ -41,14 +41,15 @@ import androidx.compose.ui.unit.sp
 fun PlayTimeScreen(vm: AppViewModel) {
     val first = remember { FocusRequester() }
     // On arrival, and on the first game after switching between list and grid.
-    LaunchedEffect(vm.playTimeGrid) { requestFocusWhenReady(first) }
+    val tab = vm.plays.tab
+    LaunchedEffect(vm.playTimeGrid, tab) { if (tab == PlayTab.Games) requestFocusWhenReady(first) }
     val rows = remember(vm.played, vm.totalGames) {
         vm.played.entries.filter { it.value.seconds > 0 }.sortedByDescending { it.value.seconds }
             .mapNotNull { (path, r) -> vm.gameByPath(path)?.let { it to r } }
     }
     // X or Start asks first; the question goes after a few seconds, or when focus moves on.
     LaunchedEffect(vm.playTimeArmed) { if (vm.playTimeArmed != null) { delay(4_000); vm.playTimeArmed = null } }
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.playTimeArmed = null; vm.playTimeFocus = null } }
+    androidx.compose.runtime.DisposableEffect(tab) { onDispose { vm.playTimeArmed = null; vm.playTimeFocus = null } }
     // After a game's time goes, focus stays where it was: on the game that took its place.
     var focusedIndex by remember { mutableIntStateOf(0) }
     val again = remember { FocusRequester() }
@@ -75,7 +76,11 @@ fun PlayTimeScreen(vm: AppViewModel) {
             Column(Modifier.weight(1f)) {
                 Text(tr("Play time"), style = Type.headline, color = Palette.Text)
                 Text(
-                    tr("Counted from when a game starts until Deckard is back on screen."),
+                    when (tab) {
+                        PlayTab.Games -> tr("The time each game was on the screen, played from Deckard.")
+                        PlayTab.Sessions -> tr("Each time you played. Back in the same game within 10 minutes is the same session.")
+                        PlayTab.Stats -> tr("When, how long and what you play.")
+                    },
                     style = Type.body, color = Palette.Dim,
                 )
             }
@@ -89,8 +94,11 @@ fun PlayTimeScreen(vm: AppViewModel) {
                 }
             }
         }
+        TabStrip(PlayTab.entries, tab, { it.label }) { vm.plays.pick(it) }
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-            if (rows.isEmpty()) {
+            if (tab == PlayTab.Sessions) SessionList(vm, vm.plays.all)
+            else if (tab == PlayTab.Stats) StatsTab(vm)
+            else if (rows.isEmpty()) {
                 Text(
                     tr("Play something and its time shows up here."), style = Type.body, color = Palette.Dim,
                     modifier = Modifier.padding(24.dp).focusRequester(first),
@@ -165,7 +173,9 @@ fun PlayTimeScreen(vm: AppViewModel) {
                 }
             }
         }
-        if (rows.isEmpty()) HintBar("Y" to if (vm.playTimeGrid) tr("List") else tr("Grid"), "B" to tr("Back"))
+        if (tab == PlayTab.Sessions) HintBar("A" to tr("Details"), "L1/R1" to tr("Tabs"), "B" to tr("Back"))
+        else if (tab == PlayTab.Stats) HintBar("Y" to tr("Last 7 days, 30 days, year or all"), "L1/R1" to tr("Tabs"), "B" to tr("Back"))
+        else if (rows.isEmpty()) HintBar("Y" to if (vm.playTimeGrid) tr("List") else tr("Grid"), "B" to tr("Back"))
         else HintBar("A" to tr("Details"), "Y" to if (vm.playTimeGrid) tr("List") else tr("Grid"), "X" to tr("Remove"), "Start" to tr("Remove all"), "B" to tr("Back"))
     }
 }

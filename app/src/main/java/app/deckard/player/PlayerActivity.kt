@@ -423,6 +423,16 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
+    /** The game is on the screen, for the play sessions; every minute it says so again. */
+    private val stillPlaying = object : Runnable {
+        override fun run() {
+            markPlay(app.deckard.data.PlayMarks.STILL)
+            handler.postDelayed(this, app.deckard.data.PlayMarks.EVERY_MS)
+        }
+    }
+
+    private fun markPlay(what: Char) = app.deckard.data.PlayMarks.note(this, what, intent.getStringExtra(EXTRA_ROM).orEmpty())
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -443,9 +453,11 @@ class PlayerActivity : ComponentActivity() {
         windowManager.currentWindowMetrics.bounds.let { viewW = it.width().toFloat(); viewH = it.height().toFloat() }
         raw = PlayerSettings.load(this)
         raPins = raw.raPins[gameKey].orEmpty()
-        Native.setLanguage(app.deckard.Lang.current.retro)
+        Native.setLanguage(app.deckard.data.GameLanguage.now(this).retro, app.deckard.Lang.current.retro)
         // Deckard's defaults (the resolution that fills the screen), the core's options as chosen in Deckard, then the ones Deckard sets itself.
         app.deckard.data.CoreOptions.defaults(this, coreId).forEach { (k, v) -> Native.setOption(k, v) }
+        // The region of a game whose name doesn't say it.
+        app.deckard.data.GameRegion.options(coreId, app.deckard.data.GameRegion.now(this), File(intent.getStringExtra(EXTRA_ROM).orEmpty()).name).forEach { (k, v) -> Native.setOption(k, v) }
         raw.coreOptions[coreId]?.forEach { (k, v) -> if (!app.deckard.data.CoreOptions.managed(k)) Native.setOption(k, v) }
         // mGBA draws a Super Game Boy border around SGB games unless told not to.
         Native.setOption("mgba_sgb_borders", if (raw.sgbBorders) "ON" else "OFF")
@@ -587,13 +599,45 @@ class PlayerActivity : ComponentActivity() {
         applyBlackFrames()
         bezel = settings.bezel(system)
         window.attributes = window.attributes.apply {
-            screenBrightness = settings.brightness ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            screenBrightness = shownBrightness ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
         }
         // The game turns the way Android's auto-rotate says.
         if (requestedOrientation != android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         if (isDs && !editingScreens) applyDsLayout()
         applyBezel()
         applyLights()
+        applyVolume()
+    }
+
+    /** This game's own brightness, else the one for every game; null follows the system's. */
+    internal val shownBrightness: Float? get() = settings.gameBrightness ?: settings.brightness
+
+    /** The game's own volume counts only on the device's speaker (see [app.deckard.data.GameVolume]). */
+    internal val ownVolumeFits: Boolean get() = app.deckard.data.GameVolume.onSpeaker(this)
+
+    /** What this game's own volume was put on as: only a real change goes to its settings. */
+    private var wornVolume: Float? = null
+    private var onScreen = false
+
+    /** This game's volume while it's on the screen, or the usual one again. */
+    private fun applyVolume() {
+        if (!onScreen) return
+        val own = settings.gameVolume
+        if (own == wornVolume) return
+        wornVolume = own
+        if (own != null) app.deckard.data.GameVolume.wear(this, own) else app.deckard.data.GameVolume.takeOff(this)
+        volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+    }
+
+    /** Leaving the screen: what the volume buttons changed is the game's too, and the usual one is back. */
+    private fun leaveVolume() {
+        onScreen = false
+        val own = wornVolume ?: return
+        wornVolume = null
+        if (!ownVolumeFits || !app.deckard.data.GameVolume.isOn(this)) return
+        val now = app.deckard.data.GameVolume.now(this)
+        if (volumeMax > 0 && Math.round(now * volumeMax) != Math.round(own * volumeMax)) change { it.copy(gameVolume = now) }
+        app.deckard.data.GameVolume.takeOff(this)
     }
 
     /** The joystick lights as this game has them, when it does. */
@@ -966,21 +1010,31 @@ class PlayerActivity : ComponentActivity() {
     internal fun toggleRotation() { autoRotate = app.deckard.data.SystemRotation.toggle(this) }
 
     /** Brightness up or down a step ([dir] ±1), starting from the system's when it follows it. */
-    internal fun stepBrightness(dir: Int) = setBrightness((settings.brightness ?: systemBrightness) + dir * 0.05f)
+    internal fun stepBrightness(dir: Int) = setBrightness((shownBrightness ?: systemBrightness) + dir * 0.05f)
 
     internal fun setBrightness(v: Float) {
         val b = (Math.round(v.coerceIn(0.05f, 1f) * 20) / 20f)
-        changeShared { it.copy(brightness = b) }
+        if (profileOn) change { it.copy(gameBrightness = b) } else changeShared { it.copy(brightness = b) }
     }
 
-    internal fun followSystemBrightness() = changeShared { it.copy(brightness = null) }
+    /** Back a step: from this game's own to every game's, and from that to the system's. */
+    internal fun followSystemBrightness() =
+        if (profileOn) change { it.copy(gameBrightness = null) } else changeShared { it.copy(brightness = null) }
 
     private val audio by lazy { getSystemService(AudioManager::class.java) }
 
     internal fun changeVolume(v: Int) {
+        if (profileOn && volumeMax > 0 && ownVolumeFits) {
+            val own = v.coerceIn(0, volumeMax).toFloat() / volumeMax
+            change { it.copy(gameVolume = own) }
+            return
+        }
         audio.setStreamVolume(AudioManager.STREAM_MUSIC, v.coerceIn(0, volumeMax), 0)
         volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
     }
+
+    /** This game's own volume off: the usual one again. */
+    internal fun usualVolume() { if (profileOn && settings.gameVolume != null) change { it.copy(gameVolume = null) } }
 
     /** Fast-forward: off, then 2×, 3×, 4×. */
     internal fun cycleFastForward(by: Int = 1) = changeControls { it.stepFastForward(by) }
@@ -1296,8 +1350,13 @@ class PlayerActivity : ComponentActivity() {
         glView?.onResume()
         Native.audioStart()
         running = !paused
+        app.deckard.data.GameVolume.takeOff(this)   // one left behind by a game that ended without a goodbye
         readDevice()
+        onScreen = true
+        applyVolume()
         handler.postDelayed(autosave, 10_000)
+        markPlay(app.deckard.data.PlayMarks.SHOWN)
+        handler.postDelayed(stillPlaying, app.deckard.data.PlayMarks.EVERY_MS)
     }
 
     override fun onPause() {
@@ -1309,7 +1368,10 @@ class PlayerActivity : ComponentActivity() {
         rotationKeeper.stop()
         app.deckard.data.StickLights.stop()
         handler.removeCallbacks(autosave)
+        handler.removeCallbacks(stillPlaying)
         if (loadError != null) return
+        markPlay(app.deckard.data.PlayMarks.LEFT)
+        leaveVolume()
         running = false
         Native.audioStop()
         rumble.want(0)

@@ -176,7 +176,7 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     icon = Icons.Rounded.Refresh, showCheck = false,
                     onClick = { vm.toggleAutoScan() },
                     onDefault = { vm.chooseAutoScan(true) },
-                    trailing = { if (vm.autoScan) Tag(tr("On"), default = true) else Tag(tr("Off"), Palette.Dim) },
+                    trailing = { SwitchMark(vm.autoScan, default = vm.autoScan) },
                 )
                 OptionCard(
                     title = tr("D-pad keyboard on Search"),
@@ -184,7 +184,7 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     icon = Icons.Rounded.Keyboard, showCheck = false,
                     onClick = { vm.toggleSearchKeys() },
                     onDefault = { vm.chooseSearchKeys(false) },
-                    trailing = { if (vm.searchKeys) Tag(tr("On")) else Tag(tr("Off"), Palette.Dim, default = true) },
+                    trailing = { SwitchMark(vm.searchKeys, default = !vm.searchKeys) },
                 )
 
                 Section(tr("Collections"))
@@ -215,6 +215,7 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
 
                 if (page == SettingsPage.Emulation) {
                     EmulationSystems(vm, first, ::req, ::go)
+                    GamePlace(vm)
                     PlayerSection(
                         vm,
                         controlsRequester = req(Screen.Controls),
@@ -256,7 +257,7 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     icon = Icons.Rounded.Star, showCheck = false,
                     onClick = { vm.showSecondRow(!vm.homeSecondRow) },
                     onDefault = { vm.showSecondRow(true) },
-                    trailing = { Tag(if (vm.homeSecondRow) tr("Shown") else tr("Hidden"), default = vm.homeSecondRow) },
+                    trailing = { SwitchMark(vm.homeSecondRow, default = vm.homeSecondRow) },
                 )
                 OptionCard(
                     title = tr("Pinned"),
@@ -289,7 +290,7 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     subtitle = if (autoRotate.value) tr("Android's auto-rotate: the screen turns with the device") else tr("Android's auto-rotate is off"),
                     icon = Icons.Rounded.ScreenRotation, showCheck = false,
                     onClick = { autoRotate.value = app.deckard.data.SystemRotation.toggle(context) },
-                    trailing = { if (autoRotate.value) Tag(tr("On")) else Tag(tr("Off"), Palette.Dim) },
+                    trailing = { SwitchMark(autoRotate.value) },
                 )
                 val sticks = app.deckard.data.rememberStickLights()
                 if (sticks.available) OptionCard(
@@ -308,7 +309,7 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                 )
                 OptionCard(
                     title = if (Lang.current == Lang.Language.English) "Language" else tr("Language") + " · Language",
-                    subtitle = tr("Deckard's, and the one games start in when they have it · A changes it, and Deckard starts over"),
+                    subtitle = tr("Deckard's own · A changes it, and Deckard starts over. The games' is in Emulation"),
                     icon = Icons.Rounded.Language, showCheck = false,
                     onClick = {
                         val all = Lang.Language.entries
@@ -324,7 +325,7 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     icon = Icons.Rounded.Fullscreen, showCheck = false,
                     onClick = { vm.toggleFullscreen() },
                     onDefault = { if (!vm.fullscreen) vm.toggleFullscreen() },
-                    trailing = { if (vm.fullscreen) Tag(tr("On"), default = true) else Tag(tr("Off"), Palette.Dim) },
+                    trailing = { SwitchMark(vm.fullscreen, default = vm.fullscreen) },
                 )
                 OptionCard(
                     title = tr("Button guide"),
@@ -333,7 +334,7 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     icon = Icons.Rounded.SportsEsports, showCheck = false,
                     onClick = { vm.toggleButtonGuide() },
                     onDefault = { vm.playerDefault { it.copy(buttonGuide = true) } },
-                    trailing = { if (vm.player.buttonGuide) Tag(tr("On"), default = true) else Tag(tr("Off"), Palette.Dim) },
+                    trailing = { SwitchMark(vm.player.buttonGuide, default = vm.player.buttonGuide) },
                 )
                 OptionCard(
                     title = tr("Accent color"),
@@ -357,7 +358,7 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                     icon = Icons.Rounded.BlurOn, showCheck = false,
                     onClick = { vm.chooseGlass(!Glass.on) },
                     onDefault = { vm.chooseGlass(false) },
-                    trailing = { SwitchMark(Glass.on) },
+                    trailing = { SwitchMark(Glass.on, default = !Glass.on) },
                 )
                 if (Glass.on) {
                     val clear = Math.round(Glass.amount * 100)
@@ -723,6 +724,31 @@ internal fun Section(title: String) {
     Text(
         title.uppercase(), style = Type.label, color = Palette.Accent,
         modifier = Modifier.padding(start = 6.dp, top = 12.dp, bottom = 2.dp),
+    )
+}
+
+/** Settings → Emulation: the language and the region games start with. */
+@Composable
+private fun GamePlace(vm: AppViewModel) {
+    Section(tr("Games' language and region"))
+    val languages = listOf<app.deckard.data.GameLanguage?>(null) + app.deckard.data.GameLanguage.entries
+    val l = vm.gameLanguage
+    OptionCard(
+        title = tr("Games' language"),
+        subtitle = tr("For games in several languages, on DS, PSP and GameCube (and Japanese on Neo Geo Pocket and WonderSwan) · from their next start"),
+        icon = Icons.Rounded.Language, showCheck = false,
+        onClick = { vm.chooseGameLanguage(languages[(languages.indexOf(l) + 1) % languages.size]) },
+        onDefault = { vm.chooseGameLanguage(null) },
+        trailing = { Tag(l?.label ?: tr("Deckard's · {0}", app.deckard.data.GameLanguage.ofDeckard.label), default = l == null) },
+    )
+    val regions = app.deckard.data.GameRegion.entries
+    OptionCard(
+        title = tr("Games' region"),
+        subtitle = tr("For Sega games made for several, and NES ones whose name doesn't say. The rest run as where they're from"),
+        icon = Icons.Rounded.Public, showCheck = false,
+        onClick = { vm.chooseGameRegion(regions[(vm.gameRegion.ordinal + 1) % regions.size]) },
+        onDefault = { vm.chooseGameRegion(app.deckard.data.GameRegion.Auto) },
+        trailing = { Tag(vm.gameRegion.label, default = vm.gameRegion == app.deckard.data.GameRegion.Auto) },
     )
 }
 

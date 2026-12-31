@@ -75,6 +75,12 @@ app/src/main/java/app/deckard/
                          numbers: retrace app/build/outputs/mapping/release/mapping.txt report.txt
                          (the same commit's build makes the same mapping)
   data/Backup.kt         backup files: write, list, restore, other devices' play time
+  data/PlaySessions.kt   each play: the player's own notes of it (PlayMarks) and the list made from them
+  data/PlayStats.kt      the numbers behind the stats' charts, with no Android in it
+  data/GameGenres.kt     a game's genre, from ES-DE's lists or RetroAchievements
+  data/ProfilePage.kt    the Profile's name, picture and shelves (profile.json)
+  data/GameLanguage.kt   the language and region games start with, as each emulator takes them
+  data/GameVolume.kt     a game's own volume, and putting the usual one back
   ui/Theme.kt            palette, motion, shapes, type
   ui/Components.kt       focus cards, pill buttons, wavy progress, loading, hint bar
   ui/Art.kt              cover image with a system-colored placeholder
@@ -99,7 +105,10 @@ app/src/main/java/app/deckard/
   ui/PlayerScreens.kt    Settings → Emulation, Controls (remapping, menu-button shortcuts), Screen,
                          games with their own settings
   ui/ClubsScreen.kt      Clubs: what people are playing together now
-  ui/PlayTimeScreen.kt   time played per game, as a list or a grid
+  ui/PlayTimeScreen.kt   Play time: its three pages and the time per game, as a list or a grid
+  ui/SessionsScreen.kt   its Sessions page, and one game's own
+  ui/StatsScreen.kt      its Stats page: the charts
+  ui/ProfileScreen.kt    the Profile and its edit pages
   ui/UpdateScreen.kt     new version page, Settings' update row and About links
   ui/MenuOptionsScreen.kt Settings → Left panel: options, order and hidden items
   ui/PanelOptionsScreen.kt Settings → Right panel: the quick settings' options, order and hidden rows

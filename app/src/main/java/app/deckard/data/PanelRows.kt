@@ -31,7 +31,7 @@ enum class GameRow(override val label: String, override val about: String, val o
     Performance(tr("Performance overlay"), tr("Frames per second and more, in a corner")),
     Controls(tr("Controls and shortcuts"), tr("Which button does what")),
     Screenshot(tr("Screenshot"), tr("Takes one of the game")),
-    ThisGame(tr("Game profile"), tr("Gives a game its own settings, shown only while it's on")),
+    ThisGame(tr("Game profile"), tr("Gives a game its own settings, shown only while it's on. Always in the panel")),
     DsLayout(tr("Screen layout (DS)"), tr("How the DS's two screens sit"), ofProfile = true),
     DsMove(tr("Move and resize screens (DS)"), tr("The custom layouts' editor"), ofProfile = true),
     Shader(tr("Shader"), tr("The picture's filter"), ofProfile = true),
@@ -62,7 +62,10 @@ val PlayerSettings.panelOrder: List<PanelEntry>
 val PlayerSettings.profileOrder: List<GameRow>
     get() = ordered(GameRow.entries.filter { it.ofProfile }).filterIsInstance<GameRow>()
 
-fun PlayerSettings.isHidden(row: PanelEntry) = row.name in if (row is GameRow) gameRowsHidden else panelRowsHidden
+/** The Game profile's switch can't be hidden: without it, a game with its own settings has no way back. */
+val PanelEntry.canHide: Boolean get() = this != GameRow.ThisGame
+
+fun PlayerSettings.isHidden(row: PanelEntry) = row.canHide && row.name in if (row is GameRow) gameRowsHidden else panelRowsHidden
 
 /** The rows home's panel shows, in order. */
 val PlayerSettings.panelRows: List<PanelRow> get() = panelOrder.filterIsInstance<PanelRow>().filter { !isHidden(it) }
@@ -79,6 +82,7 @@ fun PlayerSettings.movePanelRow(row: PanelEntry, by: Int): PlayerSettings? {
 }
 
 fun PlayerSettings.togglePanelRow(row: PanelEntry): PlayerSettings {
+    if (!row.canHide) return this
     fun Set<String>.toggled() = if (row.name in this) this - row.name else this + row.name
     return if (row is GameRow) copy(gameRowsHidden = gameRowsHidden.toggled()) else copy(panelRowsHidden = panelRowsHidden.toggled())
 }

@@ -14,6 +14,7 @@
  · A edits it and puts it in use	 · A la edita y la pone en uso
  · A follows the system's	 · A sigue el del sistema
  · A opens its settings	 · A abre sus ajustes
+ · A to choose them	 · A para elegirlos
  · add it as a folder in Syncthing-Fork	 · añádela como carpeta en Syncthing-Fork
  · Advanced	 · Avanzados
  · automatic	 · automática
@@ -63,6 +64,7 @@
 1 point	1 punto
 1 pt	1 pt
 1 save conflict	1 conflicto de partidas
+1 session	1 sesión
 1 unlock sent.	1 logro enviado.
 1 unlock waiting to be sent	1 logro por enviar
 1% low	1% mín.
@@ -80,18 +82,22 @@ A again deletes it	A otra vez lo borra
 A and B, X and Y swapped, in Deckard and its games	A y B, X e Y intercambiados, en Deckard y sus juegos
 A changes or deletes it · X deletes it	A lo cambia o elimina · X lo elimina
 A frame around the picture	Un marco alrededor de la imagen
+A game's cover · A for the next	La carátula de un juego · A para la siguiente
 A grid of systems, like Onion OS	Una cuadrícula de sistemas, como Onion OS
 A lets Deckard change it	A permite que Deckard lo cambie
+A line about you	Una frase sobre ti
 a list	una lista
 A makes Deckard the home app, so the Home button opens it	A hace de Deckard la app de inicio, y el botón Inicio la abrirá
 A music box, harp plucks and a gentle royal fanfare	Una caja de música, punteos de arpa y una suave fanfarria real
 A on a row, then press the button you want. A button that was already used by something else swaps over. Start adds one more button to a row, taking it off whatever had it; X takes the last one off. The D-pad stays the D-pad.	A sobre una fila y luego pulsa el botón que quieras. Si otro ya lo usaba, se intercambian. Start añade un botón más a la fila y se lo quita a quien lo tuviera; X quita el último. La cruceta sigue siendo la cruceta.
+A or Start: your name, picture and shelves	A o Start: tu nombre, imagen y estantes
 A page for each emulator, speed, controls, back buttons and the screen	Una página por emulador, velocidad, controles, botones traseros y la pantalla
 A pixel grid, like a handheld's screen	Una rejilla de píxeles, como la pantalla de una portátil
 A pond at dusk: ribbits, tiny peepers, water drops and a splash	Un estanque al anochecer: croares, ranitas, gotas de agua y un chapoteo
 A press of the round menu button opens the game's menu. Hold it and press another button for these. X on a row turns it off.	Una pulsación del botón redondo de menú abre el menú del juego. Mantenlo y pulsa otro botón para estos. X sobre una fila lo desactiva.
 A PSP game's own saves are folders in Deckard/saves/psp/SAVEDATA: put one there and load it from the game's menu.	Las partidas propias de un juego de PSP son carpetas en Deckard/saves/psp/SAVEDATA: pon una ahí y cárgala desde el menú del juego.
 A PSP game's own saves load from the game's menu (Deckard/saves/psp/SAVEDATA).	Las partidas propias de un juego de PSP se cargan desde el menú del juego (Deckard/saves/psp/SAVEDATA).
+A puts it on this shelf	A lo pone en este estante
 A separate sign-in, so games in the built-in emulators unlock achievements on your RetroAchievements account. This one takes your password, once: Deckard doesn't keep it, only the sign-in token RetroAchievements sends back. You can skip this.	Es otra sesión, para que los juegos de los emuladores integrados desbloqueen logros en tu cuenta de RetroAchievements. Esta pide tu contraseña, una sola vez: Deckard no la guarda, solo el token de sesión que devuelve RetroAchievements. Puedes omitirlo.
 A shows a code to approve on your phone or computer · no password on the handheld	A muestra un código para aprobar en tu móvil u ordenador · sin contraseña en la portátil
 A soft kalimba, a breathy flute and a breeze that blooms	Una kalimba suave, una flauta susurrante y una brisa que florece
@@ -118,6 +124,7 @@ Add	Añadir
 Add / remove	Añadir / quitar
 Add a back button	Añadir un botón trasero
 Add a button by pressing it, then choose what it does in every game in the built-in player: one game button, several at once (L + R), or a shortcut without holding the menu button.	Añade un botón pulsándolo y elige qué hace en todos los juegos del reproductor integrado: un botón del juego, varios a la vez (L + R) o un atajo sin mantener el botón de menú.
+Add a shelf of games	Añadir un estante de juegos
 Add another	Añadir otro
 Add it	Añadirlo
 Add it in Settings → Emulation → BIOS files, or put it in {0}	Añádelo en Ajustes → Emulación → Archivos de BIOS, o ponlo en {0}
@@ -136,13 +143,16 @@ All games	Todos los juegos
 All of {0}'s own options	Todas las opciones propias de {0}
 All recent games are hidden. Show them again in Settings.	Todos los juegos recientes están ocultos. Vuelve a mostrarlos en Ajustes.
 All systems	Todos los sistemas
+All time	Todo el tiempo
 All unlocked. Nice!	Todos desbloqueados. ¡Bien!
 Allow access	Permitir acceso
 Allow Deckard to install apps: A opens the setting, then come back	Permite que Deckard instale apps: A abre el ajuste; luego vuelve
 Allow installs	Permitir instalaciones
 Also counts: 	También cuentan: 
 Also in	También en
+Always shown	Siempre visible
 Always shown · Start opens it too	Siempre visible · Start también lo abre
+America	América
 An arcade monitor's short stripes, strong lines and glow	Las franjas cortas, las líneas marcadas y el brillo de un monitor de recreativa
 An in-game save restarts the game with it	Una partida del juego lo reinicia con ella
 and enter	e introduce
@@ -169,6 +179,7 @@ Artwork for this game, or the console's	Ilustración de este juego, o la de la c
 As big as it gets, in the game's shape	Lo más grande posible, con la forma del juego
 As in every game	Como en todos los juegos
 As the device sends them	Tal como los envía el dispositivo
+Automatic	Automática
 Automatic backups	Copias automáticas
 Automatic cover	Carátula automática
 Awards	Premios
@@ -189,6 +200,7 @@ Backups, play time and RetroShelf	Copias, tiempo de juego y RetroShelf
 Basic	Básico
 Basic, with processor, graphics, battery and temperature	Básico, con procesador, gráficos, batería y temperatura
 Battery	Batería
+Beat or master a game and it shows up here	Completa o domina un juego y aparecerá aquí
 Beaten	Terminado
 Beaten (softcore)	Terminado (softcore)
 beaten by {0}	terminado por {0}
@@ -234,6 +246,7 @@ Center across	Centrar a lo ancho
 Center up and down	Centrar a lo alto
 Change	Cambiar
 Change disc	Cambiar disco
+Change it	Cambiarlo
 Cheats	Trucos
 Check every button, stick and trigger: each lights up as you press it	Comprueba cada botón, stick y gatillo: se iluminan al pulsarlos
 Check for updates	Buscar actualizaciones
@@ -348,6 +361,9 @@ Cyan	Cian
 D-pad keyboard on Search	Teclado para la cruceta en Buscar
 Dark lines only, with no color mask	Solo líneas oscuras, sin máscara de color
 Date unlocked	Fecha de desbloqueo
+Day by day	Día a día
+Days in a row	Días seguidos
+Days of the week	Días de la semana
 Deckard and your emulators open games straight from your ROM folder, so Android needs to let Deckard read your files. On the next page, turn on "Allow access to manage all files", then press B to come back.	Deckard y tus emuladores abren los juegos directamente desde tu carpeta de ROMs, así que Android tiene que dejar que Deckard lea tus archivos. En la página siguiente, activa "Permitir acceso para gestionar todos los archivos" y pulsa B para volver.
 Deckard can read your games.	Deckard puede leer tus juegos.
 Deckard couldn't identify this file	Deckard no pudo identificar este archivo
@@ -362,7 +378,9 @@ Deckard will ask you to sign in to the website again the next time you add a gam
 Deckard {0} is out	Ya está disponible Deckard {0}
 Deckard's downloads, missing covers fetched after each rescan	Las descargas de Deckard; las que faltan se buscan tras cada búsqueda de juegos
 Deckard's options	Opciones de Deckard
+Deckard's own · A changes it, and Deckard starts over. The games' is in Emulation	El de Deckard · A lo cambia y Deckard se reinicia. El de los juegos está en Emulación
 Deckard's screens as they are	Las pantallas de Deckard tal cual
+Deckard's · {0}	El de Deckard · {0}
 Deckard: the Home button opens it · A to change	Deckard: el botón Inicio la abre · A para cambiar
 Default	Por defecto
 Default items	Elementos por defecto
@@ -370,6 +388,7 @@ Default pins	Fijados por defecto
 Default rows	Filas por defecto
 Default: {0}	Por defecto: {0}
 Delete	Eliminar
+Delete this shelf	Borrar este estante
 Delete this shortcut	Eliminar este atajo
 Design	Diseño
 Detail	Detalle
@@ -402,7 +421,10 @@ Each button lights up while it's held and stays tinted once it has worked · wha
 Each joystick has its own color	Cada joystick tiene su propio color
 Each joystick is at the other end of the rainbow	Cada joystick está en un extremo del arcoíris
 Each panel has its own button	Cada panel tiene su propio botón
+Each session, about	Cada sesión, unos
 Each square is a day; brighter means more unlocks	Cada cuadrado es un día; más brillante, más desbloqueos
+Each time you play is kept here from now on, with its hours. What you played before only has a total.	A partir de ahora, aquí se guarda cada vez que juegas, con sus horas. Lo que jugaste antes solo tiene un total.
+Each time you played. Back in the same game within 10 minutes is the same session.	Cada vez que jugaste. Si vuelves al mismo juego antes de 10 minutos, es la misma sesión.
 Earn achievements in Deckard	Conseguir logros en Deckard
 Earned	Conseguido
 Earned offline · press A to send now	Conseguido sin conexión · pulsa A para enviar ahora
@@ -422,6 +444,7 @@ ES-DE wasn't found on this device.	No se encontró ES-DE en este dispositivo.
 ES-DE's artwork first, Deckard's downloads fill the gaps	Primero las carátulas de ES-DE; las descargas de Deckard llenan los huecos
 ES-DE's favorites and custom collections	Los favoritos y las colecciones de ES-DE
 ES-DE's ROM folder · {0} systems	Carpeta de ROMs de ES-DE · {0} sistemas
+Europe	Europa
 Events	Eventos
 Events & site	Eventos y sitio
 Every achievement earned	Has conseguido todos los logros
@@ -459,6 +482,8 @@ Fast-forward button	Botón de avance rápido
 Fast-forward {0}×	Avance rápido {0}×
 Fast-forward, rewind and the menu button's shortcuts, below · A turns them all off	Avance rápido, rebobinado y los atajos del botón de menú, abajo · A los desactiva todos
 Favorite	Favorito
+Favorite games	Juegos favoritos
+Favorite genre	Género favorito
 Favorites	Favoritos
 Favorites row	Fila Favoritos
 File	Archivo
@@ -480,11 +505,14 @@ Following	Siguiendo
 Following {0}	Siguiendo a {0}
 Follows you	Te sigue
 For every app	Para todas las apps
+For every app · this game's own is for the speaker	Para todas las apps · el propio de este juego es para el altavoz
 For every emulator: choices stop at the first that fills the screen	Para todos los emuladores: las opciones acaban en la primera que llena la pantalla
 For every {0} game	Para todos los juegos de {0}
+For games in several languages, on DS, PSP and GameCube (and Japanese on Neo Geo Pocket and WonderSwan) · from their next start	Para juegos en varios idiomas, en DS, PSP y GameCube (y japonés en Neo Geo Pocket y WonderSwan) · desde que se vuelvan a abrir
 For games in the built-in player. 	Para los juegos del reproductor integrado. 
 For games in the built-in player. Needs your password once	Para los juegos del reproductor integrado. Pide tu contraseña una vez
 For handhelds and pads with extra buttons: A, then press the button	Para portátiles y mandos con botones extra: A, y luego pulsa el botón
+For Sega games made for several, and NES ones whose name doesn't say. The rest run as where they're from	Para juegos de Sega hechos para varias, y los de NES cuyo nombre no la dice. El resto usa la suya
 For the games Deckard runs itself. Everything they do is in the game's menu too, and you can change each one in Settings → Emulation → Controls.	Para los juegos que ejecuta el propio Deckard. Todo lo que hacen está también en el menú del juego, y puedes cambiar cada uno en Ajustes → Emulación → Controles.
 For You	Para ti
 For {0} games	Para los juegos de {0}
@@ -502,6 +530,8 @@ Frames per second and more: on, and again for off	Imágenes por segundo y más: 
 Frog	Rana
 From dark to bright	De oscuro a claro
 From dark to bright, this joystick's	De oscuro a claro, el de este joystick
+From ES-DE and, signed in, from RetroAchievements	De ES-DE y, con la sesión iniciada, de RetroAchievements
+From RetroAchievements	De RetroAchievements
 From white to the full color	Del blanco al color completo
 From your Want to Play	De tu Quiero jugar
 From {0}	De {0}
@@ -526,10 +556,12 @@ Game profile · only for this game	Perfil del juego · solo para este juego
 game tabs	pestañas del juego
 Game {0}	Juego {0}
 Gamepad test	Prueba del mando
+Gamer	Jugador
 Games	Juegos
 games	juegos
 Games hosted on this Wi-Fi by other devices with Deckard	Juegos abiertos en este Wi-Fi por otros dispositivos con Deckard
 Games in the built-in player unlock achievements on your RetroAchievements account. Sign in with your password once: Deckard keeps only the sign-in token RetroAchievements sends back, never the password.	Los juegos del reproductor integrado desbloquean logros en tu cuenta de RetroAchievements. Inicia sesión con tu contraseña una vez: Deckard conserva solo el token que devuelve RetroAchievements, nunca la contraseña.
+Games mastered and beaten	Juegos dominados y completados
 games on {0} systems	juegos en {0} sistemas
 Games people you follow played recently	Juegos recientes de la gente que sigues
 Games played together now	Juegos que se juegan en grupo ahora
@@ -537,7 +569,11 @@ Games ready offline	Juegos preparados sin conexión
 Games you play from now on are sent when you're back in Deckard	Lo que juegues desde ahora se envía cuando vuelves a Deckard
 Games you play show up here.	Los juegos a los que juegues aparecerán aquí.
 Games you removed from the Playing tab	Juegos que quitaste de la pestaña Jugando
+Games' language	Idioma de los juegos
+Games' language and region	Idioma y región de los juegos
+Games' region	Región de los juegos
 Genre	Género
+Genres	Géneros
 Get Favorites and Want to Play ready now	Preparar ahora Favoritos y Quiero jugar
 Get started	Empezar
 Get Syncthing-Fork	Conseguir Syncthing-Fork
@@ -545,6 +581,7 @@ Getting the artwork…	Obteniendo la ilustración…
 Getting them ready…	Preparándolos…
 Give the shortcut a button first	Dale antes un botón al atajo
 Gives a game its own settings, shown only while it's on	Da a un juego sus propios ajustes, usados solo mientras está activado
+Gives a game its own settings, shown only while it's on. Always in the panel	Da a un juego sus propios ajustes, visibles solo mientras está activado. Siempre en el panel
 Glassy sci-fi blips and sweeps	Pitidos y barridos cristalinos de ciencia ficción
 Go back (closes the keyboard first if it's open)	Volver (antes cierra el teclado si está abierto)
 Goes back up to 20 seconds · not in hardcore	Retrocede hasta 20 segundos · no en hardcore
@@ -583,9 +620,14 @@ HOME · from the system's Home button	INICIO · desde el botón Inicio del siste
 Home, Library, Settings…, on Deckard's screens and over a game. Below, A shows or hides an item; Y picks it up to move it with up and down, or hold it and drag it. Favorites or Recently played stays out while it's the shelf's own row.	Inicio, Biblioteca, Ajustes…, en las pantallas de Deckard y sobre un juego. Abajo, A muestra u oculta un elemento; Y lo coge para moverlo con arriba y abajo, o mantenlo pulsado y arrástralo. Favoritos o Jugados hace poco no aparece mientras sea la fila propia del estante.
 Home, Library, Settings…: look, how it opens, order and what shows	Inicio, Biblioteca, Ajustes…: aspecto, cómo se abre, orden y qué muestra
 Host this game	Ser anfitrión de este juego
+Hour I play most	Hora a la que más juego
+Hours and days are counted from your next game on.	Las horas y los días se cuentan desde tu próximo juego.
+Hours you play most	Horas a las que más juegas
 How big the picture is drawn	A qué tamaño se dibuja la imagen
 How fast the {0} goes · from 4 times slower to 4 times faster	A qué velocidad va el {0} · de 4 veces más lento a 4 veces más rápido
+How I play	Cómo juego
 How it opens	Cómo se abre
+How long each time	Cuánto cada vez
 How see-through the glass is · left and right change it	Lo transparente que es el cristal · izquierda y derecha la cambian
 How sharp 3D games are drawn, for every game on that emulator	Con cuánta nitidez se dibujan los juegos 3D, para todos los juegos de ese emulador
 How the Achievements page looks	El aspecto de la página Logros
@@ -628,6 +670,7 @@ Its buttons	Sus botones
 Its buttons on home and over a game	Sus botones en el inicio y sobre un juego
 Its own	Propios
 Its speed, or off	Su velocidad, o desactivado
+Japan	Japón
 Join a game hosted on this Wi-Fi	Únete a un juego abierto en este Wi-Fi
 Joystick colors	Colores de los joysticks
 Joystick lights	Luces de los joysticks
@@ -641,12 +684,18 @@ Keep this one	Quedarse con esta
 Keyboard	Teclado
 L without its click	L sin su clic
 L2 and R2 are its triggers, R1 is Z, the rest as printed	L2 y R2 son sus gatillos, R1 es Z y el resto, como están impresos
+Language · games start in it too, until you choose another in Settings	Idioma · los juegos también empiezan en él, hasta que elijas otro en Ajustes
 Large top	Superior grande
 Large touch	Táctil grande
 Last 30 days	Últimos 30 días
+Last 7 days	Últimos 7 días
+Last 7 days, 30 days, year or all	Últimos 7 días, 30 días, año o todo
 Last one {0}	La última, {0}
 Last seen	Última visita
 Last seen: {0}	Visto por última vez: {0}
+Last session	Última sesión
+Last year	Último año
+Latest achievements	Últimos logros
 Layout	Disposición
 Leaderboard attempt	Intento de clasificación
 Leaderboard attempt failed	Intento de clasificación fallido
@@ -675,6 +724,8 @@ Loading the game list…	Cargando la lista de juegos…
 Loading the series…	Cargando la serie…
 Loading…	Cargando…
 Locked	Bloqueados
+Longest session	Sesión más larga
+Longest: {0}	La más larga: {0}
 Look	Aspecto
 Look again	Buscar de nuevo
 Look and feel	Aspecto
@@ -687,6 +738,7 @@ Looking for games nearby…	Buscando juegos cerca…
 Looking the game up on RetroAchievements…	Buscando el juego en RetroAchievements…
 Looking this game up on RetroAchievements…	Buscando este juego en RetroAchievements…
 Looking through your ROM folder	Mirando en tu carpeta de ROMs
+Looking up genres…	Buscando géneros…
 Looking…	Buscando…
 Lost the connection to the host	Se perdió la conexión con el anfitrión
 Made by	Creado por
@@ -706,13 +758,18 @@ Middle	En medio
 Missable	Se puede perder
 Missing	Falta
 Mode	Modo
+Month by month	Mes a mes
 More detail in 3D games	Más detalle en juegos 3D
 More tabs to the left	Más pestañas a la izquierda
 More tabs to the right	Más pestañas a la derecha
 Most achievements	Más logros
+Most around {0} · {1}	Sobre todo a las {0} · {1}
+Most on {0} · {1}	Sobre todo el {0} · {1}
+Most played	Más jugados
 Most played games	Juegos más jugados
 Most players	Más jugadores
 Most points	Más puntos
+Most: {0} · {1}	El que más: {0} · {1}
 Move	Mover
 Move and resize screens	Mover y ampliar pantallas
 Move and resize screens (DS)	Mover y ampliar pantallas (DS)
@@ -723,7 +780,9 @@ Move screens	Mover pantallas
 Move tab up	Subir pestaña
 Move up	Subir
 Moving	Moviendo
+My games	Mis juegos
 Name	Nombre
+Name and line	Nombre y frase
 Name it, then press Start on games to add them.	Ponle nombre y pulsa Start en los juegos para añadirlos.
 Name it; the game goes in right away.	Ponle nombre; el juego entra en ella al momento.
 Needed to play	Necesarios para jugar
@@ -806,6 +865,7 @@ Nobody you follow has played this yet	Nadie a quien sigues lo ha jugado aún
 None	Ninguno
 None found for this game	No hay ninguna para este juego
 None found yet: their backups show up in this folder	Aún no hay ninguno: sus copias aparecen en esta carpeta
+None in the last 30 days	Ninguno en los últimos 30 días
 None installed	Ninguno instalado
 None installed: A to see the choices	Ninguno instalado: A para ver las opciones
 None yet	Aún ninguno
@@ -826,6 +886,7 @@ Not in your library	No está en tu biblioteca
 NOT IN YOUR LIBRARY · {0}	NO ESTÁN EN TU BIBLIOTECA · {0}
 Not in your library: add its ROM to play it here.	No está en tu biblioteca: añade su ROM para jugarlo aquí.
 Not installed	No instalado
+Not known	Desconocido
 Not on RetroAchievements	No está en RetroAchievements
 Not part of a series	No forma parte de una serie
 Not placed yet	Aún sin colocar
@@ -846,6 +907,7 @@ Nothing here right now.	Ahora mismo no hay nada aquí.
 Nothing in {0} yet.	Aún no hay nada en {0}.
 Nothing pinned yet: pick from these	Aún no hay nada fijado: elige entre estos
 Nothing pinned: the shelf has no Pinned row	Nada fijado: el estante no tiene fila Fijados
+Nothing played in this time. Y looks further back.	No jugaste a nada en este tiempo. Y mira más atrás.
 Nothing played recently.	Nada jugado recientemente.
 Nothing running right now	No hay nada en marcha ahora
 Nothing to scrape	Nada que buscar
@@ -891,8 +953,10 @@ On systems without a stick: NES, SNES, Game Boy, Mega Drive, DS…	En sistemas s
 On the host: a game's Options (Select) → Play together. N64 and PSP games, on the same Wi-Fi.	En el anfitrión: Opciones (Select) de un juego → Jugar juntos. Juegos de N64 y PSP, en el mismo Wi-Fi.
 On the other devices: Play together in the left panel, then this game. Same Wi-Fi, same game file.	En los otros dispositivos: Jugar juntos en el panel izquierdo, y luego este juego. El mismo Wi-Fi y el mismo archivo del juego.
 On the shelf	En el estante
+On this shelf · A takes it off	En este estante · A lo quita
 On Want to Play	En Quiero jugar
 On your phone or computer, go to	En tu móvil u ordenador, ve a
+On your profile	En tu perfil
 On, and again for off	Se activa, y otra vez para desactivarlo
 On, not connected	Activado, sin conexión
 On-screen keys beside Android's keyboard	Teclas en pantalla junto al teclado de Android
@@ -904,7 +968,9 @@ One press opens both, side by side · L1 R1 or the D-pad switch	Una pulsación a
 One quick check first	Antes, una comprobación rápida
 One: the menu button opens the left panel, or the game menu in a game	Uno: el botón de menú abre el panel izquierdo, o el menú del juego dentro de un juego
 Only for this game	Solo para este juego
+Only for this game · A as in every game	Solo para este juego · A como en todos los juegos
 only games without a cover	solo juegos sin carátula
+Only on this device and in its backups: nobody else sees it.	Solo en este dispositivo y en sus copias de seguridad: nadie más lo ve.
 Only the ones without a cover	Solo los que no tienen carátula
 Only this device's	Solo el de este dispositivo
 Only used to add and remove Want to Play games	Solo se usa para añadir y quitar juegos de Quiero jugar
@@ -932,6 +998,7 @@ Other device	Otro dispositivo
 Other RetroAchievements hubs with this game	Otros grupos de RetroAchievements con este juego
 Other screen	Otra pantalla
 Other version	Otra versión
+Others	Otros
 Others on the same Wi-Fi join from Play together in the left panel	Otros en el mismo Wi-Fi se unen desde Jugar juntos, en el panel izquierdo
 Overlay detail	Detalle del indicador
 Overlay position	Posición del indicador
@@ -940,6 +1007,7 @@ Pass retroachievements.org's check below (tap the box if there is one). Deckard 
 Password	Contraseña
 Paused	En pausa
 PC Engine CD games: the System Card 3	Juegos de PC Engine CD: la System Card 3
+People I follow	Gente a la que sigo
 Performance overlay	Indicador de rendimiento
 Pick / Start	Elegir / Empezar
 Pick a system below	Elige un sistema abajo
@@ -947,6 +1015,7 @@ Pick a system to search its games. Press Y or tap the star to keep favorites at 
 Pick systems, then every game or only the ones without a cover	Elige sistemas, y luego todos los juegos o solo los que no tienen carátula
 Pick the folder that holds one folder per system, like ROMs/snes and ROMs/psx. ES-DE's folder names work as they are.	Elige la carpeta que contiene una carpeta por sistema, como ROMs/snes y ROMs/psx. Los nombres de carpeta de ES-DE valen tal cual.
 Pick the game's own multiplayer (Ad Hoc) once it's running.	Elige el multijugador propio del juego (Ad Hoc) cuando esté en marcha.
+Pick the games to show here	Elige los juegos que mostrar aquí
 Pick the ones for your version of the game	Elige los de tu versión del juego
 Pick up	Coger
 Pick your home screen	Elige tu pantalla de inicio
@@ -963,11 +1032,14 @@ PINNED	FIJADOS
 Pinned row's place	Lugar de la fila Fijados
 Pixel art with its corners smoothed	Pixel art con las esquinas suavizadas
 Play	Jugar
+Play sessions	Sesiones de juego
+Play something and it shows up here.	Juega a algo y aparecerá aquí.
 Play something and its time shows up here.	Juega a algo y su tiempo aparecerá aquí.
 Play time	Tiempo de juego
 Play time from other devices	Tiempo de juego de otros dispositivos
 Play together	Jugar juntos
 Play without choosing	Jugar sin elegir
+played	jugadas
 Played	Jugado
 Played by {0}	Jugado por {0}
 Played today	Jugado hoy
@@ -995,6 +1067,7 @@ Playing now · back to the game	Jugando ahora · volver al juego
 Playing together	Jugando juntos
 PlayStation: the console's own, in place of the emulator's	PlayStation: la de la consola, en lugar de la del emulador
 Playtime	Tiempo de juego
+points	puntos
 Points per week	Puntos por semana
 Position	Posición
 Power	Consumo
@@ -1026,6 +1099,7 @@ Press {0} button for {1}…	Pulsa el botón {0} para {1}…
 Previous / next tab (on a game: its tabs)	Pestaña anterior / siguiente (en un juego: sus pestañas)
 Princess	Princesa
 Profile	Perfil
+Profile picture	Imagen de perfil
 Progress	Progreso
 Progression	Progresión
 PSP: right stick as the D-pad	PSP: stick derecho como cruceta
@@ -1173,6 +1247,8 @@ sent 	enviado
 Sent for each play: the game's file name and path, its name, system and a fingerprint of the file (files up to 256 MB), when you started and for how long. Time played before linking isn't sent.	Se envía de cada partida: el nombre y la ruta del archivo del juego, su nombre, el sistema y una huella del archivo (hasta 256 MB), cuándo empezaste y cuánto duró. Lo jugado antes de enlazar no se envía.
 Separate	Separados
 Series	Serie
+Sessions	Sesiones
+Sessions, hours and days are counted since {0}; time and games, since the start.	Las sesiones, horas y días se cuentan desde {0}; el tiempo y los juegos, desde el principio.
 Settings	Ajustes
 Settings → RetroAchievements → Earn achievements in Deckard	Ajustes → RetroAchievements → Conseguir logros en Deckard
 Settings → RetroAchievements, with your username and Web API key. Then your games, unlocks, friends and awards show here.	Ajustes → RetroAchievements, con tu nombre de usuario y tu clave de API web. Después, tus juegos, logros, amigos y premios aparecen aquí.
@@ -1187,6 +1263,8 @@ Sharpen	Realzado
 Sharper movement, but darker, and it flickers	Movimiento más nítido, pero más oscuro y con parpadeo
 Sharper movement, on a 120 Hz screen	Movimiento más nítido, en una pantalla de 120 Hz
 Shelf	Estante
+Shelf's name	Nombre del estante
+Shelves	Estantes
 Shortcut	Atajo
 Shortcut on home	Atajo en el inicio
 SHORTCUTS	ATAJOS
@@ -1207,6 +1285,7 @@ Sign in to RetroAchievements in Settings to see your Want to Play list.	Inicia s
 Sign in to RetroAchievements to see its pictures	Inicia sesión en RetroAchievements para ver sus imágenes
 Sign in to RetroAchievements to see the achievements of your games. You need your username and your Web API key (retroachievements.org → Settings → Authentication), not your password. You can skip this.	Inicia sesión en RetroAchievements para ver los logros de tus juegos. Necesitas tu nombre de usuario y tu clave de API web (retroachievements.org → Settings → Authentication), no tu contraseña. Puedes omitirlo.
 Sign in to RetroAchievements to see this game's achievements and your progress.	Inicia sesión en RetroAchievements para ver los logros de este juego y tu progreso.
+Sign in to RetroAchievements to show this	Inicia sesión en RetroAchievements para mostrar esto
 Sign in to retroachievements.org	Inicia sesión en retroachievements.org
 Sign out	Cerrar sesión
 Sign out of retroachievements.org?	¿Cerrar sesión en retroachievements.org?
@@ -1347,6 +1426,7 @@ The game never sees it	El juego no lo recibe
 The game's own save is kept	La partida propia del juego se conserva
 The games in the shelf's row	Los juegos de la fila del estante
 The games stay; only the collection goes.	Los juegos se quedan; solo desaparece la colección.
+The games stay; only the shelf goes.	Los juegos se quedan; solo se va el estante.
 The games went out of step. Start again from Play together.	Las partidas se desincronizaron. Empezad de nuevo desde Jugar juntos.
 The host closed the room.	El anfitrión cerró la sala.
 The host's game can't be reached. Is it still open, on the same Wi-Fi?	No se puede llegar al juego del anfitrión. ¿Sigue abierto y en el mismo Wi-Fi?
@@ -1370,6 +1450,7 @@ The nickname PSP games show · from the next start	El apodo que muestran los jue
 The ones that earn achievements without a connection	Los que consiguen logros sin conexión
 The ones you took in games	Las que hiciste en los juegos
 The original Game Boy's green dots	Los puntos verdes de la Game Boy original
+The people you follow on RetroAchievements show up here	La gente a la que sigues en RetroAchievements aparece aquí
 The picture's filter	El filtro de la imagen
 The quick settings on Deckard's screens	Los ajustes rápidos en las pantallas de Deckard
 The quick settings over a game	Los ajustes rápidos sobre un juego
@@ -1387,6 +1468,7 @@ The shelf's second row, when there's something in it	La segunda fila del estante
 The shortcuts save and load the slot you used last.	Los atajos guardan y cargan la última ranura que usaste.
 The system's · A sets one for playing	El del sistema · A pone uno para jugar
 The tile home opens on	El mosaico en el que se abre el inicio
+The time each game was on the screen, played from Deckard.	El tiempo que cada juego estuvo en pantalla, jugado desde Deckard.
 The top and touch screens trade places	La pantalla superior y la táctil cambian de sitio
 The top screen big, both screens small beside it	La pantalla superior grande y las dos pequeñas al lado
 The top screen big, the touch screen small beside it	La pantalla superior grande y la táctil pequeña al lado
@@ -1529,6 +1611,7 @@ When a game asks for it	Cuando un juego la pide
 When a game asks for it: GameCube, PlayStation, N64, Game Boy	Cuando un juego la pide: GameCube, PlayStation, N64, Game Boy
 When Deckard or a game closes by an error, what happened is kept here. Nothing is sent anywhere: open one to read it, and share it if you want it looked at.	Cuando Deckard o un juego se cierra por un error, lo ocurrido se guarda aquí. No se envía nada a ningún sitio: abre uno para leerlo y compártelo si quieres que alguien lo mire.
 When the game asks for it	Cuando el juego la pide
+When, how long and what you play.	Cuándo, cuánto y a qué juegas.
 Where are your games?	¿Dónde están tus juegos?
 Where covers come from, and downloading missing ones	De dónde salen las carátulas, y descargar las que faltan
 Where notifications appear	Dónde salen los avisos
@@ -1552,8 +1635,11 @@ Who just mastered or beat what, across RetroAchievements	Quién acaba de dominar
 Whole multiples only: every pixel the same size	Solo múltiplos enteros: todos los píxeles del mismo tamaño
 Whole size	Tamaño entero
 Win condition	Condición de victoria
+With a name and games of your choice	Con el nombre y los juegos que quieras
 With this game in it	Con este juego dentro
 Without a cover	Sin carátula
+Without a name, your RetroAchievements one shows.	Sin nombre, se muestra el de RetroAchievements.
+Without one, Deckard names it.	Sin uno, Deckard le pone nombre.
 Wrong file	Incorrecto
 X again deletes it	X otra vez la elimina
 X again removes it	X otra vez lo elimina
@@ -1562,6 +1648,7 @@ X does this from the game list too	X también lo hace desde la lista de juegos
 X takes the last one off	X quita el último
 X turns it off	X lo desactiva
 Yellow	Amarillo
+Yesterday	Ayer
 yesterday	ayer
 You aren't following anyone yet. Follow players on retroachievements.org to see them here.	Aún no sigues a nadie. Sigue a jugadores en retroachievements.org para verlos aquí.
 You don't follow any clubs yet. On the other tabs, X on one follows it.	Aún no sigues ningún club. En las otras pestañas, X sobre uno lo sigue.
@@ -1577,14 +1664,18 @@ You're player {0} · 	Eres el jugador {0} ·
 Your copy of the game isn't the same as the host's.	Tu copia del juego no es igual que la del anfitrión.
 Your data	Tus datos
 Your extra button takes one in a game, and so does Screenshot in the right panel. They're also in {0}.	Tu botón extra hace una en un juego, y también Captura en el panel derecho. También están en {0}.
+Your favorites and the games you've played. Any other: Start on it, Your profile.	Tus favoritos y los juegos a los que has jugado. Cualquier otro: Start sobre él, Tu perfil.
 Your friends are playing	Tus amigos juegan a
 Your games, your systems, your achievements.	Tus juegos, tus sistemas, tus logros.
 Your last 90 days	Tus últimos 90 días
 Your list on retroachievements.org	Tu lista en retroachievements.org
+Your name's first letter · A for the next	La primera letra de tu nombre · A para la siguiente
 Your placement	Tu colocación
 Your play time on retroshelf.org · A to link	Tu tiempo de juego en retroshelf.org · A para enlazar
 Your play time on retroshelf.org: each game you start from Deckard shows on your profile, with how long you played.	Tu tiempo de juego en retroshelf.org: cada juego que inicias desde Deckard aparece en tu perfil, con cuánto jugaste.
 Your playtime	Tu tiempo de juego
+Your profile	Tu perfil
+Your RetroAchievements one · A for the next	La de RetroAchievements · A para la siguiente
 Your RetroAchievements username or Web API key wasn't accepted.	No se aceptó tu nombre de usuario o clave de API web de RetroAchievements.
 Your second placement of the screens	Tu segunda colocación de las pantallas
 Your third placement of the screens	Tu tercera colocación de las pantallas
@@ -1662,6 +1753,7 @@ Your Want to Play list is empty.\nAdd a game from its options: Start on the game
 {0} pts · unlocked {1} times this week	{0} pts · desbloqueado {1} veces esta semana
 {0} save conflicts	{0} conflictos de partidas
 {0} sent, {1} still waiting.	{0} enviados, {1} aún pendientes.
+{0} sessions	{0} sesiones
 {0} shown	{0} visibles
 {0} switches it on and off	{0} lo activa y lo desactiva
 {0} switches it on and off · A changes the speed or turns it off	{0} lo activa y lo desactiva · A cambia la velocidad o lo desactiva
@@ -1676,6 +1768,7 @@ Your Want to Play list is empty.\nAdd a game from its options: Start on the game
 {0} · A leaves	{0} · A sale
 {0} · A to rename or delete	{0} · A para cambiar el nombre o eliminar
 {0} · A to try again	{0} · A para reintentar
+{0} · about {1} each	{0} · unos {1} cada una
 {0} · Controls	{0} · Controles
 {0} · every game on it	{0} · todos sus juegos
 {0} · hidden	{0} · oculta

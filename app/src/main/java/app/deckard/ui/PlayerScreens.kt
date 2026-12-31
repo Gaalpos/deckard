@@ -77,7 +77,7 @@ fun PlayerSection(
         icon = Icons.Rounded.History, showCheck = false,
         onClick = { vm.toggleResume() },
         onDefault = { vm.playerDefault { it.copy(resume = true) } },
-        trailing = { if (p.resume) Tag(tr("On"), default = true) else Tag(tr("Off"), Palette.Dim) },
+        trailing = { SwitchMark(p.resume, default = p.resume) },
     )
     OptionCard(
         title = tr("Fast-forward"),
@@ -110,7 +110,7 @@ fun PlayerSection(
         icon = Icons.Rounded.FastRewind, showCheck = false,
         onClick = { vm.toggleRewind() },
         onDefault = { vm.playerDefault { it.copy(rewind = true) } },
-        trailing = { if (p.rewind) Tag(tr("On"), default = true) else Tag(tr("Off"), Palette.Dim) },
+        trailing = { SwitchMark(p.rewind, default = p.rewind) },
     )
     Section(tr("Performance overlay"))
     OptionCard(
@@ -119,7 +119,7 @@ fun PlayerSection(
         icon = Icons.Rounded.Speed, showCheck = false,
         onClick = { vm.playerDefault { it.copy(perfOverlay = !it.perfOverlay) } },
         onDefault = { vm.playerDefault { it.copy(perfOverlay = false) } },
-        trailing = { if (p.perfOverlay) Tag(tr("On")) else Tag(tr("Off"), Palette.Dim, default = true) },
+        trailing = { SwitchMark(p.perfOverlay, default = !p.perfOverlay) },
     )
     OptionCard(
         title = tr("Detail"),
@@ -221,7 +221,7 @@ fun GameProfilesScreen(vm: AppViewModel) {
                         requester = if (i == 0) first else null,
                         modifier = Modifier.onFocusChanged { if (it.isFocused) vm.profileFocus = key else if (vm.profileFocus == key) vm.profileFocus = null },
                         onClick = { vm.toggleCoreProfile(core.id) },
-                        trailing = { if (profile?.on == true) Tag(tr("On")) else Tag(tr("Off"), Palette.Dim, default = profile == null) },
+                        trailing = { SwitchMark(profile?.on == true, default = profile == null) },
                     )
                 }
                 ControlsLabel(tr("Games"))
@@ -243,7 +243,7 @@ fun GameProfilesScreen(vm: AppViewModel) {
                         icon = Icons.Rounded.Person, showCheck = false,
                         modifier = Modifier.onFocusChanged { if (it.isFocused) vm.profileFocus = key else if (vm.profileFocus == key) vm.profileFocus = null },
                         onClick = { vm.toggleGameProfile(key) },
-                        trailing = { if (profile.on) Tag(tr("On")) else Tag(tr("Off"), Palette.Dim) },
+                        trailing = { SwitchMark(profile.on) },
                     )
                 }
                 Spacer(Modifier.height(12.dp))
@@ -313,7 +313,7 @@ fun ScreenOptionsScreen(vm: AppViewModel) {
                     icon = Icons.Rounded.Animation, showCheck = false, modifier = focusNone,
                     onClick = { if (canBlack) vm.playerDefault { it.copy(blackFrames = !it.blackFrames) } },
                     onDefault = { vm.playerDefault { it.copy(blackFrames = false) } },
-                    trailing = { if (p.blackFrames && canBlack) Tag(tr("On")) else Tag(tr("Off"), Palette.Dim, default = true) },
+                    trailing = { SwitchMark(p.blackFrames && canBlack, default = !(p.blackFrames && canBlack)) },
                 )
                 val autoRotate = rememberAutoRotate()
                 OptionCard(
@@ -321,7 +321,7 @@ fun ScreenOptionsScreen(vm: AppViewModel) {
                     subtitle = if (autoRotate.value) tr("Android's auto-rotate: the screen turns with the device") else tr("Android's auto-rotate is off"),
                     icon = Icons.Rounded.ScreenRotation, showCheck = false, modifier = focusNone,
                     onClick = { autoRotate.value = app.deckard.data.SystemRotation.toggle(context) },
-                    trailing = { if (autoRotate.value) Tag(tr("On")) else Tag(tr("Off"), Palette.Dim) },
+                    trailing = { SwitchMark(autoRotate.value) },
                 )
                 val ds = vm.systemSettings("nds").dsLayout
                 if (systems.any { it.id == "nds" }) OptionCard(
@@ -343,7 +343,7 @@ fun ScreenOptionsScreen(vm: AppViewModel) {
                         .wrapFocus(down = if (systems.isEmpty()) null else first),
                     onClick = { vm.toggleSgbBorders() },
                     onDefault = { vm.playerDefault { it.copy(sgbBorders = false) } },
-                    trailing = { if (p.sgbBorders) Tag(tr("On")) else Tag(tr("Off"), Palette.Dim, default = true) },
+                    trailing = { SwitchMark(p.sgbBorders, default = !p.sgbBorders) },
                 )
                 Spacer(Modifier.height(12.dp))
             }
@@ -406,7 +406,7 @@ fun ControlsScreen(vm: AppViewModel, core: String? = null) {
                     icon = Icons.Rounded.Gamepad, showCheck = false,
                     onClick = { vm.setLeftStickDpad(core, !p.leftStickDpad) },
                     onDefault = { vm.setLeftStickDpad(core, true) },
-                    trailing = { if (p.leftStickDpad) Tag(tr("On"), default = true) else Tag(tr("Off"), Palette.Dim) },
+                    trailing = { SwitchMark(p.leftStickDpad, default = p.leftStickDpad) },
                 )
                 if (core == null || core == "ppsspp") {
                     val on = vm.player.forCore("ppsspp").rightStickDpad
@@ -416,7 +416,7 @@ fun ControlsScreen(vm: AppViewModel, core: String? = null) {
                         icon = Icons.Rounded.Gamepad, showCheck = false,
                         onClick = { vm.setPspRightStick(!on) },
                         onDefault = { vm.setPspRightStick(false) },
-                        trailing = { if (on) Tag(tr("On")) else Tag(tr("Off"), Palette.Dim, default = true) },
+                        trailing = { SwitchMark(on, default = !on) },
                     )
                 }
                 if (core == null || core in app.deckard.player.Rumble.CORES) OptionCard(
@@ -427,7 +427,7 @@ fun ControlsScreen(vm: AppViewModel, core: String? = null) {
                     icon = Icons.Rounded.Vibration, showCheck = false,
                     onClick = { vm.setRumble(core, !p.rumble) },
                     onDefault = { vm.setRumble(core, true) },
-                    trailing = { if (p.rumble) Tag(tr("On"), default = true) else Tag(tr("Off"), Palette.Dim) },
+                    trailing = { SwitchMark(p.rumble, default = p.rumble) },
                 )
                 if (core == null) OptionCard(
                     title = tr("Second controller"),
@@ -453,7 +453,7 @@ fun ControlsScreen(vm: AppViewModel, core: String? = null) {
                             if (on && p.shortcutsChanged && !confirmOff) confirmOff = true
                             else { confirmOff = false; vm.setShortcuts(!on) }
                         },
-                        trailing = { if (on) Tag(tr("On")) else Tag(tr("Off"), Palette.Dim, default = true) },
+                        trailing = { SwitchMark(on, default = !on) },
                     )
                 }
                 ControlsLabel(tr("Player"))

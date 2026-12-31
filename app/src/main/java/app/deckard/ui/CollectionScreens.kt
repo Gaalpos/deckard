@@ -1,5 +1,7 @@
 package app.deckard.ui
 
+import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.BookmarkAdded
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.BookmarkAdd
@@ -115,6 +117,26 @@ fun GameMenuScreen(vm: AppViewModel, s: Screen.GameMenu) {
                         icon = Icons.Rounded.Save, showCheck = false,
                         onClick = { vm.openSaves(game) },
                     )
+                    vm.profile.page.shelves.filter { it.kind == app.deckard.data.ShelfKind.Games }.let { shelves ->
+                        MenuSection(tr("Your profile"))
+                        shelves.forEach { shelf ->
+                            val on = game.path in shelf.games
+                            OptionCard(
+                                title = shelfTitle(shelf),
+                                subtitle = if (on) tr("On this shelf · A takes it off") else tr("A puts it on this shelf"),
+                                icon = Icons.Rounded.AccountCircle, selected = on,
+                                onClick = { vm.profile.toggleGame(shelf.id, game.path) },
+                            )
+                        }
+                    }
+                    vm.plays.of(game.path).takeIf { it.isNotEmpty() }?.let { list ->
+                        OptionCard(
+                            title = tr("Play sessions"),
+                            subtitle = sessionCount(list.size) + " · " + playtime(list.sumOf { it.seconds }),
+                            icon = Icons.Rounded.Timer, showCheck = false,
+                            onClick = { vm.open(Screen.GameSessions(game.path)) },
+                        )
+                    }
                     MenuSection(tr("Collections"))
                     vm.collections.custom.forEach { c ->
                         val inIt = c.games.contains(game.path)
@@ -299,7 +321,7 @@ fun EditCollectionScreen(vm: AppViewModel, s: Screen.EditCollection) {
 }
 
 @Composable
-private fun FormFrame(title: String, body: String, content: @Composable () -> Unit) {
+internal fun FormFrame(title: String, body: String, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),

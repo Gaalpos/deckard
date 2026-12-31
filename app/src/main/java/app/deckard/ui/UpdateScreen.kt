@@ -144,7 +144,7 @@ fun UpdateSection(vm: AppViewModel, version: String, open: () -> Unit, requester
         subtitle = tr("About once a day, from Deckard's releases on GitHub"),
         icon = Icons.Rounded.Autorenew, showCheck = false,
         onClick = { vm.toggleUpdateAuto() },
-        trailing = { Tag(if (vm.updateAuto) tr("On") else tr("Off"), if (vm.updateAuto) Palette.Accent else Palette.Dim) },
+        trailing = { SwitchMark(vm.updateAuto) },
     )
 }
 

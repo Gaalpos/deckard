@@ -53,8 +53,8 @@ object Native {
     @JvmStatic external fun setOption(key: String, value: String)
     /** The player's name, for the cores that ask (PPSSPP's nickname). Before the game loads. */
     @JvmStatic external fun setUsername(name: String)
-    /** The language emulators and games are told the device is in: libretro's number for it, before the game starts. */
-    @JvmStatic external fun setLanguage(retro: Int)
+    /** The language emulators and games are told the device is in: libretro's number for it, before the game starts; [texts]: the one their options' texts are in. */
+    @JvmStatic external fun setLanguage(retro: Int, texts: Int)
     /** Port 1's libretro device, before the game loads (RETRO_DEVICE_JOYPAD = 1). */
     @JvmStatic external fun setPortDevice(device: Int)
     /** What's in port 2, while the game runs (0: nothing). May wait for a frame: not on the main thread. */

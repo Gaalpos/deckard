@@ -143,7 +143,7 @@ internal fun ColumnScope.CheatsPage(a: PlayerActivity) {
                 icon = Icons.Rounded.AutoFixHigh, showCheck = false, compact = true,
                 requester = if (i == 0) first else null, modifier = Modifier.leftToMenu(),
                 onDefault = { if (removing === c) { removing = null; cheats.remove(c) } else removing = c },
-                trailing = { Tag(if (c.on) tr("On") else tr("Off"), if (c.on) Palette.Accent else Palette.Dim) },
+                trailing = { app.deckard.ui.SwitchMark(c.on) },
             )
         }
         if (cheats.on > 1) OptionCard(

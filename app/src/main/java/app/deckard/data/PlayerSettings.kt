@@ -384,6 +384,9 @@ data class PlayerSettings(
     val dsMore: Map<String, DsScreens> = emptyMap(),
     /** The player's screen brightness, 0..1; null follows the system's. Every game's: never a game's or an emulator's own. */
     val brightness: Float? = null,
+    /** The screen's brightness and the volume (0..1) while the game plays: only ever a game's own; null follows the usual ones. */
+    val gameBrightness: Float? = null,
+    val gameVolume: Float? = null,
     /** The picture turns with the device (portrait suits the DS's stacked screens). */
     val rotate: Boolean = false,
     /** Two menu buttons (left: the side menu, Home: the quick settings); null follows the controller (see [MenuButtons]). */
@@ -497,6 +500,7 @@ data class PlayerSettings(
         return base.copy(
             fastForward = p.fastForward, fastForwardSpeed = p.fastForwardSpeed, fastForwardToggle = p.fastForwardToggle,
             rewind = p.rewind, keys = p.keys, extraKeys = p.extraKeys, rightStickDpad = p.rightStickDpad, leftStickDpad = p.leftStickDpad, rumble = p.rumble, shortcuts = p.shortcuts, custom = p.custom, lights = p.lights,
+            gameBrightness = p.gameBrightness, gameVolume = p.gameVolume,
             filters = base.filters + (system to p.filter(system)), scalings = base.scalings + (system to p.scaling(system)),
             bezels = base.bezels + (system to p.bezel(system)),
             dsLayout = p.dsLayout, dsScreens = p.dsScreens, dsScreensTall = p.dsScreensTall, dsMore = p.dsMore,
@@ -773,6 +777,8 @@ data class PlayerSettings(
         .apply { dsScreensTall?.let { put("dsScreensTall", it.toJson()) } }
         .put("dsMore", JSONObject().apply { dsMore.forEach { (k, d) -> put(k, d.toJson()) } })
         .apply { brightness?.let { put("brightness", it.toDouble()) } }
+        .apply { gameBrightness?.let { put("gameBrightness", it.toDouble()) } }
+        .apply { gameVolume?.let { put("gameVolume", it.toDouble()) } }
         .put("rotate", rotate)
         .put("xbox", xboxLayout)
         .apply { twoMenuButtons?.let { put("twoButtons", it) } }
@@ -855,6 +861,8 @@ data class PlayerSettings(
                 dsMore = j.optJSONObject("dsMore")?.let { o ->
                     o.keys().asSequence().mapNotNull { k -> DsScreens.from(o.optJSONObject(k))?.let { k to it } }.toMap()
                 } ?: emptyMap(),
+                gameBrightness = j.optDouble("gameBrightness").takeIf { !it.isNaN() }?.toFloat()?.coerceIn(0.02f, 1f),
+                gameVolume = j.optDouble("gameVolume").takeIf { !it.isNaN() }?.toFloat()?.coerceIn(0f, 1f),
                 brightness = j.optDouble("brightness").takeIf { !it.isNaN() }?.toFloat()?.coerceIn(0.02f, 1f),
                 rotate = j.optBoolean("rotate", false),
                 xboxLayout = j.optBoolean("xbox", false),

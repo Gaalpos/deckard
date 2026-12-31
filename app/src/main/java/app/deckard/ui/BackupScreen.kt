@@ -93,7 +93,7 @@ fun BackupScreen(vm: AppViewModel) {
                         subtitle = if (vm.backupAuto) tr("After each game and when settings change · the newest 10 are kept") else tr("Only when you back up yourself"),
                         icon = Icons.Rounded.Schedule, showCheck = false,
                         onClick = { vm.toggleBackupAuto() },
-                        trailing = { Tag(if (vm.backupAuto) tr("On") else tr("Off"), if (vm.backupAuto) Palette.Accent else Palette.Dim) },
+                        trailing = { SwitchMark(vm.backupAuto) },
                     )
                     OptionCard(
                         title = tr("Play time from other devices"),
@@ -104,7 +104,7 @@ fun BackupScreen(vm: AppViewModel) {
                         },
                         icon = Icons.Rounded.Sync, showCheck = false,
                         onClick = { vm.toggleBackupSyncPlay() },
-                        trailing = { Tag(if (vm.backupSyncPlay) tr("On") else tr("Off"), if (vm.backupSyncPlay) Palette.Accent else Palette.Dim) },
+                        trailing = { SwitchMark(vm.backupSyncPlay) },
                     )
                     BackupLabel(tr("Restore"))
                     if (vm.backups.isEmpty()) Text(tr("No backups in this folder yet."), style = Type.body, color = Palette.Dim, modifier = Modifier.padding(start = 6.dp))

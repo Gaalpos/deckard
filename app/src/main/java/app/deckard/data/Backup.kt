@@ -27,12 +27,12 @@ object Backup {
 
     /** Prefs left out: secrets, and what belongs to this device or this run. */
     private val skipped = setOf(
-        "raKey", "raToken", "syncKey", "deviceId", "sessionPath", "sessionStart",
+        "raKey", "raToken", "syncKey", "deviceId", "sessionPath", "sessionStart", "sessionAwake", "sessionClock",
         "played", "raOfflinePaths",
     )
 
     /** Files in Deckard's own folder that go in a backup. */
-    private val files = listOf("collections.json", "player.json")
+    private val files = listOf("collections.json", "player.json", ProfilePage.FILE)
 
     /** What a backup file says about itself, read without restoring it. */
     data class Info(val file: File, val deviceId: String, val device: String, val made: Long, val games: Int)
@@ -42,9 +42,9 @@ object Backup {
      * skipped (null file) when its contents hash to [lastHash].
      * [played] is this device's own history, keys as library paths; paths
      * under [romRoot] are written relative to it, so another device with its
-     * games elsewhere still finds them.
+     * games elsewhere still finds them. [sessions]: its plays one by one, the same way.
      */
-    fun write(context: Context, dir: File, deviceId: String, played: JSONObject, romRoot: String?, lastHash: String?, keep: Int = 10): Pair<File?, String> {
+    fun write(context: Context, dir: File, deviceId: String, played: JSONObject, romRoot: String?, lastHash: String?, sessions: List<PlaySession> = emptyList(), keep: Int = 10): Pair<File?, String> {
         val sp = context.getSharedPreferences("deckard", Context.MODE_PRIVATE)
         val prefs = JSONObject()
         sp.all.toSortedMap().forEach { (k, v) ->
@@ -69,7 +69,10 @@ object Backup {
             val key = if (root != null && p.startsWith("$root/")) "rom:" + p.removePrefix("$root/") else p
             history.put(key, played.get(p))
         }
-        val body = JSONObject().put("prefs", prefs).put("files", fileData).put("played", history).toString()
+        val plays = PlaySessions.lines(sessions.map { s ->
+            if (root != null && s.path.startsWith("$root/")) s.copy(path = "rom:" + s.path.removePrefix("$root/")) else s
+        }).joinToString("\n")
+        val body = JSONObject().put("prefs", prefs).put("files", fileData).put("played", history).put("sessions", plays).toString()
         val hash = java.security.MessageDigest.getInstance("SHA-1").digest(body.toByteArray()).joinToString("") { "%02x".format(it) }
         // Nothing changed since the last one (when that's what the caller asks about).
         if (hash == lastHash) return null to hash
@@ -83,6 +86,7 @@ object Backup {
             .put("prefs", prefs)
             .put("files", fileData)
             .put("played", history)
+            .put("sessions", plays)
         val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))
         val out = File(dir, "$PREFIX${safe(deviceName())}-${deviceId.take(6)}-$stamp.json")
         val tmp = File(dir, ".${out.name}.tmp")
@@ -108,14 +112,28 @@ object Backup {
 
     /**
      * The newest backup's play history of each device other than [deviceId],
-     * keys turned back into paths under [romRoot]: deviceId → (path → record JSON).
+     * keys turned back into paths under [romRoot]: deviceId → its records and plays.
      */
-    fun othersIn(dir: File, deviceId: String, romRoot: String?): Map<String, Pair<String, JSONObject>> =
+    fun othersIn(dir: File, deviceId: String, romRoot: String?): Map<String, Others> =
         list(dir).filter { it.deviceId != deviceId }.groupBy { it.deviceId }.mapNotNull { (id, infos) ->
             val newest = infos.first()
             val j = runCatching { JSONObject(newest.file.readText()) }.getOrNull() ?: return@mapNotNull null
-            id to (newest.device to localPaths(j.optJSONObject("played") ?: JSONObject(), romRoot))
+            id to Others(newest.device, localPaths(j.optJSONObject("played") ?: JSONObject(), romRoot), localSessions(j.optString("sessions"), romRoot))
         }.toMap()
+
+    /** What another device's newest backup says it played. */
+    data class Others(val device: String, val played: JSONObject, val sessions: List<PlaySession>)
+
+    private fun localSessions(text: String, romRoot: String?): List<PlaySession> {
+        val root = romRoot?.trimEnd('/')
+        return PlaySessions.parse(text.lines(), other = true).mapNotNull { s ->
+            when {
+                !s.path.startsWith("rom:") -> s
+                root != null -> s.copy(path = "$root/" + s.path.removePrefix("rom:"))
+                else -> null
+            }
+        }
+    }
 
     private fun localPaths(played: JSONObject, romRoot: String?): JSONObject {
         val root = romRoot?.trimEnd('/')
@@ -168,7 +186,7 @@ object Backup {
                 val tmp = File(target.path + ".tmp")
                 tmp.writeText(fileData.getString(name))
                 tmp.renameTo(target)
-            } else {
+            } else if (name != ProfilePage.FILE) {   // a backup from before there were profiles: this one stays
                 target.delete()
             }
         }

@@ -121,7 +121,7 @@ fun CoreOptionsScreen(vm: AppViewModel, s: Screen.CoreOptions) {
                         else tr("Off: speed and controls are every emulator's · changing one here turns this on"),
                         icon = Icons.Rounded.Person, showCheck = false,
                         onClick = { vm.toggleCoreProfile(s.core) },
-                        trailing = { if (own) Tag(tr("On")) else Tag(tr("Off"), Palette.Dim, default = true) },
+                        trailing = { SwitchMark(own, default = !own) },
                     )
                     Section(tr("{0}'s options", name))
                     if (list == null) Text(
@@ -166,6 +166,8 @@ fun CoreOptionsScreen(vm: AppViewModel, s: Screen.CoreOptions) {
 private fun StepCard(
     title: String, subtitle: String, icon: androidx.compose.ui.graphics.vector.ImageVector,
     value: String, isDefault: Boolean, requester: FocusRequester? = null, dim: Boolean = false,
+    /** Just on or off: a switch instead of [value]. */
+    on: Boolean? = null,
     onDefault: () -> Unit, step: (Int) -> Unit,
 ) = OptionCard(
     title = title, subtitle = subtitle, icon = icon, showCheck = false, requester = requester,
@@ -179,7 +181,7 @@ private fun StepCard(
     },
     onClick = { step(1) },
     onDefault = onDefault,
-    trailing = { Tag(value, if (dim) Palette.Dim else Palette.Accent, default = isDefault) },
+    trailing = { if (on != null) SwitchMark(on, default = isDefault) else Tag(value, if (dim) Palette.Dim else Palette.Accent, default = isDefault) },
 )
 
 /** One of an emulator's own options. */
@@ -188,7 +190,7 @@ private fun CoreOptionCard(vm: AppViewModel, core: String, o: CoreOption, reques
     title = o.label,
     subtitle = o.info.lineSequence().firstOrNull()?.takeIf { it.isNotBlank() }
         ?: if (o.value == o.def) tr("The default") else tr("Default: {0}", o.labelOf(o.def)),
-    icon = Icons.Rounded.Tune, value = o.valueLabel, isDefault = o.value == o.def, dim = o.value == o.def, requester = requester,
+    icon = Icons.Rounded.Tune, value = o.valueLabel, isDefault = o.value == o.def, dim = o.value == o.def, requester = requester, on = o.on,
     onDefault = { vm.setCoreOption(core, o, o.def) },
 ) { vm.setCoreOption(core, o, o.next(it)) }
 
@@ -240,7 +242,7 @@ private fun CoreScreenRows(
         icon = Icons.Rounded.SportsEsports, showCheck = false,
         onClick = { vm.toggleSgbBorders() },
         onDefault = { vm.playerDefault { it.copy(sgbBorders = false) } },
-        trailing = { if (p.sgbBorders) Tag(tr("On")) else Tag(tr("Off"), Palette.Dim, default = true) },
+        trailing = { SwitchMark(p.sgbBorders, default = !p.sgbBorders) },
     )
     if (res != null) StepCard(
         tr("Resolution"), tr("How big the picture is drawn"), Icons.Rounded.HighQuality,
@@ -257,7 +259,7 @@ private fun CoreScreenRows(
             icon = Icons.Rounded.AspectRatio, showCheck = false,
             onClick = { vm.toggleResolutionToScreen() },
             onDefault = { vm.playerDefault { it.copy(resolutionToScreen = true) } },
-            trailing = { Tag(if (on) tr("On") else tr("Off"), if (on) Palette.Accent else Palette.Dim, default = on) },
+            trailing = { SwitchMark(on, default = on) },
         )
     }
     if (core == "melondsds") {
@@ -312,7 +314,7 @@ private fun CoreSpeedRows(vm: AppViewModel, core: String) {
             rw.isEmpty() -> tr("No button set · choose one in Controls and shortcuts")
             else -> tr("Hold {0} to go back up to 20 seconds · not in hardcore", keyNames(rw))
         },
-        Icons.Rounded.FastRewind, if (p.rewind) tr("On") else tr("Off"), p.rewind, dim = !p.rewind,
+        Icons.Rounded.FastRewind, if (p.rewind) tr("On") else tr("Off"), p.rewind, dim = !p.rewind, on = p.rewind,
         onDefault = { vm.editCore(core) { it.copy(rewind = true) } },
     ) { vm.editCore(core) { it.copy(rewind = !it.rewind) } }
 }

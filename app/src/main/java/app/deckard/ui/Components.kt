@@ -377,9 +377,10 @@ fun CheckDot(on: Boolean) {
     }
 }
 
-/** A switch: a rounded, outlined track that fills with color when [on], and a white knob that slides to its right end. */
+/** A switch: a rounded, outlined track that fills with color when [on], and a white knob that slides to its right end. [default] says so beside it. */
 @Composable
-fun SwitchMark(on: Boolean) {
+fun SwitchMark(on: Boolean, default: Boolean = false) = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (default) Text(tr(" (default)").trim(), style = Type.label, color = Palette.Dim, maxLines = 1)
     val at by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, label = "switch")
     val state = if (on) tr("On") else tr("Off")
     androidx.compose.foundation.Canvas(

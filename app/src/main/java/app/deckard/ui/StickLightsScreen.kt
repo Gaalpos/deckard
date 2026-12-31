@@ -87,7 +87,7 @@ internal fun StickLightRows(sticks: StickLights, first: FocusRequester, roomy: B
         tr("Joystick lights"), { sticks.toggle() },
         subtitle = if (lit) tr("The lights around the joysticks, everywhere on the device") else tr("Off: the joysticks stay dark"),
         icon = Icons.Rounded.Lightbulb, showCheck = false, compact = !roomy, requester = first,
-        trailing = { if (lit) Tag(tr("On")) else Tag(tr("Off"), Palette.Dim) },
+        trailing = { SwitchMark(lit) },
     )
     OptionCard(
         tr("Effect"), { sticks.nextEffect() },

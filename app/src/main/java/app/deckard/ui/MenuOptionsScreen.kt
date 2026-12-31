@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Android
@@ -57,6 +58,7 @@ fun menuIcon(item: MenuItem): ImageVector = when (item) {
     MenuItem.Favorites -> Icons.Rounded.Star
     MenuItem.Recent -> Icons.Rounded.History
     MenuItem.Achievements -> Icons.Rounded.EmojiEvents
+    MenuItem.Profile -> Icons.Rounded.AccountCircle
     MenuItem.PlayTime -> Icons.Rounded.Timer
     MenuItem.Together -> Icons.Rounded.Groups
     MenuItem.Screenshots -> Icons.Rounded.PhotoLibrary
@@ -132,8 +134,7 @@ fun MenuOptionsScreen(vm: AppViewModel) {
                             trailing = {
                                 when {
                                     isMoving -> Tag(tr("Moving"))
-                                    hidden -> Tag(tr("Hidden"), Palette.Dim)
-                                    else -> Tag(tr("Shown"))
+                                    else -> SwitchMark(!hidden)
                                 }
                             },
                         )

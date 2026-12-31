@@ -1,7 +1,6 @@
 package app.deckard.data
 
 import android.content.Context
-import app.deckard.Lang
 import app.deckard.tr
 import org.json.JSONObject
 import java.io.File
@@ -27,6 +26,19 @@ data class CoreOption(
         return when (l) { "enabled" -> tr("On"); "disabled" -> tr("Off"); else -> l }
     }
     val valueLabel get() = labelOf(value)
+
+    /** On or off now, when that's all it can be ("enabled" and "disabled", whatever the core calls them); null: it has other choices. */
+    val on: Boolean? get() {
+        if (values.size != 2) return null
+        fun side(v: Pair<String, String>): Boolean? = when (labelOf(v.first).lowercase()) {
+            tr("On").lowercase(), "on", "enabled", "true", "yes" -> true
+            tr("Off").lowercase(), "off", "disabled", "false", "no" -> false
+            else -> null
+        }
+        val sides = values.map { side(it) ?: return null }
+        if (sides[0] == sides[1]) return null
+        return sides[values.indexOfFirst { it.first == value }.takeIf { it >= 0 } ?: return null]
+    }
 
     /**
      * Its values up to the first that reaches [screen] (width, height), when it's a resolution:
@@ -199,11 +211,11 @@ object CoreOptions {
     private val saves: Map<String, Map<String, String>> = mapOf("blastem" to mapOf("blastem_scd_cart_bram" to "per game"))
 
     /**
-     * The GameCube's own language is Deckard's: its games in several languages start in it. The DS and
-     * the PSP follow it by themselves (see Native.setLanguage); the other consoles have no language.
+     * The games' language and region, as chosen in Settings → Emulation. The DS and the PSP follow
+     * the language by themselves (see Native.setLanguage).
      */
-    private fun language(core: String): Map<String, String> =
-        if (core == "dolphin" && Lang.current == Lang.Language.Spanish) mapOf("dolphin_language" to "4") else emptyMap()
+    private fun placeOf(context: Context, core: String): Map<String, String> =
+        GameLanguage.options(core, GameLanguage.now(context)) + GameRegion.options(core, GameRegion.now(context), null)
 
     /**
      * Deckard's defaults in place of [core]'s own: each resolution the first
@@ -211,12 +223,12 @@ object CoreOptions {
      * the biggest when none reaches it).
      */
     fun defaults(context: Context, core: String): Map<String, String> {
-        val screen = screenSize(context) ?: return emptyMap()
-        return defaults(core, screen)
+        val screen = screenSize(context) ?: return placeOf(context, core)
+        return defaults(core, screen) + placeOf(context, core)
     }
 
     internal fun defaults(core: String, screen: Pair<Int, Int>): Map<String, String> =
-        sharper[core].orEmpty() + clock[core].orEmpty() + saves[core].orEmpty() + language(core) + resolutions[core].orEmpty().mapValues { (key, values) ->
+        sharper[core].orEmpty() + clock[core].orEmpty() + saves[core].orEmpty() + resolutions[core].orEmpty().mapValues { (key, values) ->
             values.firstOrNull { fills(key, it, screen) } ?: values.last()
         }
 

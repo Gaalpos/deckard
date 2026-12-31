@@ -1,5 +1,6 @@
 package app.deckard.ui
 
+import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.BookmarkAdded
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
@@ -327,6 +328,7 @@ private fun PinTile(vm: AppViewModel, pin: Pin, requester: FocusRequester, onFoc
 /** A pin's icon when it has no cover. */
 fun pinIcon(pin: Pin): ImageVector = when {
     pin.key == PIN_ACHIEVEMENTS -> Icons.Rounded.EmojiEvents
+    pin.key == PIN_PROFILE -> Icons.Rounded.AccountCircle
     pin.key == PIN_PLAYTIME -> Icons.Rounded.Timer
     pin.key == PIN_SCREENSHOTS -> Icons.Rounded.PhotoLibrary
     pin.key == PIN_CLUBS -> Icons.Rounded.Forum
@@ -563,8 +565,12 @@ fun ShelfMenu(vm: AppViewModel) {
             power.progress > 0f -> tr("Hold · {0}", power.left)
             else -> tr("Hold A")
         }
+        // Over a game, the glass blurs its picture; over Deckard, the screen itself is blurred.
+        val soft = rememberSoft(vm.gameBehindMenu)
+        val edge = RoundedCornerShape(topEnd = if (Glass.on) 28.dp else 0.dp, bottomEnd = if (Glass.on) 28.dp else 0.dp)
         Column(
-            Modifier.fillMaxHeight().width(300.dp).background(Glass.panel(blurred = Glass.blurs && !vm.menuIsOverGame)).padding(start = 12.dp, end = 12.dp, top = 12.dp),
+            Modifier.fillMaxHeight().width(300.dp).clip(edge).frosted(soft)
+                .background(Glass.panel(blurred = soft != null || Glass.blurs && !vm.menuIsOverGame)).glassEdge(edge).padding(start = 12.dp, end = 12.dp, top = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Column(
@@ -596,6 +602,7 @@ fun ShelfMenu(vm: AppViewModel) {
                         MenuItem.Favorites -> go(Screen.Games(FAVORITES))
                         MenuItem.Recent -> go(Screen.Games(RECENT))
                         MenuItem.Achievements -> { vm.homeMenu = false; vm.openAchievements() }
+                        MenuItem.Profile -> go(Screen.Profile)
                         MenuItem.PlayTime -> go(Screen.PlayTime)
                         MenuItem.Together -> go(Screen.Together(null))
                         MenuItem.Screenshots -> go(Screen.Screenshots)
@@ -638,6 +645,7 @@ fun ShelfMenu(vm: AppViewModel) {
                             MenuItem.Together -> tr("Join a game hosted on this Wi-Fi")
                             MenuItem.Screenshots -> tr("The ones you took in games")
                             MenuItem.Clubs -> tr("Games played together now")
+                            MenuItem.Profile -> vm.profile.shownName
                             MenuItem.PlayTime -> if (vm.totalPlaySeconds > 0) playtime(vm.totalPlaySeconds) + tr(" in all") else null
                             MenuItem.Settings -> vm.newRelease?.let { tr("Deckard {0} is out", it.version) }
                             MenuItem.Power -> if (power.done || power.progress > 0f) powerNote else tr("Hold A for 2 seconds")

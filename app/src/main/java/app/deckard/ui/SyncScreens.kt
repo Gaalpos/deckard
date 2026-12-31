@@ -71,7 +71,7 @@ fun SyncSection(vm: AppViewModel, firstRequester: androidx.compose.ui.focus.Focu
         icon = Icons.Rounded.PlayArrow, showCheck = false,
         onClick = { vm.toggleSyncAroundPlay() },
         onDefault = { if (!vm.syncAroundPlay) vm.toggleSyncAroundPlay() },
-        trailing = { Tag(if (vm.syncAroundPlay) tr("On") else tr("Off"), default = vm.syncAroundPlay) },
+        trailing = { SwitchMark(vm.syncAroundPlay, default = vm.syncAroundPlay) },
     )
 
     if (vm.conflictCount > 0) {

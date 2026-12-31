@@ -55,6 +55,7 @@ import app.deckard.data.GameRow
 import app.deckard.data.PanelEntry
 import app.deckard.data.PanelRow
 import app.deckard.data.isHidden
+import app.deckard.data.canHide
 import app.deckard.data.panelOrder
 import app.deckard.data.profileOrder
 import app.deckard.tr
@@ -134,8 +135,8 @@ fun PanelOptionsScreen(vm: AppViewModel) {
                     trailing = {
                         when {
                             isMoving -> Tag(tr("Moving"))
-                            hidden -> Tag(tr("Hidden"), Palette.Dim)
-                            else -> Tag(tr("Shown"))
+                            !row.canHide -> Tag(tr("Always shown"))
+                            else -> SwitchMark(!hidden)
                         }
                     },
                 )

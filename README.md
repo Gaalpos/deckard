@@ -52,7 +52,8 @@ quick settings, quit.
   shortcuts: one button that presses L + R, or two held together that save the state.
 - **Screenshots:** take them while you play and look through them in Deckard.
 - **Achievements:** earn RetroAchievements in the built-in emulators, offline too.
-- **Covers and play time** for every game.
+- **Covers and play time** for every game, with each session and charts of when and what you play.
+- **Your profile:** a page with your favorite games, latest achievements and the people you follow.
 - **In English and Spanish:** choose on the first page of setup or in Settings.
 - **Saves on all your devices** with [Syncthing-Fork](docs/GUIDE.md#sync-syncthing-fork).
 - **Two players:** a second controller joins in NES, SNES, N64, GameCube, PS1, Sega and PC Engine games.

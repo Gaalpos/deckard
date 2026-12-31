@@ -256,6 +256,8 @@ class MainActivity : ComponentActivity() {
         rotationKeeper.start()
         app.deckard.data.ControllerStyle.read(this)
         app.deckard.data.StickLights.start(this)
+        // A game's own volume left behind: the usual one back.
+        if (!app.deckard.data.RunningGame.inFront(this)) app.deckard.data.GameVolume.takeOff(this)
         hideNavigationBar()
         vm.onResume()
         if (vm.screen == Screen.Achievements) wasabi.onResume()
@@ -586,11 +588,17 @@ private fun App(vm: AppViewModel, wasabi: app.deckard.wasabi.ui.AppViewModel) {
                         app.deckard.wasabi.OfflineGames.prepare = { vm.cacheForOffline(now = true) }
                         app.deckard.wasabi.OfflineGames.openDetails = { path -> vm.gameAt(path)?.let(vm::openDetails) }
                         wasabi.start(vm.raUser, vm.raKey)
+                        vm.achievementsUser?.let { vm.achievementsUser = null; if (vm.raUser != null) wasabi.openUser(it) }
                         wasabi.showOfflineIfAsked()
                     }
                     app.deckard.wasabi.WasabiApp(wasabi, Palette.Accent, backEnabled = !vm.homeMenu && !vm.homePanel, onExit = { vm.back() })
                 }
                 Screen.PlayTime -> PlayTimeScreen(vm)
+                is Screen.GameSessions -> app.deckard.ui.GameSessionsScreen(vm, s.path)
+                Screen.Profile -> app.deckard.ui.ProfileScreen(vm)
+                Screen.ProfileEdit -> app.deckard.ui.ProfileEditScreen(vm)
+                is Screen.ProfileText -> app.deckard.ui.ProfileTextScreen(vm, s.shelf)
+                is Screen.ProfileGames -> app.deckard.ui.ProfileGamesScreen(vm, s.shelf)
                 Screen.Screenshots -> app.deckard.ui.ScreenshotsScreen(vm)
                 Screen.ScreenshotView -> app.deckard.ui.ScreenshotViewScreen(vm)
                 Screen.Clubs -> app.deckard.ui.ClubsScreen(vm)

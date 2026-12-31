@@ -76,6 +76,9 @@ static void defineOption(const char *key, const char *label, const char *info, c
 
 /** The language emulators and games are told the device is in (a RETRO_LANGUAGE_ value). */
 static unsigned language = RETRO_LANGUAGE_ENGLISH;
+/** Deckard's own, for the texts of an emulator's options: it asks for those first, and gives them with SET_CORE_OPTIONS. */
+static unsigned textLanguage = RETRO_LANGUAGE_ENGLISH;
+static bool optionsGiven = false;
 
 static void defineOptionsV1(const retro_core_option_definition *defs) {
     optionDefs.clear();
@@ -576,17 +579,21 @@ bool environment(unsigned cmd, void *data) {
             return true;
         case RETRO_ENVIRONMENT_SET_CORE_OPTIONS:
             defineOptionsV1(static_cast<const retro_core_option_definition *>(data));
+            optionsGiven = true;
             return true;
         case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_INTL:
             defineOptionsV1(static_cast<const retro_core_options_intl *>(data)->us);
             translateOptions(static_cast<const retro_core_options_intl *>(data)->local);
+            optionsGiven = true;
             return true;
         case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2:
             defineOptionsV2(static_cast<const retro_core_options_v2 *>(data));
+            optionsGiven = true;
             return true;
         case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2_INTL:
             defineOptionsV2(static_cast<const retro_core_options_v2_intl *>(data)->us);
             translateOptions(static_cast<const retro_core_options_v2_intl *>(data)->local);
+            optionsGiven = true;
             return true;
         case RETRO_ENVIRONMENT_SET_CORE_OPTIONS_DISPLAY: {
             auto *d = static_cast<const retro_core_option_display *>(data);
@@ -628,7 +635,7 @@ bool environment(unsigned cmd, void *data) {
         case RETRO_ENVIRONMENT_GET_INPUT_BITMASKS & 0xFFFF:
             return true;
         case RETRO_ENVIRONMENT_GET_LANGUAGE:
-            *static_cast<unsigned *>(data) = language;
+            *static_cast<unsigned *>(data) = optionsGiven ? language : textLanguage;
             return true;
         case RETRO_ENVIRONMENT_GET_INPUT_MAX_USERS:
             *static_cast<unsigned *>(data) = PLAYERS;
@@ -2050,7 +2057,10 @@ JNIEXPORT void JNICALL Java_app_deckard_player_Native_setSecondPort(JNIEnv *, jc
     onGlThread([device] { if (loaded) core.set_controller_port_device(1, unsigned(device)); });
 }
 
-JNIEXPORT void JNICALL Java_app_deckard_player_Native_setLanguage(JNIEnv *, jclass, jint retro) { language = unsigned(retro); }
+JNIEXPORT void JNICALL Java_app_deckard_player_Native_setLanguage(JNIEnv *, jclass, jint retro, jint texts) {
+    language = unsigned(retro);
+    textLanguage = unsigned(texts);
+}
 
 JNIEXPORT void JNICALL Java_app_deckard_player_Native_setUsername(JNIEnv *env, jclass, jstring name) {
     const char *n = env->GetStringUTFChars(name, nullptr);

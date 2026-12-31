@@ -179,6 +179,14 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("fullscreen", true)
         set(v) = sp.edit().putBoolean("fullscreen", v).apply()
 
+    /** The language games start in ([GameLanguage]; null: Deckard's) and the region of those that don't say theirs ([GameRegion]). */
+    var gameLanguage: String?
+        get() = sp.getString("gameLanguage", null)
+        set(v) = sp.edit().putString("gameLanguage", v).apply()
+    var gameRegion: String?
+        get() = sp.getString("gameRegion", null)
+        set(v) = sp.edit().putString("gameRegion", v).apply()
+
     var playTimeGrid: Boolean
         get() = sp.getBoolean("playTimeGrid", false)
         set(v) = sp.edit().putBoolean("playTimeGrid", v).apply()
@@ -191,9 +199,20 @@ class Prefs(context: Context) {
     var sessionPath: String?
         get() = sp.getString("sessionPath", null)
         set(v) = sp.edit().putString("sessionPath", v).apply()
+    /** Setting it also notes the device's own clocks, to leave out the time it sleeps. */
     var sessionStart: Long
         get() = sp.getLong("sessionStart", 0L)
-        set(v) = sp.edit().putLong("sessionStart", v).apply()
+        set(v) = sp.edit().putLong("sessionStart", v)
+            .putLong("sessionAwake", android.os.SystemClock.uptimeMillis())
+            .putLong("sessionClock", android.os.SystemClock.elapsedRealtime()).apply()
+
+    /** Milliseconds since [sessionStart] with the device awake; all of them when it was restarted meanwhile. */
+    fun sessionAwake(now: Long): Long {
+        val wall = now - sessionStart
+        val clock = android.os.SystemClock.elapsedRealtime() - sp.getLong("sessionClock", 0L)
+        val sameRun = sp.contains("sessionClock") && kotlin.math.abs(clock - wall) < 2 * 60_000L
+        return if (sameRun) minOf(wall, android.os.SystemClock.uptimeMillis() - sp.getLong("sessionAwake", 0L)) else wall
+    }
 
     /** Looks for a new Deckard on GitHub about once a day. */
     var updateAuto: Boolean

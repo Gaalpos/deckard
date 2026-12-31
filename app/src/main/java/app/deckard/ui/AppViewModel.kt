@@ -55,6 +55,8 @@ import app.deckard.data.RaConnect
 import app.deckard.data.RaMode
 import app.deckard.data.RaAccount
 import app.deckard.data.RaApi
+import app.deckard.data.GameLanguage
+import app.deckard.data.GameRegion
 import app.deckard.data.RaMatcher
 import app.deckard.data.RaProfile
 import app.deckard.data.RaWeb
@@ -147,6 +149,15 @@ sealed interface Screen {
     data object Achievements : Screen
     /** Time played, per game, most first. */
     data object PlayTime : Screen
+    /** Every play of one game. */
+    data class GameSessions(val path: String) : Screen
+    /** Your page: name, picture and shelves; and changing it. */
+    data object Profile : Screen
+    data object ProfileEdit : Screen
+    /** The name and line under it, or (with [shelf]) a shelf's title. */
+    data class ProfileText(val shelf: String? = null) : Screen
+    /** Picking a shelf's games. */
+    data class ProfileGames(val shelf: String) : Screen
     /** The game clubs: what people are playing together now. */
     data object Clubs : Screen
     /** The pictures the Screenshot shortcut saved, and one of them full screen. */
@@ -208,6 +219,7 @@ enum class MenuItem(val label: String) {
     Favorites(tr("Favorites")),
     Recent(tr("Recently played")),
     Achievements(tr("Achievements")),
+    Profile(tr("Profile")),
     PlayTime(tr("Play time")),
     Screenshots(tr("Screenshots")),
     Together(tr("Play together")),
@@ -220,13 +232,14 @@ enum class MenuItem(val label: String) {
 /** Pins that open a part of Deckard rather than a list of games. */
 const val PIN_ACHIEVEMENTS = "go:achievements"
 const val PIN_PLAYTIME = "go:playtime"
+const val PIN_PROFILE = "go:profile"
 const val PIN_SEARCH = "go:search"
 const val PIN_LIBRARY = "go:library"
 const val PIN_SETTINGS = "go:settings"
 const val PIN_APPS = "go:apps"
 const val PIN_CLUBS = "go:clubs"
 const val PIN_SCREENSHOTS = "go:screenshots"
-private val shortcutPins = listOf(PIN_ACHIEVEMENTS, PIN_PLAYTIME, PIN_SCREENSHOTS, PIN_CLUBS, PIN_SEARCH, PIN_LIBRARY, PIN_APPS, PIN_SETTINGS)
+private val shortcutPins = listOf(PIN_PROFILE, PIN_ACHIEVEMENTS, PIN_PLAYTIME, PIN_SCREENSHOTS, PIN_CLUBS, PIN_SEARCH, PIN_LIBRARY, PIN_APPS, PIN_SETTINGS)
 
 /** Pinned until the user changes them. */
 private val defaultPins = listOf(PIN_ACHIEVEMENTS, PIN_PLAYTIME, ALL)
@@ -485,6 +498,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun removePlayTime(path: String) {
         val shown = played[path] ?: return
+        plays.forget(path)
         val others = othersTotals()[path]
         val own = ownPlayed[path] ?: PlayRecord(shown.last, 0)
         setOwn(path, own.copy(count = 0, seconds = 0, othersSeconds = others?.seconds ?: 0, othersCount = others?.count ?: 0))
@@ -492,6 +506,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** [removePlayTime] for every game. */
     fun removeAllPlayTime() {
+        plays.forget(null)
         val others = othersTotals()
         val out = ownPlayed.toMutableMap()
         played.forEach { (path, shown) ->
@@ -543,22 +558,34 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * and count as 12.
      */
     private fun endSession(): Boolean {
+        // The built-in player says itself when its game was on the screen.
+        val shown = app.deckard.data.PlaySessions.of(app.deckard.data.PlayMarks.take(getApplication()))
+        shown.forEach { countPlay(it) }
+        if (shown.any { it.path == prefs.sessionPath }) { prefs.sessionPath = null; return true }
         val path = prefs.sessionPath ?: return false
-        val secs = ((System.currentTimeMillis() - prefs.sessionStart) / 1000).coerceIn(0, 12 * 3600)
+        val now = System.currentTimeMillis()
+        val secs = (prefs.sessionAwake(now) / 1000).coerceIn(0, 12 * 3600)
         // Back within seconds: Deckard showing for a moment while the emulator opens, so the session goes on.
         if (secs < 5) return false
         prefs.sessionPath = null
-        val old = ownPlayed[path] ?: return false
-        setOwn(path, old.copy(seconds = old.seconds + secs))
+        if (ownPlayed[path] == null) return false
         val start = prefs.sessionStart
-        gameAt(path)?.let { g ->
+        countPlay(app.deckard.data.PlaySession(path, start, minOf(now, start + 12 * 3600_000L), secs))
+        return true
+    }
+
+    /** A play that ended: into the game's total, the sessions and RetroShelf's queue. */
+    private fun countPlay(s: app.deckard.data.PlaySession) {
+        val old = ownPlayed[s.path] ?: PlayRecord(s.start, 1)
+        setOwn(s.path, old.copy(seconds = old.seconds + s.seconds))
+        plays.add(s)
+        gameAt(s.path)?.let { g ->
             viewModelScope.launch {
-                RetroShelf.enqueue(getApplication(), g, start, secs)
+                RetroShelf.enqueue(getApplication(), g, s.start, s.seconds)
                 refreshRetroShelf()
                 syncRetroShelf()
             }
         }
-        return true
     }
 
     // ---- retroshelf ----
@@ -685,9 +712,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val played = ownPlayedJson()
         val root = romRoot
         val last = if (quiet) prefs.backupHash else null
+        val mine = plays.own
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
-                runCatching { Backup.write(getApplication(), dir, prefs.deviceId, played, root, last) }
+                runCatching { Backup.write(getApplication(), dir, prefs.deviceId, played, root, last, mine) }
             }
             result.onSuccess { (file, hash) ->
                 prefs.backupHash = hash
@@ -714,14 +742,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshOthers() {
         val dir = backupDir?.let(::File)
         if (dir == null || !backupSyncPlay) {
-            otherPlayed = emptyMap(); otherDevices = emptyMap(); mergePlayed(); return
+            otherPlayed = emptyMap(); otherDevices = emptyMap(); plays.others = emptyList(); mergePlayed(); return
         }
         val root = romRoot
         viewModelScope.launch {
             val found = withContext(Dispatchers.IO) { runCatching { Backup.othersIn(dir, prefs.deviceId, root) }.getOrDefault(emptyMap()) }
-            otherDevices = found.mapValues { it.value.first }
+            otherDevices = found.mapValues { it.value.device }
+            plays.others = found.values.flatMap { it.sessions }
             otherPlayed = found.mapValues { (_, v) ->
-                val j = v.second
+                val j = v.played
                 j.keys().asSequence().mapNotNull { k -> runCatching { k to recordFrom(j.getJSONObject(k)) }.getOrNull() }.toMap()
             }
             mergePlayed()
@@ -735,6 +764,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 .onFailure { backupMessage = tr("Couldn't restore: {0}", it.message ?: tr("unknown error")) }
         }
     }
+
+    /** Every play one by one, and what they add up to. */
+    val plays by lazy { PlayModel(this) }
+    /** Your page. */
+    val profile by lazy { ProfileModel(this) }
 
     /** Total time played, every game together. */
     val totalPlaySeconds: Long get() = totalPlayState.value
@@ -953,6 +987,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var launcherCrt by mutableStateOf(prefs.launcherCrt?.let { n -> LauncherCrt.entries.firstOrNull { it.name == n } } ?: LauncherCrt.Off)
         private set
     fun chooseLauncherCrt(c: LauncherCrt) { launcherCrt = c; prefs.launcherCrt = c.name }
+
+    /** The games' language (null: Deckard's) and region, apart from Deckard's own. */
+    var gameLanguage by mutableStateOf(GameLanguage.chosen(getApplication()))
+        private set
+    var gameRegion by mutableStateOf(GameRegion.now(getApplication()))
+        private set
+    fun chooseGameLanguage(l: GameLanguage?) { gameLanguage = l; prefs.gameLanguage = l?.name }
+    fun chooseGameRegion(r: GameRegion) { gameRegion = r; prefs.gameRegion = r.name.takeIf { r != GameRegion.Auto } }
 
     fun chooseGlass(on: Boolean) { Glass.on = on; prefs.glass = on }
     fun chooseGlassAmount(v: Int) { val to = v.coerceIn(5, 100); Glass.amount = to / 100f; prefs.glassAmount = to }
@@ -1442,6 +1484,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun clearRaError() { raError = null }
+
+    /** Whose page the Achievements page opens on, once. */
+    var achievementsUser: String? = null
 
     fun openAchievements() {
         open(Screen.Achievements)
@@ -2343,6 +2388,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---- details page (Y) ----
 
     private val raMatcher = RaMatcher(app)
+
+    /** A game's genre on RetroAchievements; null when signed out or its system isn't there. */
+    suspend fun raGenre(game: Game): Result<String?>? {
+        val a = api ?: return null
+        val system = systemOf(game)?.takeIf { it.raConsole > 0 } ?: return null
+        return runCatching { raMatcher.match(a, game, system)?.let { a.game(it.gameId).genre } }
+    }
     private var raApi: RaApi? = null
 
     /** The Web API client for the signed-in user, or null when signed out. */
@@ -2564,7 +2616,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             Screen.Screenshots, Screen.ScreenshotView -> shotNow()?.let { shot ->
                 if (screenshotArmed == shot.file.path) { screenshotArmed = null; deleteScreenshot(shot) } else screenshotArmed = shot.file.path
             }
-            Screen.PlayTime -> playTimeFocus?.let { p ->
+            Screen.PlayTime -> if (plays.tab == PlayTab.Games) playTimeFocus?.let { p ->
                 if (playTimeArmed == p) { playTimeArmed = null; removePlayTime(p) } else playTimeArmed = p
             }
             else -> Unit
@@ -2703,6 +2755,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val shortcuts = shortcutPins.map { key ->
                 when (key) {
                     PIN_ACHIEVEMENTS -> Pin(key, tr("Achievements"), raUser ?: tr("Sign in to RetroAchievements"), null, null)
+                    PIN_PROFILE -> Pin(key, tr("Profile"), profile.shownName, null, null)
                     PIN_PLAYTIME -> Pin(key, tr("Play time"), if (totalPlaySeconds > 0) playtime(totalPlaySeconds) + tr(" in all") else tr("Time per game"), null, null)
                     PIN_SCREENSHOTS -> Pin(key, tr("Screenshots"), tr("The ones you took in games"), null, null)
                     PIN_CLUBS -> Pin(key, tr("Clubs"), tr("Games played together now"), null, null)
@@ -2743,6 +2796,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         when (pin.key) {
             PIN_ACHIEVEMENTS -> openAchievements()
             PIN_PLAYTIME -> open(Screen.PlayTime)
+            PIN_PROFILE -> open(Screen.Profile)
             PIN_CLUBS -> open(Screen.Clubs)
             PIN_SCREENSHOTS -> open(Screen.Screenshots)
             PIN_SEARCH -> open(Screen.Search)
@@ -2894,7 +2948,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         when (val s = screen) {
             Screen.Search -> if (searchOnKeys) searchType(" ") else focusedGame?.let { openDetails(it) }
             Screen.Library -> open(Screen.Search)
-            Screen.PlayTime -> togglePlayTimeView()
+            Screen.PlayTime -> when (plays.tab) { PlayTab.Games -> togglePlayTimeView(); PlayTab.Stats -> plays.nextPeriod(); PlayTab.Sessions -> Unit }
+            Screen.ProfileEdit -> profile.pickUp()
             Screen.Screenshots, Screen.ScreenshotView -> shotNow()?.let { shot -> runCatching { app.deckard.data.Screenshots.share(getApplication(), shot) } }
             Screen.Clubs -> clubsShown().firstOrNull { it.key == clubFocus }?.let { openClubPage(it) }
             Screen.Apps -> appsFocus?.let { openAppInfo(getApplication(), it) }
@@ -2917,6 +2972,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun onShoulder(dir: Int) {
         if (screen == Screen.Clubs) { pickClubTab(ClubTab.entries[(clubTab.ordinal + dir).mod(ClubTab.entries.size)]); return }
         if (screen == Screen.ScreenshotView) { nextScreenshot(dir); return }
+        if (screen == Screen.PlayTime) { plays.pick(PlayTab.entries[(plays.tab.ordinal + dir).mod(PlayTab.entries.size)]); return }
         val s = screen as? Screen.Details ?: return
         val st = details[s.path] ?: return
         val tabs = tabsFor(st)
@@ -2940,7 +2996,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (screen == Screen.Home && homeLayout == HomeLayout.Shelf && !homeMenu && onPins) { open(Screen.PinOptions); return }
         startTarget?.let { open(Screen.GameMenu(it)); return }
         // Play time: Start twice removes all of it.
-        if (screen == Screen.PlayTime && totalPlaySeconds > 0) {
+        if (screen == Screen.Profile) { open(Screen.ProfileEdit); return }
+        if (screen == Screen.PlayTime && plays.tab == PlayTab.Games && totalPlaySeconds > 0) {
             if (playTimeArmed == ALL) { playTimeArmed = null; removeAllPlayTime() } else playTimeArmed = ALL
             return
         }

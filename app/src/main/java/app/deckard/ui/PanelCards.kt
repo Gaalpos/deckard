@@ -47,7 +47,7 @@ internal fun LeftPanelCards(vm: AppViewModel, first: FocusRequester, firstModifi
         icon = Icons.Rounded.TouchApp, showCheck = false,
         onClick = { vm.toggleHoldForMenu() },
         onDefault = { vm.playerDefault { it.copy(holdForMenu = true) } },
-        trailing = { if (p.holdForMenu) Tag(tr("On"), default = true) else Tag(tr("Off"), Palette.Dim) },
+        trailing = { SwitchMark(p.holdForMenu, default = p.holdForMenu) },
     )
 }
 
@@ -88,7 +88,7 @@ internal fun RightPanelCards(vm: AppViewModel, first: FocusRequester, firstModif
         icon = Icons.Rounded.TouchApp, showCheck = false,
         onClick = { vm.toggleQuickOnHome() },
         onDefault = { vm.playerDefault { it.copy(quickOnHome = false) } },
-        trailing = { if (p.quickOnHome) Tag(tr("On")) else Tag(tr("Off"), Palette.Dim, default = true) },
+        trailing = { SwitchMark(p.quickOnHome, default = !p.quickOnHome) },
     )
 }
 

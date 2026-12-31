@@ -457,6 +457,10 @@ private fun InfoTab(vm: AppViewModel, st: DetailsState, game: app.deckard.data.G
         vm.played[game.path]?.let {
             add(tr("Played") to playedAgo(it.last) + if (it.count > 1) tr(" · {0} times from Deckard", it.count) else tr(" from Deckard"))
             if (it.seconds > 0) add(tr("Time played") to playtime(it.seconds) + tr(" from Deckard"))
+            vm.plays.of(game.path).takeIf { l -> l.isNotEmpty() }?.let { l ->
+                add(tr("Sessions") to tr("{0} · about {1} each", l.size, playtime(l.sumOf { s -> s.seconds } / l.size)))
+                add(tr("Last session") to sessionWhen(l.first()) + " · " + playtime(l.first().seconds))
+            }
         }
         st.match?.takeIf { ra != null }?.let {
             add("RetroAchievements" to if (it.how == "hash") tr("This exact file is supported: achievements unlock with it.") else

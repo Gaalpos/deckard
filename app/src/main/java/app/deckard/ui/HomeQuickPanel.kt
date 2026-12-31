@@ -143,7 +143,7 @@ fun HomeQuickPanel(vm: AppViewModel) {
     val rotation = PanelItem(
         tr("Rotation"), tr("Rotation"), if (d.rotation) tr("On") else tr("Off"),
         if (d.rotation) tr("Android's auto-rotate: the screen turns with the device") else tr("Android's auto-rotate is off"),
-        Icons.Rounded.ScreenRotation, { d.toggleRotation() }, lit = d.rotation, dim = !d.rotation,
+        Icons.Rounded.ScreenRotation, { d.toggleRotation() }, on = d.rotation, lit = d.rotation, dim = !d.rotation,
     )
     val xbox = vm.player.xboxLayout
     val system = app.deckard.data.rememberControllerStyle()
@@ -175,10 +175,12 @@ fun HomeQuickPanel(vm: AppViewModel) {
             Modifier.fillMaxSize().background(Glass.dim(0.35f))
                 .clickable(remember { MutableInteractionSource() }, indication = null) { vm.homePanel = false },
         )
+        val soft = rememberSoft(vm.gameBehindMenu)
         Column(
             Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(width)
                 .clip(RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp))
-                .background(app.deckard.ui.Glass.panel(blurred = app.deckard.ui.Glass.blurs && !vm.menuIsOverGame))
+                .frosted(soft)
+                .background(app.deckard.ui.Glass.panel(blurred = soft != null || app.deckard.ui.Glass.blurs && !vm.menuIsOverGame))
                 .glassEdge(RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp))
                 .onFocusChanged { vm.panelHasFocus = it.hasFocus },
         ) {

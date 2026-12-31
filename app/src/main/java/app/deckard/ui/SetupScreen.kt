@@ -225,7 +225,7 @@ private fun WelcomeStep(onNext: () -> Unit) {
 @Composable
 private fun LanguageRow() {
     val context = LocalContext.current
-    Text(tr("Language · for Deckard and for games that have it"), style = Type.label, color = Palette.Dim)
+    Text(tr("Language · games start in it too, until you choose another in Settings"), style = Type.label, color = Palette.Dim)
     Spacer(Modifier.height(10.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Lang.Language.entries.forEach { l ->
