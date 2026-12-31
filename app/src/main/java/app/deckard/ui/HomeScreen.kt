@@ -85,7 +85,7 @@ fun HomeScreen(vm: AppViewModel) {
     if (!vm.libraryLoaded) { Box(Modifier.fillMaxSize().background(Palette.Bg)); return }
     val shelf = vm.homeLayout == HomeLayout.Shelf && vm.systems.isNotEmpty()
     Box(Modifier.fillMaxSize().background(Palette.Bg)) {
-        if (shelf) Backdrop(vm)
+        if (shelf && !Glass.on) Backdrop(vm)   // the glass has its own, behind every page
         Column(Modifier.fillMaxSize()) {
             // The shelf puts the status items on its own header line instead, leaving the covers more room.
             if (!shelf) TopBar(vm)
@@ -173,7 +173,7 @@ fun StatusCluster(vm: AppViewModel) {
 }
 
 /** A system's color, pulled slightly toward the accent so tiles sit in the theme. */
-fun tileColor(color: Long): Color = lerp(Color(color), Palette.Surface, 0.35f)
+fun tileColor(color: Long): Color = lerp(Color(color), Palette.SolidSurface, 0.35f)
 
 /**
  * ES-DE-style home: systems side by side, the focused one big and centered,

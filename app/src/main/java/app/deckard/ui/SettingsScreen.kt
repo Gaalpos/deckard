@@ -30,6 +30,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BlurOn
+import androidx.compose.material.icons.rounded.Opacity
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CloudDownload
@@ -349,6 +351,28 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                         }
                     },
                 )
+                OptionCard(
+                    title = tr("Liquid glass"),
+                    subtitle = tr("See-through cards and panels over a soft picture, here and in games"),
+                    icon = Icons.Rounded.BlurOn, showCheck = false,
+                    onClick = { vm.chooseGlass(!Glass.on) },
+                    onDefault = { vm.chooseGlass(false) },
+                    trailing = { SwitchMark(Glass.on) },
+                )
+                if (Glass.on) {
+                    val clear = Math.round(Glass.amount * 100)
+                    app.deckard.player.SliderCard(
+                        tr("Transparency"), Icons.Rounded.Opacity,
+                        value = Glass.amount,
+                        valueLabel = "$clear%" + if (clear == Glass.DEFAULT) tr(" (default)") else "",
+                        subtitle = tr("How see-through the glass is · left and right change it"),
+                        onStep = { vm.chooseGlassAmount((clear / 5 + it) * 5) },
+                        onSet = { vm.chooseGlassAmount(Math.round(it * 20) * 5) },
+                        onClick = {},
+                        roomy = true,
+                        onDefault = { vm.chooseGlassAmount(Glass.DEFAULT) },
+                    )
+                }
                 if (LauncherCrt.supported) OptionCard(
                     title = tr("Screen effect"),
                     subtitle = vm.launcherCrt.about,

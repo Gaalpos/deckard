@@ -172,13 +172,14 @@ fun HomeQuickPanel(vm: AppViewModel) {
         val narrow = width < 280.dp
         // Beside the side menu, its own dimming is under both.
         if (!vm.homeMenu) Box(
-            Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f))
+            Modifier.fillMaxSize().background(Glass.dim(0.35f))
                 .clickable(remember { MutableInteractionSource() }, indication = null) { vm.homePanel = false },
         )
         Column(
             Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(width)
                 .clip(RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp))
-                .background(Palette.Bg.copy(alpha = 0.97f))
+                .background(app.deckard.ui.Glass.panel(blurred = app.deckard.ui.Glass.blurs && !vm.menuIsOverGame))
+                .glassEdge(RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp))
                 .onFocusChanged { vm.panelHasFocus = it.hasFocus },
         ) {
             Spacer(Modifier.height(14.dp))

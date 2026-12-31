@@ -38,15 +38,26 @@ enum class AccentColor(val label: String, val color: Color) {
 object Palette {
     var accent by mutableStateOf(AccentColor.Deckard)
     val Accent: Color get() = accent.color
-    val Bg: Color get() = lerp(Color(0xFF000000), Accent, 0.035f)
-    val Surface: Color get() = lerp(Color(0xFF111113), Accent, 0.08f)
-    val SurfaceHi: Color get() = lerp(Color(0xFF1B1B1F), Accent, 0.20f)
-    val Track: Color get() = lerp(Color(0xFF29292D), Accent, 0.16f)
+    /** The background and the cards, never see-through: for what covers something or is mixed into another color. */
+    val Solid: Color get() = lerp(Color(0xFF000000), Accent, 0.035f)
+    val SolidSurface: Color get() = lerp(Color(0xFF111113), Accent, 0.08f)
+    /** A page's background: with [Glass], nothing, and what's behind every page shows. */
+    val Bg: Color get() = if (Glass.on) Solid.copy(alpha = 0f) else Solid
+    val Surface: Color get() = glass(SolidSurface, 0.88f)
+    val SurfaceHi: Color get() = glass(lerp(Color(0xFF1B1B1F), Accent, 0.20f), 0.74f)
+    val Track: Color get() = glass(lerp(Color(0xFF29292D), Accent, 0.16f), 0.78f)
+
+    /** [solid], or with [Glass] a lighter tint that lets [clear] of what's behind through at the most. */
+    fun glass(solid: Color, clear: Float): Color =
+        if (!Glass.on) solid else lerp(solid, Color.White, 0.6f * Glass.a).copy(alpha = 1f - clear * Glass.a)
+
+    /** A notice's background over a game: dark whatever the game shows. */
+    fun over(alpha: Float): Color = SolidSurface.copy(alpha = alpha * (1f - 0.4f * Glass.a))
     /** Text on an accent-filled surface. */
     val OnAccent = Color(0xFF16120A)
     val Soft = Color(0xFFAFC0D8)        // softcore / silver
     val Text = Color(0xFFF2F2F5)
-    val Dim = Color(0xFF9C9CA8)
+    val Dim: Color get() = lerp(Color(0xFF9C9CA8), Text, 0.4f * Glass.a)
     val Faint = Color(0xFF62626C)
     val Good = Color(0xFF4ADE80)
     val Error = Color(0xFFFF7A7A)
@@ -92,9 +103,9 @@ fun DeckardTheme(content: @Composable () -> Unit) {
         colorScheme = darkColorScheme(
             primary = Palette.Accent,
             onPrimary = Palette.OnAccent,
-            background = Palette.Bg,
+            background = Palette.Solid,
             onBackground = Palette.Text,
-            surface = Palette.Surface,
+            surface = Palette.SolidSurface,
             onSurface = Palette.Text,
             surfaceVariant = Palette.SurfaceHi,
             onSurfaceVariant = Palette.Dim,

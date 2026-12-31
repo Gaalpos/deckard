@@ -50,6 +50,8 @@ app/src/main/java/app/deckard/
   data/MenuButtons.kt    one or two buttons under the screen (Retroid Pocket 6's Home)
   data/BackButtons.kt    buttons on the back: telling them apart, and what each does
   data/Screenshots.kt    the Screenshot shortcut: Android's own (Retroid) or the game's picture as a PNG, and listing them
+  ui/Glass.kt            the liquid glass look: backdrop, blur and edges (its colors are in Theme.kt's Palette)
+  data/Notices.kt        where a game's notices show, and the achievement sounds (tools/make_unlock_sounds.py)
   ui/ScreenshotsScreen.kt Screenshots: the grid and one full screen
   ui/StickLightsScreen.kt the joystick lights' page, in Settings and the quick settings
   data/RetroidService.kt Retroid's system service: the few settings Deckard may change through it, turning off and Android's screenshot

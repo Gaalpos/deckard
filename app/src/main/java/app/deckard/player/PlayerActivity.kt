@@ -115,6 +115,7 @@ import app.deckard.ui.MenuTile
 import app.deckard.ui.TileMenu
 import app.deckard.ui.OptionCard
 import app.deckard.ui.Palette
+import app.deckard.ui.frosted
 import app.deckard.ui.PillButton
 import app.deckard.ui.Tag
 import app.deckard.ui.Type
@@ -238,6 +239,17 @@ class PlayerActivity : ComponentActivity() {
     /** Read by the GL thread: run the core or hold the picture. */
     @Volatile private var running = false
     private var glView: GLSurfaceView? = null
+    /** The paused game, blurred, for the menu's and the panel's glass; null with that look off. */
+    internal var behind by mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null)
+        private set
+
+    private fun lookBehind() {
+        val view = glView ?: return
+        val take = Runnable {
+            app.deckard.data.Screenshots.small(view) { shot -> behind = shot?.let { app.deckard.ui.Glass.soften(it) } }
+        }
+        if (Native.steady()) handler.postDelayed(take, 40) else take.run()   // not one of the black frames
+    }
     private val rumble by lazy { Rumble(this) }
     private val rumble2 by lazy { Rumble(this, second = true) }
     /** How many discs the game has, and which is in (from 0): read when the menu opens. */
@@ -422,6 +434,7 @@ class PlayerActivity : ComponentActivity() {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             hide(WindowInsetsCompat.Type.systemBars())
         }
+        app.deckard.ui.Glass.read(Prefs(this))
         Prefs(this).accent?.let { n -> AccentColor.entries.firstOrNull { it.name == n }?.let { Palette.accent = it } }
 
         title = intent.getStringExtra(EXTRA_TITLE).orEmpty()
@@ -2217,13 +2230,18 @@ class PlayerActivity : ComponentActivity() {
                 Text(
                     it, style = Type.label, color = Palette.Text,
                     modifier = Modifier.padding(4.dp)
-                        .clip(RoundedCornerShape(10.dp)).background(Palette.Surface.copy(alpha = 0.85f))
+                        .clip(RoundedCornerShape(10.dp)).background(Palette.over(0.85f))
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }
             }
+            val covering = menuOpen || panelOpen
+            LaunchedEffect(covering) {
+                if (!app.deckard.ui.Glass.on) return@LaunchedEffect
+                if (covering) lookBehind() else { delay(400); behind = null }
+            }
             AnimatedVisibility(menuOpen, enter = fadeIn(app.deckard.ui.Motion.enter()), exit = fadeOut(app.deckard.ui.Motion.exit())) {
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.72f)))
+                Box(Modifier.fillMaxSize().frosted(behind).background(app.deckard.ui.Glass.dim(0.72f)))
             }
             // With the quick settings coming in on the right, the menu comes in on the left.
             val sides = together
@@ -2247,7 +2265,7 @@ class PlayerActivity : ComponentActivity() {
         val back = remember { FocusRequester() }
         LaunchedEffect(Unit) { requestFocusWhenReady(back) }
         Column(
-            Modifier.fillMaxSize().background(Palette.Bg).padding(32.dp),
+            Modifier.fillMaxSize().background(Palette.Solid).padding(32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
         ) {

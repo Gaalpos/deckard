@@ -84,6 +84,14 @@ class Prefs(context: Context) {
         get() = sp.getString("launcherCrt", null)
         set(v) = sp.edit().putString("launcherCrt", v).apply()
 
+    /** The liquid glass look, and how see-through it is, 0 to 100. */
+    var glass: Boolean
+        get() = sp.getBoolean("glass", false)
+        set(v) = sp.edit().putBoolean("glass", v).apply()
+    var glassAmount: Int
+        get() = sp.getInt("glassAmount", app.deckard.ui.Glass.DEFAULT)
+        set(v) = sp.edit().putInt("glassAmount", v).apply()
+
     var accent: String?
         get() = sp.getString("accent", null)
         set(v) = sp.edit().putString("accent", v).apply()

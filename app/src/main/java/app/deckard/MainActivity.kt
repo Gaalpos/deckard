@@ -49,6 +49,7 @@ import app.deckard.ui.RaCheckScreen
 import app.deckard.ui.RaWebSignInScreen
 import app.deckard.ui.RaPageWorker
 import app.deckard.ui.DeckardTheme
+import app.deckard.ui.glassBlur
 import app.deckard.ui.launcherCrt
 import app.deckard.ui.UiSound
 import app.deckard.ui.UiSounds
@@ -529,13 +530,14 @@ private fun App(vm: AppViewModel, wasabi: app.deckard.wasabi.ui.AppViewModel) {
     val overGame = vm.menuIsOverGame || vm.shotHeld
     val screenAlpha = if (overGame) 0f else 1f
     Box(
-        Modifier.fillMaxSize().background(if (overGame) androidx.compose.ui.graphics.Color.Transparent else Palette.Bg)
+        Modifier.fillMaxSize().background(if (overGame) androidx.compose.ui.graphics.Color.Transparent else Palette.Solid)
             .systemBarsPadding().launcherCrt(vm.launcherCrt),
     ) {
         // Under the screens, which cover it: it has to be a real, drawn page to pass the site's browser check.
         if (!overGame) RaPageWorker(vm)
+        if (!overGame && app.deckard.ui.Glass.on) app.deckard.ui.GlassBackdrop(vm)
         AnimatedContent(
-            modifier = Modifier.graphicsLayer { alpha = screenAlpha },
+            modifier = Modifier.graphicsLayer { alpha = screenAlpha }.glassBlur(vm.homePanel || vm.homeMenu),
             targetState = vm.screen,
             transitionSpec = { (fadeIn(Motion.enter()) + scaleIn(Motion.enter(), initialScale = 0.98f)) togetherWith fadeOut(Motion.exit()) },
             label = tr("screen"),

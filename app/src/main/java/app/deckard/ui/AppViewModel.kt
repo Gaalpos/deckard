@@ -335,6 +335,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     init {
+        Glass.read(prefs)
         prefs.accent?.let { name -> AccentColor.entries.firstOrNull { it.name == name }?.let { Palette.accent = it } }
         viewModelScope.launch {
             // What the last start knew, at once: the library and its covers, read side by side.
@@ -953,6 +954,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         private set
     fun chooseLauncherCrt(c: LauncherCrt) { launcherCrt = c; prefs.launcherCrt = c.name }
 
+    fun chooseGlass(on: Boolean) { Glass.on = on; prefs.glass = on }
+    fun chooseGlassAmount(v: Int) { val to = v.coerceIn(5, 100); Glass.amount = to / 100f; prefs.glassAmount = to }
     fun chooseAccent(a: AccentColor) { prefs.accent = a.name; Palette.accent = a }
     fun chooseRomRoot(path: String) { prefs.romRoot = path; romRoot = path }
 

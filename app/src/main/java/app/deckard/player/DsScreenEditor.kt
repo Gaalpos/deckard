@@ -239,7 +239,7 @@ fun DsLayoutEditor(vw: Float, vh: Float, screens: DsScreens, onChange: (DsScreen
                     if (r.w > 0f) "$name · $px · $times" else tr("{0} · hidden", name),
                     style = Type.label, color = if (on) Palette.OnAccent else Palette.Text,
                     modifier = Modifier.padding(start = 20.dp, top = 6.dp, end = 6.dp).clip(RoundedCornerShape(8.dp))
-                        .background(if (on) Palette.Accent else Palette.Surface.copy(alpha = 0.85f))
+                        .background(if (on) Palette.Accent else Palette.over(0.85f))
                         .padding(horizontal = 8.dp, vertical = 3.dp),
                 )
             }

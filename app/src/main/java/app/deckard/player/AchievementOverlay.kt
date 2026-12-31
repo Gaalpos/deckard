@@ -138,7 +138,7 @@ fun AchievementOverlay(
             trackers.forEach {
                 Text(
                     it, style = Type.title, color = Palette.Text,
-                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Palette.Surface.copy(alpha = 0.9f))
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(Palette.over(0.9f))
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }
@@ -150,7 +150,7 @@ fun AchievementOverlay(
 @Composable
 private fun PopupCard(p: Popup) {
     Row(
-        Modifier.widthIn(max = 560.dp).clip(RoundedCornerShape(22.dp)).background(Palette.Surface.copy(alpha = 0.95f)).padding(12.dp),
+        Modifier.widthIn(max = 560.dp).clip(RoundedCornerShape(22.dp)).background(Palette.over(0.95f)).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Badge(p.badge, 56, p.icon)
@@ -168,7 +168,7 @@ private fun PopupCard(p: Popup) {
 @Composable
 private fun PinnedCard(a: RaAchievement) {
     Row(
-        Modifier.widthIn(max = 300.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Palette.Surface.copy(alpha = 0.78f))
+        Modifier.widthIn(max = 300.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Palette.over(0.78f))
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {

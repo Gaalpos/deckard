@@ -550,6 +550,11 @@ the paused game, like SteamOS's quick access menu:
   volume are the same for every game. The settings for every game are in
   Settings → Emulation.
 
+**Liquid glass** (Settings → Look and feel, off by default) makes the whole interface see-through:
+cards with a lit edge over the focused game's picture, softened, and panels that blur what's
+behind them, the paused game too. **Transparency**, under it, says how much, from 5 to 100%. On
+Android 11, which can't blur the screen, Deckard's own panels are only a little see-through.
+
 How the panel looks and opens is in Settings → Right panel, and the game menu's in
 Settings → Game menu (see [Panels and the game menu](#panels-and-the-game-menu)).
 

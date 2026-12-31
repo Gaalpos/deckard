@@ -526,7 +526,7 @@ fun ShelfMenu(vm: AppViewModel) {
     // Opened together with the quick settings: they close with it.
     LaunchedEffect(vm.homeMenu) { if (!vm.homeMenu && vm.bothOpen) { vm.homePanel = false; vm.bothOpen = false } }
     AnimatedVisibility(vm.homeMenu, enter = fadeIn(Motion.enter()), exit = fadeOut(Motion.exit())) {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).clickable { vm.dismissMenu() })
+        Box(Modifier.fillMaxSize().background(Glass.dim(0.55f)).clickable { vm.dismissMenu() })
     }
     AnimatedVisibility(
         vm.homeMenu,
@@ -564,7 +564,7 @@ fun ShelfMenu(vm: AppViewModel) {
             else -> tr("Hold A")
         }
         Column(
-            Modifier.fillMaxHeight().width(300.dp).background(Palette.Bg).padding(start = 12.dp, end = 12.dp, top = 12.dp),
+            Modifier.fillMaxHeight().width(300.dp).background(Glass.panel(blurred = Glass.blurs && !vm.menuIsOverGame)).padding(start = 12.dp, end = 12.dp, top = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Column(

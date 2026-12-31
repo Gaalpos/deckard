@@ -143,6 +143,7 @@ fun FocusCard(
             }
             .clip(shape)
             .background(bg)
+            .glassEdge(shape)
             .border(2.dp, if (focused) Palette.Accent else Color.Transparent, shape)
             .pressable(enabled, onClick)
             .padding(padding),

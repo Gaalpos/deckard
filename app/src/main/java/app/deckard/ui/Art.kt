@@ -71,7 +71,7 @@ fun Cover(
             modifier = (if (ownShape) modifier.aspectRatio(trim.ratio) else modifier).clip(shape),
         )
     } else {
-        val base = system?.let { lerp(Color(it.color), Palette.Surface, 0.55f) } ?: Palette.Track
+        val base = system?.let { lerp(Color(it.color), Palette.SolidSurface, 0.55f) } ?: Palette.Track
         Box(modifier.clip(shape).background(base), contentAlignment = BiasAlignment(0f, if (titled) -0.8f else 0f)) {
             if (system != null) Icon(
                 systemIcon(system), contentDescription = system.short, tint = Color.White.copy(alpha = 0.6f),

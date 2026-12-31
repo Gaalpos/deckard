@@ -102,6 +102,8 @@ import app.deckard.ui.OptionCard
 import app.deckard.ui.Palette
 import app.deckard.ui.Tag
 import app.deckard.ui.Type
+import app.deckard.ui.frosted
+import app.deckard.ui.glassEdge
 import app.deckard.ui.requestFocusWhenReady
 import kotlinx.coroutines.delay
 
@@ -122,7 +124,9 @@ internal fun QuickPanel(a: PlayerActivity) {
         Column(
             Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.5f).widthIn(min = 300.dp)
                 .clip(RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp))
-                .background(Palette.Bg.copy(alpha = 0.97f)),
+                .frosted(a.behind)
+                .background(app.deckard.ui.Glass.panel(blurred = a.behind != null))
+                .glassEdge(RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp)),
         ) {
             androidx.compose.runtime.CompositionLocalProvider(
                 LocalPanelLeft provides if (a.menuOpen) { { a.menuFirst?.let { runCatching { it.requestFocus() } }; Unit } } else null,

@@ -154,10 +154,13 @@ object Palette {
     /** The chosen accent. Composables that read [Accent] redraw when it changes. */
     var accentColor by mutableStateOf(AccentColor.Wasabi.color)
     // Classic: true black for the AMOLED panel. Expressive: surfaces tinted by the accent.
-    val Bg: Color get() = if (Design.expressive) lerp(Color(0xFF000000), Accent, 0.035f) else Color(0xFF000000)
-    val Surface: Color get() = if (Design.expressive) lerp(Color(0xFF111113), Accent, 0.09f) else Color(0xFF141418)
-    val SurfaceHi: Color get() = if (Design.expressive) lerp(Color(0xFF1B1B1F), Accent, 0.22f) else Color(0xFF26262E)
-    val Track: Color get() = if (Design.expressive) lerp(Color(0xFF29292D), Accent, 0.16f) else Color(0xFF2E2E36)
+    val Solid: Color get() = if (Design.expressive) lerp(Color(0xFF000000), Accent, 0.035f) else Color(0xFF000000)
+    val SolidSurface: Color get() = if (Design.expressive) lerp(Color(0xFF111113), Accent, 0.09f) else Color(0xFF141418)
+    // Deckard's glass look goes for these pages too.
+    val Bg: Color get() = if (app.deckard.ui.Glass.on) Solid.copy(alpha = 0f) else Solid
+    val Surface: Color get() = app.deckard.ui.Palette.glass(SolidSurface, 0.88f)
+    val SurfaceHi: Color get() = app.deckard.ui.Palette.glass(if (Design.expressive) lerp(Color(0xFF1B1B1F), Accent, 0.22f) else Color(0xFF26262E), 0.74f)
+    val Track: Color get() = app.deckard.ui.Palette.glass(if (Design.expressive) lerp(Color(0xFF29292D), Accent, 0.16f) else Color(0xFF2E2E36), 0.78f)
     val Accent: Color get() = accentColor   // hardcore, focus, selection (Deckard's accent)
     val Soft = Color(0xFFAFC0D8)        // softcore / silver
     val Text = Color(0xFFF2F2F5)
@@ -172,9 +175,9 @@ fun WasabiTheme(content: @Composable () -> Unit) {
         colorScheme = darkColorScheme(
             primary = Palette.Accent,
             onPrimary = Color.Black,
-            background = Palette.Bg,
+            background = Palette.Solid,
             onBackground = Palette.Text,
-            surface = Palette.Surface,
+            surface = Palette.SolidSurface,
             onSurface = Palette.Text,
             surfaceVariant = Palette.SurfaceHi,
             onSurfaceVariant = Palette.Dim,
