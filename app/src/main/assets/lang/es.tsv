@@ -31,6 +31,7 @@
  · newest	 · la más reciente
  · no achievements yet	 · aún sin logros
  · on Deckard's screens and in its games	 · en las pantallas de Deckard y en sus juegos
+ · only in games	 · solo en los juegos
  · pin one to see it while playing	 · fija uno para verlo mientras juegas
  · placed on melonDS DS's page	 · colocadas en la página de melonDS DS
  · play time is kept	 · el tiempo de juego se conserva
@@ -686,6 +687,7 @@ Menu + {0}	Menú + {0}
 Menu button + {0} saves one	Botón de menú + {0} guarda uno
 Menu button shortcuts	Atajos del botón de menú
 Menu buttons	Botones de menú
+Microphone	Micrófono
 Middle	En medio
 Missable	Se puede perder
 Missing	Falta
@@ -889,7 +891,6 @@ One quick check first	Antes, una comprobación rápida
 One: the menu button opens the left panel, or the game menu in a game	Uno: el botón de menú abre el panel izquierdo, o el menú del juego dentro de un juego
 Only for this game	Solo para este juego
 only games without a cover	solo juegos sin carátula
-ONLY IN GAMES	SOLO EN LOS JUEGOS
 Only the ones without a cover	Solo los que no tienen carátula
 Only this device's	Solo el de este dispositivo
 Only used to add and remove Want to Play games	Solo se usa para añadir y quitar juegos de Quiero jugar
@@ -1211,6 +1212,7 @@ Sky	Cielo
 Slot {0}	Ranura {0}
 Slot {0} has its other state back.	La ranura {0} vuelve a tener su otro estado.
 Slot {0}, the one it replaced	Ranura {0}, el que se sustituyó
+Slower or faster pointer	Puntero más lento o más rápido
 Smooth	Suave
 SNES games with an extra chip	Juegos de SNES con un chip extra
 Soft, blended pixels	Píxeles suaves y mezclados
@@ -1288,6 +1290,7 @@ System keyboard	Teclado del sistema
 Systems	Sistemas
 Systems side by side, like ES-DE	Sistemas uno al lado del otro, como ES-DE
 Tabs	Pestañas
+Take the disk out or put it in	Sacar o meter el disco
 Takes about a minute	Se tarda más o menos un minuto
 Teal	Verde azulado
 That came through as {0}, an ordinary button. If it's on the back, the device's own settings decide what it does. Combination on an ordinary button, below, changes it anyway	Llegó como {0}, un botón corriente. Si está en la parte trasera, los ajustes del propio dispositivo deciden qué hace. Combinación en un botón corriente, más abajo, lo cambia de todos modos
@@ -1422,12 +1425,14 @@ Top right	Arriba a la derecha
 Top screen	Pantalla superior
 Top screen above the touch screen, like the DS	Pantalla superior encima de la táctil, como en la DS
 Top screen on the left, touch screen on the right	Pantalla superior a la izquierda, táctil a la derecha
+Touch at the pointer	Tocar donde está el puntero
 Touch only	Solo táctil
 Touch screen	Pantalla táctil
 Triangle	Triángulo
 Try again	Reintentar
 Turn all off	Desactivar todos
 Turn off	Apagar
+Turn the disk over	Dar la vuelta al disco
 Turn the screen	Girar la pantalla
 Turn them on	Activarlos
 Turning off…	Apagando…
@@ -1445,6 +1450,7 @@ Type a name: any part of it works, and a system too ("gba advance").	Escribe un 
 Type it, then Done · empty: this device's name	Escríbelo y pulsa Hecho · vacío: el nombre de este dispositivo
 Unbroken stripes of color and thin lines, like Sony's tubes	Franjas de color continuas y líneas finas, como los tubos de Sony
 under a minute	menos de un minuto
+Under the Game profile, while it's on	Bajo el Perfil del juego, mientras está activado
 Under your games	Debajo de tus juegos
 Undo	Deshacer
 Unexpected answer from RetroAchievements.	Respuesta inesperada de RetroAchievements.
@@ -1510,6 +1516,7 @@ Where {0} puts the DS's screens	Dónde coloca {0} las pantallas de la DS
 Where {0} puts them	Dónde las coloca {0}
 Which button does what	Qué hace cada botón
 Which button does what in this game	Qué hace cada botón en este juego
+Which button does what in {0} games	Qué hace cada botón en los juegos de {0}
 Which button does what in {0}'s games	Qué hace cada botón en los juegos de {0}
 Which button does what, and the menu button's shortcuts	Qué hace cada botón y los atajos del botón de menú
 Which save should this game use?	¿Qué partida debe usar este juego?
@@ -1655,6 +1662,7 @@ Your Want to Play list is empty.\nAdd a game from its options: Start on the game
 {0} · hosted by {1} · you don't have this game	{0} · abierto por {1} · no tienes este juego
 {0} · hosted by {1} · {2}/{3} players	{0} · abierto por {1} · {2}/{3} jugadores
 {0} · let go to choose what it does	{0} · suelta para elegir qué hace
+{0} · screen and speed: only this game (its profile is on)	{0} · pantalla y velocidad: solo este juego (su perfil está activado)
 {0} · screen, speed and controls: only this game (its profile is on)	{0} · pantalla, velocidad y controles: solo este juego (su perfil está activado)
 {0} · {1} games so far	{0} · {1} juegos hasta ahora
 {0} · {1} of {2}	{0} · {1} de {2}

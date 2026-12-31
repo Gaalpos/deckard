@@ -99,7 +99,7 @@ comes back to the list with the same section focused.
   game's until you change one on an emulator's page: from then on its games
   keep their own (Own settings, on the page, turns that off and on). In a game, the
   menu's Emulator settings has these too (all but the emulator choice, the
-  Super Game Boy borders and that switch); some options take effect after
+  Super Game Boy borders, that switch and the controls, which are in the quick settings); some options take effect after
   Reset or the next start. A game with its own profile keeps its own screen,
   speed and controls.
 - **Every emulator:** resume, fast-forward and rewind, controls, back
@@ -115,8 +115,9 @@ Each has its own section in Settings, with everything about it:
   opens, and its items. A hides or shows one; Y picks it up and up and down move it, or
   hold it and drag it. Settings always stays.
 - **Right panel** (the quick settings): its look on home and in games (tiles, or a
-  list), how it opens, and its rows, moved and hidden the same way. The rows only
-  games have can be hidden too.
+  list), how it opens, and its rows, moved and hidden the same way, the ones only
+  games have too (Resolution, Controls, Game profile…). The settings under a Game profile have
+  their own order, below, and go wherever its switch goes.
 - **Game menu** (Resume, Save state, Emulator settings…): its look (a list, or tiles) and
   how it opens.
 
@@ -535,12 +536,16 @@ the paused game, like SteamOS's quick access menu:
   every game on it. A picks the next one, X goes back to the default (the one
   that fills the screen), marked "(default)". An N64 game takes it from its
   next start. The Resolution row in Settings → Right panel hides it.
-- **Game profile**, below those: off, the game plays like every other one.
+- **Controls**: which button does what, shortcuts and [custom ones](#custom-shortcuts), all on
+  one page, for that emulator's games or, with its Game profile on, only this game.
+  It lists just the buttons the console has. Hidden in Settings → Right panel, it moves to the game
+  menu's Emulator settings.
+- **Game profile**, a switch: off, the game plays like every other one.
   On, it has its own settings, shown right under the switch with a note
   saying they're only for this game (they start as a copy of the ones it
   plays with and are kept if it's turned off again): the DS's screen layout
-  and screens, shader, scaling, bezel, fast-forward, rewind, **controls
-  and shortcuts**, custom shortcuts and, once changed, the joystick lights. The rest of the panel stays as it is: brightness and
+  and screens, shader, scaling, bezel, fast-forward, rewind, controls and
+  shortcuts (on their own page) and, once changed, the joystick lights. The rest of the panel stays as it is: brightness and
   volume are the same for every game. The settings for every game are in
   Settings → Emulation.
 
@@ -689,8 +694,7 @@ A turns one on or off, X forgets it (a game's own still come first).
   while playing (menus aren't affected), until X forgets it. A back button has to reach Android as one of its
   own; one the device's own software already turned into A, L1 and so on
   can't be told apart from it, and Deckard says so.
-- **Custom shortcuts** (in a game: right panel, under Controls and shortcuts; it's also in the
-  game menu's Emulator settings): make your own. New shortcut, then press any button, or hold
+- <a id="custom-shortcuts"></a>**Custom shortcuts** (in a game: right panel → Controls, at the top): make your own. New shortcut, then press any button, or hold
   several together and let go, and choose what it does: a game button, several pressed
   together (R2 as L + R), an action (Select + X to save the state) or nothing. A changes one, X removes
   it. They're the game's own with its Game profile on, otherwise for every game of that

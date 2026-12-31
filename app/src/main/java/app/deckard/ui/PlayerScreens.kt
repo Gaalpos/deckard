@@ -395,7 +395,7 @@ fun ControlsScreen(vm: AppViewModel, core: String? = null) {
                     trailing = { Tag(if (p.xboxLayout) "Xbox" else "Retro", default = !p.xboxLayout) },
                 )
                 ControlsLabel(tr("Game buttons"))
-                PlayerAction.entries.filter { !it.hotkey && it.usedBy(core) }.forEachIndexed { i, a ->
+                p.gameButtons(core).forEachIndexed { i, a ->
                     ControlRow(vm, a, if (core != null && i == 0) first else null, core)
                 }
                 if (core == null || app.deckard.data.Emulators.systemsOn(core).any { it.id !in app.deckard.data.ANALOG_SYSTEMS }) OptionCard(
@@ -463,7 +463,7 @@ fun ControlsScreen(vm: AppViewModel, core: String? = null) {
                     tr("A press of the round menu button opens the game's menu. Hold it and press another button for these. X on a row turns it off."),
                     style = Type.body, color = Palette.Dim, modifier = Modifier.padding(start = 6.dp, bottom = 2.dp),
                 )
-                Shortcut.entries.forEach { ShortcutRow(vm, it, core) }
+                Shortcut.entries.filter { it.usedBy(core) }.forEach { ShortcutRow(vm, it, core) }
                 OptionCard(
                     title = tr("Back to the usual buttons"),
                     subtitle = if (confirmReset) tr("Press A again to reset every button and shortcut") else if (PlayerAction.ownDefaults(core)) tr("L2 and R2 are its triggers, R1 is Z, the rest as printed")

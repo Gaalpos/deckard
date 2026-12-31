@@ -18,6 +18,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -371,6 +373,27 @@ fun CheckDot(on: Boolean) {
         contentAlignment = Alignment.Center,
     ) {
         if (on) Icon(Icons.Rounded.Check, contentDescription = tr("Selected"), tint = Palette.OnAccent, modifier = Modifier.size(16.dp))
+    }
+}
+
+/** A switch: a rounded, outlined track that fills with color when [on], and a white knob that slides to its right end. */
+@Composable
+fun SwitchMark(on: Boolean) {
+    val at by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, label = "switch")
+    val state = if (on) tr("On") else tr("Off")
+    androidx.compose.foundation.Canvas(
+        Modifier.size(width = 50.dp, height = 30.dp).semantics { stateDescription = state },
+    ) {
+        val r = size.height / 2
+        val line = 3.dp.toPx()
+        val round = androidx.compose.ui.geometry.CornerRadius(r, r)
+        drawRoundRect(androidx.compose.ui.graphics.lerp(Palette.Track, Palette.Accent, at), cornerRadius = round)
+        drawRoundRect(
+            Color(0xFF8B929A), androidx.compose.ui.geometry.Offset(line / 2, line / 2),
+            androidx.compose.ui.geometry.Size(size.width - line, size.height - line),
+            androidx.compose.ui.geometry.CornerRadius(r - line / 2), androidx.compose.ui.graphics.drawscope.Stroke(line),
+        )
+        drawCircle(Color.White, r - line, androidx.compose.ui.geometry.Offset(r + (size.width - 2 * r) * at, r))
     }
 }
 

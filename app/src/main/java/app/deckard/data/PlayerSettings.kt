@@ -193,6 +193,26 @@ enum class PlayerAction(
         L -> "Y ◀"
         Select -> tr("Turn the screen")
         else -> label
+    } else if (core == "mgba") when (this) {
+        X -> "Turbo A"
+        Y -> "Turbo B"
+        L2 -> "Turbo L"
+        R2 -> "Turbo R"
+        else -> label
+    } else if (core == "fceumm") when (this) {
+        X -> "Turbo A"
+        Y -> "Turbo B"
+        L -> tr("Turn the disk over")
+        R -> tr("Take the disk out or put it in")
+        else -> label
+    } else if (core == "melondsds") when (this) {
+        L2 -> tr("Slower or faster pointer")
+        R2 -> tr("Touch at the pointer")
+        L3 -> tr("Microphone")
+        else -> label
+    } else if (core == "joey64") when (this) {
+        L2 -> "Z"
+        else -> label
     } else if (core != "ppsspp" && core != "pcsx") label else when (this) {
         A -> tr("Circle")
         B -> tr("Cross")
@@ -203,11 +223,19 @@ enum class PlayerAction(
         else -> label
     }
 
-    /** Whether [core]'s console has it: a PSP has no L2, R2, L3 or R3; a GameCube no Select and just the three on its shoulders. */
-    fun usedBy(core: String?): Boolean = when (core) {
+    /**
+     * Whether [core] does something with it, in [system]'s games when it's known (a core may play several): a PSP has
+     * no L2, R2, L3 or R3; a GameCube no Select and just the three on its shoulders; a Game Boy no L or R.
+     */
+    fun usedBy(core: String?, system: String? = null): Boolean = when (core) {
+        "fceumm" -> this in setOf(A, B, X, Y, Select, Start) || system != "nes" && (this == L || this == R)   // the FDS's disk
+        "mgba" -> this !in setOf(L3, R3) && (system != "gb" && system != "gbc" || this !in setOf(L, R, L2, R2))
+        "mesens" -> this !in setOf(L2, R2, L3, R3)
+        "melondsds" -> this != R3
+        "joey64" -> this != L3 && this != R3
         "ppsspp" -> this !in setOf(L2, R2, L3, R3)
         "dolphin" -> this != L && this != Select
-        "blastem" -> this !in setOf(L2, R2, L3, R3)
+        "blastem" -> if (system in setOf("mastersystem", "gamegear", "sg-1000")) this in setOf(A, B, Start) else this !in setOf(L2, R2, L3, R3)
         "pcefast" -> this !in setOf(R2, L3, R3)
         "ngp" -> this in setOf(A, B, Start)
         "wswan" -> this !in setOf(L3, R3)   // X and Y in the games played upright
@@ -242,6 +270,9 @@ enum class Shortcut(val label: String, val about: String, val suggestedKey: Int?
     Performance(tr("Performance overlay"), tr("Frames per second and more: on, and again for off"), null);
 
     val defaultKey: Int? get() = if (this == QuickSettings) suggestedKey else null
+
+    /** Whether it does anything in [core]'s games: two are only for the DS's screens. */
+    fun usedBy(core: String?) = core == null || core == "melondsds" || this != SwapScreens && this != NextLayout
 }
 
 /** How much the performance overlay shows; each has everything the one before has. */
@@ -615,6 +646,14 @@ data class PlayerSettings(
         .filter { it != PlayerAction.Rewind || rewind }
         .filter { it != PlayerAction.FastForward || fastForward }
         .flatMap { a -> keysFor(a).map { it to a.bit } }.toMap()
+
+    /** The game buttons worth showing for [core], in [system]'s games when it's known. The NES's turbo ones only once turbo is on. */
+    fun gameButtons(core: String?, system: String? = null): List<PlayerAction> {
+        val noTurbo = core == "fceumm" && coreOptions[core]?.get("fceumm_turbo_enable").let { it == null || it == "None" }
+        return PlayerAction.entries.filter {
+            !it.hotkey && it.usedBy(core, system) && !(noTurbo && (it == PlayerAction.X || it == PlayerAction.Y))
+        }
+    }
 
     /** What single buttons do on their own terms: the shortcuts made for this game or emulator, then every game's back buttons. */
     val ownButtons: Map<Int, BackTarget?> get() = backButtons + custom.filterKeys { it.size == 1 }.mapKeys { it.key.first() }

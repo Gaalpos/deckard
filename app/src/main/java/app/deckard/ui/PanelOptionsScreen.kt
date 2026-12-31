@@ -17,7 +17,13 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.BrightnessMedium
+import androidx.compose.material.icons.rounded.Animation
+import androidx.compose.material.icons.rounded.FastForward
+import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Gamepad
+import androidx.compose.material.icons.rounded.HighQuality
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.ScreenRotation
@@ -43,13 +49,16 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import app.deckard.data.GameRow
+import app.deckard.data.PanelEntry
 import app.deckard.data.PanelRow
 import app.deckard.data.isHidden
 import app.deckard.data.panelOrder
+import app.deckard.data.profileOrder
 import app.deckard.tr
 
 /** A quick settings row's icon, the same here and in the panels. */
-fun panelIcon(row: PanelRow): ImageVector = when (row) {
+fun panelIcon(row: PanelEntry): ImageVector = when (row) {
     PanelRow.Wifi -> Icons.Rounded.Wifi
     PanelRow.Bluetooth -> Icons.Rounded.Bluetooth
     PanelRow.Rotation -> Icons.Rounded.ScreenRotation
@@ -57,10 +66,18 @@ fun panelIcon(row: PanelRow): ImageVector = when (row) {
     PanelRow.Lights -> Icons.Rounded.Lightbulb
     PanelRow.Brightness -> Icons.Rounded.BrightnessMedium
     PanelRow.Volume -> Icons.AutoMirrored.Rounded.VolumeUp
+    GameRow.Resolution -> Icons.Rounded.HighQuality
+    GameRow.BlackFrames -> Icons.Rounded.Animation
+    GameRow.Performance -> Icons.Rounded.Speed
+    GameRow.Controls -> Icons.Rounded.Gamepad
+    GameRow.ThisGame -> Icons.Rounded.Person
+    GameRow.Speed -> Icons.Rounded.FastForward
+    GameRow.Rewind -> Icons.Rounded.FastRewind
+    is GameRow -> Icons.Rounded.SportsEsports
 }
 
 /**
- * Settings → Right panel: the quick settings' own rows,
+ * Settings → Right panel: every row of the quick settings,
  * on home and in games. A shows or hides one, Y picks it up (up and down move
  * it), or hold it and drag it.
  */
@@ -78,6 +95,46 @@ fun PanelOptionsScreen(vm: AppViewModel) {
     val gap = with(LocalDensity.current) { 10.dp.toPx() }
     val p = vm.player
     app.deckard.data.rememberStickLights()
+    val rows: @Composable (List<PanelEntry>) -> Unit = { list ->
+        list.forEach { row ->
+            // Keyed, so the row keeps its focus while it moves.
+            key(row) {
+                val hidden = p.isHidden(row)
+                val isMoving = moving == row
+                OptionCard(
+                    title = row.label,
+                    subtitle = when {
+                        drag.dragging == row -> tr("Drag it up or down, then let go")
+                        isMoving -> tr("Up and down to move · A to put it down")
+                        row is GameRow && !row.ofProfile -> row.about + tr(" · only in games")
+                        else -> row.about
+                    },
+                    icon = panelIcon(row), showCheck = false,
+                    selected = isMoving,
+                    modifier = Modifier
+                        .dragToReorder(row, drag, gap) { vm.movePanelRow(row, it) }
+                        .onFocusChanged { if (it.isFocused) vm.panelFocus = row }
+                        .onPreviewKeyEvent { e ->
+                            if (!isMoving || e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                            when (e.key) {
+                                Key.DirectionUp -> { vm.movePanelRow(row, -1); true }
+                                Key.DirectionDown -> { vm.movePanelRow(row, 1); true }
+                                Key.DirectionLeft, Key.DirectionRight -> true
+                                else -> false
+                            }
+                        },
+                    onClick = { if (isMoving) vm.panelMoving = null else vm.togglePanelRow(row) },
+                    trailing = {
+                        when {
+                            isMoving -> Tag(tr("Moving"))
+                            hidden -> Tag(tr("Hidden"), Palette.Dim)
+                            else -> Tag(tr("Shown"))
+                        }
+                    },
+                )
+            }
+        }
+    }
     Column(Modifier.fillMaxSize().background(Palette.Bg)) {
         Text(tr("Right panel"), style = Type.headline, color = Palette.Text, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
         Text(
@@ -95,57 +152,9 @@ fun PanelOptionsScreen(vm: AppViewModel) {
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) { RightPanelCards(vm, first, Modifier.wrapFocus(up = last)) }
                 Section(tr("What it shows"))
-                p.panelOrder.forEach { row ->
-                    // Keyed, so the row keeps its focus while it moves.
-                    key(row) {
-                        val hidden = p.isHidden(row)
-                        val isMoving = moving == row
-                        OptionCard(
-                            title = row.label,
-                            subtitle = when {
-                                drag.dragging == row -> tr("Drag it up or down, then let go")
-                                isMoving -> tr("Up and down to move · A to put it down")
-                                else -> row.about
-                            },
-                            icon = panelIcon(row), showCheck = false,
-                            selected = isMoving,
-                            modifier = Modifier
-                                .dragToReorder(row, drag, gap) { vm.movePanelRow(row, it) }
-                                .onFocusChanged { if (it.isFocused) vm.panelFocus = row }
-                                .onPreviewKeyEvent { e ->
-                                    if (!isMoving || e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                                    when (e.key) {
-                                        Key.DirectionUp -> { vm.movePanelRow(row, -1); true }
-                                        Key.DirectionDown -> { vm.movePanelRow(row, 1); true }
-                                        Key.DirectionLeft, Key.DirectionRight -> true
-                                        else -> false
-                                    }
-                                },
-                            onClick = { if (isMoving) vm.panelMoving = null else vm.togglePanelRow(row) },
-                            trailing = {
-                                when {
-                                    isMoving -> Tag(tr("Moving"))
-                                    hidden -> Tag(tr("Hidden"), Palette.Dim)
-                                    else -> Tag(tr("Shown"))
-                                }
-                            },
-                        )
-                    }
-                }
-                Text(
-                    tr("ONLY IN GAMES"), style = Type.label, color = Palette.Accent,
-                    modifier = Modifier.padding(start = 6.dp, top = 10.dp),
-                )
-                app.deckard.data.GameRow.entries.forEach { row ->
-                    val hidden = p.isHidden(row)
-                    OptionCard(
-                        title = row.label, subtitle = row.about,
-                        icon = Icons.Rounded.SportsEsports, showCheck = false,
-                        modifier = Modifier.onFocusChanged { if (it.isFocused) vm.panelFocus = null },
-                        onClick = { vm.toggleGameRow(row) },
-                        trailing = { if (hidden) Tag(tr("Hidden"), Palette.Dim) else Tag(tr("Shown")) },
-                    )
-                }
+                rows(p.panelOrder)
+                Section(tr("Under the Game profile, while it's on"))
+                rows(p.profileOrder)
                 Spacer(Modifier.height(4.dp))
                 OptionCard(
                     title = tr("Default rows"),

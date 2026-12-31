@@ -512,7 +512,7 @@ class PlayerActivity : ComponentActivity() {
             waitingForButton -> stopWaiting()
             editingScreens -> finishEditingScreens()
             panelOpen && panelCustom && customKeys != null -> customKeys = null
-            panelOpen && panelCustom -> { startSide = 1; panelCustom = false }
+            panelOpen && panelCustom -> panelCustom = false   // Controls, where it was opened, is under it
             panelOpen && panelControls -> { startSide = 1; panelControls = false }
             panelOpen && panelCore && panelCoreAdvanced -> panelCoreAdvanced = false
             panelOpen && panelCore -> { panelCore = false; if (menuOpen) menuFirst?.let { runCatching { it.requestFocus() } } }

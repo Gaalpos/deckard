@@ -2,12 +2,19 @@ package app.deckard.data
 
 import app.deckard.tr
 
+/** A row of the right panel, that can be moved and hidden: a [PanelRow] or a [GameRow]. */
+sealed interface PanelEntry {
+    val name: String
+    val label: String
+    val about: String
+}
+
 /**
  * The right panel's (quick settings') own rows, the same on home and in
  * games (a game's own come after them there). Settings → Look and feel →
  * Right panel orders and hides them. Settings is the left panel's.
  */
-enum class PanelRow(val label: String, val about: String) {
+enum class PanelRow(override val label: String, override val about: String) : PanelEntry {
     Wifi("Wi-Fi", tr("Opens Android's Wi-Fi")),
     Bluetooth("Bluetooth", tr("Opens Android's Bluetooth")),
     Rotation(tr("Rotation"), tr("Android's auto-rotate")),
@@ -17,54 +24,60 @@ enum class PanelRow(val label: String, val about: String) {
     Volume(tr("Volume"), tr("For every app")),
 }
 
-/** The rows only games have, after the right panel's own; each can be hidden too. */
-enum class GameRow(val label: String, val about: String) {
+/** The rows only games have, by default after the right panel's own. The ones [ofProfile] show under the Game profile's switch. */
+enum class GameRow(override val label: String, override val about: String, val ofProfile: Boolean = false) : PanelEntry {
     Resolution(tr("Resolution"), tr("How sharp 3D games are drawn, for every game on that emulator")),
-    Performance(tr("Performance overlay"), tr("Frames per second and more, in a corner")),
     BlackFrames(tr("Black frame insertion"), tr("Sharper movement, on a 120 Hz screen")),
-    ThisGame(tr("Game profile"), tr("Gives a game its own settings, shown only while it's on")),
-    DsLayout(tr("Screen layout (DS)"), tr("How the DS's two screens sit")),
-    DsMove(tr("Move and resize screens (DS)"), tr("The custom layouts' editor")),
-    Shader(tr("Shader"), tr("The picture's filter")),
-    Scaling(tr("Scaling"), tr("Fit, fill or whole pixels")),
-    Bezel(tr("Bezel"), tr("A frame around the picture")),
-    Speed(tr("Fast-forward"), tr("Its speed, or off")),
-    Rewind(tr("Rewind"), tr("On or off")),
+    Performance(tr("Performance overlay"), tr("Frames per second and more, in a corner")),
     Controls(tr("Controls and shortcuts"), tr("Which button does what")),
+    ThisGame(tr("Game profile"), tr("Gives a game its own settings, shown only while it's on")),
+    DsLayout(tr("Screen layout (DS)"), tr("How the DS's two screens sit"), ofProfile = true),
+    DsMove(tr("Move and resize screens (DS)"), tr("The custom layouts' editor"), ofProfile = true),
+    Shader(tr("Shader"), tr("The picture's filter"), ofProfile = true),
+    Scaling(tr("Scaling"), tr("Fit, fill or whole pixels"), ofProfile = true),
+    Bezel(tr("Bezel"), tr("A frame around the picture"), ofProfile = true),
+    Speed(tr("Fast-forward"), tr("Its speed, or off"), ofProfile = true),
+    Rewind(tr("Rewind"), tr("On or off"), ofProfile = true),
 }
-
-fun PlayerSettings.isHidden(row: GameRow) = row.name in gameRowsHidden
-
-fun PlayerSettings.toggleGameRow(row: GameRow): PlayerSettings =
-    copy(gameRowsHidden = if (row.name in gameRowsHidden) gameRowsHidden - row.name else gameRowsHidden + row.name)
 
 /** Whether this device has what [row] is for. */
 private fun has(row: PanelRow) = row != PanelRow.Lights || StickLights.available
 
-/** Every row in the chosen order; rows new in a later version go where they are by default. */
-val PlayerSettings.panelOrder: List<PanelRow>
-    get() {
-        val saved = panelRowOrder.mapNotNull { n -> PanelRow.entries.firstOrNull { it.name == n } }.distinct()
-        return PanelRow.entries.filter { it !in saved }.fold(saved) { order, row ->
-            val after = PanelRow.entries.drop(row.ordinal + 1).firstOrNull { it in order }
-            val at = after?.let { order.indexOf(it) } ?: order.size
-            order.take(at) + row + order.drop(at)
-        }.filter { has(it) }
-    }
+/** The rows [entries] in the chosen order; ones new in a later version go where they are by default. */
+private fun PlayerSettings.ordered(entries: List<PanelEntry>): List<PanelEntry> {
+    val saved = panelRowOrder.mapNotNull { n -> entries.firstOrNull { it.name == n } }.distinct()
+    return entries.filter { it !in saved }.fold(saved) { order, row ->
+        val after = entries.drop(entries.indexOf(row) + 1).firstOrNull { it in order }
+        val at = after?.let { order.indexOf(it) } ?: order.size
+        order.take(at) + row + order.drop(at)
+    }.filter { it !is PanelRow || has(it) }
+}
 
-fun PlayerSettings.isHidden(row: PanelRow) = row.name in panelRowsHidden
+/** Every row of the panel in a game, but the ones under its Game profile ([profileOrder]). Home shows the [PanelRow]s. */
+val PlayerSettings.panelOrder: List<PanelEntry>
+    get() = ordered(PanelRow.entries + GameRow.entries.filter { !it.ofProfile })
 
-/** The rows a panel shows, in order. */
-val PlayerSettings.panelRows: List<PanelRow> get() = panelOrder.filter { !isHidden(it) }
+/** The rows under the Game profile's switch, which go where it goes. */
+val PlayerSettings.profileOrder: List<GameRow>
+    get() = ordered(GameRow.entries.filter { it.ofProfile }).filterIsInstance<GameRow>()
 
-/** [row] moved [by] places, or null when it can't go further. */
-fun PlayerSettings.movePanelRow(row: PanelRow, by: Int): PlayerSettings? {
-    val order = panelOrder
+fun PlayerSettings.isHidden(row: PanelEntry) = row.name in if (row is GameRow) gameRowsHidden else panelRowsHidden
+
+/** The rows home's panel shows, in order. */
+val PlayerSettings.panelRows: List<PanelRow> get() = panelOrder.filterIsInstance<PanelRow>().filter { !isHidden(it) }
+
+/** [row] moved [by] places among its own, or null when it can't go further. */
+fun PlayerSettings.movePanelRow(row: PanelEntry, by: Int): PlayerSettings? {
+    val inProfile = row is GameRow && row.ofProfile
+    val order = if (inProfile) profileOrder else panelOrder
     val i = order.indexOf(row)
     val j = (i + by).coerceIn(0, order.lastIndex)
     if (i < 0 || i == j) return null
-    return copy(panelRowOrder = order.toMutableList().apply { removeAt(i); add(j, row) }.map { it.name })
+    val moved = order.toMutableList().apply { removeAt(i); add(j, row) }
+    return copy(panelRowOrder = (moved + if (inProfile) panelOrder else profileOrder).map { it.name })
 }
 
-fun PlayerSettings.togglePanelRow(row: PanelRow): PlayerSettings =
-    copy(panelRowsHidden = if (row.name in panelRowsHidden) panelRowsHidden - row.name else panelRowsHidden + row.name)
+fun PlayerSettings.togglePanelRow(row: PanelEntry): PlayerSettings {
+    fun Set<String>.toggled() = if (row.name in this) this - row.name else this + row.name
+    return if (row is GameRow) copy(gameRowsHidden = gameRowsHidden.toggled()) else copy(panelRowsHidden = panelRowsHidden.toggled())
+}

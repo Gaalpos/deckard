@@ -82,7 +82,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.deckard.data.Bezel
-import app.deckard.data.panelRows
+import app.deckard.data.panelOrder
+import app.deckard.data.profileOrder
 import app.deckard.data.isHidden
 import app.deckard.data.Scaling
 import app.deckard.data.ScreenFilter
@@ -275,24 +276,28 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
         step = { a.changePerf { it.copy(blackFrames = !it.blackFrames) } },
         isDefault = !s.blackFrames, onDefault = { a.changePerf { it.copy(blackFrames = false) } },
     )
-    // The game profile's settings.
-    val game = buildList {
-        screenItems(a).forEach { (row, item) -> if (!s.isHidden(row)) add(item) }
-        if (!s.isHidden(app.deckard.data.GameRow.Speed)) add(PanelItem(
+    // One place for the buttons, with a game profile or without: whose they are, the page says.
+    val controls = if (s.isHidden(app.deckard.data.GameRow.Controls)) null else controlsItem(a)
+    // The game profile's settings, in the order chosen in Settings → Right panel.
+    val inProfile = buildList {
+        screenItems(a).forEach { (row, item) -> if (!s.isHidden(row)) add(row to item) }
+        if (!s.isHidden(app.deckard.data.GameRow.Speed)) add(app.deckard.data.GameRow.Speed to PanelItem(
             tr("Fast-forward"), tr("Speed"), if (s.fastForward) "${s.fastForwardSpeed}×" else tr("Off"),
             if (s.fastForward) tr("Speed while it's on") else tr("Off: its button and shortcut do nothing"),
             Icons.Rounded.FastForward, { a.cycleFastForward() }, lit = s.fastForward, dim = !s.fastForward,
             isDefault = s.fastForward && s.fastForwardSpeed == 3,
             onDefault = { a.change { it.copy(fastForward = true, fastForwardSpeed = 3) } },
         ))
-        if (!s.isHidden(app.deckard.data.GameRow.Rewind)) add(PanelItem(
+        if (!s.isHidden(app.deckard.data.GameRow.Rewind)) add(app.deckard.data.GameRow.Rewind to PanelItem(
             tr("Rewind"), tr("Rewind"), if (s.rewind) tr("On") else tr("Off"),
             if (s.rewind) tr("Hold {0} to go back · not in hardcore", keyNames(s.keysFor(PlayerAction.Rewind))) else tr("Off"),
             Icons.Rounded.FastRewind, { a.toggleRewind() }, lit = s.rewind, dim = !s.rewind,
             isDefault = s.rewind, onDefault = { if (!s.rewind) a.toggleRewind() },
         ))
-        if (!s.isHidden(app.deckard.data.GameRow.Controls)) add(PanelItem(tr("Controls and shortcuts"), tr("Controls"), "", tr("Which button does what in this game"), Icons.Rounded.Gamepad, { a.panelControls = true }))
-        if (!s.isHidden(app.deckard.data.GameRow.Controls)) add(customItem(a))
+    }
+    val game = buildList {
+        val order = s.profileOrder
+        addAll(inProfile.sortedBy { (row, _) -> order.indexOf(row) }.map { it.second })
         // Start again: copied from the settings it would play with without a profile.
         val from = if (a.coreProfileOn) tr("{0} games'", a.coreName) else tr("every game's")
         add(PanelItem(
@@ -313,22 +318,47 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
     ) {
         // The first row showing takes the focus. (Load a save is in the game's menu, by Save state and Load state.)
         val profileRow = !s.isHidden(app.deckard.data.GameRow.ThisGame)
-        // Its own rows, as Settings → Right panel orders them: always here, whether the profile is on or not.
-        val after = listOfNotNull(resolution, black) + perf + listOfNotNull(profile.takeIf { profileRow })
+        // As Settings → Right panel orders them: always here, whether the profile is on or not.
+        val order = s.panelOrder.filter { !s.isHidden(it) || it == app.deckard.data.GameRow.ThisGame && a.profileOn }
         PanelRows(
-            s.panelRows, tiles, columns, first, after = after,
+            order, tiles, columns, first,
             item = {
                 when (it) {
-                    app.deckard.data.PanelRow.Wifi -> wifi
-                    app.deckard.data.PanelRow.Bluetooth -> bluetooth
-                    app.deckard.data.PanelRow.Rotation -> rotation
-                    app.deckard.data.PanelRow.Buttons -> buttons
-                    app.deckard.data.PanelRow.Lights -> lights
-                    else -> null
+                    app.deckard.data.PanelRow.Wifi -> listOf(wifi)
+                    app.deckard.data.PanelRow.Bluetooth -> listOf(bluetooth)
+                    app.deckard.data.PanelRow.Rotation -> listOf(rotation)
+                    app.deckard.data.PanelRow.Buttons -> listOf(buttons)
+                    app.deckard.data.PanelRow.Lights -> listOf(lights)
+                    app.deckard.data.PanelRow.Brightness, app.deckard.data.PanelRow.Volume, app.deckard.data.GameRow.ThisGame -> null
+                    app.deckard.data.GameRow.Resolution -> listOfNotNull(resolution)
+                    app.deckard.data.GameRow.BlackFrames -> listOfNotNull(black)
+                    app.deckard.data.GameRow.Performance -> perf
+                    app.deckard.data.GameRow.Controls -> listOfNotNull(controls)
+                    is app.deckard.data.GameRow -> emptyList()   // the profile's, under its switch
                 }
             },
         ) { row, rq ->
-            if (row == app.deckard.data.PanelRow.Brightness) SliderCard(
+            if (row == app.deckard.data.GameRow.ThisGame) {
+                // A whole row with a switch, tiles or not, and right under it the settings it brings out.
+                if (profileRow) androidx.compose.runtime.CompositionLocalProvider(app.deckard.ui.LocalNarrow provides false) {
+                    OptionCard(
+                        profile.title, profile.onClick, subtitle = profile.subtitle, icon = profile.icon,
+                        showCheck = false, compact = true, requester = rq, modifier = Modifier.leftToMenu(),
+                        trailing = { app.deckard.ui.SwitchMark(a.profileOn) },
+                    )
+                }
+                // They show only with the profile on: they can't be mistaken for every game's.
+                if (a.profileOn) {
+                    val next = if (profileRow) null else rq
+                    ProfileNote(a.title)
+                    if (tiles) game.chunked(columns).forEachIndexed { i, it -> TileRow(it, columns, if (i == 0) next else null) }
+                    else game.forEachIndexed { i, it -> ListRow(it, if (i == 0) next else null) }
+                    // A line where they end, with other rows after them.
+                    if (row != order.last()) androidx.compose.foundation.layout.Box(
+                        Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp).height(2.dp).background(Palette.Accent.copy(alpha = 0.5f)),
+                    )
+                }
+            } else if (row == app.deckard.data.PanelRow.Brightness) SliderCard(
                 tr("Brightness"), Icons.Rounded.BrightnessMedium,
                 value = s.brightness ?: a.systemBrightness,
                 valueLabel = s.brightness?.let { "${Math.round(it * 100)}%" } ?: tr("System (default)"),
@@ -346,13 +376,6 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
                 onSet = { a.changeVolume(Math.round(it * a.volumeMax)) },
                 requester = rq,
             )
-        }
-        // The game's settings show only with its profile on: they can't be mistaken for every game's.
-        if (a.profileOn) {
-            val next = if (s.panelRows.isEmpty() && after.isEmpty()) first else null
-            ProfileNote(a.title)
-            if (tiles) game.chunked(columns).forEachIndexed { i, it -> TileRow(it, columns, if (i == 0) next else null) }
-            else game.forEachIndexed { i, it -> ListRow(it, if (i == 0) next else null) }
         }
         Spacer(Modifier.height(8.dp))
     }
@@ -488,20 +511,18 @@ internal fun TileRow(items: List<PanelItem>, columns: Int, firstRequester: Focus
 }
 
 /**
- * The quick settings' own rows ([PanelRow]) in the chosen order: [item] gives
- * a row's button (null for the sliders, which [slider] draws). As tiles, the
+ * The quick settings' rows in the chosen order: [item] gives a row's buttons
+ * (none if it isn't for this game; null for the wide ones, which [wide] draws). As tiles, the
  * buttons between two wide rows go [columns] to a row. [first] is the top one's.
  */
 @Composable
-internal fun PanelRows(
-    rows: List<app.deckard.data.PanelRow>,
+internal fun <T : app.deckard.data.PanelEntry> PanelRows(
+    rows: List<T>,
     tiles: Boolean,
     columns: Int,
     first: FocusRequester?,
-    /** More buttons under those, in the same rows of tiles. */
-    after: List<PanelItem> = emptyList(),
-    item: (app.deckard.data.PanelRow) -> PanelItem?,
-    slider: @Composable (app.deckard.data.PanelRow, FocusRequester?) -> Unit,
+    item: (T) -> List<PanelItem>?,
+    wide: @Composable (T, FocusRequester?) -> Unit,
 ) {
     val blocks = buildList<Any> {
         var run = mutableListOf<PanelItem>()
@@ -510,11 +531,10 @@ internal fun PanelRows(
             val it = item(r)
             when {
                 it == null -> { flush(); add(r) }
-                tiles -> run.add(it)
-                else -> { flush(); add(it) }
+                tiles -> run.addAll(it)
+                else -> addAll(it)
             }
         }
-        if (tiles) run.addAll(after) else addAll(after)
         flush()
     }
     blocks.forEachIndexed { i, b ->
@@ -523,20 +543,17 @@ internal fun PanelRows(
         when (b) {
             is List<*> -> TileRow(b as List<PanelItem>, columns, rq)
             is PanelItem -> ListRow(b, rq)
-            is app.deckard.data.PanelRow -> slider(b, rq)
+            else -> wide(b as T, rq)
         }
     }
 }
 
-/** The panel's button for [CustomPage]. */
-private fun customItem(a: PlayerActivity, before: () -> Unit = {}): PanelItem {
-    val n = a.settings.custom.size
-    return PanelItem(
-        tr("Custom shortcuts"), tr("Custom shortcuts"), if (n == 0) "" else "$n",
-        tr("Any button, or several held together, does what you choose"),
-        Icons.Rounded.Bolt, { before(); a.openCustom() }, lit = n > 0,
-    )
-}
+/** The panel's button for [ControlsPage], which has the custom shortcuts too. */
+private fun controlsItem(a: PlayerActivity, before: () -> Unit = {}) = PanelItem(
+    tr("Controls and shortcuts"), tr("Controls"), "",
+    if (a.profileOn) tr("Which button does what in this game") else tr("Which button does what in {0} games", a.coreName),
+    Icons.Rounded.Gamepad, { before(); a.panelControls = true },
+)
 
 private fun customScope(a: PlayerActivity) = if (a.profileOn) tr("Game profile · only for this game") else tr("For {0} games", a.coreName)
 
@@ -585,6 +602,7 @@ private fun ColumnScope.CustomPage(a: PlayerActivity) {
 private fun ColumnScope.CustomPickPage(a: PlayerActivity, keys: List<Int>) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { requestFocusWhenReady(first) }
+    val s = a.settings
     val exists = keys in a.settings.custom
     val now = a.settings.custom[keys]
     PanelHeader(app.deckard.data.BackButtons.names(keys), now?.let { tr("Does: {0}", it.labelOn(a.coreId)) } ?: if (exists) tr("Does nothing") else tr("Choose what it does"))
@@ -593,7 +611,7 @@ private fun ColumnScope.CustomPickPage(a: PlayerActivity, keys: List<Int>) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         PanelLabel(tr("Game buttons, pressed together"))
-        PlayerAction.entries.filter { !it.hotkey && it.usedBy(a.coreId) }.forEachIndexed { i, act ->
+        s.gameButtons(a.coreId, a.system).forEachIndexed { i, act ->
             OptionCard(
                 act.labelOn(a.coreId), {
                     val next = app.deckard.data.BackTarget.toggled(now, act)
@@ -605,7 +623,7 @@ private fun ColumnScope.CustomPickPage(a: PlayerActivity, keys: List<Int>) {
             )
         }
         PanelLabel(tr("Or an action"))
-        Shortcut.entries.filter { a.isDs || (it != Shortcut.SwapScreens && it != Shortcut.NextLayout) }.forEach { sc ->
+        Shortcut.entries.filter { it.usedBy(a.coreId) }.forEach { sc ->
             val t = app.deckard.data.BackTarget.Direct(sc)
             OptionCard(
                 sc.label, { a.setCustom(keys, t); a.customKeys = null },
@@ -633,14 +651,20 @@ private fun ColumnScope.ControlsPage(a: PlayerActivity) {
         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        val made = s.custom.size
+        OptionCard(
+            tr("Custom shortcuts"), { a.openCustom() },
+            subtitle = tr("Any button, or several held together, does what you choose"),
+            icon = Icons.Rounded.Bolt, showCheck = false, compact = true, requester = first, modifier = Modifier.leftToMenu(),
+            trailing = if (made == 0) null else { { Tag("$made") } },
+        )
         PanelLabel(tr("Game buttons"))
-        PlayerAction.entries.filter { !it.hotkey && it.usedBy(a.coreId) }.forEachIndexed { i, act ->
+        s.gameButtons(a.coreId, a.system).forEach { act ->
             val waiting = a.capturing == act
             OptionCard(
                 act.labelOn(a.coreId), { a.capture(act) },
                 subtitle = if (waiting) tr("Press {0} button for {1}…", if (a.capturingMore) tr("another") else tr("the"), act.labelOn(a.coreId)) else s.replaced(act, a.coreId),
                 icon = Icons.Rounded.SportsEsports, showCheck = false, compact = true,
-                requester = if (i == 0) first else null,
                 modifier = Modifier.onX { a.changeControls { it.removeKey(act) } }.onY { a.changeControls { it.assignDefault(act, a.coreId) } }.onStart { a.capture(act, more = true) },
                 trailing = { Tag(if (waiting) "…" else keyNames(s.keysFor(act)), if (s.key(act) == null && !waiting) Palette.Dim else Palette.Accent, default = !waiting && s.usual(act, a.coreId)) },
             )
@@ -696,7 +720,7 @@ private fun ColumnScope.ControlsPage(a: PlayerActivity) {
             )
         }
         PanelLabel(tr("Menu button shortcuts"))
-        Shortcut.entries.forEach { sc ->
+        Shortcut.entries.filter { it.usedBy(a.coreId) }.forEach { sc ->
             val waiting = a.capturingShortcut == sc
             val key = s.shortcutKey(sc)
             OptionCard(
@@ -731,7 +755,7 @@ private fun ColumnScope.CorePage(a: PlayerActivity) {
     val split = basics.isNotEmpty()
     val groups = if (split && !a.panelCoreAdvanced) a.coreOptions.basicsGrouped(a.coreId) else a.coreOptions.grouped(a.coreId, advanced = split)
     LaunchedEffect(a.panelCoreAdvanced) { requestFocusWhenReady(first) }
-    PanelHeader(if (a.panelCoreAdvanced) tr("Advanced settings") else tr("Emulator settings"), if (a.profileOn && !a.panelCoreAdvanced) tr("{0} · screen, speed and controls: only this game (its profile is on)", a.coreName) else tr("{0} · every game on it", a.coreName))
+    PanelHeader(if (a.panelCoreAdvanced) tr("Advanced settings") else tr("Emulator settings"), if (a.profileOn && !a.panelCoreAdvanced) tr("{0} · screen and speed: only this game (its profile is on)", a.coreName) else tr("{0} · every game on it", a.coreName))
     Column(
         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -774,12 +798,11 @@ private fun ColumnScope.CorePage(a: PlayerActivity) {
                 Icons.Rounded.FastRewind, { a.toggleRewind() }, dim = !s.rewind, step = { a.toggleRewind() },
                 isDefault = s.rewind, onDefault = { if (!s.rewind) a.toggleRewind() },
             ))
-            PanelLabel(tr("Controls"))
-            ListRow(PanelItem(
-                tr("Controls and shortcuts"), tr("Controls"), "", tr("Which button does what"),
-                Icons.Rounded.Gamepad, { a.coreFromControls = true; a.panelControls = true },
-            ), if (back) first else null)
-            ListRow(customItem(a) { a.coreFromControls = true })
+            // In the quick settings; here only when it's hidden there.
+            if (s.isHidden(app.deckard.data.GameRow.Controls)) {
+                PanelLabel(tr("Controls"))
+                ListRow(controlsItem(a) { a.coreFromControls = true }, if (back) first else null)
+            }
             PanelLabel(a.coreName)
         }
         if (a.coreId == "ppsspp" && !a.panelCoreAdvanced) {

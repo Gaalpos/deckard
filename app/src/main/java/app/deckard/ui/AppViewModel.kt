@@ -7,7 +7,6 @@ import app.deckard.data.CoverSearch
 
 import app.deckard.data.movePanelRow
 import app.deckard.data.togglePanelRow
-import app.deckard.data.toggleGameRow
 
 import android.app.Application
 import androidx.compose.runtime.getValue
@@ -2798,13 +2797,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // ---- quick settings' rows (home's and games') ----
 
     /** Settings → Quick settings: the focused row, and the one picked up to move. */
-    var panelFocus: app.deckard.data.PanelRow? = null
-    var panelMoving by mutableStateOf<app.deckard.data.PanelRow?>(null)
+    var panelFocus: app.deckard.data.PanelEntry? = null
+    var panelMoving by mutableStateOf<app.deckard.data.PanelEntry?>(null)
 
-    fun togglePanelRow(row: app.deckard.data.PanelRow) = updatePlayer { it.togglePanelRow(row) }
-    fun toggleGameRow(row: app.deckard.data.GameRow) = updatePlayer { it.toggleGameRow(row) }
+    fun togglePanelRow(row: app.deckard.data.PanelEntry) = updatePlayer { it.togglePanelRow(row) }
 
-    fun movePanelRow(row: app.deckard.data.PanelRow, by: Int): Boolean {
+    fun movePanelRow(row: app.deckard.data.PanelEntry, by: Int): Boolean {
         val moved = player.movePanelRow(row, by) ?: return false
         updatePlayer { moved }
         return true

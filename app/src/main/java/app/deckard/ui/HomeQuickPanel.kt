@@ -203,11 +203,11 @@ fun HomeQuickPanel(vm: AppViewModel) {
                     vm.player.panelRows, tiles, app.deckard.player.tileColumns(width), first,
                     item = {
                         when (it) {
-                            PanelRow.Wifi -> wifi
-                            PanelRow.Bluetooth -> bluetooth
-                            PanelRow.Rotation -> rotation
-                            PanelRow.Buttons -> buttons
-                            PanelRow.Lights -> lights
+                            PanelRow.Wifi -> listOf(wifi)
+                            PanelRow.Bluetooth -> listOf(bluetooth)
+                            PanelRow.Rotation -> listOf(rotation)
+                            PanelRow.Buttons -> listOf(buttons)
+                            PanelRow.Lights -> listOf(lights)
                             else -> null
                         }
                     },
