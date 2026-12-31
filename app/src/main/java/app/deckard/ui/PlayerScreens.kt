@@ -430,13 +430,12 @@ fun ControlsScreen(vm: AppViewModel, core: String? = null) {
                     trailing = { SwitchMark(p.rumble, default = p.rumble) },
                 )
                 if (core == null) OptionCard(
-                    title = tr("Second controller"),
-                    subtitle = if (p.secondPlayer) tr("The first one used in a game is player 1, the next is player 2: NES, SNES, N64, GameCube, PlayStation and Sega")
-                    else tr("Every controller is player 1"),
+                    title = tr("Players"),
+                    subtitle = p.players.about,
                     icon = Icons.Rounded.Group, showCheck = false,
-                    onClick = { vm.playerDefault { it.copy(secondPlayer = !it.secondPlayer) } },
-                    onDefault = { vm.playerDefault { it.copy(secondPlayer = true) } },
-                    trailing = { if (p.secondPlayer) Tag(tr("Player 2"), default = true) else Tag(tr("Player 1"), Palette.Dim) },
+                    onClick = { vm.playerDefault { it.copy(players = app.deckard.data.Players.entries.let { all -> all[(it.players.ordinal + 1) % all.size] }) } },
+                    onDefault = { vm.playerDefault { it.copy(players = app.deckard.data.Players.Auto) } },
+                    trailing = { Tag(p.players.label, default = p.players == app.deckard.data.Players.Auto) },
                 )
                 if (core == null) {
                     ControlsLabel(tr("Shortcuts"))

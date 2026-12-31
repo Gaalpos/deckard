@@ -20,6 +20,8 @@ class Rumble(private val c: Context, private val second: Boolean = false) {
     /** The controller the last button came from. */
     @Volatile var controller = -1
     @Volatile var on = true
+    /** [controller] is the handheld's own buttons. */
+    @Volatile var handheld = false
 
     private val worker = Executors.newSingleThreadExecutor()
     private var level = 0
@@ -51,7 +53,7 @@ class Rumble(private val c: Context, private val second: Boolean = false) {
     private fun motors(): VibratorManager? =
         InputDevice.getDevice(controller)?.vibratorManager?.takeIf { it.vibratorIds.isNotEmpty() }
 
-    private fun own(): Vibrator? = if (second && InputDevice.getDevice(controller)?.isExternal != false) null else c.getSystemService(VibratorManager::class.java)?.defaultVibrator?.takeIf { it.hasVibrator() }
+    private fun own(): Vibrator? = if (second && !handheld) null else c.getSystemService(VibratorManager::class.java)?.defaultVibrator?.takeIf { it.hasVibrator() }
 
     private fun shake(strength: Int) {
         val pad = motors()

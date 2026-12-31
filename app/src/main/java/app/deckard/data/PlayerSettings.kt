@@ -357,8 +357,8 @@ data class PlayerSettings(
     val leftStickDpad: Boolean = true,
     /** The controller shakes when the game says so ([app.deckard.player.Rumble]). */
     val rumble: Boolean = true,
-    /** Another controller joins as player 2, in games for two; off, every controller is player 1. Every game's, never a game's own. */
-    val secondPlayer: Boolean = true,
+    /** Which controller is whose, in games for two. Every game's, never a game's own. */
+    val players: Players = Players.Auto,
     /** Buttons on the back, by [BackButtons.code], and what each does (null: nothing). Every game's, never a game's own. */
     val backButtons: Map<Int, BackTarget?> = emptyMap(),
     /**
@@ -790,7 +790,7 @@ data class PlayerSettings(
         .put("noticePlace", noticePlace.name).put("unlockSound", unlockSound.name)
         .put("blackFrames", blackFrames)
         .put("playerName", playerName)
-        .put("secondPlayer", secondPlayer)
+        .put("players", players.name)
         // Saved under new names since tiles became the default (0.17): the old "false" was the old default, not a choice.
         .put("tilesGame", panelTiles)
         .put("quickOnHome", quickOnHome)
@@ -877,7 +877,9 @@ data class PlayerSettings(
                 unlockSound = UnlockSound.entries.firstOrNull { it.name == j.optString("unlockSound") } ?: UnlockSound.Chime,
                 blackFrames = j.optBoolean("blackFrames", false),
                 playerName = j.optString("playerName", ""),
-                secondPlayer = j.optBoolean("secondPlayer", true),
+                // Up to 0.67 it was on or off: off is everyone as player 1.
+                players = Players.entries.firstOrNull { it.name == j.optString("players") }
+                    ?: if (j.optBoolean("secondPlayer", true)) Players.Auto else Players.One,
                 gameRowsHidden = j.optJSONArray("gameRowsHidden")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet(),
                 panelTiles = j.optBoolean("tilesGame", true),
                 quickOnHome = j.optBoolean("quickOnHome", false),

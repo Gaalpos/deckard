@@ -168,6 +168,11 @@ class PlayerActivity : ComponentActivity() {
         private const val SELECT = 2
         private const val START = 3
         private const val NO_DEVICE = Int.MIN_VALUE
+        /** What counts as moving a controller: its sticks, its D-pad and its triggers. */
+        private val MOVES = intArrayOf(
+            MotionEvent.AXIS_X, MotionEvent.AXIS_Y, MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ, MotionEvent.AXIS_HAT_X, MotionEvent.AXIS_HAT_Y,
+            MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_RTRIGGER, MotionEvent.AXIS_BRAKE, MotionEvent.AXIS_GAS,
+        )
         private const val DPAD_BITS = (1 shl 4) or (1 shl 5) or (1 shl 6) or (1 shl 7)
         /** Systems whose games read the left stick as an analog stick. */
     }
@@ -266,6 +271,8 @@ class PlayerActivity : ComponentActivity() {
         /** The last button pressed and when, to know a second report of it. */
         var lastKey = 0
         var lastKeyAt = 0L
+        /** The device its sticks are read from: another one takes over once it really moves. */
+        var stickFrom = NO_DEVICE
         /** When [stickMask] last changed, for the same. */
         var stickAt = 0L
 
@@ -439,6 +446,8 @@ class PlayerActivity : ComponentActivity() {
         refresh = display?.refreshRate ?: 60f
         getSystemService(android.hardware.display.DisplayManager::class.java).registerDisplayListener(watchDisplay, handler)
         getSystemService(android.hardware.input.InputManager::class.java).registerInputDeviceListener(watchPads, handler)
+        app.deckard.data.Controllers.learn(this)
+        readGamepads()
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowCompat.getInsetsController(window, window.decorView).apply {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -980,7 +989,13 @@ class PlayerActivity : ComponentActivity() {
     }
 
     /** The Xbox button layout on or off (for Deckard as a whole, not a game's own). */
-    internal fun setSecondPlayer(on: Boolean) = changeShared { it.copy(secondPlayer = on) }
+    internal fun setPlayers(p: app.deckard.data.Players) {
+        if (p == settings.players) return
+        if (secondIn) secondLeaves()
+        // Who's who is worked out again from the next press on.
+        pads[0].device = NO_DEVICE
+        changeShared { it.copy(players = p) }
+    }
     internal fun toggleXboxLayout() = changeAll { it.copy(xboxLayout = !it.xboxLayout) }
 
     internal fun cycleDsLayout(by: Int = 1) {
@@ -1613,12 +1628,16 @@ class PlayerActivity : ComponentActivity() {
 
     /** This game can be played by two here: a second controller is player 2. */
     internal val canBeTwo get() = !playingTogether && BuiltInCores.secondPort(coreId, system) != null
-    private val twoPlayers get() = settings.secondPlayer && canBeTwo
+    private val twoPlayers get() = settings.players != app.deckard.data.Players.One && canBeTwo
+
+    /** The gamepads connected to the device; the rest are its own buttons (see [app.deckard.data.Controllers]). */
+    private var gamepads = emptySet<Int>()
 
     /**
-     * Who [e] comes from: 0 or 1. The first controller used in the game is
-     * player 1's, and the next one a [press] comes from is player 2's.
-     * Anything else (a third one, the device's own keys) counts as player 1's.
+     * Who [e] comes from: 0 or 1. The first gamepad used in the game is player 1's, and
+     * the next one a [press] comes from is player 2's. The handheld's own buttons are player 1's
+     * as well; with [app.deckard.data.Players.Handheld] they're a controller like the others, and
+     * give player 1 up to a gamepad. A third one counts as player 1's.
      * [twin] tells a press player 1's controller made at the same moment: some handhelds
      * report their own under two devices, and that's nobody new.
      */
@@ -1628,11 +1647,17 @@ class PlayerActivity : ComponentActivity() {
         if (e.deviceId == two.device) return 1
         if (!press || e.deviceId == one.device) return 0
         val d = e.device ?: return 0
-        if (d.isVirtual || !(d.supportsSource(InputDevice.SOURCE_GAMEPAD) || d.supportsSource(InputDevice.SOURCE_JOYSTICK))) return 0
+        if (!app.deckard.data.Controllers.isPad(d)) return 0
+        val own = e.deviceId !in gamepads
+        if (own && settings.players == app.deckard.data.Players.Auto) return 0
         if (one.device == NO_DEVICE) { one.device = e.deviceId; return 0 }
         if (two.device != NO_DEVICE || twin(one)) return 0
-        two.device = e.deviceId
-        rumble2.controller = e.deviceId
+        // The first gamepad is player 1, whoever was playing on the handheld.
+        val takesOver = !own && one.device !in gamepads
+        two.device = if (takesOver) one.device else e.deviceId
+        if (takesOver) { one.device = e.deviceId; letGo(0) }
+        rumble2.controller = two.device
+        rumble2.handheld = two.device !in gamepads
         secondIn = true
         // Its sticks were player 1's until now.
         one.stickMask = 0
@@ -1641,8 +1666,8 @@ class PlayerActivity : ComponentActivity() {
         Native.setRightStick(0, 0f, 0f)
         val port = BuiltInCores.secondPort(coreId, system) ?: 1
         io.execute { Native.setSecondPort(port) }
-        show(Popup(null, tr("Second controller"), tr("Player 2 is in"), tr("Swap them in the game's menu. Emulator settings, Controls: every controller as player 1"), icon = Icons.Rounded.Group))
-        return 1
+        show(Popup(null, tr("Second controller"), if (takesOver) tr("The handheld is player 2 now") else tr("Player 2 is in"), tr("Swap them in the game's menu. Emulator settings, Controls: who each one is"), icon = Icons.Rounded.Group))
+        return if (takesOver) 0 else 1
     }
 
     /** Everything let go on player [p]'s controller. */
@@ -1676,6 +1701,7 @@ class PlayerActivity : ComponentActivity() {
         one.device = two.device.also { two.device = one.device }
         rumble.controller = one.device
         rumble2.controller = two.device
+        rumble2.handheld = two.device !in gamepads
         letGo(0)
         letGo(1)
     }
@@ -1686,16 +1712,31 @@ class PlayerActivity : ComponentActivity() {
         closeMenu()
     }
 
+    private fun readGamepads() {
+        gamepads = app.deckard.data.Controllers.gamepads(this)
+    }
+
     /** A controller went away: nothing stays pressed, and its place is free for the next one. */
     private val watchPads = object : android.hardware.input.InputManager.InputDeviceListener {
-        override fun onInputDeviceAdded(id: Int) {}
-        override fun onInputDeviceChanged(id: Int) {}
+        override fun onInputDeviceAdded(id: Int) = readGamepads()
+        override fun onInputDeviceChanged(id: Int) = readGamepads()
         override fun onInputDeviceRemoved(id: Int) {
+            readGamepads()
+            pads.forEach { if (it.stickFrom == id) it.stickFrom = NO_DEVICE }
             if (id == pads[1].device) {
                 secondLeaves()
                 show(Popup(null, tr("Second controller"), tr("Player 2 left"), null, short = true, icon = Icons.Rounded.Group))
             } else if (id == pads[0].device) {
                 pads[0].device = NO_DEVICE
+                letGo(0)
+                // Player 2's is the only one left: it's player 1's now.
+                if (secondIn) {
+                    letGo(1)
+                    swapPlayers()
+                    show(Popup(null, tr("Second controller"), tr("The one left is player 1"), null, short = true, icon = Icons.Rounded.Group))
+                }
+            } else {
+                // One that shared player 1 with another: nothing of it stays pressed.
                 letGo(0)
             }
         }
@@ -2171,6 +2212,11 @@ class PlayerActivity : ComponentActivity() {
         val hatY = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
         val player = playerOf(event, maxOf(abs(hatX), abs(hatY)) > 0.5f) { one -> one.stickMask != 0 && event.eventTime - one.stickAt < 150 }
         val pad = pads[player]
+        // Two on one player: the one lying still doesn't undo what the other's sticks do.
+        if (pad.stickFrom != event.deviceId) {
+            if (pad.stickFrom != NO_DEVICE && MOVES.none { abs(event.getAxisValue(it)) > 0.3f }) return true
+            pad.stickFrom = event.deviceId
+        }
         val analog = analogStick
         if (analog) Native.setLeftStick(player, event.getAxisValue(MotionEvent.AXIS_X), event.getAxisValue(MotionEvent.AXIS_Y))
         val hatOnly = analog || !settings.leftStickDpad

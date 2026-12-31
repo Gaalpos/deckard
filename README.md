@@ -56,6 +56,7 @@ quick settings, quit.
 - **Your profile:** a page with your favorite games, latest achievements and the people you follow.
 - **In English and Spanish:** choose on the first page of setup or in Settings.
 - **Saves on all your devices** with [Syncthing-Fork](docs/GUIDE.md#sync-syncthing-fork).
+- **External gamepads:** connect one and it's player 1; connect two and play together.
 - **Two players:** a second controller joins in NES, SNES, N64, GameCube, PS1, Sega and PC Engine games.
 - **Cheats:** find your game's inside the app, or type a code (not for GameCube or Neo Geo Pocket).
 - **Play together (beta):** N64 and PSP games over the same Wi-Fi.

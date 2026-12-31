@@ -75,6 +75,7 @@ app/src/main/java/app/deckard/
                          numbers: retrace app/build/outputs/mapping/release/mapping.txt report.txt
                          (the same commit's build makes the same mapping)
   data/Backup.kt         backup files: write, list, restore, other devices' play time
+  data/Controllers.kt    which controllers are the handheld's own buttons, and which are gamepads
   data/PlaySessions.kt   each play: the player's own notes of it (PlayMarks) and the list made from them
   data/PlayStats.kt      the numbers behind the stats' charts, with no Android in it
   data/GameGenres.kt     a game's genre, from ES-DE's lists or RetroAchievements

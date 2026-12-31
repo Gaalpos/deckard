@@ -424,15 +424,20 @@ upright start that way: there the D-pad is the second one, the first is Y, X, A
 and B, and the console's A and B are L and R. Select turns the screen.
 
 <a id="two-players"></a>
-**Two players:** connect another controller (Bluetooth or USB) and press any
-button on it while playing. The first controller used in a game is player 1, the
-next one is player 2; the handheld's own buttons count as a controller too. It
-works for NES, SNES, N64, GameCube, PS1, Sega (not the Game Gear) and PC Engine games. While two
-are in, the game's menu has **Swap controllers**. Both use the same button
+**External gamepads:** connect one by Bluetooth or USB and play: it's player 1, and the
+handheld's own buttons keep working as player 1 too. Its Home or Guide button (or Select +
+Start) opens the game's menu.
+
+**Two players:** with two gamepads connected, the first one used in a game is player 1 and the
+next one is player 2. To play with one gamepad and the handheld, set Settings → Emulation →
+Controls → **Players** to Handheld too: the gamepad is player 1, and the handheld player 2. All player 1
+is for changing between controllers on your own. If one of the two leaves, the one left
+is player 1.
+
+It works for NES, SNES, N64, GameCube, PS1, Sega (not the Game Gear) and PC Engine games. While
+two are in, the game's menu has **Swap controllers**. Both use the same button
 settings, and either one can open the menu; fast-forward and rewind buttons are
-player 1's. If you'd rather change between controllers on your own, set Settings →
-Emulation → Controls → **Second controller** to Player 1 and every one of them plays
-as player 1. In Play together, each device has one player.
+player 1's. In Play together, each device has one player.
 
 **Rumble** (on by default, in each emulator's Controls): GameCube and PS1 games
 shake the controller, or the handheld itself when the controller has no motor;

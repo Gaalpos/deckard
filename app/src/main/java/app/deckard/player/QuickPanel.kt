@@ -720,15 +720,11 @@ private fun ColumnScope.ControlsPage(a: PlayerActivity) {
             trailing = { app.deckard.ui.SwitchMark(s.rumble, default = s.rumble) },
         )
         if (a.canBeTwo) OptionCard(
-            tr("Second controller"), { a.setSecondPlayer(!s.secondPlayer) },
-            subtitle = when {
-                !s.secondPlayer -> tr("Every controller is player 1")
-                a.secondIn -> tr("Player 2 is in")
-                else -> tr("Press any button on it while playing")
-            },
+            tr("Players"), { a.setPlayers(app.deckard.data.Players.entries.let { it[(s.players.ordinal + 1) % it.size] }) },
+            subtitle = if (a.secondIn) tr("Player 2 is in") else s.players.about,
             icon = Icons.Rounded.Group, showCheck = false, compact = true,
-            modifier = Modifier.onX { a.setSecondPlayer(true) }.onY { a.setSecondPlayer(true) },
-            trailing = { if (s.secondPlayer) Tag(tr("Player 2"), default = true) else Tag(tr("Player 1"), Palette.Dim) },
+            modifier = Modifier.onX { a.setPlayers(app.deckard.data.Players.Auto) }.onY { a.setPlayers(app.deckard.data.Players.Auto) },
+            trailing = { Tag(s.players.label, default = s.players == app.deckard.data.Players.Auto) },
         )
         PanelLabel(tr("Player"))
         PlayerAction.entries.filter { it.hotkey }.forEach { act ->

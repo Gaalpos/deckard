@@ -256,6 +256,7 @@ class MainActivity : ComponentActivity() {
         rotationKeeper.start()
         app.deckard.data.ControllerStyle.read(this)
         app.deckard.data.StickLights.start(this)
+        app.deckard.data.Controllers.learn(this)
         // A game's own volume left behind: the usual one back.
         if (!app.deckard.data.RunningGame.inFront(this)) app.deckard.data.GameVolume.takeOff(this)
         hideNavigationBar()

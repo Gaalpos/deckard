@@ -141,6 +141,7 @@ After each game and when settings change · the newest 10 are kept	Después de c
 All	Todos
 All games	Todos los juegos
 All of {0}'s own options	Todas las opciones propias de {0}
+All player 1	Todos, jugador 1
 All recent games are hidden. Show them again in Settings.	Todos los juegos recientes están ocultos. Vuelve a mostrarlos en Ajustes.
 All systems	Todos los sistemas
 All time	Todo el tiempo
@@ -238,6 +239,7 @@ Button for both	Botón para los dos
 Button guide	Guía de botones
 Button layout	Disposición de botones
 Button {0}	Botón {0}
+By gamepad	Según los mandos
 by {0}	de {0}
 Can't reach RetroAchievements. Check the Wi-Fi and try again.	No se puede conectar con RetroAchievements. Revisa el Wi-Fi e inténtalo de nuevo.
 Cancel	Cancelar
@@ -589,6 +591,7 @@ Gold	Oro
 Green	Verde
 Grid	Cuadrícula
 Guide · hold: reset	Guía · mantener: restablecer
+Handheld too	La consola también
 Hardcore isn't available yet	Hardcore aún no está disponible
 Hardcore needs a connection	Hardcore necesita conexión
 Hardcore points	Puntos hardcore
@@ -963,6 +966,7 @@ Once, so Deckard can add games to Want to Play. Your password goes to retroachie
 Once, so Deckard can edit your Want to Play list. Your password goes to retroachievements.org, never to Deckard.	Una vez, para que Deckard pueda editar tu lista Quiero jugar. Tu contraseña va a retroachievements.org, nunca a Deckard.
 One	Uno
 one	uno
+One gamepad connected: it's player 1, and the handheld's buttons too. With two, they're players 1 and 2	Con un mando conectado, es el jugador 1, igual que los botones de la consola. Con dos, son los jugadores 1 y 2
 One press opens both, side by side · L1 R1 or the D-pad switch	Una pulsación abre los dos, lado a lado · L1 R1 o la cruceta cambian de uno a otro
 One quick check first	Antes, una comprobación rápida
 One: the menu button opens the left panel, or the game menu in a game	Uno: el botón de menú abre el panel izquierdo, o el menú del juego dentro de un juego
@@ -1088,7 +1092,6 @@ Press A to sign in once	Pulsa A para iniciar sesión una vez
 Press A to sign out of the website	Pulsa A para cerrar sesión en el sitio web
 Press again to delete	Pulsa otra vez para eliminar
 Press B again to exit	Pulsa B otra vez para salir
-Press any button on it while playing	Pulsa cualquier botón en él mientras juegas
 Press it now, or hold several together…	Púlsalo ahora, o mantén varios a la vez…
 Press it now…	Púlsalo ahora…
 Press once to start, again to stop	Pulsa una vez para empezar y otra para parar
@@ -1363,7 +1366,7 @@ Support Deckard · ko-fi.com/gaalpos	Apoya a Deckard · ko-fi.com/gaalpos
 Swap controllers	Intercambiar mandos
 Swap screens	Intercambiar pantallas
 Swap the DS's screens	Intercambiar las pantallas de la DS
-Swap them in the game's menu. Emulator settings, Controls: every controller as player 1	Se intercambian en el menú del juego. Ajustes del emulador, Controles: todos los mandos como jugador 1
+Swap them in the game's menu. Emulator settings, Controls: who each one is	Cámbialos en el menú del juego. En Ajustes del emulador, Controles: quién es cada uno
 Swapped	Intercambiadas
 Switch any time in Settings.	Cámbiala cuando quieras en Ajustes.
 Switch image	Cambiar imagen
@@ -1419,7 +1422,6 @@ The first {0} games · keep typing to narrow it down	Los primeros {0} juegos · 
 The frame some Game Boy games draw around the picture	El marco que algunos juegos de Game Boy dibujan alrededor de la imagen
 The Game Boy Color's softer colors and grid	Los colores más suaves y la rejilla de la Game Boy Color
 The Game Boy Pocket's gray dots	Los puntos grises de la Game Boy Pocket
-The first one used in a game is player 1, the next is player 2: NES, SNES, N64, GameCube, PlayStation and Sega	El primero que se usa en un juego es el jugador 1 y el siguiente, el 2: NES, SNES, N64, GameCube, PlayStation y Sega
 The game file isn't there anymore:\n{0}	El archivo del juego ya no está:\n{0}
 The game never sees it	El juego no lo recibe
 The game's own save is kept	La partida propia del juego se conserva
@@ -1427,6 +1429,8 @@ The games in the shelf's row	Los juegos de la fila del estante
 The games stay; only the collection goes.	Los juegos se quedan; solo desaparece la colección.
 The games stay; only the shelf goes.	Los juegos se quedan; solo se va el estante.
 The games went out of step. Start again from Play together.	Las partidas se desincronizaron. Empezad de nuevo desde Jugar juntos.
+The handheld is player 2 now	La consola es ahora el jugador 2
+The handheld's buttons are a controller too: with one gamepad connected, that's player 1 and the handheld is player 2	Los botones de la consola cuentan como un mando: con uno conectado, ese es el jugador 1 y la consola, el jugador 2
 The host closed the room.	El anfitrión cerró la sala.
 The host's game can't be reached. Is it still open, on the same Wi-Fi?	No se puede llegar al juego del anfitrión. ¿Sigue abierto y en el mismo Wi-Fi?
 The host's game didn't open its room. Try again.	El juego del anfitrión no abrió su sala. Inténtalo de nuevo.
@@ -1446,6 +1450,7 @@ The menu in a game: Resume, Save state, Load state, Emulator settings, Reset, Qu
 The newest is from {0}	El más reciente es de {0}
 The nickname PSP games show you as, and other players see	El apodo con el que te muestran los juegos de PSP y que ven los demás jugadores
 The nickname PSP games show · from the next start	El apodo que muestran los juegos de PSP · desde el próximo inicio
+The one left is player 1	El que queda es el jugador 1
 The ones that earn achievements without a connection	Los que consiguen logros sin conexión
 The ones you took in games	Las que hiciste en los juegos
 The original Game Boy's green dots	Los puntos verdes de la Game Boy original
