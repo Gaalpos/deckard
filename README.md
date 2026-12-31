@@ -71,6 +71,7 @@ The [full guide](docs/GUIDE.md) explains each one, and every setting.
 | SNES | [Mesen-S](https://github.com/libretro/Mesen-S) | GPL-3.0 |
 | Game Boy, Color, Advance | [mGBA](https://github.com/libretro/mgba) | MPL-2.0 |
 | Nintendo DS | [melonDS DS](https://github.com/JesseTG/melonds-ds), from [melonDS ES3](https://github.com/Rodrigo14090/melonds-es3) | GPL-3.0 |
+| Nintendo DS in 16:9 (beta) | [WideDS](https://github.com/Gaalpos/WideDS), a fork of [melonDS](https://github.com/melonDS-emu/melonDS) | GPL-3.0-or-later |
 | Nintendo 64 | [joey64-core](https://github.com/JoeysRetroHandhelds/joey64-core) | GPL-2.0-or-later |
 | PlayStation | [PCSX-ReARMed](https://github.com/libretro/pcsx_rearmed) | GPL-2.0-or-later |
 | PSP | [PPSSPP](https://github.com/hrydgard/ppsspp) | GPL-2.0-or-later |

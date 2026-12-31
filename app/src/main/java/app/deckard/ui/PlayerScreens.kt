@@ -323,13 +323,13 @@ fun ScreenOptionsScreen(vm: AppViewModel) {
                     onClick = { autoRotate.value = app.deckard.data.SystemRotation.toggle(context) },
                     trailing = { SwitchMark(autoRotate.value) },
                 )
-                val ds = vm.systemSettings("nds").dsLayout
+                val ds = vm.systemSettings("nds", vm.DS_CORE).dsLayout
                 if (systems.any { it.id == "nds" }) OptionCard(
                     title = tr("Nintendo DS screens"),
                     subtitle = ds.about + if (ds.isCustom) tr(" · placed on melonDS DS's page") else "",
                     icon = Icons.Rounded.ViewAgenda, showCheck = false, modifier = focusNone,
                     onClick = { vm.cycleDsLayout() },
-                    onDefault = { vm.editSystem("nds") { it.copy(dsLayout = app.deckard.data.DsLayout.Stacked) } },
+                    onDefault = { vm.editSystem("nds", vm.DS_CORE) { it.copy(dsLayout = app.deckard.data.DsLayout.Stacked) } },
                     trailing = { Tag(ds.label, default = ds == app.deckard.data.DsLayout.Stacked) },
                 )
                 OptionCard(

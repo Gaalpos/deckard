@@ -49,7 +49,7 @@ fun GameSavesScreen(vm: AppViewModel, s: Screen.GameSaves) {
     val first = remember { FocusRequester() }
     var saves by remember { mutableStateOf<List<GameSave>?>(null) }
     LaunchedEffect(s.path, vm.resumeTick) {
-        saves = withContext(Dispatchers.IO) { GameSaves.list(game.file, game.systemId) }
+        saves = withContext(Dispatchers.IO) { GameSaves.list(game.file, game.systemId, vm.launchOption(game.systemId)?.builtIn) }
     }
     LaunchedEffect(saves != null) { if (saves != null) requestFocusWhenReady(first) }
     var confirm by remember { mutableStateOf<GameSave?>(null) }

@@ -16,15 +16,15 @@ import java.io.File
  * the note counts only while that process lives.
  */
 object RunningGame {
-    data class Info(val pid: Int, val path: String, val title: String, val systemId: String)
+    data class Info(val pid: Int, val path: String, val title: String, val systemId: String, val core: String)
 
     private fun file(c: Context) = File(c.filesDir, "player-now")
 
     /** The player has a game running. */
-    fun note(c: Context, path: String, title: String, systemId: String) {
+    fun note(c: Context, path: String, title: String, systemId: String, core: String) {
         runCatching {
             file(c).writeText(
-                JSONObject().put("pid", Process.myPid()).put("path", path).put("title", title).put("system", systemId).toString(),
+                JSONObject().put("pid", Process.myPid()).put("path", path).put("title", title).put("system", systemId).put("core", core).toString(),
             )
         }
     }
@@ -47,7 +47,7 @@ object RunningGame {
 
     fun current(c: Context): Info? {
         val o = runCatching { JSONObject(file(c).readText()) }.getOrNull() ?: return null
-        val info = Info(o.optInt("pid"), o.optString("path"), o.optString("title"), o.optString("system"))
+        val info = Info(o.optInt("pid"), o.optString("path"), o.optString("title"), o.optString("system"), o.optString("core"))
         return info.takeIf { alive(c, it.pid) }
     }
 

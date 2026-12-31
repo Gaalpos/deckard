@@ -109,7 +109,7 @@ object Emulators {
     /** [o] as [systemId] offers it: a built-in emulator not yet tried with that system's games says so. */
     private fun marked(systemId: String, o: LaunchOption): LaunchOption {
         val core = app.deckard.player.BuiltInCores.byId(o.builtIn)
-        return if (core == null || !app.deckard.player.BuiltInCores.isBeta(systemId)) o else o.copy(label = tr("{0} (Built-in, beta)", core.name))
+        return if (core == null || !(app.deckard.player.BuiltInCores.isBeta(systemId) || app.deckard.player.BuiltInCores.isBeta(core))) o else o.copy(label = tr("{0} (Built-in, beta)", core.name))
     }
 
     private fun ra(label: String, core: String) =
@@ -145,6 +145,7 @@ object Emulators {
         ),
         "nds" to listOf(
             builtIn(app.deckard.player.BuiltInCores.melondsds),
+            builtIn(app.deckard.player.BuiltInCores.wideds),
             standalone(melonDs, Arg.Action("me.magnum.melonds.LAUNCH_ROM"), Arg.Extra("uri", RomRef.Saf)),
             standalone(drastic, Arg.Data(RomRef.Saf), clear = true),
             ra("melonDS DS", "melondsds"), ra("melonDS", "melonds"), ra("DeSmuME", "desmume"),
@@ -220,11 +221,11 @@ object Emulators {
         "pico8" to listOf(ra("fake-08", "fake08")),
     ).mapValues { (system, options) -> options.map { marked(system, it) } }
 
-    /** The built-in emulator that plays [systemId], if one does. */
+    /** The built-in emulator that plays [systemId] unless another is chosen, if one does. */
     fun coreOf(systemId: String): String? = options(systemId).firstNotNullOfOrNull { it.builtIn }
 
     /** The systems the built-in emulator [core] plays. */
-    fun systemsOn(core: String): List<GameSystem> = Systems.all.filter { coreOf(it.id) == core }
+    fun systemsOn(core: String): List<GameSystem> = Systems.all.filter { s -> options(s.id).any { it.builtIn == core } }
 
     fun options(systemId: String): List<LaunchOption> = bySystem[systemId].orEmpty()
 

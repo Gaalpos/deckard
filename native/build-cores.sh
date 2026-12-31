@@ -3,7 +3,7 @@
 # copies them to app/src/main/jniLibs/arm64-v8a/ as libcore_<name>.so.
 #
 #   native/build-cores.sh            build all cores (checks out missing submodules)
-#   native/build-cores.sh fceumm     build one (fceumm, mgba, mesens, melondsds, joey64, ppsspp, pcsx, dolphin, blastem, pcefast, ngp, wswan)
+#   native/build-cores.sh fceumm     build one (fceumm, mgba, mesens, melondsds, joey64, ppsspp, pcsx, dolphin, blastem, pcefast, ngp, wswan, wideds)
 #
 # Needs the Android NDK and the SDK's CMake (for mGBA and melonDS DS). Each core's source is a
 # git submodule under native/cores/ at a pinned commit, and so are the libraries melonDS DS
@@ -35,6 +35,7 @@ CORES=(
   "pcefast     beetle-pce-fast"
   "ngp         beetle-ngp"
   "wswan       beetle-wswan"
+  "wideds      WideDS"
 )
 
 # Checks out a core's submodule (and its own submodules) if it isn't there yet.
@@ -173,6 +174,18 @@ build_melondsds() {
     -DFETCHCONTENT_FULLY_DISCONNECTED=ON "${deps[@]}" -DCMAKE_MODULE_PATH="$d/embed-binaries/cmake" >&2
   "$CMAKE" --build "$b" -j"$JOBS" >&2
   find "$b/src/libretro" -maxdepth 1 -name '*_libretro*.so' | head -1
+}
+
+# Nintendo DS on one screen in true 16:9 (Gaalpos's melonDS fork), on OpenGL ES 3.2.
+# No submodules and nothing downloaded.
+build_wideds() {
+  local b="$SRC/WideDS/build-android"
+  "$CMAKE" -S "$SRC/WideDS" -B "$b" -G Ninja -DCMAKE_MAKE_PROGRAM="$(dirname "$CMAKE")/ninja" \
+    -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+    -DANDROID_ABI=$ABI -DANDROID_PLATFORM=$API -DCMAKE_BUILD_TYPE=Release \
+    -DBUILD_QT_SDL=OFF -DENABLE_GDBSTUB=OFF -DBUILD_LIBRETRO=ON >&2
+  "$CMAKE" --build "$b" --target wideds_libretro -j"$JOBS" >&2
+  find "$b" -maxdepth 1 -name 'wideds_libretro*.so' | head -1
 }
 
 mkdir -p "$SRC" "$OUT"

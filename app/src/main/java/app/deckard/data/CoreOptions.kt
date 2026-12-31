@@ -147,7 +147,7 @@ object CoreOptions {
     /** The options that choose how big the picture is drawn. */
     private val resolutionKeys = setOf(
         "mupen64plus-EnableNativeResFactor", "mupen64plus-43screensize", "mupen64plus-169screensize", "ppsspp_internal_resolution",
-        "melonds_opengl_resolution", "dolphin_efb_scale",
+        "melonds_opengl_resolution", "wideds_resolution", "dolphin_efb_scale",
     )
     fun isResolution(key: String) = key in resolutionKeys
 
@@ -161,9 +161,9 @@ object CoreOptions {
         else -> sizeOf(o.key, o.value)?.let { (w, h) -> (if (o.key == "ppsspp_internal_resolution") "${w / 480}× · " else "") + "$w×$h" } ?: o.valueLabel
     }
 
-    /** The resolutions given as a factor, and the size they multiply (the N64's usual 320×240, the DS's 256×192 screen, the GameCube's 640×528). */
+    /** The resolutions given as a factor, and the size they multiply (the N64's usual 320×240, the DS's 256×192 screen, WideDS's wider one, the GameCube's 640×528). */
     private val factorBase = mapOf("mupen64plus-EnableNativeResFactor" to (320 to 240), "melonds_opengl_resolution" to (256 to 192),
-        "dolphin_efb_scale" to (640 to 528))
+        "wideds_resolution" to (342 to 192),        "dolphin_efb_scale" to (640 to 528))
     fun isFactor(key: String) = key in factorBase
 
     private val size = Regex("""(\d{3,5})x(\d{3,5})""")
@@ -192,6 +192,7 @@ object CoreOptions {
         ),
         "ppsspp" to mapOf("ppsspp_internal_resolution" to (1..10).map { "${480 * it}x${272 * it}" }),
         "melondsds" to mapOf("melonds_opengl_resolution" to (1..8).map { "$it" }),
+        "wideds" to mapOf("wideds_resolution" to listOf("1", "2", "3", "4", "5", "6", "8")),
         "dolphin" to mapOf("dolphin_efb_scale" to (1..12).map { "$it" }),
     )
 

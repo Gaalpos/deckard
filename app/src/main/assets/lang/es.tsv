@@ -667,6 +667,7 @@ Internal storage or an SD card	Almacenamiento interno o una tarjeta SD
 Internal › 	Interno › 
 It doesn't fit this game or emulator	No corresponde a este juego o emulador
 It opens the right panel on Deckard's screens too	Abre también el panel derecho en las pantallas de Deckard
+It's newer than where you left off here, which is in Load a save	Es más reciente que donde lo dejaste aquí, que está en Cargar una partida
 its	este emulador
 Its button and shortcut do nothing	Su botón y su atajo no hacen nada
 Its buttons	Sus botones
@@ -802,6 +803,7 @@ Next	Siguiente
 Next custom DS layout	Siguiente disposición de DS personalizada
 Next shader	Siguiente shader
 next to the game	junto al juego
+Nintendo DS in 16:9	Nintendo DS en 16:9
 Nintendo DS screens	Pantallas de Nintendo DS
 No achievements	Sin logros
 No achievements for this game yet	Este juego aún no tiene logros
@@ -901,6 +903,7 @@ Not signed in	Sin sesión iniciada
 Not the right file: it should be {0} bytes	No es el archivo correcto: debería ocupar {0} bytes
 Not unlocked yet.	Aún no desbloqueado.
 Not while playing together	No mientras jugáis juntos
+Not with WideDS: its picture is wider	Con WideDS no: su imagen es más ancha
 Nothing	Nada
 nothing	nada
 Nothing came through: Android doesn't pass that button on, or it needs turning on in the device's settings	No llegó nada: Android no transmite ese botón, o hay que activarlo en los ajustes del dispositivo
@@ -1235,6 +1238,7 @@ Search for “{0}”	Buscar «{0}»
 Search games	Buscar juegos
 Search this list	Buscar en esta lista
 Second controller	Segundo mando
+Second screen: small, large or alone	Segunda pantalla: pequeña, grande o sola
 See achievements for your games	Ver los logros de tus juegos
 See it in Deckard's Screenshots	La verás en Capturas de Deckard
 See your achievements	Ver tus logros
@@ -1347,6 +1351,7 @@ Start with {0} players	Empezar con {0} jugadores
 Started	Empezado
 Starting	Empezando
 Starting…	Empezando…
+Starts from the in-game save	Empieza desde la partida guardada del juego
 Stats	Estadísticas
 Status unknown	Estado desconocido
 Steady	Fijo

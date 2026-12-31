@@ -44,7 +44,7 @@ object SaveConflicts {
     fun all(): List<SaveConflict> = group(roots().flatMap { scan(it, 3) })
 
     /** The conflicts for one game: files named after its ROM (e.g. "Advance Wars.srm", "Advance Wars.state1"). */
-    fun forGame(game: Game): List<SaveConflict> = all().filter { it.current.nameWithoutExtension.substringBefore(".state") == game.baseName }
+    fun forGame(game: Game): List<SaveConflict> = all().filter { it.current.nameWithoutExtension.substringBefore(".state").removeSuffix("." + app.deckard.player.BuiltInCores.wideds.id) == game.baseName }
 
     /**
      * Keeps [keep] under the save's real name. The other versions go to

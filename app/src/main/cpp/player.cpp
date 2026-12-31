@@ -309,6 +309,7 @@ retro_hw_render_callback hw{};
 bool hwRequested = false;   // the core asked to draw with OpenGL ES
 bool hwReady = false;       // our framebuffer exists and the core has had context_reset
 bool hwStarted = false;     // ...and it has run a frame since (melonDS starts the console only then)
+bool drawnStates = false;   // its states need the GL thread, without a context of its own (see statesOnGl)
 bool hwFrame = false;       // the last frame is in hwFbo, not in [frame]
 bool hwFrameNew = false;    // ...and not yet copied to the texture
 GLuint hwFbo = 0, hwColor = 0, hwDepth = 0;
@@ -920,7 +921,7 @@ void unload() {
     // On the GL thread the core can let go of its GL objects; elsewhere
     // there's no context, and they go with the GL view.
     if (hwReady && std::this_thread::get_id() == glThread && hw.context_destroy) hw.context_destroy();
-    hwRequested = hwReady = hwStarted = hwFrame = hwFrameNew = hwShared = false;
+    hwRequested = hwReady = hwStarted = hwFrame = hwFrameNew = hwShared = drawnStates = false;
     diskControl = {};
     for (Pad &p : pads) p.rumble = 0;
     {   // anything still queued was for this game
@@ -1678,6 +1679,7 @@ Java_app_deckard_player_Native_load(JNIEnv *env, jclass, jstring coreLib, jstrin
 
     retro_system_info info{};
     core.get_system_info(&info);
+    drawnStates = info.library_name && !strcmp(info.library_name, "WideDS");
     retro_game_info game{};
     game.path = path.c_str();
     if (!info.need_fullpath) {
@@ -1874,6 +1876,9 @@ bool putDisc(int i) {
     return diskControl.set_eject_state(false) && ok;
 }
 
+/** Whether states are taken on the GL thread and kept packed: for a core with its own context, and for WideDS, which reads the game's pictures back. */
+bool statesOnGl() { return hwShared || drawnStates; }
+
 /** A state kept in memory until it's written: taken while the GL thread still runs (see captureState). */
 std::vector<uint8_t> heldState;
 int heldDisc = -1;
@@ -1905,9 +1910,9 @@ bool putState(const std::string &path, const std::vector<uint8_t> &state) {
     return true;
 }
 
-/** For a core with its own GL context, before the GL thread stops: the state saveState writes next. Nothing for the others. */
+/** For a core whose states need the GL thread (see statesOnGl), before the GL thread stops: the state saveState writes next. Nothing for the others. */
 JNIEXPORT void JNICALL Java_app_deckard_player_Native_captureState(JNIEnv *, jclass) {
-    if (!hwShared || !hwStarted) return;
+    if (!statesOnGl() || !hwStarted) return;
     onGlThread([] { if (!takeState(heldState, heldDisc)) heldState.clear(); });
 }
 
@@ -1925,7 +1930,7 @@ JNIEXPORT jboolean JNICALL Java_app_deckard_player_Native_saveState(JNIEnv *env,
         } else ok = takeState(state, disc);
         if (ok && !ach::saveProgress(p + ".ach")) remove((p + ".ach").c_str());
     };
-    if (hwShared) {
+    if (statesOnGl()) {
         if (!hwStarted) return false;   // nothing to keep yet
         bool held;
         { std::lock_guard<std::recursive_mutex> lock(coreLock); held = !heldState.empty(); if (held) take(); }

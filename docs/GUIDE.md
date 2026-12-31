@@ -371,6 +371,7 @@ default unless you picked another emulator for that system in Deckard
 | SNES | [Mesen-S](https://github.com/libretro/Mesen-S) | GPL-3.0 |
 | GB, GBC, GBA | [mGBA](https://github.com/libretro/mgba) | MPL-2.0 |
 | DS | [melonDS DS](https://github.com/JesseTG/melonds-ds), built from [melonDS ES3](https://github.com/Rodrigo14090/melonds-es3) for OpenGL ES rendering | GPL-3.0 |
+| DS in 16:9 (beta) | [WideDS](https://github.com/Gaalpos/WideDS), an unofficial fork of [melonDS](https://github.com/melonDS-emu/melonDS) | GPL-3.0-or-later |
 | N64 | [joey64-core](https://github.com/JoeysRetroHandhelds/joey64-core), Joey64's Mupen64Plus-Next fork, drawn with GLideN64 on OpenGL ES | GPL-2.0-or-later |
 | PSP | [PPSSPP](https://github.com/hrydgard/ppsspp), on OpenGL ES | GPL-2.0-or-later |
 | PS1 | [PCSX-ReARMed](https://github.com/libretro/pcsx_rearmed) | GPL-2.0-or-later |
@@ -650,6 +651,25 @@ A turns one on or off, X forgets it (a game's own still come first).
   OpenGL (Compute), ask more of the GPU than it has.
 - **No BIOS needed:** melonDS's own BIOS and firmware replacements are
   used, so games start straight away (no DS boot screen).
+
+These are melonDS DS's, the emulator DS games use unless you choose another.
+
+**WideDS (beta)** plays DS games on one screen in 16:9, showing more of the game's world
+instead of stretching it. Choose it in Settings → Emulation → Nintendo DS. It
+arranges the two screens by itself, so Deckard's screen layouts, Swap screens and bezels aren't for it:
+
+- While you play, the second screen is small in a corner; **L2** makes it large, or shows it
+  alone. In menus, and in 2D games, both screens are side by side.
+- Touch the screen wherever it is in the picture, or move a pointer with the right stick and
+  touch with **R2**. **L3** blows into the microphone.
+- Picture shape (16:9 or 4:3), resolution and the second screen are in its emulator settings.
+- The in-game save is the same one melonDS DS uses, but save states aren't: each emulator
+  has its own. If you saved in the game on the other emulator since, it starts from that save, and where
+  you had left off goes to Load a save.
+- Achievements are earned in casual only, and there's no rewind, Play together or
+  Wi-Fi. Games are in English whatever language you chose, unless the game itself asks.
+- What has been tried is in [WideDS's list](https://github.com/Gaalpos/WideDS/blob/main/COMPATIBILITY.md).
+  Report its problems [there](https://github.com/Gaalpos/WideDS/issues), not to melonDS.
 
 ### Speed, screen and controls
 

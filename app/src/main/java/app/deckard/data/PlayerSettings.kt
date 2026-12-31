@@ -210,6 +210,11 @@ enum class PlayerAction(
         R2 -> tr("Touch at the pointer")
         L3 -> tr("Microphone")
         else -> label
+    } else if (core == "wideds") when (this) {
+        L2 -> tr("Second screen: small, large or alone")
+        R2 -> tr("Touch at the pointer")
+        L3 -> tr("Microphone")
+        else -> label
     } else if (core == "joey64") when (this) {
         L2 -> "Z"
         else -> label
@@ -231,7 +236,7 @@ enum class PlayerAction(
         "fceumm" -> this in setOf(A, B, X, Y, Select, Start) || system != "nes" && (this == L || this == R)   // the FDS's disk
         "mgba" -> this !in setOf(L3, R3) && (system != "gb" && system != "gbc" || this !in setOf(L, R, L2, R2))
         "mesens" -> this !in setOf(L2, R2, L3, R3)
-        "melondsds" -> this != R3
+        "melondsds", "wideds" -> this != R3
         "joey64" -> this != L3 && this != R3
         "ppsspp" -> this !in setOf(L2, R2, L3, R3)
         "dolphin" -> this != L && this != Select
@@ -553,7 +558,7 @@ data class PlayerSettings(
     fun resetCore(core: String, systems: List<String>): PlayerSettings = copy(
         coreOptions = coreOptions - core, coreProfiles = coreProfiles - core,
         filters = filters - systems.toSet(), scalings = scalings - systems.toSet(), bezels = bezels - systems.toSet(),
-        dsLayout = if ("nds" in systems) DsLayout.Stacked else dsLayout,
+        dsLayout = if (core == "melondsds") DsLayout.Stacked else dsLayout,
         sgbBorders = if ("gb" in systems) false else sgbBorders,
         rightStickDpad = if ("psp" in systems) false else rightStickDpad,
     )

@@ -76,3 +76,6 @@
 	path = native/cores/beetle-wswan
 	url = https://github.com/libretro/beetle-wswan-libretro
 	ignore = dirty
+[submodule "native/cores/WideDS"]
+	path = native/cores/WideDS
+	url = https://github.com/Gaalpos/WideDS

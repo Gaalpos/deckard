@@ -230,6 +230,8 @@ class PlayerActivity : ComponentActivity() {
     /** When the newest save state is from. */
     private val stateSavedAt: Long? get() = slots.mapNotNull { it.at }.maxOrNull()
     internal val gameBase get() = File(intent.getStringExtra(EXTRA_ROM).orEmpty()).nameWithoutExtension
+    /** What this game's states are called on this emulator. */
+    private val stateBase get() = BuiltInCores.stateName(coreId, gameBase)
     private var note by mutableStateOf<String?>(null)
 
     // RetroAchievements
@@ -329,7 +331,8 @@ class PlayerActivity : ComponentActivity() {
     private var bezelWanted: Pair<Bezel, Boolean>? = null
     private var bezelRequest = 0
     internal var dsLayout by mutableStateOf(DsLayout.Stacked)
-    internal val isDs get() = system == "nds"
+    /** The DS on melonDS DS, whose two screens Deckard places. WideDS places its own. */
+    internal val isDs get() = coreId == BuiltInCores.melondsds.id
     /** The Custom DS layout's screens as they are now (while editing, before they're kept). */
     internal var dsScreens by mutableStateOf<DsScreens?>(null)
     /** The player's view in pixels. */
@@ -534,7 +537,7 @@ class PlayerActivity : ComponentActivity() {
         if (loadError == null && playingTogether) handler.postDelayed(watchRoom, 500)
         if (loadError == null) startCheats(hardcoreAsked())
         if (loadError == null) startAchievements()
-        if (loadError == null) app.deckard.data.RunningGame.note(this, intent.getStringExtra(EXTRA_ROM).orEmpty(), title, system)
+        if (loadError == null) app.deckard.data.RunningGame.note(this, intent.getStringExtra(EXTRA_ROM).orEmpty(), title, system, coreId)
         // What the core's options are, for Settings → Emulation when no game is running.
         if (loadError == null) Native.coreOptions().let { json -> io.execute { app.deckard.data.CoreOptions.saveList(this, coreId, json) } }
     }
@@ -673,14 +676,15 @@ class PlayerActivity : ComponentActivity() {
      * from the main thread. The DS's bezels fit its stacked screens only.
      */
     private fun applyBezel() {
-        val fits = !isDs || settings.dsLayout == DsLayout.Stacked
+        val wide = coreId == BuiltInCores.wideds.id
+        val fits = !wide && (!isDs || settings.dsLayout == DsLayout.Stacked)
         val want = bezel to fits
         if (want == bezelWanted) return
         bezelWanted = want
         val request = ++bezelRequest
         if (bezel == Bezel.Off || !fits) {
             Native.setBezel(null, 0, 0, 0, 0, 0, 0)
-            bezelNote = if (bezel != Bezel.Off) tr("Only with the Stacked layout") else ""
+            bezelNote = if (bezel == Bezel.Off) "" else if (wide) tr("Not with WideDS: its picture is wider") else tr("Only with the Stacked layout")
             return
         }
         bezelNote = tr("Getting the artwork…")
@@ -899,7 +903,7 @@ class PlayerActivity : ComponentActivity() {
         io.execute {
             Native.saveSram()
             // The save in use is what's playing: nothing to load.
-            val list = app.deckard.data.GameSaves.list(rom, sys).filter { !it.inUse }
+            val list = app.deckard.data.GameSaves.list(rom, sys, coreId).filter { !it.inUse }
             runOnUiThread {
                 saves = list
                 panelControls = false; panelCustom = false; panelCore = false; panelAch = false; panelLights = false
@@ -1085,9 +1089,9 @@ class PlayerActivity : ComponentActivity() {
         val rom = intent.getStringExtra(EXTRA_ROM)?.let(::File) ?: return tr("No game was given.")
         if (!rom.isFile) return tr("The game file isn't there anymore:\n{0}", rom.path)
         val saves = BuiltInCores.saveDir(system).apply { mkdirs() }
-        val states = BuiltInCores.stateDir(system).apply { mkdirs() }
+        BuiltInCores.stateDir(system).mkdirs()
         val base = rom.nameWithoutExtension
-        resumePath = File(states, "$base.resume.state").path
+        resumePath = GameSaves.resumeState(system, stateBase).path
         readSlots()
         slot = slots.filter { it.at != null }.maxByOrNull { it.at!! }?.number ?: 1
         gamePath = content.path
@@ -1125,7 +1129,8 @@ class PlayerActivity : ComponentActivity() {
     /** Whether the game is to be played in hardcore; the server may still say no. */
     private fun hardcoreAsked(): Boolean {
         val prefs = Prefs(this)
-        return prefs.raMode == RaMode.Hardcore && prefs.raPlayUser != null && prefs.raToken != null && consoleId != 0
+        // WideDS writes to the game's memory (its camera, for the wider view), which hardcore's rules don't allow.
+        return coreId != BuiltInCores.wideds.id && prefs.raMode == RaMode.Hardcore && prefs.raPlayUser != null && prefs.raToken != null && consoleId != 0
     }
 
     /**
@@ -1145,6 +1150,14 @@ class PlayerActivity : ComponentActivity() {
         if (picked == null && (!settings.resume || GameSaves.ofPackedGame(file)) || !file.isFile) return
         if (hardcoreAsked()) {
             if (picked != null) show(Popup(null, tr("No save states in hardcore"), tr("RetroAchievements' rules"), null, short = true))
+            return
+        }
+        // The DS has two emulators with one in-game save: a save made since on the other one would be lost
+        // under the older one in this state. The game starts from it, and the state goes to the backups.
+        val sram = GameSaves.sram(system, gameBase)
+        if (picked == null && system == "nds" && sram.lastModified() > file.lastModified() + 5_000) {
+            if (GameSaves.backUp(system, listOf(file))) file.delete()
+            show(Popup(null, tr("Starts from the in-game save"), title, tr("It's newer than where you left off here, which is in Load a save")))
             return
         }
         if (picked != null) {
@@ -2008,8 +2021,8 @@ class PlayerActivity : ComponentActivity() {
 
     /** Reads the slots' files: off the main thread, but for the start. */
     private fun readSlots() {
-        slots = GameSaves.slots(system, gameBase)
-        undoSlot = GameSaves.undoable(system, gameBase)
+        slots = GameSaves.slots(system, stateBase)
+        undoSlot = GameSaves.undoable(system, stateBase)
     }
 
     /** No save states now, and why, on the screen. */
@@ -2074,7 +2087,7 @@ class PlayerActivity : ComponentActivity() {
         if (savingState) return
         savingState = true
         val sys = system
-        val base = gameBase
+        val base = stateBase
         val saved = java.util.concurrent.atomic.AtomicBoolean()
         io.execute {
             val ok = GameSaves.saveIn(sys, base, n) { Native.saveState(it) }
@@ -2119,7 +2132,7 @@ class PlayerActivity : ComponentActivity() {
     internal fun undoSave() {
         val n = undoSlot?.number ?: return
         io.execute {
-            val ok = GameSaves.undo(system, gameBase, n)
+            val ok = GameSaves.undo(system, stateBase, n)
             readSlots()
             runOnUiThread { savesNote = if (ok) tr("Slot {0} has its other state back.", n) else tr("Couldn't undo it.") }
         }

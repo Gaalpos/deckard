@@ -664,7 +664,7 @@ private fun EmulationSystems(vm: AppViewModel, first: FocusRequester, req: (Scre
     Section(tr("Emulator settings"))
     val used = remember(systems, vm.emulatorTick, vm.resumeTick) {
         // Every one that plays something here, in use or not: choosing another emulator on its page mustn't take the page away.
-        val ids = systems.mapNotNull { app.deckard.data.Emulators.coreOf(it.system.id) }.toSet()
+        val ids = systems.flatMap { s -> app.deckard.data.Emulators.options(s.system.id).mapNotNull { it.builtIn } }.toSet()
         app.deckard.player.BuiltInCores.all.filter { it.id in ids }.ifEmpty { app.deckard.player.BuiltInCores.all }
     }
     used.forEachIndexed { i, core ->

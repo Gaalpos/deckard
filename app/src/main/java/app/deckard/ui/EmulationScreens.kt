@@ -223,18 +223,19 @@ private fun CoreScreenRows(
         val f = p.filter(id)
         StepCard(
             tr("Shader"), f.about, Icons.Rounded.Tv, f.label, f == ScreenFilter.Sharp,
-            onDefault = { vm.editSystem(id) { it.copy(filters = it.filters + (id to ScreenFilter.Sharp)) } },
-        ) { by -> vm.editSystem(id) { it.copy(filters = it.filters + (id to ScreenFilter.entries.step(it.filter(id), by))) } }
+            onDefault = { vm.editSystem(id, core) { it.copy(filters = it.filters + (id to ScreenFilter.Sharp)) } },
+        ) { by -> vm.editSystem(id, core) { it.copy(filters = it.filters + (id to ScreenFilter.entries.step(it.filter(id), by))) } }
         val sc = p.scaling(id)
         StepCard(
             tr("Scaling"), sc.about, Icons.Rounded.AspectRatio, sc.label, sc == Scaling.Fit,
-            onDefault = { vm.editSystem(id) { it.copy(scalings = it.scalings + (id to Scaling.Fit)) } },
-        ) { by -> vm.editSystem(id) { it.copy(scalings = it.scalings + (id to Scaling.entries.step(it.scaling(id), by))) } }
+            onDefault = { vm.editSystem(id, core) { it.copy(scalings = it.scalings + (id to Scaling.Fit)) } },
+        ) { by -> vm.editSystem(id, core) { it.copy(scalings = it.scalings + (id to Scaling.entries.step(it.scaling(id), by))) } }
         val b = p.bezel(id)
-        StepCard(
+        // They're drawn for the console's own picture, not a wider one.
+        if (core != "wideds") StepCard(
             tr("Bezel"), b.about, Icons.Rounded.Wallpaper, b.label, b == Bezel.Off, dim = b == Bezel.Off,
-            onDefault = { vm.editSystem(id) { it.copy(bezels = it.bezels + (id to app.deckard.data.Bezel.Off)) } },
-        ) { by -> vm.editSystem(id) { it.copy(bezels = it.bezels + (id to Bezel.entries.step(it.bezel(id), by))) } }
+            onDefault = { vm.editSystem(id, core) { it.copy(bezels = it.bezels + (id to app.deckard.data.Bezel.Off)) } },
+        ) { by -> vm.editSystem(id, core) { it.copy(bezels = it.bezels + (id to Bezel.entries.step(it.bezel(id), by))) } }
     }
     if (core == "mgba" && systems.any { it.id == "gb" || it.id == "gbc" }) OptionCard(
         title = tr("Super Game Boy borders"),
@@ -266,8 +267,8 @@ private fun CoreScreenRows(
         Section(tr("The DS's two screens"))
         StepCard(
             tr("Screen layout"), p.dsLayout.about, Icons.Rounded.ViewAgenda, p.dsLayout.label, p.dsLayout == DsLayout.Stacked,
-            onDefault = { vm.editSystem("nds") { it.copy(dsLayout = DsLayout.Stacked) } },
-        ) { by -> vm.editSystem("nds") { it.copy(dsLayout = DsLayout.entries.step(it.dsLayout, by)) } }
+            onDefault = { vm.editSystem("nds", vm.DS_CORE) { it.copy(dsLayout = DsLayout.Stacked) } },
+        ) { by -> vm.editSystem("nds", vm.DS_CORE) { it.copy(dsLayout = DsLayout.entries.step(it.dsLayout, by)) } }
         for (slot in 1..3) {
             val layout = DsLayout.custom(slot)
             val placed = p.customScreens(slot, false) != null || p.customScreens(slot, true) != null
@@ -339,7 +340,7 @@ fun DsLayoutEditScreen(vm: AppViewModel, slot: Int) {
     val (w, h) = size
     val tall = h > w
     LaunchedEffect(size) {
-        if (w > 0 && h > 0) screens = vm.systemSettings("nds").customScreens(slot, tall) ?: DsScreens.stacked(w.toFloat(), h.toFloat())
+        if (w > 0 && h > 0) screens = vm.systemSettings("nds", vm.DS_CORE).customScreens(slot, tall) ?: DsScreens.stacked(w.toFloat(), h.toFloat())
     }
     DisposableEffect(Unit) {
         onDispose { screens?.let { vm.saveDsScreens(slot, it, size.second > size.first) } }

@@ -828,7 +828,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         refreshRunning()
         val open = runningGame
         // It's the one already open: back to it.
-        if (option.builtIn != null && open?.path == File(game.path).path && state == null && !fresh) { toRunningGame(); return }
+        if (option.builtIn != null && open?.path == File(game.path).path && open.core == option.builtIn && state == null && !fresh) { toRunningGame(); return }
         viewModelScope.launch {
             // One game at a time in the player: the open one closes first, its save and its place kept.
             if (option.builtIn != null && open != null) {
@@ -1987,17 +1987,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Custom DS layout [slot] from Settings: for wide or tall views ([tall]), and the layout in use from now on. */
     fun saveDsScreens(slot: Int, d: app.deckard.data.DsScreens, tall: Boolean) =
-        editSystem("nds") { it.withCustomScreens(slot, tall, d).copy(dsLayout = app.deckard.data.DsLayout.custom(slot)) }
+        editSystem("nds", DS_CORE) { it.withCustomScreens(slot, tall, d).copy(dsLayout = app.deckard.data.DsLayout.custom(slot)) }
 
     /**
      * [change] on how [id]'s games look: on its emulator's own settings when they're on, else
      * on every game's, so the Screen page and the emulator's own page always show the same.
      */
-    fun editSystem(id: String, change: (PlayerSettings) -> PlayerSettings) =
-        updatePlayer { it.edit("", "", change, Emulators.coreOf(id)) }
+    fun editSystem(id: String, core: String? = coreInUse(id), change: (PlayerSettings) -> PlayerSettings) =
+        updatePlayer { it.edit("", "", change, core) }
 
     /** The settings [id]'s games play with. */
-    fun systemSettings(id: String): PlayerSettings = player.forCore(Emulators.coreOf(id))
+    fun systemSettings(id: String, core: String? = coreInUse(id)): PlayerSettings = player.forCore(core)
+
+    /** The built-in emulator [id]'s games run on: the one chosen, or its usual one when they run on another app. */
+    fun coreInUse(id: String): String? = launchOption(id)?.builtIn ?: Emulators.coreOf(id)
+
+    /** The emulator Deckard's DS layouts are for. */
+    val DS_CORE = "melondsds"
 
     /** Speed for one built-in emulator's games: turns on its own settings. */
     fun editCore(core: String, change: (PlayerSettings) -> PlayerSettings) = updatePlayer { it.editCore(core, change) }
@@ -2063,7 +2069,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var fullscreen by mutableStateOf(prefs.fullscreen)
         private set
     fun toggleFullscreen() { fullscreen = !fullscreen; prefs.fullscreen = fullscreen }
-    fun cycleDsLayout() = editSystem("nds") { it.copy(dsLayout = DsLayout.entries[(it.dsLayout.ordinal + 1) % DsLayout.entries.size]) }
+    fun cycleDsLayout() = editSystem("nds", DS_CORE) { it.copy(dsLayout = DsLayout.entries[(it.dsLayout.ordinal + 1) % DsLayout.entries.size]) }
 
     /** A game's own settings on or off (they're kept while off). */
     fun toggleGameProfile(key: String) = updatePlayer { p ->

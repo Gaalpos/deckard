@@ -14,6 +14,11 @@ object BuiltInCores {
     val mgba = BuiltInCore("mgba", "mGBA", "MPL-2.0", tr("Game Boy, Game Boy Color and GBA"))
     val mesens = BuiltInCore("mesens", "Mesen-S", "GPL-3.0", "SNES")
     val melondsds = BuiltInCore("melondsds", "melonDS DS", "GPL-3.0", "Nintendo DS")
+    /**
+     * The DS on one screen in 16:9: a melonDS fork that arranges both screens by itself (Deckard's DS layouts
+     * are melonDS DS's only). Offered next to melonDS DS, which stays the one used unless it's chosen.
+     */
+    val wideds = BuiltInCore("wideds", "WideDS", "GPL-3.0", tr("Nintendo DS in 16:9"))
     /** Joey64's N64 core (Mupen64Plus-Next fork), drawn with GLideN64 on OpenGL ES. */
     val joey64 = BuiltInCore("joey64", "Joey64", "GPL-2.0-or-later", "Nintendo 64")
     /** PPSSPP's libretro core, on OpenGL ES; its assets are copied to the BIOS folder (see [ensurePpssppAssets]). */
@@ -33,15 +38,15 @@ object BuiltInCores {
     val ngp = BuiltInCore("ngp", "Beetle NeoPop", "GPL-2.0", "Neo Geo Pocket")
     val wswan = BuiltInCore("wswan", "Beetle Cygne", "GPL-2.0", "WonderSwan")
 
-    val all = listOf(fceumm, mgba, mesens, melondsds, joey64, ppsspp, pcsx, dolphin, blastem, pcefast, ngp, wswan)
+    val all = listOf(fceumm, mgba, mesens, melondsds, wideds, joey64, ppsspp, pcsx, dolphin, blastem, pcefast, ngp, wswan)
 
     /** The systems that haven't been tried with real games yet: marked as beta wherever their emulator is named. */
     private val beta = setOf("fds", "sg-1000", "mastersystem", "genesis", "megadrive", "gamegear", "segacd", "sega32x",
         "pcengine", "pcenginecd", "ngp", "ngpc", "wonderswan", "wonderswancolor")
     fun isBeta(systemId: String) = systemId in beta
 
-    /** Whether every system [core] plays is one of those. */
-    fun isBeta(core: BuiltInCore) = core in setOf(blastem, pcefast, ngp, wswan)
+    /** Whether [core] itself is new, or every system it plays is one of those. */
+    fun isBeta(core: BuiltInCore) = core in setOf(wideds, blastem, pcefast, ngp, wswan)
 
     /** What goes in port 2 for a second player (a libretro device), or null: [core]'s [systemId] has one controller, or Deckard gives it one. */
     fun secondPort(core: String, systemId: String): Int? = when (core) {
@@ -72,6 +77,12 @@ object BuiltInCores {
 
     fun saveDir(systemId: String) = File(home, "saves/$systemId")
     fun stateDir(systemId: String) = File(home, "states/$systemId")
+
+    /**
+     * What the states of the game named [base] are called on [core]: a system's two emulators can't read
+     * each other's, so the newer one's have its name in them. The in-game save is the same file for both.
+     */
+    fun stateName(core: String?, base: String) = if (core == wideds.id) "$base.${wideds.id}" else base
 
     /**
      * PPSSPP reads its fonts, compatibility lists and atlases from

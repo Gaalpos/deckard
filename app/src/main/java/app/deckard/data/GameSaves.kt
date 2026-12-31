@@ -125,26 +125,27 @@ object GameSaves {
         }
     }.getOrDefault(false)
 
-    /** Every save of [rom]'s, newest first within states and in-game saves. Reads folders: not for the main thread. */
-    fun list(rom: File, system: String): List<GameSave> {
+    /** Every save of [rom]'s that [core] can use, newest first within states and in-game saves. Reads folders: not for the main thread. */
+    fun list(rom: File, system: String, core: String?): List<GameSave> {
         val base = rom.nameWithoutExtension
+        val states = BuiltInCores.stateName(core, base)
         val inUse = sram(system, base)
         val out = mutableListOf<GameSave>()
         fun add(f: File, state: Boolean, label: String, from: String, inUse: Boolean = false) {
             if (f.isFile && f.length() > 0 && out.none { it.file == f } && !(state && ofPackedGame(f))) out += GameSave(f, state, label, from, inUse)
         }
         for (n in 1..SLOTS) {
-            add(state(system, base, n), true, tr("Slot {0}", n), "Deckard")
-            add(replaced(system, base, n), true, tr("Slot {0}, the one it replaced", n), "Deckard")
+            add(state(system, states, n), true, tr("Slot {0}", n), "Deckard")
+            add(replaced(system, states, n), true, tr("Slot {0}, the one it replaced", n), "Deckard")
         }
-        add(resumeState(system, base), true, tr("Where you left off"), "Deckard")
+        add(resumeState(system, states), true, tr("Where you left off"), "Deckard")
         add(inUse, false, tr("In-game save"), tr("in use"), inUse = true)
         backups.listFiles()?.filter { it.isDirectory }?.forEach { d ->
             // Folders made here say the system; the ones from a sync conflict don't.
             val of = File(d, ".system").takeIf { it.isFile }?.readText()?.trim()
             if (of != null && of != system) return@forEach
-            for (n in 1..SLOTS) add(File(d, slotName(base, n)), true, tr("Slot {0}", n), "backup")
-            add(File(d, "$base.resume.state"), true, tr("Where you left off"), "backup")
+            for (n in 1..SLOTS) add(File(d, slotName(states, n)), true, tr("Slot {0}", n), "backup")
+            add(File(d, "$states.resume.state"), true, tr("Where you left off"), "backup")
             add(File(d, "$base.srm"), false, tr("In-game save"), "backup")
         }
         // A Neo Geo Pocket's .flash is what RetroArch keeps, and the same thing as Deckard's .srm.
@@ -178,8 +179,9 @@ object GameSaves {
      */
     fun use(save: File, system: String, base: String): Boolean {
         val to = sram(system, base)
-        val resume = resumeState(system, base)
-        if (!backUp(system, listOfNotNull(to.takeIf { it != save }, resume))) return false
+        // On either emulator, where the system has two.
+        val resumes = listOf(base, BuiltInCores.stateName(BuiltInCores.wideds.id, base)).map { resumeState(system, it) }
+        if (!backUp(system, listOfNotNull(to.takeIf { it != save }) + resumes)) return false
         return runCatching {
             if (save != to) {
                 to.parentFile?.mkdirs()
@@ -187,9 +189,7 @@ object GameSaves {
                 save.copyTo(part, overwrite = true)
                 check(part.renameTo(to))
             }
-            resume.delete()
-            File(resume.path + ".ach").delete()
-            File(resume.path + ".disc").delete()
+            resumes.forEach(::drop)
         }.isSuccess
     }
 
