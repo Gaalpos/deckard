@@ -643,8 +643,6 @@ fun ShelfMenu(vm: AppViewModel) {
                             MenuItem.Library -> gameCount(vm.totalGames)
                             MenuItem.Achievements -> vm.raUser ?: tr("Sign in to RetroAchievements")
                             MenuItem.Together -> tr("Join a game hosted on this Wi-Fi")
-                            MenuItem.Screenshots -> tr("The ones you took in games")
-                            MenuItem.Clubs -> tr("Games played together now")
                             MenuItem.Profile -> vm.profile.shownName
                             MenuItem.PlayTime -> if (vm.totalPlaySeconds > 0) playtime(vm.totalPlaySeconds) + tr(" in all") else null
                             MenuItem.Settings -> vm.newRelease?.let { tr("Deckard {0} is out", it.version) }
