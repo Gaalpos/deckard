@@ -10,7 +10,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * Retroid's own system service, the one its settings use, for the few system
  * settings Retroid's software follows and apps may read but not change. It
  * runs commands as root: only "settings put" for the settings in [allowed],
- * with values checked first, and turning the device off are ever sent.
+ * with values checked first, turning the device off and the screenshot key are ever sent.
  */
 object RetroidService {
     private const val SERVICE = "PServerBinder"
@@ -41,6 +41,9 @@ object RetroidService {
 
     /** Turns the device off, as its power menu does. Apps can't do it themselves. */
     fun turnOff() { io.execute { send("svc power shutdown") } }
+
+    /** Android's own screenshot, as its buttons take it (the key made for it). Not for the main thread: it waits for the service. */
+    fun screenshot() = send("input keyevent 120")
 
     private fun send(command: String) {
         val s = service ?: return

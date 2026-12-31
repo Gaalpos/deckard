@@ -153,6 +153,6 @@ fun MenuOptionsScreen(vm: AppViewModel) {
         }
         if (moving != null) HintBar("DPad" to tr("Move it"), "A" to tr("Put down"))
         else if (onCards) HintBar("DPad" to tr("Move"), "A" to tr("Change"), "X" to tr("Default"), "B" to tr("Back"))
-        else HintBar("DPad" to tr("Move"), "A" to "Show/Hide", "Y" to tr("Pick up"), "B" to tr("Back"))
+        else HintBar("DPad" to tr("Move"), "A" to tr("Show or hide"), "Y" to tr("Pick up"), "B" to tr("Back"))
     }
 }

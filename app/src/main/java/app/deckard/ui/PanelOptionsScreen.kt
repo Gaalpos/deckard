@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.rounded.FastRewind
 import androidx.compose.material.icons.rounded.Gamepad
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.RestartAlt
@@ -70,6 +72,7 @@ fun panelIcon(row: PanelEntry): ImageVector = when (row) {
     GameRow.BlackFrames -> Icons.Rounded.Animation
     GameRow.Performance -> Icons.Rounded.Speed
     GameRow.Controls -> Icons.Rounded.Gamepad
+    GameRow.Screenshot -> Icons.Rounded.PhotoCamera
     GameRow.ThisGame -> Icons.Rounded.Person
     GameRow.Speed -> Icons.Rounded.FastForward
     GameRow.Rewind -> Icons.Rounded.FastRewind
@@ -96,11 +99,14 @@ fun PanelOptionsScreen(vm: AppViewModel) {
     val p = vm.player
     app.deckard.data.rememberStickLights()
     val rows: @Composable (List<PanelEntry>) -> Unit = { list ->
-        list.forEach { row ->
+        list.forEachIndexed { at, row ->
             // Keyed, so the row keeps its focus while it moves.
             key(row) {
                 val hidden = p.isHidden(row)
                 val isMoving = moving == row
+                val view = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+                // The page follows it, a moment later: once it's in its new place.
+                LaunchedEffect(at, isMoving) { if (isMoving) { kotlinx.coroutines.delay(32); view.bringIntoView() } }
                 OptionCard(
                     title = row.label,
                     subtitle = when {
@@ -112,6 +118,7 @@ fun PanelOptionsScreen(vm: AppViewModel) {
                     icon = panelIcon(row), showCheck = false,
                     selected = isMoving,
                     modifier = Modifier
+                        .bringIntoViewRequester(view)
                         .dragToReorder(row, drag, gap) { vm.movePanelRow(row, it) }
                         .onFocusChanged { if (it.isFocused) vm.panelFocus = row }
                         .onPreviewKeyEvent { e ->
@@ -169,6 +176,6 @@ fun PanelOptionsScreen(vm: AppViewModel) {
         }
         if (moving != null) HintBar("DPad" to tr("Move it"), "A" to tr("Put down"))
         else if (onCards) HintBar("DPad" to tr("Move"), "A" to tr("Change"), "X" to tr("Default"), "B" to tr("Back"))
-        else HintBar("DPad" to tr("Move"), "A" to "Show/Hide", "Y" to tr("Pick up"), "B" to tr("Back"))
+        else HintBar("DPad" to tr("Move"), "A" to tr("Show or hide"), "Y" to tr("Pick up"), "B" to tr("Back"))
     }
 }

@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.deckard.data.NoticePlace
 import app.deckard.ui.Palette
 import app.deckard.ui.Type
 import androidx.compose.foundation.layout.width
@@ -63,7 +64,7 @@ data class RaAchievement(
     }
 }
 
-/** One message at the top of the game: an unlock, the game's start, a leaderboard, an error. */
+/** One message over the game: an unlock, the game's start, a leaderboard, an error. */
 data class Popup(
     val badge: String?,
     val heading: String,
@@ -72,11 +73,13 @@ data class Popup(
     val short: Boolean = false,
     /** Drawn when there's no [badge]. */
     val icon: androidx.compose.ui.graphics.vector.ImageVector = Icons.Rounded.EmojiEvents,
+    /** An achievement earned: it has a sound. */
+    val earned: Boolean = false,
 )
 
 /**
- * What achievements show over the game: popups one at a time at the top,
- * leaderboard trackers at the bottom left. Challenge badges and progress
+ * What achievements show over the game: popups one at a time where [place]
+ * says (what else is in that corner makes room), leaderboard trackers at the bottom left. Challenge badges and progress
  * counters stay off the screen, so they don't cover the game.
  */
 @Composable
@@ -88,14 +91,31 @@ fun AchievementOverlay(
     pinned: List<RaAchievement> = emptyList(),
     /** The top left is taken (the performance overlay): the pinned ones go on the right, under the speed note. */
     pinnedRight: Boolean = false,
+    place: NoticePlace = NoticePlace.Top,
 ) {
-    Box(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = 36.dp)) {
+    val notice: @Composable (Modifier) -> Unit = { m ->
+        val from: (Int) -> Int = { if (place.bottom) it else -it }
         AnimatedVisibility(
-            popup != null, Modifier.align(Alignment.TopCenter),
-            enter = slideInVertically { -it } + fadeIn(), exit = slideOutVertically { -it } + fadeOut(),
+            popup != null, m,
+            enter = slideInVertically(initialOffsetY = from) + fadeIn(), exit = slideOutVertically(targetOffsetY = from) + fadeOut(),
         ) {
             popup?.let { PopupCard(it) }
         }
+    }
+    val pinnedPlace = if (pinnedRight) NoticePlace.TopRight else NoticePlace.TopLeft
+    Box(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = 36.dp)) {
+        if (place != pinnedPlace && place != NoticePlace.BottomLeft) notice(
+            Modifier.align(
+                when (place) {
+                    NoticePlace.Top -> Alignment.TopCenter
+                    NoticePlace.TopLeft -> Alignment.TopStart
+                    NoticePlace.TopRight -> Alignment.TopEnd
+                    NoticePlace.Bottom -> Alignment.BottomCenter
+                    NoticePlace.BottomLeft -> Alignment.BottomStart
+                    NoticePlace.BottomRight -> Alignment.BottomEnd
+                },
+            ).padding(top = if (place == NoticePlace.TopRight) 12.dp else 0.dp),
+        )
         LaunchedEffect(popup) {
             if (popup != null) {
                 delay(if (popup.short) 2_500 else 4_500)
@@ -103,12 +123,15 @@ fun AchievementOverlay(
             }
         }
 
-        // As wide as the widest card, so they line up.
         Column(
-            Modifier.align(if (pinnedRight) Alignment.TopEnd else Alignment.TopStart).padding(top = if (pinnedRight) 12.dp else 0.dp).width(androidx.compose.foundation.layout.IntrinsicSize.Max),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            Modifier.align(if (pinnedRight) Alignment.TopEnd else Alignment.TopStart).padding(top = if (pinnedRight) 12.dp else 0.dp),
+            horizontalAlignment = if (pinnedRight) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            pinned.forEach { PinnedCard(it) }
+            if (place == pinnedPlace) notice(Modifier)
+            // As wide as the widest card, so they line up.
+            Column(Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                pinned.forEach { PinnedCard(it) }
+            }
         }
 
         Column(Modifier.align(Alignment.BottomStart), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -119,6 +142,7 @@ fun AchievementOverlay(
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }
+            if (place == NoticePlace.BottomLeft) notice(Modifier)
         }
     }
 }

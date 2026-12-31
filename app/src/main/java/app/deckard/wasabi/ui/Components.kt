@@ -320,7 +320,7 @@ fun Pill(
 enum class RefreshButton(val label: String, val keyCode: Int) {
     R2("R2", android.view.KeyEvent.KEYCODE_BUTTON_R2),
     L2("L2", android.view.KeyEvent.KEYCODE_BUTTON_L2),
-    Select(tr("Select"), android.view.KeyEvent.KEYCODE_BUTTON_SELECT),
+    Select("Select", android.view.KeyEvent.KEYCODE_BUTTON_SELECT),
 }
 
 /** Controller settings that hint bars and key handling read. */

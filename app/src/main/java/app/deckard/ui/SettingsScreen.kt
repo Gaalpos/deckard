@@ -30,6 +30,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.CloudOff
@@ -516,6 +517,26 @@ fun SettingsScreen(vm: AppViewModel, section: String? = null) {
                         )
                     }
                 }
+                val sound = vm.player.unlockSound
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                fun choose(s: app.deckard.data.UnlockSound) { vm.playerDefault { it.copy(unlockSound = s) }; s.play(ctx) }
+                OptionCard(
+                    title = tr("Achievement sound"),
+                    subtitle = if (sound == app.deckard.data.UnlockSound.Off) tr("Earning one makes no sound") else tr("Played when you earn one in the built-in player"),
+                    icon = Icons.AutoMirrored.Rounded.VolumeUp, showCheck = false,
+                    onClick = { choose(app.deckard.data.UnlockSound.entries.let { it[(sound.ordinal + 1) % it.size] }) },
+                    onDefault = { choose(app.deckard.data.UnlockSound.Chime) },
+                    trailing = { Tag(sound.label, if (sound == app.deckard.data.UnlockSound.Off) Palette.Dim else Palette.Accent, default = sound == app.deckard.data.UnlockSound.Chime) },
+                )
+                val place = vm.player.noticePlace
+                OptionCard(
+                    title = tr("Where notifications appear"),
+                    subtitle = tr("Achievements and the player's other messages, over the game"),
+                    icon = Icons.Rounded.PictureInPictureAlt, showCheck = false,
+                    onClick = { vm.playerDefault { it.copy(noticePlace = app.deckard.data.NoticePlace.entries.let { all -> all[(place.ordinal + 1) % all.size] }) } },
+                    onDefault = { vm.playerDefault { it.copy(noticePlace = app.deckard.data.NoticePlace.Top) } },
+                    trailing = { Tag(place.label, default = place == app.deckard.data.NoticePlace.Top) },
+                )
 
                 }
 

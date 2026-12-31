@@ -28,6 +28,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.AspectRatio
@@ -278,6 +280,10 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
     )
     // One place for the buttons, with a game profile or without: whose they are, the page says.
     val controls = if (s.isHidden(app.deckard.data.GameRow.Controls)) null else controlsItem(a)
+    val shot = PanelItem(
+        tr("Screenshot"), tr("Screenshot"), "", tr("Closes this and takes one of the game"),
+        Icons.Rounded.PhotoCamera, { a.screenshotFromPanel() },
+    )
     // The game profile's settings, in the order chosen in Settings → Right panel.
     val inProfile = buildList {
         screenItems(a).forEach { (row, item) -> if (!s.isHidden(row)) add(row to item) }
@@ -334,6 +340,7 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
                     app.deckard.data.GameRow.BlackFrames -> listOfNotNull(black)
                     app.deckard.data.GameRow.Performance -> perf
                     app.deckard.data.GameRow.Controls -> listOfNotNull(controls)
+                    app.deckard.data.GameRow.Screenshot -> listOf(shot)
                     is app.deckard.data.GameRow -> emptyList()   // the profile's, under its switch
                 }
             },
@@ -581,6 +588,7 @@ private fun ColumnScope.CustomPage(a: PlayerActivity) {
             androidx.compose.runtime.key(keys) {
                 OptionCard(
                     app.deckard.data.BackButtons.names(keys), { a.customKeys = keys },
+                    subtitle = tr("A changes or deletes it · X deletes it"),
                     icon = Icons.Rounded.Bolt, showCheck = false, compact = true,
                     modifier = Modifier.onX { a.forgetCustom(keys) },
                     trailing = { if (does == null) Tag(tr("Nothing"), Palette.Dim) else Tag(does.labelOn(a.coreId)) },
@@ -594,7 +602,7 @@ private fun ColumnScope.CustomPage(a: PlayerActivity) {
         Spacer(Modifier.height(8.dp))
     }
     if (custom.isEmpty()) HintBar("A" to tr("Choose"), "B" to tr("Back"))
-    else HintBar("A" to tr("Change"), "X" to tr("Remove"), "B" to tr("Back"))
+    else HintBar("A" to tr("Change"), "X" to tr("Delete"), "B" to tr("Back"))
 }
 
 /** What the shortcut on [keys] does: game buttons, all pressed together, or one of the player's actions. Kept once something is chosen. */
@@ -604,12 +612,19 @@ private fun ColumnScope.CustomPickPage(a: PlayerActivity, keys: List<Int>) {
     LaunchedEffect(Unit) { requestFocusWhenReady(first) }
     val s = a.settings
     val exists = keys in a.settings.custom
+    // Not for one being made now: it isn't kept until something is chosen.
+    val had = remember { exists }
     val now = a.settings.custom[keys]
     PanelHeader(app.deckard.data.BackButtons.names(keys), now?.let { tr("Does: {0}", it.labelOn(a.coreId)) } ?: if (exists) tr("Does nothing") else tr("Choose what it does"))
     Column(
         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (had && exists) OptionCard(
+            tr("Delete this shortcut"), { a.forgetCustom(keys); a.customKeys = null },
+            subtitle = tr("{0} goes back to what it usually does", app.deckard.data.BackButtons.names(keys)),
+            icon = Icons.Rounded.Delete, showCheck = false, compact = true,
+        )
         PanelLabel(tr("Game buttons, pressed together"))
         s.gameButtons(a.coreId, a.system).forEachIndexed { i, act ->
             OptionCard(

@@ -1167,10 +1167,10 @@ class PlayerActivity : ComponentActivity() {
                 if (raList.isNotEmpty()) readAchievements()
                 val pts = e.extra?.toIntOrNull()
                 show(Popup(e.badge, tr("Achievement unlocked"), e.title.orEmpty(),
-                    listOfNotNull(pts?.let { if (it == 1) tr("1 point") else tr("{0} points", it) }, e.description).joinToString(" · ")))
+                    listOfNotNull(pts?.let { if (it == 1) tr("1 point") else tr("{0} points", it) }, e.description).joinToString(" · "), earned = true))
             }
             RaEvent.GAME_COMPLETED -> show(Popup(
-                e.badge, if (e.extra == "hardcore") tr("Mastered") else tr("Completed"), e.title ?: title, tr("Every achievement earned"),
+                e.badge, if (e.extra == "hardcore") tr("Mastered") else tr("Completed"), e.title ?: title, tr("Every achievement earned"), earned = true,
             ))
             RaEvent.TRACKER_SHOW, RaEvent.TRACKER_UPDATE -> trackers[e.id] = e.extra.orEmpty()
             RaEvent.TRACKER_HIDE -> trackers.remove(e.id)
@@ -1860,7 +1860,27 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
+    private var takingShot = false
+
+    /** The panel's Screenshot button: of the game, once the panel is out of the way. */
+    internal fun screenshotFromPanel() {
+        closePanel()
+        handler.postDelayed({ screenshot() }, 500)
+    }
+
     private fun screenshot() {
+        if (!app.deckard.data.Screenshots.byAndroid) return ownScreenshot()
+        if (takingShot) return
+        takingShot = true
+        // Pictures only, no black frames, until Android has it.
+        app.deckard.data.Screenshots.android(this, title, waiting = { Native.steady() }) { ok ->
+            takingShot = false
+            if (!ok && !isDestroyed) ownScreenshot()
+        }
+    }
+
+    /** The game's picture, copied by Deckard. */
+    private fun ownScreenshot() {
         val view = glView ?: return
         val take = Runnable {
             app.deckard.data.Screenshots.take(this, view, title, io) { ok ->
@@ -2169,10 +2189,15 @@ class PlayerActivity : ComponentActivity() {
                 LoadErrorView(loadError!!)
             }
             // Under an open menu or panel only where it can be seen, holding its last numbers.
-            val perf = loadError == null && settings.perfOverlay && !menuOpen && !editingScreens && !(panelOpen && settings.perfRight)
+            val notice = popups.firstOrNull()
+            LaunchedEffect(notice) { if (notice?.earned == true) raw.unlockSound.play(this@PlayerActivity) }
+            // A notice in its corner takes its place while it shows.
+            val covered = notice != null && raw.noticePlace == if (settings.perfRight) app.deckard.data.NoticePlace.TopRight else app.deckard.data.NoticePlace.TopLeft
+            val perf = loadError == null && settings.perfOverlay && !covered && !menuOpen && !editingScreens && !(panelOpen && settings.perfRight)
             if (loadError == null) AchievementOverlay(
                 pinnedRight = perf && !settings.perfRight,
-                popup = popups.firstOrNull(),
+                popup = notice,
+                place = raw.noticePlace,
                 onPopupDone = { if (popups.isNotEmpty()) popups.removeAt(0) },
                 trackers = trackers.values.toList(),
                 pinned = if (menuOpen || panelOpen || editingScreens) emptyList()

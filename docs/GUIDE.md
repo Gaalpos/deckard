@@ -527,8 +527,8 @@ the paused game, like SteamOS's quick access menu:
   The effects run on Deckard's screens and in its own games; elsewhere the
   chosen colors stay. Android doesn't let apps change the lights, so Deckard
   asks Retroid's own system service, which runs as root; it's only ever sent
-  the lights' three settings, the controller style's three and turning
-  the device off (see `data/RetroidService.kt`). An effect changes
+  the lights' three settings, the controller style's three, turning
+  the device off and the screenshot key (see `data/RetroidService.kt`). An effect changes
   the color setting several times a second. With the Game profile on,
   what you change here is that game's own: your usual lights come back when
   you leave it. "As in every game", or X on the button, drops them.
@@ -540,6 +540,7 @@ the paused game, like SteamOS's quick access menu:
   one page, for that emulator's games or, with its Game profile on, only this game.
   It lists just the buttons the console has. Hidden in Settings → Right panel, it moves to the game
   menu's Emulator settings.
+- **Screenshot**: closes the panel and takes one of the game.
 - **Game profile**, a switch: off, the game plays like every other one.
   On, it has its own settings, shown right under the switch with a note
   saying they're only for this game (they start as a copy of the ones it
@@ -696,14 +697,17 @@ A turns one on or off, X forgets it (a game's own still come first).
   can't be told apart from it, and Deckard says so.
 - <a id="custom-shortcuts"></a>**Custom shortcuts** (in a game: right panel → Controls, at the top): make your own. New shortcut, then press any button, or hold
   several together and let go, and choose what it does: a game button, several pressed
-  together (R2 as L + R), an action (Select + X to save the state) or nothing. A changes one, X removes
-  it. They're the game's own with its Game profile on, otherwise for every game of that
+  together (R2 as L + R), an action (Select + X to save the state) or nothing. A changes one, X deletes
+  it (so does Delete this shortcut, on its page). They're the game's own with its Game profile on, otherwise for every game of that
   emulator, and come before Back buttons. With several buttons, the first one you
   press still does its usual thing until the others join it.
 - **Screenshots** (left panel, or pinned) shows the ones you took, newest
   first: A opens one (left and right for the next), Y shares it, X twice
-  deletes it. They're PNGs in `Pictures/Deckard`, named after the game, with
-  the picture as it's on the screen (shader and bezel too).
+  deletes it. In a game, the right panel's **Screenshot** button takes one, or give it a button
+  (Custom shortcuts, or the menu button's). On a Retroid it's Android's own screenshot, kept in
+  `Pictures/Screenshots` with the rest; Deckard shows only the ones of its games. Other devices
+  don't let an app ask for that, so Deckard saves the game's picture itself (shader and bezel
+  too), as a PNG in `Pictures/Deckard` named after the game.
 - **Gamepad test:** Settings → Emulation → Gamepad test shows every button,
   the D-pad, both sticks and the triggers as Android reports them (before the
   Xbox swap). Each part lights up while it's held and stays tinted once it has
@@ -764,6 +768,10 @@ you signed out yourself. Then pick a mode:
   introduces itself to RetroAchievements as Deckard, and RetroAchievements
   only accepts hardcore from emulators it has approved, so for now a
   hardcore session says so and carries on in casual.
+
+Earning one plays a sound and shows a notification. Settings → RetroAchievements has both:
+**Achievement sound** (Chime, Bells, Arcade, Fanfare or off) and **Where notifications appear**
+(top or bottom middle, or any corner), which is for all of the player's messages.
 
 Unlocks, leaderboards, challenge and progress indicators show over the
 game; the pause menu shows the mode and your count. **Achievements** in the

@@ -2660,7 +2660,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun loadScreenshots() {
         viewModelScope.launch {
-            val now = withContext(Dispatchers.IO) { app.deckard.data.Screenshots.all() }
+            val now = withContext(Dispatchers.IO) { app.deckard.data.Screenshots.all(getApplication()) }
             // Still on the same picture when newer ones came before it.
             val was = shotNow()?.file
             screenshots = now

@@ -49,10 +49,10 @@ app/src/main/java/app/deckard/
   data/CoverSearch.kt    Find a cover: libretro-thumbnails and Wikipedia lookups
   data/MenuButtons.kt    one or two buttons under the screen (Retroid Pocket 6's Home)
   data/BackButtons.kt    buttons on the back: telling them apart, and what each does
-  data/Screenshots.kt    the Screenshot shortcut: the game's picture as a PNG, and listing them
+  data/Screenshots.kt    the Screenshot shortcut: Android's own (Retroid) or the game's picture as a PNG, and listing them
   ui/ScreenshotsScreen.kt Screenshots: the grid and one full screen
   ui/StickLightsScreen.kt the joystick lights' page, in Settings and the quick settings
-  data/RetroidService.kt Retroid's system service: the few settings Deckard may change through it, and turning off
+  data/RetroidService.kt Retroid's system service: the few settings Deckard may change through it, turning off and Android's screenshot
   ui/HoldPress.kt        a button that acts once it's been held (Turn off)
   data/ControllerStyle.kt Retroid's controller style (Xbox or Standard), for every app
   data/StickLights.kt    the joystick lights (Retroid Pocket 6), through Retroid's system service

@@ -160,9 +160,10 @@ private fun AskOnce(vm: AppViewModel) {
 private fun screenshotHow(p: PlayerSettings): String {
     val direct = p.backButtons.values.firstOrNull { (it as? BackTarget.Direct)?.shortcut == Shortcut.Screenshot }
     val key = p.shortcutKey(Shortcut.Screenshot)
+    val where = if (app.deckard.data.Screenshots.byAndroid) "Pictures/Screenshots" else "Pictures/Deckard"
     return when {
-        direct != null -> tr("Your extra button takes one in a game. They're also in Pictures/Deckard.")
-        key != null -> tr("In a game, hold the menu button and press {0}. They're also in Pictures/Deckard.", keyName(key))
-        else -> tr("Give Screenshot a button in Settings → Emulation → Controls and shortcuts.")
+        direct != null -> tr("Your extra button takes one in a game, and so does Screenshot in the right panel. They're also in {0}.", where)
+        key != null -> tr("In a game, hold the menu button and press {0}, or use Screenshot in the right panel. They're also in {1}.", keyName(key), where)
+        else -> tr("In a game, Screenshot in the right panel takes one. To give it a button: Controls, Custom shortcuts. They're also in {0}.", where)
     }
 }

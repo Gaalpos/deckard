@@ -78,6 +78,7 @@ A .srm or .sav from another emulator, or a .state of this one	Un .srm o .sav de 
 A again	A otra vez
 A again deletes it	A otra vez lo borra
 A and B, X and Y swapped, in Deckard and its games	A y B, X e Y intercambiados, en Deckard y sus juegos
+A changes or deletes it · X deletes it	A lo cambia o elimina · X lo elimina
 A frame around the picture	Un marco alrededor de la imagen
 A grid of systems, like Onion OS	Una cuadrícula de sistemas, como Onion OS
 A lets Deckard change it	A permite que Deckard lo cambie
@@ -107,8 +108,10 @@ Above your games	Encima de tus juegos
 Accent color	Color de acento
 Access allowed	Acceso permitido
 Achievement of the Week	Logro de la semana
+Achievement sound	Sonido de logro
 Achievement unlocked	Logro desbloqueado
 Achievements	Logros
+Achievements and the player's other messages, over the game	Los logros y los demás mensajes del reproductor, sobre el juego
 Achievements are off: choose Casual in Settings → RetroAchievements → Mode.	Los logros están desactivados: elige Casual en Ajustes → RetroAchievements → Modo.
 Achievements, Play time and All games	Logros, Tiempo de juego y Todos los juegos
 Add	Añadir
@@ -190,6 +193,7 @@ Beaten	Terminado
 Beaten (softcore)	Terminado (softcore)
 beaten by {0}	terminado por {0}
 Before a trip, say. Otherwise it's done twice a day	Antes de un viaje, por ejemplo. Si no, se hace dos veces al día
+Bells	Campanas
 Best streak	Mejor racha
 Between your games and the second row	Entre tus juegos y la segunda fila
 Bezel	Marco
@@ -203,6 +207,9 @@ Both joysticks	Ambos joysticks
 Both joysticks have the same color	Los dos joysticks tienen el mismo color
 Both screens where you put them	Las dos pantallas donde tú las pongas
 Bottom	Abajo
+Bottom left	Abajo a la izquierda
+Bottom middle	Abajo en el centro
+Bottom right	Abajo a la derecha
 Box art	Carátula
 Box art from the libretro thumbnails collection, for the systems you pick.	Carátulas de la colección de miniaturas de libretro, para los sistemas que elijas.
 Box art · {0}	Carátula · {0}
@@ -235,6 +242,7 @@ checked 	comprobado
 Checking for updates…	Buscando actualizaciones…
 Checking the people you follow…	Consultando a la gente que sigues…
 Checking…	Comprobando…
+Chime	Campanilla
 Choose	Elegir
 Choose a file	Elegir un archivo
 Choose a file…	Elegir un archivo…
@@ -250,6 +258,7 @@ Close the keyboard	Cerrar el teclado
 Close to mastering	Cerca de dominarlos
 Closed by an error	Cerrado por un error
 Closed by Android: out of memory	Cerrado por Android: falta de memoria
+Closes this and takes one of the game	Cierra esto y hace una del juego
 Closing a game keeps its place · not in hardcore	Al cerrar un juego se conserva por dónde ibas · no en hardcore
 Club game	Juego del club
 Clubs	Clubes
@@ -361,6 +370,7 @@ Default pins	Fijados por defecto
 Default rows	Filas por defecto
 Default: {0}	Por defecto: {0}
 Delete	Eliminar
+Delete this shortcut	Eliminar este atajo
 Design	Diseño
 Detail	Detalle
 Detailed	Detallado
@@ -398,6 +408,7 @@ Earned	Conseguido
 Earned offline · press A to send now	Conseguido sin conexión · pulsa A para enviar ahora
 Earning achievements	Conseguir logros
 Earning as {0}	Consigues logros como {0}
+Earning one makes no sound	Conseguir uno no hace ningún sonido
 Easy to find and copy off	Fácil de encontrar y copiar
 Edit pins	Editar fijados
 Effect	Efecto
@@ -441,6 +452,7 @@ Everything is up to date	Todo está al día
 Everything sent · {0}	Todo enviado · {0}
 Fairy	Hada
 Famicom Disk System games	Juegos de Famicom Disk System
+Fanfare	Fanfarria
 Fast only while it's held	Rápido solo mientras se mantiene
 Fast-forward	Avance rápido
 Fast-forward button	Botón de avance rápido
@@ -531,7 +543,6 @@ Get started	Empezar
 Get Syncthing-Fork	Conseguir Syncthing-Fork
 Getting the artwork…	Obteniendo la ilustración…
 Getting them ready…	Preparándolos…
-Give Screenshot a button in Settings → Emulation → Controls and shortcuts.	Dale un botón a Captura en Ajustes → Emulación → Controles y atajos.
 Give the shortcut a button first	Dale antes un botón al atajo
 Gives a game its own settings, shown only while it's on	Da a un juego sus propios ajustes, usados solo mientras está activado
 Glassy sci-fi blips and sweeps	Pitidos y barridos cristalinos de ciencia ficción
@@ -581,7 +592,8 @@ How the DS's two screens sit	Cómo se colocan las dos pantallas de la DS
 Hybrid	Híbrida
 Import from ES-DE	Importar de ES-DE
 In a corner while you play · also in a game's quick settings	En una esquina mientras juegas · también en los ajustes rápidos de un juego
-In a game, hold the menu button and press {0}. They're also in Pictures/Deckard.	En un juego, mantén el botón de menú y pulsa {0}. También están en Pictures/Deckard.
+In a game, hold the menu button and press {0}, or use Screenshot in the right panel. They're also in {1}.	En un juego, mantén el botón de menú y pulsa {0}, o usa Captura en el panel derecho. También están en {1}.
+In a game, Screenshot in the right panel takes one. To give it a button: Controls, Custom shortcuts. They're also in {0}.	En un juego, Captura en el panel derecho hace una. Para darle un botón: Controles, Atajos personalizados. También están en {0}.
 In Deckard's folder (the one Syncthing shares)	En la carpeta de Deckard (la que comparte Syncthing)
 In development	En desarrollo
 In Favorites	En Favoritos
@@ -957,6 +969,7 @@ Play without choosing	Jugar sin elegir
 Played	Jugado
 Played by {0}	Jugado por {0}
 Played today	Jugado hoy
+Played when you earn one in the built-in player	Suena al conseguir uno en el reproductor integrado
 Played yesterday	Jugado ayer
 Played {0}d ago	Jugado hace {0} d
 Played {0}mo ago	Jugado hace {0} meses
@@ -1177,6 +1190,7 @@ SHORTCUTS	ATAJOS
 Shortcuts	Atajos
 Shortcuts in games	Atajos en los juegos
 Shortcuts in games?	¿Atajos en los juegos?
+Show or hide	Mostrar u ocultar
 Show sync status	Mostrar el estado de la sincronización
 Show: {0}	Mostrar: {0}
 Showing {0} of {1}. Keep typing to narrow it down.	Se muestran {0} de {1}. Sigue escribiendo para acotar.
@@ -1292,6 +1306,7 @@ Systems side by side, like ES-DE	Sistemas uno al lado del otro, como ES-DE
 Tabs	Pestañas
 Take the disk out or put it in	Sacar o meter el disco
 Takes about a minute	Se tarda más o menos un minuto
+Takes one of the game	Hace una del juego
 Teal	Verde azulado
 That came through as {0}, an ordinary button. If it's on the back, the device's own settings decide what it does. Combination on an ordinary button, below, changes it anyway	Llegó como {0}, un botón corriente. Si está en la parte trasera, los ajustes del propio dispositivo deciden qué hace. Combinación en un botón corriente, más abajo, lo cambia de todos modos
 That file couldn't be read as a save.	No se pudo leer ese archivo como partida guardada.
@@ -1420,6 +1435,7 @@ Too many requests. Wait a moment and retry.	Demasiadas peticiones. Espera un mom
 Too many requests. Wait a moment and try again.	Demasiadas peticiones. Espera un momento e inténtalo de nuevo.
 Top	Arriba
 Top left	Arriba a la izquierda
+Top middle	Arriba en el centro
 Top only	Solo superior
 Top right	Arriba a la derecha
 Top screen	Pantalla superior
@@ -1511,6 +1527,7 @@ When Deckard or a game closes by an error, what happened is kept here. Nothing i
 When the game asks for it	Cuando el juego la pide
 Where are your games?	¿Dónde están tus juegos?
 Where covers come from, and downloading missing ones	De dónde salen las carátulas, y descargar las que faltan
+Where notifications appear	Dónde salen los avisos
 Where you left off	Donde lo dejaste
 Where {0} puts the DS's screens	Dónde coloca {0} las pantallas de la DS
 Where {0} puts them	Dónde las coloca {0}
@@ -1555,7 +1572,7 @@ You're not signed in to earn achievements	No has iniciado sesión para conseguir
 You're player {0} · 	Eres el jugador {0} · 
 Your copy of the game isn't the same as the host's.	Tu copia del juego no es igual que la del anfitrión.
 Your data	Tus datos
-Your extra button takes one in a game. They're also in Pictures/Deckard.	Tu botón extra hace una en un juego. También están en Pictures/Deckard.
+Your extra button takes one in a game, and so does Screenshot in the right panel. They're also in {0}.	Tu botón extra hace una en un juego, y también Captura en el panel derecho. También están en {0}.
 Your friends are playing	Tus amigos juegan a
 Your games, your systems, your achievements.	Tus juegos, tus sistemas, tus logros.
 Your last 90 days	Tus últimos 90 días
@@ -1604,6 +1621,7 @@ Your Want to Play list is empty.\nAdd a game from its options: Start on the game
 {0} games without a cover	{0} juegos sin carátula
 {0} games · 	{0} juegos · 
 {0} games'	los de {0}
+{0} goes back to what it usually does	{0} vuelve a hacer lo de siempre
 {0} h ago	hace {0} h
 {0} h left	quedan {0} h
 {0} has no settings of its own to change.	{0} no tiene ajustes propios que cambiar.

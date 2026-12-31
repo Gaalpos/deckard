@@ -311,7 +311,7 @@ fun keyName(code: Int?): String = when (code) {
     KeyEvent.KEYCODE_BUTTON_R2 -> "R2"
     KeyEvent.KEYCODE_BUTTON_THUMBL -> "L3"
     KeyEvent.KEYCODE_BUTTON_THUMBR -> "R3"
-    KeyEvent.KEYCODE_BUTTON_SELECT -> tr("Select")
+    KeyEvent.KEYCODE_BUTTON_SELECT -> "Select"
     KeyEvent.KEYCODE_BUTTON_START -> "Start"
     KeyEvent.KEYCODE_BUTTON_MODE -> tr("Home")
     else -> KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_").removePrefix("BUTTON_").lowercase().replaceFirstChar { it.uppercase() }
@@ -402,6 +402,9 @@ data class PlayerSettings(
     val perfOverlay: Boolean = false,
     val perfLevel: PerfLevel = PerfLevel.Fps,
     val perfRight: Boolean = false,
+    /** Where notices show over a game, and an earned achievement's sound. Every game's. */
+    val noticePlace: NoticePlace = NoticePlace.Top,
+    val unlockSound: UnlockSound = UnlockSound.Chime,
     /** Black between pictures, on a screen fast enough for it ([BlackFrames]). Every game's. */
     val blackFrames: Boolean = false,
     /** The name games show (PSP's nickname); blank: the device's name. */
@@ -778,6 +781,7 @@ data class PlayerSettings(
         .put("gameRowsHidden", org.json.JSONArray(gameRowsHidden.toList()))
         .put("resolutionToScreen", resolutionToScreen)
         .put("perf", perfOverlay).put("perfLevel", perfLevel.name).put("perfRight", perfRight)
+        .put("noticePlace", noticePlace.name).put("unlockSound", unlockSound.name)
         .put("blackFrames", blackFrames)
         .put("playerName", playerName)
         .put("secondPlayer", secondPlayer)
@@ -861,6 +865,8 @@ data class PlayerSettings(
                 perfOverlay = j.optBoolean("perf", false),
                 perfLevel = PerfLevel.entries.firstOrNull { it.name == j.optString("perfLevel") } ?: PerfLevel.Fps,
                 perfRight = j.optBoolean("perfRight", false),
+                noticePlace = NoticePlace.entries.firstOrNull { it.name == j.optString("noticePlace") } ?: NoticePlace.Top,
+                unlockSound = UnlockSound.entries.firstOrNull { it.name == j.optString("unlockSound") } ?: UnlockSound.Chime,
                 blackFrames = j.optBoolean("blackFrames", false),
                 playerName = j.optString("playerName", ""),
                 secondPlayer = j.optBoolean("secondPlayer", true),

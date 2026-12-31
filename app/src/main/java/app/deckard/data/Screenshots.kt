@@ -20,9 +20,11 @@ import java.util.Locale
 import java.util.concurrent.Executor
 
 /**
- * The Screenshot shortcut: the game's picture as it's on the screen (shader
- * and bezel too, without Deckard's messages), as a PNG in Pictures/Deckard,
- * where the gallery and Deckard's own Screenshots page find it.
+ * The Screenshot shortcut. On a Retroid it's Android's own screenshot, in
+ * Pictures/Screenshots with the others ([android]); a note says which game each
+ * is of. Elsewhere apps can't ask for that: it's the game's picture as it's on
+ * the screen (shader and bezel too, without Deckard's messages), as a PNG in
+ * Pictures/Deckard. The gallery and Deckard's own Screenshots page find both.
  */
 object Screenshots {
     /** One picture: the game's name and when it was taken, as its file's name says. */
@@ -30,15 +32,20 @@ object Screenshots {
 
     private val named = Regex("""^(.*) (\d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2})-\d{3}$""")
 
-    /** Every picture in the folder, newest first. */
-    fun all(): List<Shot> = folder.listFiles { f -> f.extension.lowercase() == "png" && f.length() > 0 }.orEmpty()
-        .map { f ->
-            val m = named.find(f.nameWithoutExtension)
-            val at = m?.let { runCatching { SimpleDateFormat("yyyy-MM-dd HH-mm-ss", Locale.US).parse(it.groupValues[2]) }.getOrNull() } ?: Date(f.lastModified())
-            at to Shot(f, m?.groupValues?.get(1) ?: f.nameWithoutExtension, DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(at))
-        }
-        .sortedWith(compareByDescending<Pair<Date, Shot>> { it.first }.thenByDescending { it.second.file.name })
-        .map { it.second }
+    /** Every picture Deckard took, newest first: not Android's of other things. */
+    fun all(c: Context): List<Shot> {
+        val games = runCatching { notes(c).readLines() }.getOrDefault(emptyList())
+            .mapNotNull { l -> l.split('\t', limit = 2).takeIf { it.size == 2 }?.let { (path, title) -> File(path) to title } }.toMap()
+        val own = folder.listFiles { f -> f.extension.lowercase() == "png" && f.length() > 0 }.orEmpty().toList()
+        return (own + games.keys.filter { it.length() > 0 }).distinct()
+            .map { f ->
+                val m = named.find(f.nameWithoutExtension)
+                val at = m?.let { runCatching { SimpleDateFormat("yyyy-MM-dd HH-mm-ss", Locale.US).parse(it.groupValues[2]) }.getOrNull() } ?: Date(f.lastModified())
+                at to Shot(f, games[f] ?: m?.groupValues?.get(1) ?: f.nameWithoutExtension, DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(at))
+            }
+            .sortedWith(compareByDescending<Pair<Date, Shot>> { it.first }.thenByDescending { it.second.file.name })
+            .map { it.second }
+    }
 
     /** Deletes a picture, from the gallery too. */
     fun delete(c: Context, shot: Shot): Boolean {
@@ -58,6 +65,43 @@ object Screenshots {
 
     private val folder: File
         get() = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Deckard")
+
+    /** Which game Android's screenshots are of: a path and a title on each line. The player's process adds them, Deckard's reads them. */
+    private fun notes(c: Context) = File(c.filesDir, "android-screenshots")
+
+    /** Where Android keeps its screenshots: the first, or the other on some devices. */
+    private val androids: List<File>
+        get() = listOf(Environment.DIRECTORY_PICTURES, Environment.DIRECTORY_DCIM)
+            .map { File(Environment.getExternalStoragePublicDirectory(it), "Screenshots") }
+
+    private fun androidShots(): Set<File> = androids
+        .flatMap { it.listFiles { f -> !f.name.startsWith(".") && f.length() > 0 }.orEmpty().toList() }.toSet()
+
+    val byAndroid: Boolean get() = RetroidService.available
+
+    /**
+     * Android's own screenshot, noted as [title]'s. [waiting] runs over and over until its file is there;
+     * [done] says on the main thread whether it came. Android shows its own message.
+     */
+    fun android(c: Context, title: String, waiting: () -> Unit, done: (Boolean) -> Unit) {
+        val app = c.applicationContext
+        Thread {
+            val ok = runCatching {
+                val before = androidShots()
+                val asked = Thread { RetroidService.screenshot() }.apply { start() }
+                val until = android.os.SystemClock.elapsedRealtime() + 5_000
+                var new: File? = null
+                while (new == null && android.os.SystemClock.elapsedRealtime() < until) {
+                    waiting()
+                    Thread.sleep(80)
+                    new = (androidShots() - before).firstOrNull()
+                }
+                asked.join(1_000)
+                new?.also { notes(app).appendText(it.path + "\t" + title.replace(Regex("""\p{Cntrl}"""), " ") + "\n") } != null
+            }.getOrDefault(false)
+            Handler(Looper.getMainLooper()).post { done(ok) }
+        }.start()
+    }
 
     /** Copies [view]'s picture now and writes it on [io]; [done] says on the main thread whether it's kept. */
     fun take(c: Context, view: SurfaceView, title: String, io: Executor, done: (Boolean) -> Unit) {

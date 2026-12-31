@@ -30,6 +30,7 @@ enum class GameRow(override val label: String, override val about: String, val o
     BlackFrames(tr("Black frame insertion"), tr("Sharper movement, on a 120 Hz screen")),
     Performance(tr("Performance overlay"), tr("Frames per second and more, in a corner")),
     Controls(tr("Controls and shortcuts"), tr("Which button does what")),
+    Screenshot(tr("Screenshot"), tr("Takes one of the game")),
     ThisGame(tr("Game profile"), tr("Gives a game its own settings, shown only while it's on")),
     DsLayout(tr("Screen layout (DS)"), tr("How the DS's two screens sit"), ofProfile = true),
     DsMove(tr("Move and resize screens (DS)"), tr("The custom layouts' editor"), ofProfile = true),

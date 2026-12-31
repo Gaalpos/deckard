@@ -196,7 +196,7 @@ fun GamepadTestScreen(vm: AppViewModel) {
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Key(tr("Select"), pressed(KeyEvent.KEYCODE_BUTTON_SELECT), tested(KeyEvent.KEYCODE_BUTTON_SELECT), Modifier.width(84.dp).height(36.dp))
+                            Key("Select", pressed(KeyEvent.KEYCODE_BUTTON_SELECT), tested(KeyEvent.KEYCODE_BUTTON_SELECT), Modifier.width(84.dp).height(36.dp))
                             Key("Start", pressed(KeyEvent.KEYCODE_BUTTON_START), tested(KeyEvent.KEYCODE_BUTTON_START), Modifier.width(84.dp).height(36.dp))
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
