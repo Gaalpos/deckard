@@ -300,7 +300,7 @@ private fun ColumnScope.MainPage(a: PlayerActivity) {
             isDefault = s.fastForward && s.fastForwardSpeed == 3,
             onDefault = { a.change { it.copy(fastForward = true, fastForwardSpeed = 3) } },
         ))
-        if (!s.isHidden(app.deckard.data.GameRow.Rewind)) add(app.deckard.data.GameRow.Rewind to PanelItem(
+        if (!s.isHidden(app.deckard.data.GameRow.Rewind) && PlayerAction.canRewind(a.coreId)) add(app.deckard.data.GameRow.Rewind to PanelItem(
             tr("Rewind"), tr("Rewind"), if (s.rewind) tr("On") else tr("Off"),
             if (s.rewind) tr("Hold {0} to go back · not in hardcore", keyNames(s.keysFor(PlayerAction.Rewind))) else tr("Off"),
             Icons.Rounded.FastRewind, { a.toggleRewind() }, on = s.rewind, lit = s.rewind, dim = !s.rewind,
@@ -727,7 +727,7 @@ private fun ColumnScope.ControlsPage(a: PlayerActivity) {
             trailing = { Tag(s.players.label, default = s.players == app.deckard.data.Players.Auto) },
         )
         PanelLabel(tr("Player"))
-        PlayerAction.entries.filter { it.hotkey }.forEach { act ->
+        PlayerAction.entries.filter { it.hotkey && (it != PlayerAction.Rewind || PlayerAction.canRewind(a.coreId)) }.forEach { act ->
             val waiting = a.capturing == act
             val key = s.key(act)
             OptionCard(
@@ -817,7 +817,7 @@ private fun ColumnScope.CorePage(a: PlayerActivity) {
                 step = { a.changeControls { it.copy(fastForwardToggle = !it.fastForwardToggle) } },
                 isDefault = !s.fastForwardToggle, onDefault = { a.changeControls { it.copy(fastForwardToggle = false) } },
             ))
-            ListRow(PanelItem(
+            if (PlayerAction.canRewind(a.coreId)) ListRow(PanelItem(
                 tr("Rewind"), tr("Rewind"), if (s.rewind) tr("On") else tr("Off"),
                 if (s.rewind) tr("Goes back up to 20 seconds · not in hardcore") else tr("No memory set aside for it"),
                 Icons.Rounded.FastRewind, { a.toggleRewind() }, on = s.rewind, dim = !s.rewind, step = { a.toggleRewind() },

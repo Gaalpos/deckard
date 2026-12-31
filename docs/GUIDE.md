@@ -661,7 +661,8 @@ arranges the two screens by itself, so Deckard's screen layouts, Swap screens an
 - While you play, the second screen is small in a corner; **L2** makes it large, or shows it
   alone. In menus, and in 2D games, both screens are side by side.
 - Touch the screen wherever it is in the picture, or move a pointer with the right stick and
-  touch with **R2**. **L3** blows into the microphone.
+  touch with **R2**. **L3** blows into the microphone. L2 and R2 stay the game's even with
+  shortcuts on; fast-forward is still on the menu button + R2.
 - Picture shape (16:9 or 4:3), resolution and the second screen are in its emulator settings.
 - The in-game save is the same one melonDS DS uses, but save states aren't: each emulator
   has its own. If you saved in the game on the other emulator since, it starts from that save, and where

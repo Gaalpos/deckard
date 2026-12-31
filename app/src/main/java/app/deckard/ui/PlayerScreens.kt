@@ -456,7 +456,7 @@ fun ControlsScreen(vm: AppViewModel, core: String? = null) {
                     )
                 }
                 ControlsLabel(tr("Player"))
-                PlayerAction.entries.filter { it.hotkey }.forEach { ControlRow(vm, it, null, core) }
+                PlayerAction.entries.filter { it.hotkey && (it != PlayerAction.Rewind || PlayerAction.canRewind(core)) }.forEach { ControlRow(vm, it, null, core) }
                 ControlsLabel(tr("Menu button shortcuts"))
                 Text(
                     tr("A press of the round menu button opens the game's menu. Hold it and press another button for these. X on a row turns it off."),

@@ -145,6 +145,7 @@ enum class PlayerAction(
      * Its button in [core]'s games until another is chosen. A GameCube's L and
      * R are triggers its games can't do without: they keep the handheld's even with
      * shortcuts on, and fast-forward and rewind stay on the menu button's.
+     * WideDS has the touch screen and the second screen on them.
      */
     fun defaultKeyOn(core: String?): Int? = if (!ownDefaults(core)) defaultKey else when (this) {
         L2 -> KeyEvent.KEYCODE_BUTTON_L2
@@ -249,7 +250,10 @@ enum class PlayerAction(
 
     companion object {
         /** Cores whose usual buttons aren't every core's (see [defaultKeyOn]). */
-        fun ownDefaults(core: String?) = core == "dolphin"
+        fun ownDefaults(core: String?) = core == "dolphin" || core == "wideds"
+
+        /** Whether [core]'s states are small enough to keep the last seconds in memory. */
+        fun canRewind(core: String?) = core != "wideds"
     }
 }
 
@@ -276,8 +280,8 @@ enum class Shortcut(val label: String, val about: String, val suggestedKey: Int?
 
     val defaultKey: Int? get() = if (this == QuickSettings) suggestedKey else null
 
-    /** Whether it does anything in [core]'s games: two are only for the DS's screens. */
-    fun usedBy(core: String?) = core == null || core == "melondsds" || this != SwapScreens && this != NextLayout
+    /** Whether it does anything in [core]'s games: two are only for the DS's screens on melonDS DS. */
+    fun usedBy(core: String?) = core == null || (core == "melondsds" || this != SwapScreens && this != NextLayout) && (this != Rewind || PlayerAction.canRewind(core))
 }
 
 /** How much the performance overlay shows; each has everything the one before has. */

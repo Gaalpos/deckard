@@ -308,7 +308,7 @@ private fun CoreSpeedRows(vm: AppViewModel, core: String) {
         Icons.Rounded.TouchApp, if (p.fastForwardToggle) tr("Toggle") else tr("Hold"), !p.fastForwardToggle,
         onDefault = { vm.editCore(core) { it.copy(fastForwardToggle = false) } },
     ) { vm.editCore(core) { it.copy(fastForwardToggle = !it.fastForwardToggle) } }
-    StepCard(
+    if (PlayerAction.canRewind(core)) StepCard(
         tr("Rewind"),
         when {
             !p.rewind -> tr("Off: no memory set aside for it")
