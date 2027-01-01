@@ -365,6 +365,11 @@ class MainActivity : ComponentActivity() {
             }
             return super.dispatchKeyEvent(event)
         }
+        // A shortcut waiting for its button (Settings → Emulation → Controls).
+        if (vm.captureShortcut(event)) {
+            if (!isMenuButton(event)) { capturedKey = event.keyCode; capturedAt = event.eventTime }
+            return true
+        }
         // The round menu button sends Android's Back: here it opens the shelf's menu (or Settings), not B.
         // With quick settings on home, it's held with another button for them, so a press
         // on its own counts when it's let go.

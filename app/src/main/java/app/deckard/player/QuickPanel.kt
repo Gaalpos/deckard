@@ -427,7 +427,7 @@ private fun screenItems(a: PlayerActivity): List<Pair<app.deckard.data.GameRow, 
         Icons.Rounded.AspectRatio, { a.cycleScaling() }, step = { a.cycleScaling(it) },
         isDefault = a.scaling == Scaling.Fit, onDefault = { val sys = a.system; a.change { it.copy(scalings = it.scalings + (sys to Scaling.Fit)) } },
     ))
-    add(app.deckard.data.GameRow.Bezel to PanelItem(
+    if (a.coreId != "wideds") add(app.deckard.data.GameRow.Bezel to PanelItem(
         tr("Bezel"), tr("Bezel"), a.bezel.label, a.bezelNote.ifEmpty { a.bezel.about },
         Icons.Rounded.Wallpaper, { a.cycleBezel() }, step = { a.cycleBezel(it) }, lit = a.bezel != Bezel.Off, dim = a.bezel == Bezel.Off,
         isDefault = a.bezel == Bezel.Off, onDefault = { val sys = a.system; a.change { it.copy(bezels = it.bezels + (sys to app.deckard.data.Bezel.Off)) } },
@@ -744,20 +744,20 @@ private fun ColumnScope.ControlsPage(a: PlayerActivity) {
                 trailing = { Tag(if (waiting) "…" else if (key == null) tr("Off") else keyNames(s.keysFor(act)), if (key == null && !waiting) Palette.Dim else Palette.Accent, default = !waiting && s.usual(act, a.coreId)) },
             )
         }
-        PanelLabel(tr("Menu button shortcuts"))
+        PanelLabel(tr("Shortcuts"))
         Shortcut.entries.filter { it.usedBy(a.coreId) }.forEach { sc ->
             val waiting = a.capturingShortcut == sc
-            val key = s.shortcutKey(sc)
+            val on = s.shortcutButtons(sc)
             OptionCard(
-                sc.label, { a.capturing = null; a.capturingShortcut = sc },
+                sc.label, { a.captureShortcut(sc) },
                 subtitle = when {
-                    waiting -> tr("Press the button to hold with the menu button…")
-                    key == null -> tr("Off · A to give it a button")
+                    waiting -> tr("Press a button for it alone, or hold the menu button and press one…")
+                    on == null -> tr("Off · A to give it a button")
                     else -> sc.about
                 },
                 icon = Icons.Rounded.RadioButtonChecked, showCheck = false, compact = true,
-                modifier = Modifier.onX { a.changeControls { it.copy(shortcuts = it.shortcuts + (sc to null)) } }.onY { a.changeControls { it.defaultShortcut(sc) } },
-                trailing = { Tag(if (waiting) "…" else if (key == null) tr("Off") else tr("Menu + {0}", keyName(key)), if (key == null && !waiting) Palette.Dim else Palette.Accent, default = !waiting && key == sc.defaultKey) },
+                modifier = Modifier.onX { a.changeControls { it.clearShortcut(sc) } }.onY { a.changeControls { it.defaultShortcut(sc) } },
+                trailing = { Tag(if (waiting) "…" else on ?: tr("Off"), if (on == null && !waiting) Palette.Dim else Palette.Accent, default = !waiting && s.usualShortcut(sc)) },
             )
         }
         Spacer(Modifier.height(8.dp))
@@ -859,7 +859,8 @@ private fun ColumnScope.CorePage(a: PlayerActivity) {
             )
         }
         groups.forEach { (name, opts) ->
-            if (name.isNotEmpty()) PanelLabel(name)
+            if (opts.all { app.deckard.data.CoreOptions.perGame(it.key) }) PanelLabel(tr("Only for this game"))
+            else if (name.isNotEmpty()) PanelLabel(name)
             opts.filter { a.panelCoreAdvanced || it.key != res?.key }.forEach { o ->
                 val req = if (!firstDone) first.also { firstDone = true } else null
                 OptionCard(

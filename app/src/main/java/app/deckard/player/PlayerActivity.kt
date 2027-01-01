@@ -351,6 +351,8 @@ class PlayerActivity : ComponentActivity() {
     // Choosing a button in the panel's Controls page: the next button pressed.
     internal var capturing by mutableStateOf<PlayerAction?>(null)
     internal var capturingShortcut by mutableStateOf<Shortcut?>(null)
+    /** The menu button is down while a shortcut waits: the next button goes with it, instead of working alone. */
+    private var capturingPair = false
     /** The button chosen is added to [capturing]'s, instead of taking its button's place. */
     internal var capturingMore by mutableStateOf(false)
     private var captureAsked = 0L
@@ -371,6 +373,14 @@ class PlayerActivity : ComponentActivity() {
         captureAsked = android.os.SystemClock.uptimeMillis()
         customHeld = emptyList()
         capturingCustom = true
+    }
+
+    /** The next button pressed does [s] on its own, or with the menu button if that's held. */
+    internal fun captureShortcut(s: Shortcut) {
+        capturing = null
+        capturingPair = false
+        captureAsked = android.os.SystemClock.uptimeMillis()
+        capturingShortcut = s
     }
 
     /** A page of the panel waits for a button. */
@@ -471,6 +481,7 @@ class PlayerActivity : ComponentActivity() {
         // The region of a game whose name doesn't say it.
         app.deckard.data.GameRegion.options(coreId, app.deckard.data.GameRegion.now(this), File(intent.getStringExtra(EXTRA_ROM).orEmpty()).name).forEach { (k, v) -> Native.setOption(k, v) }
         raw.coreOptions[coreId]?.forEach { (k, v) -> if (!app.deckard.data.CoreOptions.managed(k)) Native.setOption(k, v) }
+        raw.gameOptions[gameKey]?.forEach { (k, v) -> Native.setOption(k, v) }
         // mGBA draws a Super Game Boy border around SGB games unless told not to.
         Native.setOption("mgba_sgb_borders", if (raw.sgbBorders) "ON" else "OFF")
         // N64: GLideN64 on the player's OpenGL ES (parallel-RDP needs Vulkan, which the player doesn't give cores).
@@ -825,8 +836,12 @@ class PlayerActivity : ComponentActivity() {
     internal fun cycleCoreOptionTo(o: app.deckard.data.CoreOption, v: String) {
         Native.setOption(o.key, v)
         val core = coreId
-        raw = raw.withCoreOption(core, o.key, v, o.def)
-        io.execute { PlayerSettings.update(this) { it.withCoreOption(core, o.key, v, o.def) } }
+        val game = gameKey
+        val keep = { s: PlayerSettings ->
+            if (app.deckard.data.CoreOptions.perGame(o.key)) s.withGameOption(game, o.key, v, o.def) else s.withCoreOption(core, o.key, v, o.def)
+        }
+        raw = keep(raw)
+        io.execute { PlayerSettings.update(this, keep) }
         readCoreOptions()
         // Paused, the picture only shows the change once the core runs a little.
         if (paused) nudge()
@@ -856,12 +871,14 @@ class PlayerActivity : ComponentActivity() {
         readCoreOptions()
     }
 
-    /** Every one of the core's options back to its default. */
+    /** Every one of the core's options back to its default, with the ones only this game has. */
     internal fun resetCoreOptions() {
         coreOptions.options.filter { !app.deckard.data.CoreOptions.managed(it.key) && it.value != it.def }.forEach { Native.setOption(it.key, it.def) }
         val core = coreId
-        raw = raw.copy(coreOptions = raw.coreOptions - core)
-        io.execute { PlayerSettings.update(this) { it.copy(coreOptions = it.coreOptions - core) } }
+        val game = gameKey
+        val drop = { s: PlayerSettings -> s.copy(coreOptions = s.coreOptions - core, gameOptions = s.gameOptions - game) }
+        raw = drop(raw)
+        io.execute { PlayerSettings.update(this, drop) }
         readCoreOptions()
         if (paused) nudge()
     }
@@ -1758,6 +1775,17 @@ class PlayerActivity : ComponentActivity() {
     private fun handleKey(event: KeyEvent): Boolean {
         if (event.deviceId != pads[1].device) rumble.controller = event.deviceId
         if (isMenuButton(event)) {
+            // Choosing a shortcut's button: held, it's half of the pair; let go without another, nothing is chosen.
+            if (capturingShortcut != null) {
+                if (event.action == KeyEvent.ACTION_DOWN) capturingPair = true
+                else if (capturingPair) { capturingPair = false; stopWaiting() }
+                return true
+            }
+            // Let go after the pair was chosen.
+            if (capturingPair) {
+                if (event.action == KeyEvent.ACTION_UP) capturingPair = false
+                return true
+            }
             menuButton(event)
             return true
         }
@@ -1778,17 +1806,29 @@ class PlayerActivity : ComponentActivity() {
             swallowUp = 0
             return true
         }
+        capturingShortcut?.let { sc ->
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 &&
+                (KeyEvent.isGamepadButton(event.keyCode) || app.deckard.data.BackButtons.code(event) != null)
+            ) {
+                // A, which asked for it, reported a second time.
+                if (event.eventTime - captureAsked < 150) return true
+                // With the menu button only an ordinary one can go: pairs are kept by its key.
+                val pair = capturingPair && code > 0
+                changeControls { if (pair) it.assignShortcut(sc, code) else it.assignAlone(sc, code) }
+                capturingShortcut = null
+                customSwallow.add(code)
+                return true
+            }
+        }
         // The panel's Controls page is waiting for a button: this one.
-        if ((capturing != null || capturingShortcut != null) && event.action == KeyEvent.ACTION_DOWN &&
+        if (capturing != null && event.action == KeyEvent.ACTION_DOWN &&
             event.repeatCount == 0 && KeyEvent.isGamepadButton(event.keyCode) && code !in ownButtons
         ) {
             // Start, which asked for it, reported a second time.
             if (capturing != null && capturingMore && code == KeyEvent.KEYCODE_BUTTON_START && event.eventTime - captureAsked < 150) return true
             val more = capturingMore
             capturing?.let { a -> changeControls { if (more) it.addKey(a, code) else it.assign(a, code) } }
-            capturingShortcut?.let { sc -> changeControls { it.assignShortcut(sc, code) } }
             capturing = null
-            capturingShortcut = null
             swallowUp = code
             return true
         }

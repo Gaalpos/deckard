@@ -450,6 +450,8 @@ data class PlayerSettings(
     val coreProfiles: Map<String, GameProfile> = emptyMap(),
     /** Each built-in core's own options that were changed from the core's default: core id → key → value. */
     val coreOptions: Map<String, Map<String, String>> = emptyMap(),
+    /** The emulators' options that each game keeps for itself ([CoreOptions.perGame]): [gameKey] → key → value. */
+    val gameOptions: Map<String, Map<String, String>> = emptyMap(),
     /** Achievements pinned over each game while playing: game key → achievement ids (up to 3). */
     val raPins: Map<String, List<Int>> = emptyMap(),
 ) {
@@ -457,6 +459,12 @@ data class PlayerSettings(
     fun withCoreOption(core: String, key: String, value: String, def: String): PlayerSettings {
         val m = coreOptions[core].orEmpty().let { if (value == def) it - key else it + (key to value) }
         return copy(coreOptions = if (m.isEmpty()) coreOptions - core else coreOptions + (core to m))
+    }
+
+    /** [game]'s own option [key] set to [value] (the default [def] isn't kept). */
+    fun withGameOption(game: String, key: String, value: String, def: String): PlayerSettings {
+        val m = gameOptions[game].orEmpty().let { if (value == def) it - key else it + (key to value) }
+        return copy(gameOptions = if (m.isEmpty()) gameOptions - game else gameOptions + (game to m))
     }
 
     /** These settings with [core]'s own in place of the all-games ones, when it has them switched on. */
@@ -577,11 +585,11 @@ data class PlayerSettings(
     /** Just what a game's own settings keep. */
     private fun trimmed(system: String) = copy(
         filters = mapOf(system to filter(system)), scalings = mapOf(system to scaling(system)),
-        bezels = mapOf(system to bezel(system)), profiles = emptyMap(), coreProfiles = emptyMap(), coreOptions = emptyMap(), raPins = emptyMap(),
+        bezels = mapOf(system to bezel(system)), profiles = emptyMap(), coreProfiles = emptyMap(), coreOptions = emptyMap(), gameOptions = emptyMap(), raPins = emptyMap(),
     )
 
     /** Just what a core's own settings keep (the screen settings of every system, as a core may play several). */
-    private fun trimmedCore() = copy(profiles = emptyMap(), coreProfiles = emptyMap(), coreOptions = emptyMap(), raPins = emptyMap())
+    private fun trimmedCore() = copy(profiles = emptyMap(), coreProfiles = emptyMap(), coreOptions = emptyMap(), gameOptions = emptyMap(), raPins = emptyMap())
 
 
     /** Fast-forward, rewind or a menu-button shortcut (besides the quick settings') has a button. */
@@ -645,9 +653,30 @@ data class PlayerSettings(
     fun assignShortcut(s: Shortcut, code: Int): PlayerSettings =
         copy(shortcuts = moved(Shortcut.entries.associateWith { shortcutKey(it) }, s, code))
 
+    /** The buttons that do [s] on their own, without the menu button: one chosen for it, or a back button. */
+    fun aloneKeys(s: Shortcut): List<Int> = ownButtons.filterValues { it == BackTarget.Direct(s) }.keys.toList()
+
+    /** [s] with one press of [code], which then does only that. Its pair with the menu button, if any, stays. */
+    fun assignAlone(s: Shortcut, code: Int): PlayerSettings =
+        withoutAlone(s).let { it.copy(custom = it.custom + (listOf(code) to BackTarget.Direct(s))) }
+
+    private fun withoutAlone(s: Shortcut) = copy(custom = custom.filterNot { it.key.size == 1 && it.value == BackTarget.Direct(s) })
+
+    /** No button does [s] (a back button of every game's stays: it's set on its own page). */
+    fun clearShortcut(s: Shortcut): PlayerSettings = withoutAlone(s).let { it.copy(shortcuts = it.shortcuts + (s to null)) }
+
+    /** What [s] is on, for its row: "M1", "Menu + R1", both, or null. */
+    fun shortcutButtons(s: Shortcut): String? =
+        (aloneKeys(s).map { BackButtons.names(listOf(it)) } + listOfNotNull(shortcutKey(s)?.let { tr("Menu + {0}", keyName(it)) }))
+            .reduceOrNull { a, b -> tr("{0} or {1}", a, b) }
+
+    /** [s] is on its usual button, and only that. */
+    fun usualShortcut(s: Shortcut) = shortcutKey(s) == s.defaultKey && aloneKeys(s).isEmpty()
+
     /** [s] back on its usual button; the shortcut that had it takes [s]'s old one. */
-    fun defaultShortcut(s: Shortcut): PlayerSettings =
-        s.defaultKey?.let { assignShortcut(s, it) } ?: copy(shortcuts = shortcuts - s)
+    fun defaultShortcut(s: Shortcut): PlayerSettings = withoutAlone(s).let { p ->
+        s.defaultKey?.let { p.assignShortcut(s, it) } ?: p.copy(shortcuts = p.shortcuts - s)
+    }
 
     fun key(a: PlayerAction): Int? = if (keys.containsKey(a)) keys[a] else a.defaultKey
 
@@ -814,6 +843,7 @@ data class PlayerSettings(
         .put("profiles", JSONObject().apply { profiles.forEach { (g, p) -> put(g, JSONObject().put("on", p.on).put("s", p.s.toJson())) } })
         .put("coreProfiles", JSONObject().apply { coreProfiles.forEach { (c, p) -> put(c, JSONObject().put("on", p.on).put("s", p.s.toJson())) } })
         .put("raPins", JSONObject().apply { raPins.forEach { (g, ids) -> put(g, org.json.JSONArray(ids)) } })
+        .put("gameOptions", JSONObject().apply { gameOptions.forEach { (g, m) -> put(g, JSONObject().apply { m.forEach { (k, v) -> put(k, v) } }) } })
         .put("coreOptions", JSONObject().apply { coreOptions.forEach { (c, m) -> put(c, JSONObject().apply { m.forEach { (k, v) -> put(k, v) } }) } })
 
     companion object {
@@ -917,6 +947,11 @@ data class PlayerSettings(
                     o.keys().asSequence().mapNotNull { g ->
                         o.optJSONArray(g)?.let { a -> g to (0 until a.length()).map { a.optInt(it) }.filter { it > 0 } }
                     }.filter { it.second.isNotEmpty() }.toMap()
+                } ?: emptyMap(),
+                gameOptions = j.optJSONObject("gameOptions")?.let { o ->
+                    o.keys().asSequence().mapNotNull { g ->
+                        o.optJSONObject(g)?.let { m -> g to m.keys().asSequence().associateWith { m.optString(it) } }
+                    }.toMap()
                 } ?: emptyMap(),
                 coreOptions = j.optJSONObject("coreOptions")?.let { o ->
                     o.keys().asSequence().mapNotNull { c ->

@@ -457,9 +457,9 @@ fun ControlsScreen(vm: AppViewModel, core: String? = null) {
                 }
                 ControlsLabel(tr("Player"))
                 PlayerAction.entries.filter { it.hotkey && (it != PlayerAction.Rewind || PlayerAction.canRewind(core)) }.forEach { ControlRow(vm, it, null, core) }
-                ControlsLabel(tr("Menu button shortcuts"))
+                ControlsLabel(tr("Shortcuts"))
                 Text(
-                    tr("A press of the round menu button opens the game's menu. Hold it and press another button for these. X on a row turns it off."),
+                    tr("A on a row, then press a button: it does that alone, and the game no longer gets it. Or hold the menu button and press one, to use both together. X turns it off."),
                     style = Type.body, color = Palette.Dim, modifier = Modifier.padding(start = 6.dp, bottom = 2.dp),
                 )
                 Shortcut.entries.filter { it.usedBy(core) }.forEach { ShortcutRow(vm, it, core) }
@@ -468,7 +468,7 @@ fun ControlsScreen(vm: AppViewModel, core: String? = null) {
                     subtitle = if (confirmReset) tr("Press A again to reset every button and shortcut") else if (PlayerAction.ownDefaults(core)) tr("L2 and R2 are its triggers, R1 is Z, the rest as printed")
                     else tr("Every button as printed, and shortcuts off"),
                     icon = Icons.Rounded.RestartAlt, showCheck = false,
-                    enabled = PlayerAction.entries.any { !p.usual(it, core) } || Shortcut.entries.any { p.shortcutKey(it) != it.defaultKey },
+                    enabled = PlayerAction.entries.any { !p.usual(it, core) } || Shortcut.entries.any { !p.usualShortcut(it) },
                     onClick = { if (confirmReset) { confirmReset = false; vm.resetControls() } else confirmReset = true },
                 )
                 Spacer(Modifier.height(12.dp))
@@ -507,18 +507,19 @@ private fun ControlRow(vm: AppViewModel, a: PlayerAction, requester: FocusReques
 @Composable
 private fun ShortcutRow(vm: AppViewModel, s: Shortcut, core: String?) {
     val waiting = vm.capturingShortcut == s
-    val key = vm.player.forCore(core).shortcutKey(s)
+    val p = vm.player.forCore(core)
+    val on = p.shortcutButtons(s)
     OptionCard(
         title = s.label,
         subtitle = when {
-            waiting -> tr("Press the button to hold with the menu button…")
-            key == null -> tr("Off · A to give it a button")
+            waiting -> tr("Press a button for it alone, or hold the menu button and press one…")
+            on == null -> tr("Off · A to give it a button")
             else -> s.about + tr(" · X turns it off")
         },
         icon = Icons.Rounded.RadioButtonChecked, showCheck = false,
         modifier = Modifier.onFocusChanged { if (it.isFocused) vm.shortcutFocus = s else if (vm.shortcutFocus == s) vm.shortcutFocus = null },
         onClick = { vm.startShortcutCapture(s) },
-        trailing = { Tag(if (waiting) "…" else if (key == null) tr("Off") else tr("Menu + {0}", keyName(key)), if (key == null && !waiting) Palette.Dim else Palette.Accent, default = !waiting && key == s.defaultKey) },
+        trailing = { Tag(if (waiting) "…" else on ?: tr("Off"), if (on == null && !waiting) Palette.Dim else Palette.Accent, default = !waiting && p.usualShortcut(s)) },
     )
 }
 

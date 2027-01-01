@@ -664,6 +664,9 @@ arranges the two screens by itself, so Deckard's screen layouts, Swap screens an
   touch with **R2**. **L3** blows into the microphone. L2 and R2 stay the game's even with
   shortcuts on; fast-forward is still on the menu button + R2.
 - Picture shape (16:9 or 4:3), resolution and the second screen are in its emulator settings.
+- In a game's Emulator settings, **Only for this game** has where things go: the corner or side
+  for the small second screen (Mario Kart's map), its size, and whether a 3D game's own
+  elements at the left and right sit at the edges or where the game puts them. Each game keeps its own.
 - The in-game save is the same one melonDS DS uses, but save states aren't: each emulator
   has its own. If you saved in the game on the other emulator since, it starts from that save, and where
   you had left off goes to Load a save.
@@ -748,14 +751,16 @@ arranges the two screens by itself, so Deckard's screen layouts, Swap screens an
   one off and Y goes back to the default. The game's quick settings have the same page;
   there, a change is for that emulator's games, or only that game with its profile on.
   The D-pad isn't remappable.
-- **Menu button shortcuts** (with shortcuts on): hold the menu button and press another
-  button: R1 save state, L1 load state, R2 fast-forward on/off, L2 rewind
+- **Shortcuts** do something with one press, or held with the menu button. In Settings →
+  Emulation → Controls and shortcuts, or a game's right panel → Controls, press A on one (Screenshot,
+  say) and then a button, such as one on the back: that button alone does it from then on, and
+  the game no longer gets it. To keep the button for the game, hold the menu button while you
+  press it: the shortcut is then both together. X turns a shortcut off, Y goes back to its default.
+  Turning shortcuts on sets these, with the menu button: R1 save state, L1 load state, R2 fast-forward on/off, L2 rewind
   (while held), X next shader, Y quick settings, R3 (the right stick pressed
   in) screenshot, and for the DS Select swap
   screens and Start next custom layout; Reset and Quit can be given a
-  button too. Change them in Settings → Emulation → Controls and shortcuts
-  (A to set, X to turn a shortcut off, Y back to its default). The game never
-  sees the second button.
+  button too. The game never sees the second button.
 - **Back buttons** (Settings → Emulation → Back buttons and combinations), for handhelds and
   pads with extra ones: Add a back button, press it, then choose what it does
   in every game: a game button, several pressed together (L + R: A adds each
@@ -774,7 +779,7 @@ arranges the two screens by itself, so Deckard's screen layouts, Swap screens an
 - **Screenshots** (left panel, or pinned) shows the ones you took, newest
   first: A opens one (left and right for the next), Y shares it, X twice
   deletes it. In a game, the right panel's **Screenshot** button takes one, or give it a button
-  (Custom shortcuts, or the menu button's). On a Retroid it's Android's own screenshot, kept in
+  (Controls → Shortcuts). On a Retroid it's Android's own screenshot, kept in
   `Pictures/Screenshots` with the rest; Deckard shows only the ones of its games. Other devices
   don't let an app ask for that, so Deckard saves the game's picture itself (shader and bezel
   too), as a PNG in `Pictures/Deckard` named after the game.

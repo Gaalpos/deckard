@@ -144,6 +144,10 @@ object CoreOptions {
 
     fun managed(key: String) = managedKeys.any { key.startsWith(it) }
 
+    /** WideDS's places for the second screen and a game's own elements: each game keeps its own, so Settings doesn't list them. */
+    private val perGameKeys = setOf("wideds_place", "wideds_size", "wideds_elements_left", "wideds_elements_right")
+    fun perGame(key: String) = key in perGameKeys
+
     /** The options that choose how big the picture is drawn. */
     private val resolutionKeys = setOf(
         "mupen64plus-EnableNativeResFactor", "mupen64plus-43screensize", "mupen64plus-169screensize", "ppsspp_internal_resolution",
@@ -163,7 +167,7 @@ object CoreOptions {
 
     /** The resolutions given as a factor, and the size they multiply (the N64's usual 320×240, the DS's 256×192 screen, WideDS's wider one, the GameCube's 640×528). */
     private val factorBase = mapOf("mupen64plus-EnableNativeResFactor" to (320 to 240), "melonds_opengl_resolution" to (256 to 192),
-        "wideds_resolution" to (342 to 192),        "dolphin_efb_scale" to (640 to 528))
+        "wideds_resolution" to (342 to 192), "dolphin_efb_scale" to (640 to 528))
     fun isFactor(key: String) = key in factorBase
 
     private val size = Regex("""(\d{3,5})x(\d{3,5})""")
@@ -272,6 +276,6 @@ object CoreOptions {
     /** The core's options as last seen, with [chosen] in place; null if no game has run on it yet. */
     fun cached(context: Context, core: String, chosen: Map<String, String>): CoreOptionList? =
         cacheFile(context, core).takeIf { it.isFile }?.let { f ->
-            runCatching { parse(f.readText(), defaults(context, core)) }.getOrNull()?.let { l -> l.copy(options = l.options.map { it.copy(value = chosen[it.key] ?: it.def) }) }
+            runCatching { parse(f.readText(), defaults(context, core)) }.getOrNull()?.let { l -> l.copy(options = l.options.filterNot { perGame(it.key) }.map { it.copy(value = chosen[it.key] ?: it.def) }) }
         }
 }

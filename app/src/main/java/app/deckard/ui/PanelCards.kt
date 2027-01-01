@@ -71,7 +71,7 @@ internal fun RightPanelCards(vm: AppViewModel, first: FocusRequester, firstModif
             else -> tr("Hold the menu button and press {0} · A to change it", keyName(quickKey))
         },
         icon = Icons.Rounded.TouchApp, showCheck = false,
-        onClick = { vm.startShortcutCapture(Shortcut.QuickSettings) },
+        onClick = { vm.startShortcutCapture(Shortcut.QuickSettings, pairOnly = true) },
         onDefault = { vm.playerDefault { it.defaultShortcut(Shortcut.QuickSettings) } },
         trailing = {
             if (waiting) Tag("…") else if (quickKey == null) Tag(tr("Off"), Palette.Dim)

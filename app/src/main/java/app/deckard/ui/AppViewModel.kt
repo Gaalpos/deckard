@@ -2097,17 +2097,51 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val mine = all.filter { s -> systems.any { it.system.id == s.id } }
         return mine.ifEmpty { all }
     }
-    fun resetControls() = updateControls { it.copy(keys = emptyMap(), extraKeys = emptyMap(), shortcuts = emptyMap()) }
+    fun resetControls() = updateControls { it.copy(keys = emptyMap(), extraKeys = emptyMap(), shortcuts = emptyMap(), custom = it.custom.filterNot { c -> c.key.size == 1 && c.value is app.deckard.data.BackTarget.Direct }) }
 
     /** The menu-button shortcut waiting for its button, if any. */
     var capturingShortcut by mutableStateOf<Shortcut?>(null)
         private set
 
-    fun startShortcutCapture(s: Shortcut) {
+    /** The next button pressed does [s] alone, or with the menu button if that's held; [pairOnly]: always with it. */
+    fun startShortcutCapture(s: Shortcut, pairOnly: Boolean = false) {
         capturing = null
+        shortcutPairOnly = pairOnly
+        shortcutPair = false
+        shortcutAsked = android.os.SystemClock.uptimeMillis()
         capturingShortcut = s
         captureTimeout?.cancel()
         captureTimeout = viewModelScope.launch { delay(6_000); capturingShortcut = null }
+    }
+
+    private var shortcutPairOnly = false
+    private var shortcutPair = false
+    private var shortcutAsked = 0L
+
+    /** Called by MainActivity with every key while [capturingShortcut], or the menu button is still down after; true when it was taken. */
+    fun captureShortcut(e: android.view.KeyEvent): Boolean {
+        val down = e.action == android.view.KeyEvent.ACTION_DOWN
+        if (app.deckard.data.isMenuButton(e)) {
+            val s = capturingShortcut
+            if (s == null && !shortcutPair) return false
+            if (down) shortcutPair = true
+            else {
+                // Let go without another button: nothing is chosen.
+                shortcutPair = false
+                if (s != null) { captureTimeout?.cancel(); capturingShortcut = null }
+            }
+            return true
+        }
+        val s = capturingShortcut ?: return false
+        val code = app.deckard.data.BackButtons.code(e) ?: e.keyCode.takeIf { android.view.KeyEvent.isGamepadButton(it) } ?: return false
+        if (!down || e.repeatCount > 0) return false
+        if (e.eventTime - shortcutAsked < 150) return true   // the press that asked, reported twice
+        captureTimeout?.cancel()
+        capturingShortcut = null
+        // Only an ordinary button can go with the menu button: pairs are kept by its key.
+        if ((shortcutPairOnly || shortcutPair) && code > 0) updateControls { it.assignShortcut(s, code) }
+        else if (!shortcutPairOnly) updateControls { it.assignAlone(s, code) }
+        return true
     }
 
     /** The shortcut row with focus on the Controls screen, for X. */
@@ -2120,7 +2154,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun removeKey(a: PlayerAction) = updateControls { it.removeKey(a) }
 
     /** Takes a shortcut off its button. */
-    fun clearShortcut(s: Shortcut) = updateControls { it.copy(shortcuts = Shortcut.entries.associateWith { x -> it.shortcutKey(x) } + (s to null)) }
+    fun clearShortcut(s: Shortcut) = updateControls { it.clearShortcut(s) }
 
     /** The button chosen is added to [capturing]'s, instead of taking its button's place. */
     var capturingMore by mutableStateOf(false)
@@ -2137,12 +2171,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Called by MainActivity with the button pressed; false when nothing was waiting for one. */
     fun captureKey(code: Int): Boolean {
-        capturingShortcut?.let { s ->
-            captureTimeout?.cancel()
-            capturingShortcut = null
-            updateControls { it.assignShortcut(s, code) }
-            return true
-        }
         val a = capturing ?: return false
         captureTimeout?.cancel()
         capturing = null

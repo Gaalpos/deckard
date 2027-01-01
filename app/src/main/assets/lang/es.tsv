@@ -89,12 +89,12 @@ A line about you	Una frase sobre ti
 a list	una lista
 A makes Deckard the home app, so the Home button opens it	A hace de Deckard la app de inicio, y el botón Inicio la abrirá
 A music box, harp plucks and a gentle royal fanfare	Una caja de música, punteos de arpa y una suave fanfarria real
+A on a row, then press a button: it does that alone, and the game no longer gets it. Or hold the menu button and press one, to use both together. X turns it off.	A en una fila y luego pulsa un botón: hará eso él solo, y el juego ya no lo recibe. O mantén el botón de menú y pulsa uno, para usar los dos juntos. X lo desactiva.
 A on a row, then press the button you want. A button that was already used by something else swaps over. Start adds one more button to a row, taking it off whatever had it; X takes the last one off. The D-pad stays the D-pad.	A sobre una fila y luego pulsa el botón que quieras. Si otro ya lo usaba, se intercambian. Start añade un botón más a la fila y se lo quita a quien lo tuviera; X quita el último. La cruceta sigue siendo la cruceta.
 A or Start: your name, picture and shelves	A o Start: tu nombre, imagen y estantes
 A page for each emulator, speed, controls, back buttons and the screen	Una página por emulador, velocidad, controles, botones traseros y la pantalla
 A pixel grid, like a handheld's screen	Una rejilla de píxeles, como la pantalla de una portátil
 A pond at dusk: ribbits, tiny peepers, water drops and a splash	Un estanque al anochecer: croares, ranitas, gotas de agua y un chapoteo
-A press of the round menu button opens the game's menu. Hold it and press another button for these. X on a row turns it off.	Una pulsación del botón redondo de menú abre el menú del juego. Mantenlo y pulsa otro botón para estos. X sobre una fila lo desactiva.
 A PSP game's own saves are folders in Deckard/saves/psp/SAVEDATA: put one there and load it from the game's menu.	Las partidas propias de un juego de PSP son carpetas en Deckard/saves/psp/SAVEDATA: pon una ahí y cárgala desde el menú del juego.
 A PSP game's own saves load from the game's menu (Deckard/saves/psp/SAVEDATA).	Las partidas propias de un juego de PSP se cargan desde el menú del juego (Deckard/saves/psp/SAVEDATA).
 A puts it on this shelf	A lo pone en este estante
@@ -754,7 +754,6 @@ Memory	Memoria
 Menu	Menú
 Menu + {0}	Menú + {0}
 Menu button + {0} saves one	Botón de menú + {0} guarda uno
-Menu button shortcuts	Atajos del botón de menú
 Menu buttons	Botones de menú
 Microphone	Micrófono
 Middle	En medio
@@ -1089,6 +1088,7 @@ Press A again: the game restarts with it	Pulsa A otra vez: el juego se reinicia 
 Press A again: they all go back	Pulsa A otra vez: vuelven todas
 Press A again: this game's settings become a copy of {0}	Pulsa A otra vez: los ajustes de este juego pasan a ser una copia de {0}
 Press a button	Pulsa un botón
+Press a button for it alone, or hold the menu button and press one…	Pulsa un botón para usarlo solo, o mantén el de menú y pulsa uno…
 Press A to refresh	Pulsa A para actualizar
 Press A to show them in Playing again	Pulsa A para volver a mostrarlos en Jugando
 Press A to sign in once	Pulsa A para iniciar sesión una vez
@@ -1755,6 +1755,7 @@ Your Want to Play list is empty.\nAdd a game from its options: Start on the game
 {0} of {1} · A pins one over the game	{0} de {1} · A fija uno sobre el juego
 {0} on	Activados: {0}
 {0} on {1} systems	{0} en {1} sistemas
+{0} or {1}	{0} o {1}
 {0} picked	{0} elegidos
 {0} playing	{0} jugando
 {0} points	{0} puntos
