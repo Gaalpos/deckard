@@ -7,6 +7,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.view.InputDevice
+import app.deckard.data.SteamControllers
 import java.util.concurrent.Executors
 import kotlin.math.abs
 import kotlin.math.max
@@ -56,6 +57,7 @@ class Rumble(private val c: Context, private val second: Boolean = false) {
     private fun own(): Vibrator? = if (second && !handheld) null else c.getSystemService(VibratorManager::class.java)?.defaultVibrator?.takeIf { it.hasVibrator() }
 
     private fun shake(strength: Int) {
+        if (SteamControllers.isOne(controller)) return SteamControllers.rumble(controller, strength)
         val pad = motors()
         val adjusts = if (pad != null) pad.getVibrator(pad.vibratorIds[0]).hasAmplitudeControl() else own()?.hasAmplitudeControl() == true
         val effect = VibrationEffect.createOneShot(LENGTH, if (adjusts) strength.coerceIn(1, 255) else VibrationEffect.DEFAULT_AMPLITUDE)
@@ -63,6 +65,7 @@ class Rumble(private val c: Context, private val second: Boolean = false) {
     }
 
     private fun stop() {
+        if (SteamControllers.isOne(controller)) SteamControllers.rumble(controller, 0)
         motors()?.cancel()
         if (ownOn) c.getSystemService(VibratorManager::class.java)?.defaultVibrator?.cancel()
         ownOn = false

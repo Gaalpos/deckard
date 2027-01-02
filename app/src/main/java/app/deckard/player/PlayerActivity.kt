@@ -1384,6 +1384,7 @@ class PlayerActivity : ComponentActivity() {
         rotationKeeper.start()
         app.deckard.data.ControllerStyle.read(this)
         app.deckard.data.StickLights.start(this)
+        if (raw.steamController) steam.start()
         app.deckard.data.StickLights.onOwn = { l -> if (profileOn) change { it.copy(lights = l) } }
         applyLights()
         // Deckard's Settings may have been used meanwhile, with the game waiting (loading also sets the button guide).
@@ -1406,6 +1407,7 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onPause() {
         super.onPause()
+        steam.stop()
         handler.removeCallbacks(menuHold)
         menuHeld = false
         if (openingDeckard && loadError == null && !isFinishing) leaveUnderMenu()
@@ -1676,8 +1678,7 @@ class PlayerActivity : ComponentActivity() {
         if (!twoPlayers) return 0
         if (e.deviceId == two.device) return 1
         if (!press || e.deviceId == one.device) return 0
-        val d = e.device ?: return 0
-        if (!app.deckard.data.Controllers.isPad(d)) return 0
+        if (!app.deckard.data.SteamControllers.isOne(e.deviceId) && e.device?.let(app.deckard.data.Controllers::isPad) != true) return 0
         val own = e.deviceId !in gamepads
         if (own && settings.players == app.deckard.data.Players.Auto) return 0
         if (one.device == NO_DEVICE) { one.device = e.deviceId; return 0 }
@@ -1772,6 +1773,11 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
+    /** A 2026 Steam Controller, which Android doesn't count among its own. */
+    private val steam by lazy {
+        app.deckard.data.SteamControllers(this) { id, there -> if (there) watchPads.onInputDeviceAdded(id) else watchPads.onInputDeviceRemoved(id) }
+    }
+
     private fun handleKey(event: KeyEvent): Boolean {
         if (event.deviceId != pads[1].device) rumble.controller = event.deviceId
         if (isMenuButton(event)) {
@@ -1830,6 +1836,13 @@ class PlayerActivity : ComponentActivity() {
             capturing?.let { a -> changeControls { if (more) it.addKey(a, code) else it.assign(a, code) } }
             capturing = null
             swallowUp = code
+            return true
+        }
+        // The Steam Controller's three dots: the quick settings, unless it has something else to do.
+        if (code == app.deckard.data.SteamReport.QUICK && app.deckard.data.SteamControllers.isOne(event.deviceId) &&
+            loadError == null && code !in ownButtons && code !in keyMasks && !editingScreens
+        ) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) { if (panelOpen) closePanel() else openPanel() }
             return true
         }
         // Side by side: L1 and R1 go from the menu to the quick settings and back.
@@ -1990,6 +2003,8 @@ class PlayerActivity : ComponentActivity() {
                     loadError != null -> quit()
                     waitingForButton -> stopWaiting()
                     editingScreens -> finishEditingScreens()
+                    // The Steam button is the left side menu's; the quick settings have one of their own beside it.
+                    app.deckard.data.SteamControllers.isOne(e.deviceId) -> homeButton()
                     panelOpen -> closePanel()
                     menuOpen -> closeMenu()
                     else -> openMenu()

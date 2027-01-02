@@ -146,6 +146,7 @@ All recent games are hidden. Show them again in Settings.	Todos los juegos recie
 All systems	Todos los sistemas
 All time	Todo el tiempo
 All unlocked. Nice!	Todos desbloqueados. ¡Bien!
+Allow	Permitir
 Allow access	Permitir acceso
 Allow Deckard to install apps: A opens the setting, then come back	Permite que Deckard instale apps: A abre el ajuste; luego vuelve
 Allow installs	Permitir instalaciones
@@ -708,6 +709,7 @@ Left joystick	Joystick izquierdo
 Left panel	Panel izquierdo
 left panel	panel izquierdo
 Left stick as the D-pad	Stick izquierdo como cruceta
+Left trackpad	Panel táctil izquierdo
 Library	Biblioteca
 Like a game console: your games in a row, ready to play	Como una consola: tus juegos en fila, listos para jugar
 Like a game console: your games in a row, ready to play. The menu button opens the library	Como una consola: tus juegos en fila, listos para jugar. El botón de menú abre la biblioteca
@@ -925,6 +927,7 @@ Off in hardcore	Desactivado en hardcore
 Off · A to give it a button	Desactivado · A para darle un botón
 Off · A turns on fast-forward (R2), rewind (L2) and the menu button's: save and load state, shader, screenshot…	Desactivados · A activa el avance rápido (R2), el rebobinado (L2) y los del botón de menú: guardar y cargar estado, shader, captura…
 Off · on, it shows frames per second and more while you play	Desactivado · activado, muestra imágenes por segundo y más mientras juegas
+Off: Android has it as a keyboard and mouse	Desactivado: Android lo usa como teclado y ratón
 Off: games start from the beginning	Desactivado: los juegos empiezan desde el principio
 Off: holding it is only for its shortcuts	Desactivado: mantenerlo es solo para sus atajos
 Off: it plays like every game. A gives it its own settings	Desactivado: se juega como todos. A le da sus propios ajustes
@@ -1008,6 +1011,7 @@ Others on the same Wi-Fi join from Play together in the left panel	Otros en el m
 Overlay detail	Detalle del indicador
 Overlay position	Posición del indicador
 Own settings	Ajustes propios
+Pair it in Android's Bluetooth settings, then A: Android asks to let Deckard connect to nearby devices	Empareja el mando en los ajustes de Bluetooth de Android y pulsa A: Android pregunta si Deckard puede conectarse a dispositivos cercanos
 Pass retroachievements.org's check below (tap the box if there is one). Deckard goes back by itself once the page opens.	Pasa la comprobación de retroachievements.org aquí abajo (toca la casilla si la hay). Deckard vuelve solo cuando se abre la página.
 Password	Contraseña
 Paused	En pausa
@@ -1181,6 +1185,7 @@ Right joystick	Joystick derecho
 right panel	panel derecho
 Right panel	Panel derecho
 Right stick as the D-pad	Stick derecho como cruceta
+Right trackpad	Panel táctil derecho
 Robotic	Robótico
 ROM folder	Carpeta de ROMs
 ROM folder, rescan, new games on start, collections and the Search keyboard	Carpeta de ROMs, búsqueda de juegos, colecciones y el teclado de Buscar
@@ -1355,6 +1360,7 @@ Starts from the in-game save	Empieza desde la partida guardada del juego
 Stats	Estadísticas
 Status unknown	Estado desconocido
 Steady	Fijo
+Steam Controller by Bluetooth	Steam Controller por Bluetooth
 Stick lights	Luces de los sticks
 Stop	Parar
 Stop sending play time from this handheld	Dejar de enviar el tiempo de juego de esta portátil
@@ -1408,6 +1414,7 @@ That state doesn't fit this game or emulator.	Ese estado no corresponde a este j
 That username and Web API key don't match.	Ese nombre de usuario y esa clave de API web no coinciden.
 the	un
 The 200 games with the most players	Los 200 juegos con más jugadores
+The 2026 one, in Deckard and its built-in emulators · not connected	El de 2026, en Deckard y sus emuladores integrados · sin conectar
 The button that reloads what you're looking at	El botón que recarga lo que estás viendo
 The clubs you follow aren't on the lists right now.	Los clubes que sigues no están ahora en las listas.
 The code expired · A for a new one	El código caducó · A para otro nuevo

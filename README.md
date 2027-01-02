@@ -57,6 +57,7 @@ quick settings, quit.
 - **In English and Spanish:** choose on the first page of setup or in Settings.
 - **Saves on all your devices** with [Syncthing-Fork](docs/GUIDE.md#sync-syncthing-fork).
 - **External gamepads:** connect one and it's player 1; connect two and play together.
+- **Steam Controller (2026, beta):** works by cable, puck or Bluetooth in Deckard and its built-in emulators.
 - **Two players:** a second controller joins in NES, SNES, N64, GameCube, PS1, Sega and PC Engine games.
 - **Cheats:** find your game's inside the app, or type a code (not for GameCube or Neo Geo Pocket).
 - **Play together (beta):** N64 and PSP games over the same Wi-Fi.
@@ -136,4 +137,6 @@ lzma, miniz and zstd) to read packed discs and .7z games. Covers come from
 [libretro-thumbnails](https://github.com/libretro-thumbnails), cheats from
 [libretro-database](https://github.com/libretro/libretro-database)
 ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)) and bezels from
-[The Bezel Project](https://github.com/thebezelproject).
+[The Bezel Project](https://github.com/thebezelproject). How to talk to the 2026 Steam Controller
+comes from [SteamlessController](https://github.com/ddeverill/SteamlessController) (MIT) and
+[SDL](https://github.com/libsdl-org/SDL) (zlib).

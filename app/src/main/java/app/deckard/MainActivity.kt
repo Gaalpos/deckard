@@ -99,6 +99,7 @@ class MainActivity : ComponentActivity() {
             }
             // Full screen turned on or off in Settings: the status bar follows at once.
             androidx.compose.runtime.LaunchedEffect(vm.fullscreen) { hideNavigationBar() }
+            androidx.compose.runtime.LaunchedEffect(vm.player.steamController) { steamAsSet() }
             // A backup was restored: start over, so every setting is read again.
             androidx.compose.runtime.LaunchedEffect(vm.restartRequested) {
                 if (vm.restartRequested) {
@@ -234,9 +235,23 @@ class MainActivity : ComponentActivity() {
 
     private val rotationKeeper by lazy { app.deckard.data.SystemRotation.Keeper(this) }
 
+    /** A 2026 Steam Controller, while Deckard is in front. */
+    private val steam by lazy { app.deckard.data.SteamControllers(this, needsBluetooth = ::askBluetooth) }
+    private val bluetoothAnswer = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {}
+
+    /** Android's question, the first time a Steam Controller is there by Bluetooth; after that it's in Settings. */
+    private fun askBluetooth() {
+        val asked = java.io.File(filesDir, "asked-bluetooth")
+        if (android.os.Build.VERSION.SDK_INT < 31 || vm.screen == Screen.Setup || asked.exists()) return
+        runCatching { asked.createNewFile() }
+        bluetoothAnswer.launch(android.Manifest.permission.BLUETOOTH_CONNECT)
+    }
+    private fun steamAsSet() { if (resumed && vm.player.steamController) steam.start() else steam.stop() }
+
     override fun onPause() {
         super.onPause()
         resumed = false
+        steamAsSet()
         rotationKeeper.stop()
         app.deckard.data.StickLights.stop()
         coverTries = 0
@@ -261,6 +276,7 @@ class MainActivity : ComponentActivity() {
         if (!app.deckard.data.RunningGame.inFront(this)) app.deckard.data.GameVolume.takeOff(this)
         hideNavigationBar()
         vm.onResume()
+        steamAsSet()
         if (vm.screen == Screen.Achievements) wasabi.onResume()
     }
 
@@ -378,6 +394,18 @@ class MainActivity : ComponentActivity() {
         // Two buttons under the screen: Home opens the left side menu.
         if (app.deckard.data.MenuButtons.isHomeButton(event)) {
             if (vm.twoMenuButtons && event.action == KeyEvent.ACTION_UP) vm.onHomeButton()
+            return true
+        }
+        // The Steam Controller's three dots: the quick settings (unless a button is being chosen, which it can be).
+        if (event.keyCode == app.deckard.data.SteamReport.QUICK && app.deckard.data.SteamControllers.isOne(event.deviceId) &&
+            !vm.capturingBack && vm.capturing == null && vm.screen != Screen.Setup
+        ) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) vm.onQuickButton()
+            return true
+        }
+        // And its Steam button: the left side menu, however many menu buttons the device has.
+        if (isMenuButton(event) && app.deckard.data.SteamControllers.isOne(event.deviceId)) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) vm.onHomeButton(both = false)
             return true
         }
         val quickKey = vm.player.takeIf { it.quickOnHome && !together }?.shortcutKey(Shortcut.QuickSettings)

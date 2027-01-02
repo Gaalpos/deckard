@@ -429,6 +429,23 @@ and B, and the console's A and B are L and R. Select turns the screen.
 handheld's own buttons keep working as player 1 too. Its Home or Guide button (or Select +
 Start) opens the game's menu.
 
+**Steam Controller (2026, beta):** it doesn't work as a gamepad with Android by itself, so Deckard
+talks to it directly.
+
+- **By cable or with its puck:** plug it in with Deckard open and say yes when Android asks.
+- **By Bluetooth:** pair it in Android's Bluetooth settings and open Deckard. The first time,
+  Android asks to let it connect to nearby devices: say yes. If you said no, it's in Settings → Emulation →
+  Controls and shortcuts → **Steam Controller by Bluetooth**.
+
+The Steam button opens the left side menu, in games too, and the one with three dots opens the right
+one, with the quick settings. Holding Steam with another button is a shortcut, as with the menu button. L4, L5, R4,
+R5 and pressing each trackpad do nothing until you choose what, in Back buttons and combinations or
+Controls. The trackpads don't move anything yet. It works in Deckard and its
+built-in emulators, not in other apps or separate emulators. **Steam Controller** in Controls turns
+it off.
+
+It has been tried by Bluetooth with a Retroid Pocket 6; the cable and the puck haven't been tried yet.
+
 **Two players:** with two gamepads connected, the first one used in a game is player 1 and the
 next one is player 2. To play with one gamepad and the handheld, set Settings → Emulation →
 Controls → **Players** to Handheld too: the gamepad is player 1, and the handheld player 2. All player 1

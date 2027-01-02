@@ -13,6 +13,8 @@
     <!-- The home quick settings' brightness: only once you allow it in Android's settings. -->
     <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <!-- A 2026 Steam Controller by Bluetooth, asked for in Settings only. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- Emulators (built-in cores, RetroArch, standalone apps) need real file
          paths to ROMs, so Deckard asks for "All files access" during setup,
          the same way ES-DE and Daijishou do. -->
@@ -28,6 +30,8 @@
 
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
 
     <application
         android:name=".DeckardApp"

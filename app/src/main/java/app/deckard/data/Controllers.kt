@@ -48,7 +48,7 @@ object Controllers {
     /** The gamepads connected to the device now, by id. */
     fun gamepads(c: Context): Set<Int> {
         val pads = connected()
-        return pads.map { it.id }.toSet() - own(pads, known(c), handheld)
+        return pads.map { it.id }.toSet() - own(pads, known(c), handheld) + SteamControllers.connected
     }
 
     /** With only one there, a handheld's is its own: remembered for when there are more. */

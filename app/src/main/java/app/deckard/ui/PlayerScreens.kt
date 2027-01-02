@@ -437,6 +437,7 @@ fun ControlsScreen(vm: AppViewModel, core: String? = null) {
                     onDefault = { vm.playerDefault { it.copy(players = app.deckard.data.Players.Auto) } },
                     trailing = { Tag(p.players.label, default = p.players == app.deckard.data.Players.Auto) },
                 )
+                if (core == null) SteamControllerRows(vm)
                 if (core == null) {
                     ControlsLabel(tr("Shortcuts"))
                     val on = p.shortcutsOn
@@ -528,5 +529,42 @@ private fun ControlsLabel(title: String) {
     Text(
         title.uppercase(), style = Type.label, color = Palette.Accent,
         modifier = Modifier.padding(start = 6.dp, top = 12.dp, bottom = 2.dp),
+    )
+}
+
+/** The 2026 Steam Controller: on or off, and Android's permission for it by Bluetooth. */
+@Composable
+private fun SteamControllerRows(vm: AppViewModel) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val on = vm.player.steamController
+    var allowed by remember { mutableStateOf(app.deckard.data.SteamControllers.bluetoothAllowed(context)) }
+    OptionCard(
+        title = tr("Steam Controller (beta)"),
+        subtitle = when {
+            !on -> tr("Off: Android has it as a keyboard and mouse")
+            app.deckard.data.SteamControllers.connected.isNotEmpty() -> tr("Connected")
+            else -> tr("The 2026 one, in Deckard and its built-in emulators · not connected")
+        },
+        icon = Icons.Rounded.SportsEsports, showCheck = false,
+        onClick = { vm.playerDefault { it.copy(steamController = !it.steamController) } },
+        onDefault = { vm.playerDefault { it.copy(steamController = true) } },
+        trailing = { SwitchMark(on, default = on) },
+    )
+    val ask = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { yes ->
+        allowed = yes
+        // Refused for good: Android doesn't ask again, and only its settings change it.
+        val activity = context as? android.app.Activity
+        if (!yes && android.os.Build.VERSION.SDK_INT >= 31 && activity?.shouldShowRequestPermissionRationale(android.Manifest.permission.BLUETOOTH_CONNECT) == false) runCatching {
+            context.startActivity(
+                android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", context.packageName, null)),
+            )
+        }
+    }
+    if (on && !allowed) OptionCard(
+        title = tr("Steam Controller by Bluetooth"),
+        subtitle = tr("Pair it in Android's Bluetooth settings, then A: Android asks to let Deckard connect to nearby devices"),
+        icon = Icons.Rounded.SportsEsports, showCheck = false,
+        onClick = { if (android.os.Build.VERSION.SDK_INT >= 31) ask.launch(android.Manifest.permission.BLUETOOTH_CONNECT) },
+        trailing = { Tag(tr("Allow"), Palette.Dim) },
     )
 }

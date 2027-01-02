@@ -323,7 +323,7 @@ fun keyName(code: Int?): String = when (code) {
     KeyEvent.KEYCODE_BUTTON_SELECT -> "Select"
     KeyEvent.KEYCODE_BUTTON_START -> "Start"
     KeyEvent.KEYCODE_BUTTON_MODE -> tr("Home")
-    else -> KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_").removePrefix("BUTTON_").lowercase().replaceFirstChar { it.uppercase() }
+    else -> SteamControllers.nameOf(code) ?: KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_").removePrefix("BUTTON_").lowercase().replaceFirstChar { it.uppercase() }
 }
 
 /** Several buttons that do the same: "A or R2". */
@@ -368,6 +368,8 @@ data class PlayerSettings(
     val rumble: Boolean = true,
     /** Which controller is whose, in games for two. Every game's, never a game's own. */
     val players: Players = Players.Auto,
+    /** Talk to a 2026 Steam Controller ([SteamControllers]). Every game's, never a game's own. */
+    val steamController: Boolean = true,
     /** Buttons on the back, by [BackButtons.code], and what each does (null: nothing). Every game's, never a game's own. */
     val backButtons: Map<Int, BackTarget?> = emptyMap(),
     /**
@@ -829,6 +831,7 @@ data class PlayerSettings(
         .put("blackFrames", blackFrames)
         .put("playerName", playerName)
         .put("players", players.name)
+        .put("steamController", steamController)
         // Saved under new names since tiles became the default (0.17): the old "false" was the old default, not a choice.
         .put("tilesGame", panelTiles)
         .put("quickOnHome", quickOnHome)
@@ -919,6 +922,7 @@ data class PlayerSettings(
                 // Up to 0.67 it was on or off: off is everyone as player 1.
                 players = Players.entries.firstOrNull { it.name == j.optString("players") }
                     ?: if (j.optBoolean("secondPlayer", true)) Players.Auto else Players.One,
+                steamController = j.optBoolean("steamController", true),
                 gameRowsHidden = j.optJSONArray("gameRowsHidden")?.let { a -> (0 until a.length()).map { a.optString(it) }.toSet() } ?: emptySet(),
                 panelTiles = j.optBoolean("tilesGame", true),
                 quickOnHome = j.optBoolean("quickOnHome", false),

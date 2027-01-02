@@ -3060,16 +3060,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val bothOnBack get() = player.homeTogether && !player.togetherOnHome
 
     /** Home, with two menu buttons: the left side menu (the quick settings close), or both if it's the one for both. */
-    fun onHomeButton() {
+    fun onHomeButton(both: Boolean = bothOnHome) {
         if (screen == Screen.Setup) return
         if (homeMenu && menuOverGame) { dismissMenu(); return }
         menuOverGame = false
         refreshRunning()
-        if (bothOnHome) { toggleBoth(); return }
+        if (both) { toggleBoth(); return }
         bothOpen = false
         menuPending = 0
         homePanel = false
         homeMenu = !homeMenu
+    }
+
+    /** A button for the quick settings alone (the Steam Controller's three dots): the right side menu, the game's own over a game. */
+    fun onQuickButton() {
+        if (screen == Screen.Setup) return
+        if (homeMenu && menuOverGame) { toRunningGame(panel = true); return }
+        menuOverGame = false
+        refreshRunning()
+        bothOpen = false
+        menuPending = 0
+        val open = !homePanel
+        homeMenu = false
+        homePanel = open
     }
 
     /** The round menu button under a Retroid Classic's screen: the side menu, on any of Deckard's screens. */

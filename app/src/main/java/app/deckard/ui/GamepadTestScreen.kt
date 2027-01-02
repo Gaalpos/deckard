@@ -69,9 +69,11 @@ object GamepadTest {
 
     private fun isLeaveKey(code: Int) = code == KeyEvent.KEYCODE_BUTTON_B || code == KeyEvent.KEYCODE_BACK
 
+    private fun nameOf(e: android.view.InputEvent) = if (app.deckard.data.SteamControllers.isOne(e.deviceId)) "Steam Controller" else e.device?.name
+
     fun key(e: KeyEvent) {
         val code = e.keyCode
-        e.device?.name?.let { device = it }
+        nameOf(e)?.let { device = it }
         when (e.action) {
             KeyEvent.ACTION_DOWN -> {
                 if (e.repeatCount == 0) {
@@ -96,7 +98,7 @@ object GamepadTest {
     fun motion(e: MotionEvent): Boolean {
         if (e.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK && e.source and InputDevice.SOURCE_GAMEPAD != InputDevice.SOURCE_GAMEPAD) return false
         if (e.action != MotionEvent.ACTION_MOVE) return false
-        e.device?.name?.let { device = it }
+        nameOf(e)?.let { device = it }
         AXES.forEach { a -> axes[a] = e.getAxisValue(a) }
         val l = maxOf(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE))
         val r = maxOf(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS))
